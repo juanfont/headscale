@@ -21,6 +21,7 @@ import (
 	"github.com/libdns/googleclouddns"
 	"github.com/libdns/hetzner/v2"
 	"github.com/libdns/libdns"
+	"github.com/libdns/ovh"
 	"github.com/libdns/porkbun"
 	"github.com/libdns/powerdns"
 	"github.com/libdns/rfc2136"
@@ -74,7 +75,19 @@ var providers = map[string]struct {
 		env:      map[string]string{"api_token": "LIBDNS_HETZNER_TOKEN"}, //nolint:gosec // a variable's name, not a credential
 	},
 	// The keys are account-wide; Porkbun enables API access per domain.
-	"porkbun":  {build: func() Provider { return new(porkbun.Provider) }, required: []string{"api_key", "api_secret_key"}},
+	"porkbun": {build: func() Provider { return new(porkbun.Provider) }, required: []string{"api_key", "api_secret_key"}},
+	// endpoint is the API region, such as ovh-eu; the keys are an
+	// application's, with a consumer key limited to the zone.
+	"ovh": {
+		build:    func() Provider { return new(ovh.Provider) },
+		required: []string{"endpoint", "application_key", "application_secret", "consumer_key"},
+		env: map[string]string{ //nolint:gosec // variables' names, not credentials
+			"endpoint":           "OVH_ENDPOINT",
+			"application_key":    "OVH_APPLICATION_KEY",
+			"application_secret": "OVH_APPLICATION_SECRET",
+			"consumer_key":       "OVH_CONSUMER_KEY",
+		},
+	},
 	"powerdns": {build: func() Provider { return new(powerdns.Provider) }, required: []string{"server_url", "api_token"}},
 	// Every request is TSIG-signed.
 	"rfc2136": {build: func() Provider { return new(rfc2136.Provider) }, required: []string{"server", "key_name", "key_alg", "key"}},

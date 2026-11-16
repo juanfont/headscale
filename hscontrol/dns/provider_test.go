@@ -23,6 +23,7 @@ import (
 	"github.com/libdns/googleclouddns"
 	"github.com/libdns/hetzner/v2"
 	"github.com/libdns/libdns"
+	"github.com/libdns/ovh"
 	"github.com/libdns/porkbun"
 	"github.com/libdns/powerdns"
 	"github.com/libdns/rfc2136"
@@ -245,6 +246,22 @@ func TestNewProvider(t *testing.T) {
 			provider: "porkbun",
 			settings: map[string]any{"api_key": "key"},
 			wantErr:  ErrProviderConfig,
+		},
+		{
+			name:     "ovh",
+			provider: "ovh",
+			settings: map[string]any{
+				"endpoint":           "ovh-eu",
+				"application_key":    "key",
+				"application_secret": "file:" + secret,
+				"consumer_key":       "consumer",
+			},
+			want: &ovh.Provider{
+				Endpoint:          "ovh-eu",
+				ApplicationKey:    "key",
+				ApplicationSecret: "from-file",
+				ConsumerKey:       "consumer",
+			},
 		},
 		{
 			name:     "powerdns",

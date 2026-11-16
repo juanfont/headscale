@@ -50,6 +50,26 @@ dns:
 Do not prefix the credential path with `file:`: Headscale resolves `file:` values to their contents, while this
 provider expects a filename. Keep credentials out of the configuration file and version control.
 
+### OVH
+
+The `ovh` provider writes challenge records through the OVH API, then refreshes the zone so that they are published.
+`endpoint` is the API region, such as `ovh-eu`, `ovh-ca` or `ovh-us`:
+
+```yaml
+dns:
+  challenge:
+    provider:
+      name: ovh
+      endpoint: ovh-eu
+      application_key: "file:/run/secrets/ovh-application-key"
+      application_secret: "file:/run/secrets/ovh-application-secret"
+      consumer_key: "file:/run/secrets/ovh-consumer-key"
+```
+
+Create the keys at [createToken](https://eu.api.ovh.com/createToken/) (or the page of your region), with the consumer
+key limited to the certificate zone: `GET`, `POST` and `DELETE` on `/domain/zone/example.com/*`. A setting left unset
+falls back to `OVH_ENDPOINT`, `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET` or `OVH_CONSUMER_KEY`.
+
 ## Setting extra DNS records
 
 Headscale allows to set extra DNS records which are made available via
