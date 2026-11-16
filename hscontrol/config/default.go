@@ -79,6 +79,7 @@ func Default() types.Config {
 		},
 		Taildrop: types.TaildropConfig{Enabled: true},
 		TailSQL:  types.TailSQLConfig{StateDir: "/var/lib/headscale/tailsql"},
+		Funnel:   types.FunnelConfig{Ports: []int{443, 8443, 10000}},
 		CLI:      types.CLIConfig{Timeout: 5 * time.Second},
 		API: types.APIConfig{
 			RateLimit: types.APIRateLimit{Requests: 100, Window: 10 * time.Second},
