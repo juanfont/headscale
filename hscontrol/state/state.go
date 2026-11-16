@@ -605,7 +605,14 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 		}
 	}
 
-	polMan, err := policy.NewPolicyManager(pol, users, nodes.ViewSlice())
+	// Relay tags reach the policy only with funnel enabled, so a disabled
+	// funnel grants no ingress capability.
+	var funnelRelayTags []string
+	if cfg.Funnel.Enabled {
+		funnelRelayTags = cfg.Funnel.RelayTags
+	}
+
+	polMan, err := policy.NewPolicyManager(pol, users, nodes.ViewSlice(), policy.WithFunnelRelayTags(funnelRelayTags))
 	if err != nil {
 		return nil, fmt.Errorf("initializing policy manager: %w", err)
 	}
