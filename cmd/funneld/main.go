@@ -47,15 +47,44 @@ func main() {
 
 func run() error {
 	var (
-		ports      = flag.String("ports", "443", "comma-separated public ports to relay, among headscale's funnel.ports; PORT=ADDR listens on ADDR for public port PORT, behind an SNI proxy")
-		listen     = flag.String("listen", "", "address to listen on (empty: all)")
-		useLocal   = flag.Bool("local", false, "use the tailscaled running on this machine instead of an embedded node")
-		socket     = flag.String("socket", "", "tailscaled socket with -local (empty: platform default)")
-		controlURL = flag.String("login-server", "", "headscale URL, for the embedded node")
-		hostname   = flag.String("hostname", "funnel-relay", "hostname of the embedded node")
-		stateDir   = flag.String("state-dir", "", "state directory of the embedded node (empty: tsnet default)")
-		verbose    = flag.Bool("verbose", false, "log every dropped connection")
-		listeners  []listener
+		ports = flag.String(
+			"ports",
+			"443",
+			"comma-separated public ports to relay, among headscale's funnel.ports; PORT=ADDR listens on ADDR for public port PORT, behind an SNI proxy",
+		)
+		listen   = flag.String("listen", "", "address to listen on (empty: all)")
+		useLocal = flag.Bool(
+			"local",
+			false,
+			"use the tailscaled running on this machine instead of an embedded node",
+		)
+		socket = flag.String(
+			"socket",
+			"",
+			"tailscaled socket with -local (empty: platform default)",
+		)
+		controlURL = flag.String(
+			"login-server",
+			"",
+			"headscale URL, for the embedded node",
+		)
+		hostname = flag.String(
+			"hostname",
+			"funnel-relay",
+			"hostname of the embedded node",
+		)
+		stateDir = flag.String(
+			"state-dir",
+			"",
+			"state directory of the embedded node (empty: tsnet default)",
+		)
+		verbose   = flag.Bool("verbose", false, "log every dropped connection")
+		proxyFrom = flag.String(
+			"proxy-protocol-from",
+			"",
+			"comma-separated addresses or CIDR ranges of an SNI proxy in front; their connections must start with a PROXY protocol header, others are dropped",
+		)
+		listeners []listener
 	)
 
 	flag.Parse()
@@ -118,6 +147,13 @@ func run() error {
 		ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", l.addr)
 		if err != nil {
 			return fmt.Errorf("listening for port %d: %w", l.port, err)
+		}
+
+		if *proxyFrom != "" {
+			ln, err = funnel.ProxyProtocolListener(ln, strings.Split(*proxyFrom, ","))
+			if err != nil {
+				return err
+			}
 		}
 
 		log.Info().
