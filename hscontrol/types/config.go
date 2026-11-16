@@ -259,6 +259,11 @@ type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Confi
 	// `ip` `tcp:80` (and `tcp:443` with `dns.certificates`) and `app`
 	// `{"tailscale.com/cap/tailsql": [{"src": ["headscale"]}]}`.
 	TailSQL TailSQLConfig `koanf:"tailsql"`
+	// Funnel lets nodes publish a service to the internet with
+	// `tailscale funnel`, through relays the operator runs. Headscale
+	// itself exposes nothing. See
+	// [Funnel](https://headscale.net/stable/ref/funnel/).
+	Funnel FunnelConfig `koanf:"funnel"`
 
 	// CLI is how the headscale CLI reaches the server: the local
 	// `unix_socket` without authentication, or a remote `cli.address`
@@ -871,6 +876,27 @@ type TailSQLConfig struct {
 	// StateDir holds the node's identity. Losing it registers a new
 	// node, `tailsql-1`, and leaves the old one for an admin to delete.
 	StateDir string `example:"\"/srv/headscale/tailsql\"" koanf:"state_dir"`
+}
+
+// FunnelConfig controls Tailscale Funnel. A node may funnel when a policy
+// `nodeAttrs` entry gives it the `funnel` attribute and it has a
+// certificate name (`dns.certificates`). Relays are ordinary nodes
+// carrying one of RelayTags: headscale grants them the ingress capability
+// towards funnel nodes, and they forward TLS connections by SNI without
+// terminating them.
+type FunnelConfig struct {
+	// Enabled delivers the `funnel` node attribute from the policy.
+	// It requires `dns.certificates.enabled` and `funnel.relay_tags`.
+	Enabled bool `koanf:"enabled"`
+
+	// Ports are the public ports nodes may funnel on, sent to them as
+	// the `funnel-ports` capability. The relays listen on them.
+	Ports []int `example:"[443,8443]" koanf:"ports"`
+
+	// RelayTags are the tags of the relay nodes. Headscale grants nodes
+	// carrying one of them the ingress capability towards every node
+	// with the `funnel` attribute.
+	RelayTags []string `example:"[\"tag:funnel-relay\"]" koanf:"relay_tags"`
 }
 
 // AutoUpdateConfig controls the tailnet-wide default for client
