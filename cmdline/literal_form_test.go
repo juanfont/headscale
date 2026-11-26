@@ -1,7 +1,6 @@
 package cmdline_test
 
 import (
-	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -31,13 +30,12 @@ func TestLiteralForm(t *testing.T) {
 	var paths []string
 
 	for root := range strings.SplitSeq(string(roots[1]), "|") {
+		before := len(paths)
+		// A root that is gone, or holds no Go, is a config that went stale.
 		err := filepath.WalkDir(
 			filepath.Join("..", root),
 			func(path string, d fs.DirEntry, err error) error {
 				switch {
-				// The config names a package before the stack adds it.
-				case d == nil && errors.Is(err, fs.ErrNotExist):
-					return nil
 				case err != nil:
 					return err
 				case d.IsDir() && d.Name() == "testdata":
@@ -50,6 +48,13 @@ func TestLiteralForm(t *testing.T) {
 			},
 		)
 		require.NoError(t, err)
+		require.Greater(
+			t,
+			len(paths),
+			before,
+			"golines path-except names %s, which holds no Go",
+			root,
+		)
 	}
 
 	lists := listTypes(t, paths)
