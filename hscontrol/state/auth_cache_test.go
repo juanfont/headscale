@@ -6,6 +6,7 @@ import (
 	"runtime/pprof"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,7 +27,7 @@ func newTestAuthCache(t *testing.T, maxEntries int, ttl time.Duration) *expirabl
 	cache := expirable.NewLRU[types.AuthID, *types.AuthRequest](
 		maxEntries,
 		func(_ types.AuthID, rn *types.AuthRequest) {
-			rn.FinishAuth(types.AuthVerdict{Err: ErrRegistrationExpired})
+			rn.Expire(types.AuthVerdict{Err: ErrRegistrationExpired})
 		},
 		ttl,
 	)
@@ -346,15 +347,23 @@ func TestConcurrentApprovalsOfOneLoginRegisterOnce(t *testing.T) {
 
 	machineKey := key.NewMachine().Public()
 	authID := types.MustAuthID()
-	require.NoError(t, s.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
+	reg := types.NewRegisterAuthRequest(&types.RegistrationData{
 		MachineKey: machineKey,
 		NodeKey:    key.NewNode().Public(),
 		Hostname:   "approved-twice",
-	})))
+	})
+	require.NoError(t, s.SetAuthCacheEntry(authID, reg))
+
+	var waiting atomic.Int32
+
+	reg.SetWaitHookForTesting(func() { waiting.Add(1) })
 
 	users := []*types.User{s.CreateUserForTest("first-approver"), s.CreateUserForTest("second-approver")}
 
-	unlock := s.lockRegistration(machineKey)
+	unlock := sync.OnceFunc(s.lockRegistration(machineKey))
+	// A failed assertion before the unlock must not leave the approval waiting.
+	t.Cleanup(unlock)
+
 	errs := make(chan error, len(users))
 
 	for _, u := range users {
@@ -364,17 +373,18 @@ func TestConcurrentApprovalsOfOneLoginRegisterOnce(t *testing.T) {
 		}()
 	}
 
-	// Each approval has looked the login up once it waits for the lock or
-	// has been answered.
+	// One approval holds the claim and waits for the lock; the other waits for
+	// the claim, and is not refused before the first ends.
 	require.Eventually(t, func() bool {
-		return registrationsAt(s, machineKey)+len(errs) == len(users)+1
+		return registrationsAt(s, machineKey) == 2 && waiting.Load() == 1
 	}, 10*time.Second, time.Millisecond)
+	require.Empty(t, errs, "no approval ended while the first held the login")
 	unlock()
 
 	var refused int
 
 	for range users {
-		err := <-errs
+		err := within(t, errs)
 		if err != nil {
 			require.ErrorIs(t, err, db.ErrNodeNotFoundRegistrationCache)
 

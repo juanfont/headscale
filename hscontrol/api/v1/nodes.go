@@ -647,8 +647,10 @@ func registerNodeAdminOps(api huma.API, b Backend) {
 			return nil, mapError("looking up user", err)
 		}
 
-		node, nodeChange, err := b.State.HandleNodeFromAuthPath(
+		node, _, nodeChange, err := b.State.HandleNodeFromAuthPathBy(
+			ctx,
 			registrationID,
+			nil,
 			types.UserID(user.ID),
 			nil,
 			util.RegisterMethodCLI,

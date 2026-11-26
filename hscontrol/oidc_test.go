@@ -1,6 +1,7 @@
 package hscontrol
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,8 +21,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/hashicorp/golang-lru/v2/expirable"
+	apiv0 "github.com/juanfont/headscale/hscontrol/api/headscale/v0"
+	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oauth2-proxy/mockoidc"
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
@@ -278,9 +283,9 @@ func newOIDCPendingProvider(t *testing.T, capacity int) *AuthProviderOIDC {
 func oidcPendingAuthRequest(t *testing.T, authID types.AuthID) *http.Request {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/register/"+authID.String(), nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/register/"+authID.Raw(), nil)
 	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("auth_id", authID.String())
+	rctx.URLParams.Add("auth_id", authID.Raw())
 
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 }
@@ -1155,7 +1160,7 @@ func (b *oidcBrowser) pendingNode(t *testing.T) (types.AuthID, string) {
 		Hostname:   "reload-victim",
 	})))
 
-	return authID, b.publicURL + "/register/" + authID.String()
+	return authID, b.publicURL + "/register/" + authID.Raw()
 }
 
 var (
@@ -1273,7 +1278,7 @@ func TestRegisterConfirmGETIsNotADeadEnd(t *testing.T) {
 	status, _, _ := b.get(t, registerURL)
 	require.Equal(t, http.StatusOK, status)
 
-	confirmStatus, _, body := b.get(t, b.srv.URL+"/register/confirm/"+authID.String())
+	confirmStatus, _, body := b.get(t, b.srv.URL+"/register/confirm/"+authID.Raw())
 
 	require.NotEqual(t, http.StatusMethodNotAllowed, confirmStatus,
 		"GET on the confirmation URL must not be a dead end for a user who "+
@@ -1311,7 +1316,7 @@ func TestRegisterConfirmNeedsTheCallbackCookie(t *testing.T) {
 	require.NoError(t, err)
 
 	attacker := &http.Client{Jar: jar}
-	confirmURL := b.srv.URL + "/register/confirm/" + authID.String()
+	confirmURL := b.srv.URL + "/register/confirm/" + authID.Raw()
 
 	//nolint:noctx,bodyclose // test client; closed below
 	viewed, err := attacker.Get(confirmURL)
@@ -1359,7 +1364,7 @@ func TestSetRegisterConfirmCookieSameSite(t *testing.T) {
 	assert.Equal(t, http.SameSiteLaxMode, cookies[0].SameSite,
 		"the confirm cookie must survive the callback redirect")
 	assert.True(t, cookies[0].Secure, "https server_url must set Secure")
-	assert.Equal(t, "/register/confirm/"+authID.String(), cookies[0].Path)
+	assert.Equal(t, "/register/confirm/"+authID.Raw(), cookies[0].Path)
 }
 
 // TestRegisterConfirmURLFollowsServerURLPrefix covers the deployment
@@ -1374,7 +1379,7 @@ func TestRegisterConfirmURLFollowsServerURLPrefix(t *testing.T) {
 	status, landed, body := b.get(t, registerURL)
 	require.Equal(t, http.StatusOK, status,
 		"the prefixed callback must receive its state and nonce cookies")
-	assert.Equal(t, "/hs/register/confirm/"+authID.String(), landed.Path)
+	assert.Equal(t, "/hs/register/confirm/"+authID.Raw(), landed.Path)
 	assert.Contains(t, body, "Confirm node registration")
 }
 
@@ -1647,7 +1652,7 @@ func TestSSHCheckNeedsConfirmation(t *testing.T) {
 				Subject: src.User.Name, PreferredUsername: src.User.Name,
 			})
 
-			status, landed, body := b.get(t, b.publicURL+"/auth/"+authID.String())
+			status, landed, body := b.get(t, b.publicURL+"/auth/"+authID.Raw())
 			require.Equal(t, http.StatusOK, status)
 
 			select {
@@ -1656,7 +1661,7 @@ func TestSSHCheckNeedsConfirmation(t *testing.T) {
 			default:
 			}
 
-			require.Equal(t, "/register/confirm/"+authID.String(), landed.Path)
+			require.Equal(t, "/register/confirm/"+authID.Raw(), landed.Path)
 			require.Contains(t, body, "Confirm SSH session")
 			require.Contains(t, body, src.GivenName)
 			require.Contains(t, body, dst.GivenName)
@@ -1736,7 +1741,7 @@ func TestSSHCheckRejectsOtherUser(t *testing.T) {
 	require.True(t, ok)
 	b.idp.QueueUser(&mockoidc.MockUser{Subject: "other-ssh-user", PreferredUsername: "other"})
 
-	status, _, _ := b.get(t, b.publicURL+"/auth/"+authID.String())
+	status, _, _ := b.get(t, b.publicURL+"/auth/"+authID.Raw())
 	require.Equal(t, http.StatusForbidden, status)
 	require.Nil(t, auth.PendingConfirmation())
 
@@ -1759,7 +1764,7 @@ func TestOIDCConfirmationRejectsWrongRequestKind(t *testing.T) {
 				authID, _ = b.pendingSSHCheck(t)
 			}
 
-			status, _, _ := b.get(t, b.publicURL+"/"+path+"/"+authID.String())
+			status, _, _ := b.get(t, b.publicURL+"/"+path+"/"+authID.Raw())
 			require.Equal(t, http.StatusBadRequest, status)
 
 			auth, ok := b.app.state.GetAuthCacheEntry(authID)
@@ -1820,7 +1825,7 @@ func TestRegisterConfirmShowsExistingNode(t *testing.T) {
 			Subject: "existing-device", PreferredUsername: "device-owner",
 		})
 
-		status, landed, body := b.get(t, b.publicURL+"/register/"+authID.String())
+		status, landed, body := b.get(t, b.publicURL+"/register/"+authID.Raw())
 		require.Equal(t, http.StatusOK, status)
 
 		row := existingRow.FindStringSubmatch(body)
@@ -1866,7 +1871,7 @@ func TestRegisterConfirmShowsRequestedTags(t *testing.T) {
 	})))
 	b.idp.QueueUser(&mockoidc.MockUser{Subject: ownerName, PreferredUsername: ownerName})
 
-	status, landed, body := b.get(t, b.publicURL+"/register/"+authID.String())
+	status, landed, body := b.get(t, b.publicURL+"/register/"+authID.Raw())
 	require.Equal(t, http.StatusOK, status)
 
 	registered := regexp.MustCompile(`>Registered to</td><td[^>]*>([^<]*)</td>`).FindStringSubmatch(body)
@@ -1908,7 +1913,7 @@ func TestRegisterConfirmShowsRequestedTags(t *testing.T) {
 		Hostname:   "different-client-name",
 	})))
 	b.idp.QueueUser(&mockoidc.MockUser{Subject: ownerName, PreferredUsername: ownerName})
-	status, _, body = b.get(t, b.publicURL+"/register/"+reloginID.String())
+	status, _, body = b.get(t, b.publicURL+"/register/"+reloginID.Raw())
 	require.Equal(t, http.StatusOK, status)
 
 	existing := regexp.MustCompile(`>Existing node</td><td[^>]*>([^<]*)</td>`).FindStringSubmatch(body)
@@ -1935,7 +1940,7 @@ func TestRegisterConfirmEscapesAndRejectsUnownedTags(t *testing.T) {
 				Hostinfo:   &tailcfg.Hostinfo{RequestTags: []string{tt.tag}},
 			})))
 
-			status, landed, body := b.get(t, b.publicURL+"/register/"+authID.String())
+			status, landed, body := b.get(t, b.publicURL+"/register/"+authID.Raw())
 			require.Equal(t, http.StatusOK, status)
 
 			row := regexp.MustCompile(`>Registered to</td><td[^>]*>(.*?)</td>`).FindStringSubmatch(body)
@@ -1979,7 +1984,7 @@ func TestOIDCRegistrationRejectsOversizedMergedHostinfo(t *testing.T) {
 	})))
 
 	provider := &AuthProviderOIDC{h: app}
-	registered, err := provider.handleRegistration(user, authID, nil)
+	registered, err := provider.handleRegistration(t.Context(), user, authID, nil)
 	require.ErrorIs(t, err, types.ErrHostinfoTooLarge)
 
 	var httpErr HTTPError
@@ -1995,4 +2000,483 @@ func TestOIDCRegistrationRejectsOversizedMergedHostinfo(t *testing.T) {
 	assert.Equal(t, before.NodeKey(), after.NodeKey())
 	assert.Equal(t, before.Hostname(), after.Hostname())
 	assert.True(t, before.Hostinfo().AsStruct().Equal(after.Hostinfo().AsStruct()))
+}
+
+// confirmPage logs username in through the OIDC flow of link, and returns
+// the POST of the confirmation page it lands on, which answers the request.
+func (b *oidcBrowser) confirmPage(t *testing.T, link, username string) func() int {
+	t.Helper()
+
+	landed, form := b.confirmForm(t, link, username)
+
+	return func() int {
+		//nolint:noctx // test client
+		resp, err := b.client.PostForm(landed.String(), form)
+		if err != nil {
+			return 0
+		}
+
+		resp.Body.Close()
+
+		return resp.StatusCode
+	}
+}
+
+// confirmForm logs username in through the OIDC flow of link, and returns
+// the confirmation page it lands on and the form that answers it.
+func (b *oidcBrowser) confirmForm(t *testing.T, link, username string) (*url.URL, url.Values) {
+	t.Helper()
+
+	b.idp.QueueUser(&mockoidc.MockUser{Subject: username, PreferredUsername: username})
+
+	status, landed, body := b.get(t, link)
+	require.Equal(t, http.StatusOK, status, body)
+
+	csrf := csrfInputRe.FindStringSubmatch(body)
+	require.Len(t, csrf, 2)
+
+	return landed, url.Values{registerConfirmCSRFCookie: {csrf[1]}}
+}
+
+// confirmInProcess is the POST of the confirmation page of link, which
+// username logs in to, served in this process with ctx: when ctx ends, the
+// handler sees it at once.
+func (b *oidcBrowser) confirmInProcess(t *testing.T, link, username string) func(ctx context.Context) *httptest.ResponseRecorder {
+	t.Helper()
+
+	landed, form := b.confirmForm(t, link, username)
+	cookies := b.client.Jar.Cookies(landed)
+
+	return func(ctx context.Context) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, landed.String(), strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+
+		rec := httptest.NewRecorder()
+		b.srv.Config.Handler.ServeHTTP(rec, req)
+
+		return rec
+	}
+}
+
+// answerPaths are the ways to answer an auth request, by name, each returning
+// the HTTP status it answered; the timeout answers 0. The registers share one
+// user, made here. Each API call is made with ctx to api, the app's socket
+// handler; the OIDC page with its own.
+func answerPaths(
+	ctx context.Context,
+	t *testing.T,
+	b *oidcBrowser,
+	api http.Handler,
+	id types.AuthID,
+	confirm func() int,
+) map[string]func() int {
+	t.Helper()
+
+	call := func(method, path string, body []byte) int {
+		req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+
+		rec := httptest.NewRecorder()
+		api.ServeHTTP(rec, req)
+
+		return rec.Code
+	}
+	v1 := func(verb string) func() int {
+		return func() int {
+			return call(http.MethodPost, "/api/v1/auth/"+verb, fmt.Appendf(nil, `{"authId":%q}`, id.Raw()))
+		}
+	}
+	v0 := func(verb string) func() int {
+		return func() int {
+			return call(http.MethodPost, apiv0.Prefix+"/auth-requests/"+id.Raw()+"/"+verb, nil)
+		}
+	}
+	user := b.app.state.CreateUserForTest("contender-" + strconv.Itoa(int(contenders.Add(1))))
+
+	return map[string]func() int{
+		"v0 approve": v0("approve"),
+		"v0 reject":  v0("reject"),
+		"v0 register": func() int {
+			return call(http.MethodPost, apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
+				fmt.Appendf(nil, `{"userId":"%d"}`, user.ID))
+		},
+		"v1 approve": v1("approve"),
+		"v1 reject":  v1("reject"),
+		"v1 register": func() int {
+			return call(http.MethodPost, "/api/v1/auth/register",
+				fmt.Appendf(nil, `{"authId":%q,"user":%q}`, id.Raw(), user.Name))
+		},
+		"v1 node register": func() int {
+			return call(http.MethodPost, "/api/v1/node/register?user="+user.Name+"&key="+id.Raw(), nil)
+		},
+		"oidc confirm": confirm,
+		// The cache's eviction runs what its timeout runs.
+		"timeout": func() int { b.app.state.DeleteAuthCacheEntry(id); return 0 },
+	}
+}
+
+// contenders names the users answerPaths makes.
+var contenders atomic.Int32
+
+// startInside runs answer while an answer to the same request holds it,
+// and returns once answer waits for the claim: every path takes it. The
+// timeout never waits, so it runs here and must leave no verdict.
+func startInside(t *testing.T, name string, answer func() int, req *types.AuthRequest) <-chan int {
+	t.Helper()
+
+	done := make(chan int, 1)
+
+	if name == "timeout" {
+		done <- answer()
+
+		if req.IsFinished() {
+			t.Error("the timeout answered a request an answer held")
+		}
+
+		return done
+	}
+
+	waiting := make(chan struct{})
+
+	req.SetWaitHookForTesting(func() { close(waiting) })
+
+	go func() { done <- answer() }()
+
+	select {
+	case <-waiting:
+	case status := <-done:
+		t.Errorf("%s answered %d while another answer held the request", name, status)
+
+		done <- status
+	case <-time.After(10 * time.Second):
+		t.Errorf("%s never came to wait", name)
+	}
+
+	return done
+}
+
+// TestAuthRequestAnsweredOnceByEveryPath: one answer, whoever gives it, and
+// the machine is told that one. No sleep: the first answer is held at a
+// point where it decided, and every other way to answer is started inside
+// it; each waits, then is told the request is gone.
+func TestAuthRequestAnsweredOnceByEveryPath(t *testing.T) {
+	gone := map[string]int{
+		"v0 approve": http.StatusNotFound, "v0 reject": http.StatusNotFound, "v0 register": http.StatusNotFound,
+		"v1 approve": http.StatusNotFound, "v1 reject": http.StatusNotFound,
+		"v1 register": http.StatusNotFound, "v1 node register": http.StatusNotFound,
+		"oidc confirm": http.StatusGone, "timeout": 0,
+	}
+
+	// The reviewer's first probe: a node for a machine told "rejected".
+	t.Run("a v0 register held after its row committed", func(t *testing.T) {
+		for _, other := range []string{"v0 reject", "v0 approve", "v0 register", "v1 reject", "v1 approve", "v1 register", "v1 node register", "oidc confirm", "timeout"} {
+			t.Run(other, func(t *testing.T) {
+				b := newOIDCBrowser(t)
+				alice := b.app.state.CreateUserForTest("alice")
+				id, link := b.pendingNode(t)
+				req, ok := b.app.state.GetAuthCacheEntry(id)
+				require.True(t, ok)
+
+				var confirm func() int
+				if other == "oidc confirm" {
+					confirm = b.confirmPage(t, link, "registrant")
+				}
+
+				var done <-chan int
+
+				answer := answerPaths(t.Context(), t, b, b.app.SocketHandler(), id, confirm)[other]
+
+				b.app.state.SetNodeInsertedHookForTesting(func() {
+					b.app.state.SetNodeInsertedHookForTesting(nil)
+
+					done = startInside(t, other, answer, req)
+				})
+
+				res := callHandler(b.app.SocketHandler(), http.MethodPost, apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
+					fmt.Appendf(nil, `{"userId":"%d"}`, alice.ID))
+				require.Equal(t, http.StatusCreated, res.status, string(res.body))
+				require.Equal(t, gone[other], within(t, done), "the other answer is told the request is gone")
+
+				verdict := verdictWithin(t, req)
+				require.True(t, verdict.Node.Valid(), "the machine is told its node: %v", verdict.Err)
+			})
+		}
+	})
+
+	// A v0 register that fails while another answer waits: the waiting one is
+	// the answer, and the machine is told it.
+	t.Run("a v0 register that fails", func(t *testing.T) {
+		for _, other := range []string{"v0 reject", "v0 register", "v1 reject", "v1 register", "v1 node register", "oidc confirm"} {
+			t.Run(other, func(t *testing.T) {
+				b := newOIDCBrowser(t)
+				id, link := b.pendingNode(t)
+				req, ok := b.app.state.GetAuthCacheEntry(id)
+				require.True(t, ok)
+
+				var confirm func() int
+				if other == "oidc confirm" {
+					confirm = b.confirmPage(t, link, "registrant")
+				}
+
+				var done <-chan int
+
+				answer := answerPaths(t.Context(), t, b, b.app.SocketHandler(), id, confirm)[other]
+
+				b.app.state.SetAuthRequestClaimedHookForTesting(func() {
+					b.app.state.SetAuthRequestClaimedHookForTesting(nil)
+
+					done = startInside(t, other, answer, req)
+				})
+
+				// No user has this ID: the register fails after its claim.
+				res := callHandler(b.app.SocketHandler(), http.MethodPost, apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
+					[]byte(`{"userId":"999999"}`))
+				require.Equal(t, http.StatusUnprocessableEntity, res.status, string(res.body))
+
+				status := within(t, done)
+				require.True(t, status >= 200 && status < 300, "the waiting answer is the one: %d", status)
+
+				verdict := verdictWithin(t, req)
+				if strings.HasSuffix(other, "reject") {
+					require.ErrorIs(t, verdict.Err, state.ErrAuthRequestRejected)
+				} else {
+					require.True(t, verdict.Node.Valid(), "the machine is told its node: %v", verdict.Err)
+				}
+			})
+		}
+	})
+
+	// An API answer whose caller goes away while another holds the request
+	// ends, and does not answer when the holder lets go.
+	t.Run("an answer whose caller is gone", func(t *testing.T) {
+		for _, other := range []string{"v0 reject", "v0 approve", "v0 register", "v1 reject", "v1 approve", "v1 register", "v1 node register"} {
+			t.Run(other, func(t *testing.T) {
+				b := newOIDCBrowser(t)
+				id, _ := b.pendingNode(t)
+				req, ok := b.app.state.GetAuthCacheEntry(id)
+				require.True(t, ok)
+
+				before := b.app.state.ListNodes().Len()
+
+				ctx, cancel := context.WithCancel(t.Context())
+				answer := answerPaths(ctx, t, b, b.app.SocketHandler(), id, nil)[other]
+
+				require.True(t, req.Claim())
+
+				release := sync.OnceFunc(req.Release)
+				t.Cleanup(release)
+				t.Cleanup(cancel)
+
+				done := startInside(t, other, answer, req)
+
+				cancel()
+				within(t, done)
+
+				release()
+				require.False(t, req.IsFinished(), "the gone caller did not answer")
+
+				_, ok = b.app.state.AuthRequest(id)
+				require.True(t, ok, "the request still waits")
+				require.Equal(t, before, b.app.state.ListNodes().Len(), "no node")
+			})
+		}
+	})
+
+	// The reviewer's second probe: a session let in while a reject
+	// answered success. The test holds the claim as a v0 reject does
+	// between its check and its verdict.
+	t.Run("an SSH check held by a reject", func(t *testing.T) {
+		for _, other := range []string{"v0 approve", "v0 register", "v1 approve", "v1 reject", "v1 register", "v1 node register", "oidc confirm", "timeout"} {
+			t.Run(other, func(t *testing.T) {
+				b := newOIDCBrowser(t)
+				id, nodes := b.pendingSSHCheck(t)
+				req, ok := b.app.state.GetAuthCacheEntry(id)
+				require.True(t, ok)
+
+				var confirm func() int
+				if other == "oidc confirm" {
+					confirm = b.confirmPage(t, b.publicURL+"/auth/"+id.Raw(), nodes[0].User.Name)
+				}
+
+				answer := answerPaths(t.Context(), t, b, b.app.SocketHandler(), id, confirm)[other]
+
+				require.True(t, req.Claim())
+
+				done := startInside(t, other, answer, req)
+
+				req.Deliver(types.AuthVerdict{Err: state.ErrAuthRequestRejected})
+
+				require.Equal(t, gone[other], within(t, done), "the other answer is told the request is gone")
+				require.False(t, verdictWithin(t, req).Accept(), "the machine is told no")
+			})
+		}
+	})
+}
+
+// within is what done gives, failing t when it gives nothing soon.
+func within[T any](t *testing.T, done <-chan T) T {
+	t.Helper()
+
+	select {
+	case v := <-done:
+		return v
+	case <-time.After(10 * time.Second):
+		t.Fatal("nothing came")
+
+		var zero T
+
+		return zero
+	}
+}
+
+// verdictWithin is req's verdict, failing t when req is not decided soon.
+func verdictWithin(t *testing.T, req *types.AuthRequest) types.AuthVerdict {
+	t.Helper()
+
+	select {
+	case <-req.WaitForAuth():
+		return req.Verdict()
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request was never decided")
+
+		return types.AuthVerdict{}
+	}
+}
+
+// TestAuthRequestAnswersRace: every way to answer one SSH check at once,
+// for many rounds. Exactly one answers; the machine is told that one; each
+// other is told the request is gone.
+func TestAuthRequestAnswersRace(t *testing.T) {
+	b := newOIDCBrowser(t)
+
+	for round := range 20 {
+		id, nodes := b.pendingSSHCheck(t)
+		req, ok := b.app.state.GetAuthCacheEntry(id)
+		require.True(t, ok)
+
+		paths := answerPaths(t.Context(), t, b, b.app.SocketHandler(), id, b.confirmPage(t, b.publicURL+"/auth/"+id.Raw(), nodes[0].User.Name))
+		// A register of an SSH check is refused as of another kind.
+		for _, register := range []string{"v0 register", "v1 register", "v1 node register"} {
+			delete(paths, register)
+		}
+
+		var (
+			wg     sync.WaitGroup
+			mu     sync.Mutex
+			status = map[string]int{}
+		)
+
+		start := make(chan struct{})
+
+		for name, answer := range paths {
+			wg.Go(func() {
+				<-start
+
+				got := answer()
+
+				mu.Lock()
+				status[name] = got
+				mu.Unlock()
+			})
+		}
+
+		close(start)
+		wg.Wait()
+
+		var winners []string
+
+		for name, got := range status {
+			switch got {
+			case http.StatusOK, http.StatusNoContent:
+				winners = append(winners, name)
+			case http.StatusNotFound, http.StatusGone, 0:
+			default:
+				t.Errorf("round %d: %s answered %d", round, name, got)
+			}
+		}
+
+		require.LessOrEqual(t, len(winners), 1, "round %d: one answer: %v", round, status)
+
+		verdict := req.Verdict()
+
+		switch {
+		case len(winners) == 0:
+			require.ErrorIs(t, verdict.Err, state.ErrRegistrationExpired, "round %d: the timeout answered", round)
+		case strings.Contains(winners[0], "reject"):
+			require.False(t, verdict.Accept(), "round %d: %s won", round, winners[0])
+		default:
+			require.True(t, verdict.Accept(), "round %d: %s won", round, winners[0])
+		}
+	}
+}
+
+// TestOIDCConfirmWhoseBrowserLeft: a confirmation waits for another answer
+// that holds its request, and its browser leaves. The page ends with no
+// answer, no error page and no server error in the log; the request still
+// waits.
+func TestOIDCConfirmWhoseBrowserLeft(t *testing.T) {
+	for _, kind := range []string{"ssh check", "registration"} {
+		t.Run(kind, func(t *testing.T) {
+			// Before the app, whose goroutines read the logger.
+			logged := captureLog(t, zerolog.ErrorLevel)
+			b := newOIDCBrowser(t)
+
+			var (
+				id       types.AuthID
+				link     string
+				username string
+			)
+
+			if kind == "registration" {
+				id, link = b.pendingNode(t)
+				username = "registrant"
+			} else {
+				var nodes types.Nodes
+
+				id, nodes = b.pendingSSHCheck(t)
+				link = b.publicURL + "/auth/" + id.Raw()
+				username = nodes[0].User.Name
+			}
+
+			req, ok := b.app.state.GetAuthCacheEntry(id)
+			require.True(t, ok)
+
+			confirm := b.confirmInProcess(t, link, username)
+
+			require.True(t, req.Claim())
+
+			release := sync.OnceFunc(req.Release)
+			t.Cleanup(release)
+
+			ctx, cancel := context.WithCancel(t.Context())
+			t.Cleanup(cancel)
+
+			waiting := make(chan struct{})
+
+			req.SetWaitHookForTesting(func() { close(waiting) })
+
+			done := make(chan *httptest.ResponseRecorder, 1)
+
+			go func() { done <- confirm(ctx) }()
+
+			within(t, waiting)
+			cancel()
+
+			rec := within(t, done)
+			require.Empty(t, rec.Body.String(), "no page")
+			require.NotContains(t, logged.String(), "http internal server error")
+
+			release()
+			require.False(t, req.IsFinished(), "the page that left did not answer")
+
+			_, ok = b.app.state.AuthRequest(id)
+			require.True(t, ok, "the request still waits")
+		})
+	}
 }
