@@ -169,7 +169,7 @@ func (s *State) SetLastControlAddress(id types.NodeID, addr netip.Addr) error {
 	return err
 }
 
-// ErrRegistrationExpired is returned when a registration has expired.
+// ErrRegistrationExpired is the verdict of an auth request that timed out.
 var ErrRegistrationExpired = errors.New("registration expired")
 
 // ErrAuthCacheFull is returned when pending authentication has reached capacity.
@@ -183,6 +183,13 @@ var ErrAuthCacheClosed = errors.New("authentication cache closed")
 
 // ErrAuthRequestFinished prevents reusing an already resolved verdict channel.
 var ErrAuthRequestFinished = errors.New("authentication request already finished")
+
+// ErrAuthRequestKind is an answer for the other kind of auth request:
+// register on an SSH check, or approve on a registration.
+var ErrAuthRequestKind = errors.New("auth request is of another kind")
+
+// ErrAuthRequestRejected is the verdict of a rejected auth request.
+var ErrAuthRequestRejected = errors.New("auth request rejected")
 
 // ErrNodeKeyExpired is returned when an expired node logs in again under its
 // old node key; the client answers it by rotating the key.
@@ -263,8 +270,8 @@ type State struct {
 	// request stays until it expires or a new request needs its slot, so a
 	// follow-up that comes late still reads its verdict. Admission preserves
 	// pending entries at capacity.
-	// Expiry resolves the verdict with ErrRegistrationExpired so waiting
-	// goroutines wake.
+	// Eviction records ErrRegistrationExpired on the request: it decides an
+	// unclaimed request at once, and a claimed one when its answer fails.
 	authCache               *expirable.LRU[types.AuthID, *types.AuthRequest]
 	authCacheMu             sync.Mutex
 	authCacheMaxEntries     int
@@ -327,6 +334,16 @@ type State struct {
 	// before the node enters the NodeStore; see
 	// [State.SetNodeInsertedHookForTesting].
 	nodeInserted func()
+
+	// authRequestClaimed, when set, runs in [State.HandleNodeFromAuthPath]
+	// right after it claimed the request; see
+	// [State.SetAuthRequestClaimedHookForTesting].
+	authRequestClaimed func()
+
+	// authEvicted, when set, runs in the auth cache's eviction callback
+	// before it records the timeout; see
+	// [State.SetAuthEvictionHookForTesting].
+	authEvicted atomic.Pointer[func()]
 
 	// policyUsersMu orders user-list reads with SetUsers, so a list read
 	// before a commit cannot replace one read after it.
@@ -570,7 +587,11 @@ func NewState(cfg *types.Config) (*State, error) {
 				s.authCacheRegularEntries.Add(-1)
 			}
 
-			rn.FinishAuth(types.AuthVerdict{Err: ErrRegistrationExpired})
+			if hook := s.authEvicted.Load(); hook != nil {
+				(*hook)()
+			}
+
+			rn.Expire(types.AuthVerdict{Err: ErrRegistrationExpired})
 		},
 		cacheExpiration,
 	)
@@ -616,8 +637,9 @@ func (s *State) Close() error {
 
 	s.pings.drain()
 	s.nodeStore.Stop()
-	// Purge before Close: Close stops the sweeper, so anything still cached
-	// would never expire and its WaitForAuth caller would hang.
+	// Purge before Close: Close stops the sweeper. Purge records every
+	// request's timeout: one no answer holds is decided at once, one an
+	// answer holds when that answer ends, and claims waiting for it stop.
 	s.authCache.Purge()
 	s.authCache.Close()
 
@@ -3165,8 +3187,8 @@ func (s *State) ListAuthKeysPage(ctx context.Context, after uint64, limit int, f
 
 // GetAuthKey is the auth key with id, revoked or not, and whether a node
 // refers to it.
-func (s *State) GetAuthKey(id uint64) (*types.PreAuthKey, bool, error) {
-	return s.db.GetPreAuthKeyWithReference(id)
+func (s *State) GetAuthKey(ctx context.Context, id uint64) (*types.PreAuthKey, bool, error) {
+	return s.db.GetPreAuthKeyWithReference(ctx, id)
 }
 
 // Test helpers for the state layer
@@ -3404,8 +3426,8 @@ func (s *State) NodeIndex() *SnapshotIndex {
 
 // GetUsersByIDs is the users with ids, by ID, read in one query; an ID no
 // user has is missing.
-func (s *State) GetUsersByIDs(ids []types.UserID) (map[types.UserID]types.UserView, error) {
-	users, err := s.db.GetUsersByIDs(ids)
+func (s *State) GetUsersByIDs(ctx context.Context, ids []types.UserID) (map[types.UserID]types.UserView, error) {
+	users, err := s.db.GetUsersByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -3505,6 +3527,101 @@ func (s *State) authCacheFullFor(entry *types.AuthRequest) bool {
 		s.authCache.Len() >= s.authCacheMaxEntries+authCacheSSHReserve
 }
 
+// AuthRequest is the auth request id while it waits for an answer: it did
+// not time out and nothing answered it.
+func (s *State) AuthRequest(id types.AuthID) (*types.AuthRequest, bool) {
+	req, ok := s.authCache.Peek(id)
+	if !ok || req.IsFinished() {
+		return nil, false
+	}
+
+	return req, true
+}
+
+// AnswerAuthRequest approves an SSH check, or rejects an auth request of
+// either kind, under its claim; see [State.claimAuthRequest]. req is the
+// request the caller read as id, or nil to read it here. Approve on a
+// registration is [ErrAuthRequestKind]; a registration is answered with
+// [State.HandleNodeFromAuthPath]. A request that timed out or was answered is
+// [hsdb.ErrNodeNotFoundRegistrationCache]. An answer that fails returns its
+// own error and leaves the verdict to another answer or to the timeout.
+func (s *State) AnswerAuthRequest(ctx context.Context, id types.AuthID, req *types.AuthRequest, approve bool) error {
+	req, err := s.claimAuthRequest(ctx, id, req)
+	if err != nil {
+		return err
+	}
+
+	if approve && !req.IsSSHCheck() {
+		s.releaseAuthRequest(id, req)
+
+		return ErrAuthRequestKind
+	}
+
+	verdict := types.AuthVerdict{}
+	if !approve {
+		verdict.Err = ErrAuthRequestRejected
+	}
+
+	req.Deliver(verdict)
+
+	return nil
+}
+
+// claimAuthRequest claims req, the request id names, for one answer: of two
+// answers one gives the verdict, and the other waits, then finds it answered,
+// or claims it if the first failed. req nil is read from the cache. A request
+// that is no longer id's in the cache timed out even when its eviction has
+// not run yet: the claim records that, and is refused. A ctx that ends while
+// it waits, or before it hands the claim over, is its error (see
+// [types.AuthRequest.ClaimWait]): a caller that went away does not answer.
+func (s *State) claimAuthRequest(ctx context.Context, id types.AuthID, req *types.AuthRequest) (*types.AuthRequest, error) {
+	if req == nil {
+		var ok bool
+
+		req, ok = s.GetAuthCacheEntry(id)
+		if !ok {
+			return nil, hsdb.ErrNodeNotFoundRegistrationCache
+		}
+	}
+
+	ok, err := req.ClaimWait(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if !ok {
+		return nil, hsdb.ErrNodeNotFoundRegistrationCache
+	}
+
+	if !s.authRequestLive(id, req) {
+		req.Expire(types.AuthVerdict{Err: ErrRegistrationExpired})
+		req.Release()
+
+		return nil, hsdb.ErrNodeNotFoundRegistrationCache
+	}
+
+	return req, nil
+}
+
+// releaseAuthRequest ends a claim on req whose answer failed. A request that
+// timed out meanwhile, whether or not its eviction has run, is decided with
+// the timeout; otherwise it waits for another answer.
+func (s *State) releaseAuthRequest(id types.AuthID, req *types.AuthRequest) {
+	if !s.authRequestLive(id, req) {
+		req.Expire(types.AuthVerdict{Err: ErrRegistrationExpired})
+	}
+
+	req.Release()
+}
+
+// authRequestLive reports whether req is still the request the cache holds
+// as id. The cache hides an entry once it is due, before its eviction runs.
+func (s *State) authRequestLive(id types.AuthID, req *types.AuthRequest) bool {
+	cur, ok := s.authCache.Peek(id)
+
+	return ok && cur == req
+}
+
 // reclaimFinishedFor removes decided requests, oldest first, until entry fits.
 // A decided request only waits for a late follow-up, which must not cost a new
 // login its admission. Called with authCacheMu held.
@@ -3520,16 +3637,6 @@ func (s *State) reclaimFinishedFor(entry *types.AuthRequest) bool {
 	}
 
 	return false
-}
-
-// releaseAuth returns a login whose approval failed to pending. An expiry
-// dropped while the approval held it is delivered now.
-func (s *State) releaseAuth(id types.AuthID, rn *types.AuthRequest) {
-	rn.Release()
-
-	if _, ok := s.authCache.Peek(id); !ok {
-		rn.FinishAuth(types.AuthVerdict{Err: ErrRegistrationExpired})
-	}
 }
 
 // DeleteAuthCacheEntry releases a consumed authentication transaction and
@@ -3699,11 +3806,7 @@ func (s *State) applyAuthNodeUpdate(params authNodeUpdateParams) (types.NodeView
 
 	rejectedTags := s.validateRequestTagsForReauth(params.ExistingNode, authUser, requestTags)
 	if len(rejectedTags) > 0 {
-		return types.NodeView{}, types.NodeView{}, fmt.Errorf(
-			"%w %v are invalid or not permitted",
-			ErrRequestedTagsInvalidOrNotPermitted,
-			rejectedTags,
-		)
+		return types.NodeView{}, types.NodeView{}, &TagsNotPermittedError{Tags: rejectedTags}
 	}
 
 	// Re-auth rotates the NodeKey to the client-supplied value. Enforce the
@@ -3717,18 +3820,17 @@ func (s *State) applyAuthNodeUpdate(params authNodeUpdateParams) (types.NodeView
 		return types.NodeView{}, types.NodeView{}, ErrNodeKeyInUse
 	}
 
-	var hostinfoErr error
-
-	// Read current operational metadata while holding the NodeStore writer lock.
-	before, updatedNodeView, ok := s.nodeStore.UpdateNodeDiff(params.ExistingNode.ID(), func(node *types.Node) {
+	// The database first, then the NodeStore: a login that fails leaves the
+	// node as it was, in memory as on disk.
+	before, updatedNodeView, err := s.persistThenPublish(params.ExistingNode.ID(), func(node *types.Node) error {
 		hostinfo := cmp.Or(node.Hostinfo.Clone(), &tailcfg.Hostinfo{})
 
 		hostinfo.Hostname = params.Hostname
 		hostinfo.RequestTags = slices.Clone(requestTags)
 
-		hostinfoErr = types.ValidateHostinfo(hostinfo)
-		if hostinfoErr != nil {
-			return
+		err := types.ValidateHostinfo(hostinfo)
+		if err != nil {
+			return err
 		}
 
 		node.NodeKey = regData.NodeKey
@@ -3799,35 +3901,27 @@ func (s *State) applyAuthNodeUpdate(params authNodeUpdateParams) (types.NodeView
 
 		// Route approvals stay on an owner change, as on Tailscale SaaS;
 		// autoApprovers only add.
-	})
+		return nil
+	}, func(node *types.Node) []string {
+		// Explicitly select all node columns so GORM includes nil/zero-value
+		// fields (see nodeUpdateColumns comment).
+		//
+		// AuthKeyID is excluded from nodeUpdateColumns (#2862: never persist a
+		// possibly-deleted key's stale reference on the shared update path).
+		// But when a re-auth untags a node it clears AuthKeyID to nil (above),
+		// and that must persist or the node reloads bound to the tagged key
+		// after a restart. Writing NULL can never cause an FK error, so include
+		// the column only in that clearing case; the other transitions keep
+		// the #2862-safe column set untouched. The creator is written only
+		// by the logins that set it: an ordinary save could write back a
+		// user deleted since it read the node.
+		cols := append(slices.Clone(nodeUpdateColumns), "CreatedByUserID")
+		if node.AuthKeyID == nil {
+			cols = append(cols, "AuthKeyID")
+		}
 
-	if !ok {
-		return types.NodeView{}, types.NodeView{}, fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, params.ExistingNode.ID())
-	}
-
-	if hostinfoErr != nil {
-		return types.NodeView{}, types.NodeView{}, hostinfoErr
-	}
-
-	// Persist to database.
-	// Explicitly select all node columns so GORM includes nil/zero-value fields
-	// (see nodeUpdateColumns comment).
-	//
-	// AuthKeyID is excluded from nodeUpdateColumns (#2862: never persist a
-	// possibly-deleted key's stale reference on the shared update path). But
-	// when a re-auth untags a node it clears AuthKeyID to nil (above), and that
-	// must persist or the node reloads bound to the tagged key after a
-	// restart. Writing NULL can never cause an FK error, so include
-	// the column only in that clearing case; the other transitions keep the
-	// #2862-safe column set untouched. The creator is written only by the
-	// logins that set it: an ordinary save could write back a user deleted
-	// since it read the node.
-	updateColumns := append(slices.Clone(nodeUpdateColumns), "CreatedByUserID")
-	if !updatedNodeView.AuthKeyID().Valid() {
-		updateColumns = append(updateColumns, "AuthKeyID")
-	}
-
-	_, err := s.persistNodeWith(updatedNodeView, updateColumns, nil)
+		return cols
+	}, nil)
 	if err != nil {
 		return types.NodeView{}, types.NodeView{}, err
 	}
@@ -3936,7 +4030,7 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		// Validate all tags before applying - reject if any tag is not permitted
 		rejectedTags := s.validateRequestTags(nodeToRegister.View(), params.Hostinfo.RequestTags)
 		if len(rejectedTags) > 0 {
-			return types.NodeView{}, fmt.Errorf("%w %v are invalid or not permitted", ErrRequestedTagsInvalidOrNotPermitted, rejectedTags)
+			return types.NodeView{}, &TagsNotPermittedError{Tags: rejectedTags}
 		}
 
 		// All tags are approved - apply them
@@ -4205,33 +4299,80 @@ func (s *State) HandleNodeFromAuthPath(
 	expiry *time.Time,
 	registrationMethod string,
 ) (types.NodeView, change.Change, error) {
+	nv, _, c, err := s.HandleNodeFromAuthPathBy(context.Background(), authID, nil, userID, expiry, registrationMethod)
+
+	return nv, c, err
+}
+
+// HandleNodeFromAuthPathBy is [State.HandleNodeFromAuthPath] that also
+// returns the user it registered the node to, as the registration read it: the
+// maker of a tagged node, which names no user of its own. It is invalid when
+// the registration did not get as far as reading the user. req is the
+// request the caller read as authID, or nil to read it here; ctx ends a wait
+// for another answer's claim, see [State.claimAuthRequest]. A failure before
+// the node is made is the registration's own error, and leaves the verdict to
+// another answer or to the timeout; one after it returns the node with the
+// error, and the machine is told the node.
+func (s *State) HandleNodeFromAuthPathBy(
+	ctx context.Context,
+	authID types.AuthID,
+	req *types.AuthRequest,
+	userID types.UserID,
+	expiry *time.Time,
+	registrationMethod string,
+) (types.NodeView, types.UserView, change.Change, error) {
 	// An OIDC token's expiry arrives here without passing handleRegister.
 	if expiry != nil {
 		utc, err := types.ValidateExpiry(*expiry)
 		if err != nil {
-			return types.NodeView{}, change.Change{}, err
+			return types.NodeView{}, types.UserView{}, change.Change{}, err
 		}
 
 		expiry = &utc
 	}
 
-	// Read before any NodeStore write below; see updatePolicyManagerNodes.
-	genBefore := s.polMan.NodesGeneration()
-
-	// Claimed, the login is this approval's to decide: another approval is
-	// refused, and expiry no longer decides it.
-	regEntry, ok := s.GetAuthCacheEntry(authID)
-	if !ok || !regEntry.Claim() {
-		return types.NodeView{}, s.policyChangeSince(genBefore), hsdb.ErrNodeNotFoundRegistrationCache
+	// Claimed, the login is this approval's to decide: another approval
+	// waits for how it ends, and expiry decides it only if it fails.
+	regEntry, err := s.claimAuthRequest(ctx, authID, req)
+	if err != nil {
+		return types.NodeView{}, types.UserView{}, change.Change{}, err
 	}
 
+	var by *types.User
+
+	nv, c, err := s.registerAuthRequest(authID, regEntry, userID, expiry, registrationMethod, &by)
+
+	return nv, by.View(), c, err
+}
+
+// registerAuthRequest is [State.HandleNodeFromAuthPath] under the claim of
+// regEntry: it delivers the verdict, or releases the claim when it fails.
+func (s *State) registerAuthRequest(
+	authID types.AuthID,
+	regEntry *types.AuthRequest,
+	userID types.UserID,
+	expiry *time.Time,
+	registrationMethod string,
+	by **types.User,
+) (types.NodeView, change.Change, error) {
 	delivered := false
 
 	defer func() {
 		if !delivered {
-			s.releaseAuth(authID, regEntry)
+			s.releaseAuthRequest(authID, regEntry)
 		}
 	}()
+
+	// Read before any NodeStore write below; see updatePolicyManagerNodes.
+	genBefore := s.polMan.NodesGeneration()
+
+	if s.authRequestClaimed != nil {
+		s.authRequestClaimed()
+	}
+
+	if !regEntry.IsRegistration() {
+		return types.NodeView{}, s.policyChangeSince(genBefore), ErrAuthRequestKind
+	}
 
 	regData := regEntry.RegistrationData()
 
@@ -4264,6 +4405,8 @@ func (s *State) HandleNodeFromAuthPath(
 		return types.NodeView{}, s.policyChangeSince(genBefore), fmt.Errorf("finding user: %w", err)
 	}
 
+	*by = user
+
 	all := s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey)
 
 	// Named conditions - describe WHAT we found, not HOW we check it.
@@ -4282,7 +4425,7 @@ func (s *State) HandleNodeFromAuthPath(
 
 	// Create logger with common fields for all auth operations
 	logger := log.With().
-		Str(zf.RegistrationID, authID.String()).
+		Str(zf.RegistrationID, authID.Hidden()).
 		Str(zf.UserName, user.Name).
 		Str(zf.MachineKey, machineKey.ShortString()).
 		Str(zf.Method, registrationMethod).
@@ -4301,6 +4444,9 @@ func (s *State) HandleNodeFromAuthPath(
 		finalNode types.NodeView
 		before    types.NodeView
 		changed   relogin
+		// committed is a failure after the node's row committed: the node
+		// is made, so the machine is told it and the error comes back with it.
+		committed error
 	)
 
 	if nodeExists && !existingNode.IsTagged() {
@@ -4338,17 +4484,21 @@ func (s *State) HandleNodeFromAuthPath(
 			logger, user, regData, hostname, hostinfo,
 			expiry, registrationMethod, existingNodeOtherUser,
 		)
-		if err != nil {
+		if err != nil && !finalNode.Valid() {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
 		}
+
+		committed = err
 	} else {
 		finalNode, err = s.createNewNodeFromAuth(
 			logger, user, regData, hostname, hostinfo,
 			expiry, registrationMethod, types.NodeView{},
 		)
-		if err != nil {
+		if err != nil && !finalNode.Valid() {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
 		}
+
+		committed = err
 	}
 
 	// The entry stays cached so a follow-up that looks it up after this
@@ -4360,12 +4510,12 @@ func (s *State) HandleNodeFromAuthPath(
 	// Update policy managers
 	usersChange, err := s.updatePolicyManagerUsers()
 	if err != nil {
-		return finalNode, change.NodeAdded(finalNode.ID()).Merge(s.policyChangeSince(genBefore)), fmt.Errorf("updating policy manager users: %w", err)
+		return finalNode, change.NodeAdded(finalNode.ID()).Merge(s.policyChangeSince(genBefore)), errors.Join(committed, fmt.Errorf("updating policy manager users: %w", err))
 	}
 
 	nodesChange, err := s.updatePolicyManagerNodes(genBefore)
 	if err != nil {
-		return finalNode, change.NodeAdded(finalNode.ID()).Merge(nodesChange), fmt.Errorf("updating policy manager nodes: %w", err)
+		return finalNode, change.NodeAdded(finalNode.ID()).Merge(nodesChange), errors.Join(committed, fmt.Errorf("updating policy manager nodes: %w", err))
 	}
 
 	policyChanged := !usersChange.IsEmpty() || !nodesChange.IsEmpty()
@@ -4373,7 +4523,9 @@ func (s *State) HandleNodeFromAuthPath(
 	// changed is set only for a same-user relogin; a tag->user conversion is
 	// excluded, as it changes the peer's User — a structural change peers must
 	// see in full, not a key-rotation patch.
-	return s.approveRoutesAfterRegistration(before, finalNode, reauthChange(finalNode, changed, policyChanged))
+	nv, c, err := s.approveRoutesAfterRegistration(before, finalNode, reauthChange(finalNode, changed, policyChanged))
+
+	return nv, c, errors.Join(committed, err)
 }
 
 func sortedPrefixes(p []netip.Prefix) []netip.Prefix {
@@ -5192,6 +5344,27 @@ func (s *State) updatePolicyManagerUsers() (change.Change, error) {
 	}
 
 	return change.Change{}, nil
+}
+
+// SetAuthEvictionHookForTesting runs fn in the auth cache's eviction
+// callback, after the cache let the entry go and before the timeout is
+// recorded on the request, so a test can hold the time in between; nil
+// removes it.
+func (s *State) SetAuthEvictionHookForTesting(fn func()) {
+	if fn == nil {
+		s.authEvicted.Store(nil)
+
+		return
+	}
+
+	s.authEvicted.Store(&fn)
+}
+
+// SetAuthRequestClaimedHookForTesting runs fn in
+// [State.HandleNodeFromAuthPath] right after it claimed its request; nil
+// removes it.
+func (s *State) SetAuthRequestClaimedHookForTesting(fn func()) {
+	s.authRequestClaimed = fn
 }
 
 // SetNodeInsertedHookForTesting runs fn after each new node's row commits

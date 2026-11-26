@@ -203,7 +203,7 @@ func (h *Headscale) handleLogout(
 	if node.IsExpired() {
 		log.Trace().
 			EmbedObject(node).
-			Interface("reg.req", req).
+			Interface("reg.req", registerRequestForLog(req)).
 			Bool("unexpected", true).
 			Msg("Node key expired, forcing re-authentication")
 
@@ -329,6 +329,8 @@ func nodeToRegisterResponse(node types.NodeView) *tailcfg.RegisterResponse {
 
 const maxFollowupURLLength = 2048
 
+var errFollowupUnparsable = errors.New("followup URL does not parse")
+
 func (h *Headscale) waitForFollowup(
 	ctx context.Context,
 	followup string,
@@ -340,7 +342,8 @@ func (h *Headscale) waitForFollowup(
 
 	fu, err := url.Parse(followup)
 	if err != nil {
-		return nil, NewHTTPError(http.StatusUnauthorized, "invalid followup URL", err)
+		// Every parse error may quote the URL, and the URL holds the auth ID.
+		return nil, NewHTTPError(http.StatusUnauthorized, "invalid followup URL", errFollowupUnparsable)
 	}
 
 	followupReg, err := types.AuthIDFromString(strings.ReplaceAll(fu.Path, "/register/", ""))
@@ -423,7 +426,7 @@ func (h *Headscale) reqToNewRegisterResponse(
 
 	authRegReq := types.NewRegisterAuthRequest(regData)
 
-	log.Info().Msgf("new followup node registration using auth id: %s", newAuthID)
+	log.Info().Msgf("new followup node registration using auth id: %s", newAuthID.Hidden())
 
 	err = h.state.SetAuthCacheEntry(newAuthID, authRegReq)
 	if err != nil {
@@ -433,6 +436,24 @@ func (h *Headscale) reqToNewRegisterResponse(
 	return &tailcfg.RegisterResponse{
 		AuthURL: h.authProvider.RegisterURL(newAuthID),
 	}, nil
+}
+
+// registerRequestForLog is req without what lets a reader of the log act as
+// the node: the auth key, an OAuth token, and the auth ID in the follow-up
+// URL, each cut to its kind as the request log cuts a secret.
+func registerRequestForLog(req tailcfg.RegisterRequest) tailcfg.RegisterRequest {
+	if req.Auth != nil {
+		authKey := types.HideSecrets(req.Auth.AuthKey)
+		if authKey == req.Auth.AuthKey && authKey != "" {
+			authKey = "***" // a key of the old form has no kind
+		}
+
+		req.Auth = &tailcfg.RegisterResponseAuth{AuthKey: authKey}
+	}
+
+	req.Followup = types.HideSecrets(req.Followup)
+
+	return req
 }
 
 // registrationDataFromRequest keeps only auth and confirmation metadata;
@@ -527,7 +548,7 @@ func (h *Headscale) handleRegisterWithAuthKey(
 	log.Trace().
 		Caller().
 		Interface("reg.resp", resp).
-		Interface("reg.req", req).
+		Interface("reg.req", registerRequestForLog(req)).
 		EmbedObject(node).
 		Msg("RegisterResponse")
 
@@ -564,7 +585,7 @@ func (h *Headscale) handleRegisterInteractive(
 		return nil, authAdmissionError(err)
 	}
 
-	log.Info().Msgf("starting node registration using auth id: %s", authID)
+	log.Info().Msgf("starting node registration using auth id: %s", authID.Hidden())
 
 	return &tailcfg.RegisterResponse{
 		AuthURL: h.authProvider.RegisterURL(authID),
