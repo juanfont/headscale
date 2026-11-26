@@ -82,6 +82,7 @@ var nodeColumns = table.Columns[clientv0.Node]{
 		Default: true,
 		Help:    "Time of last contact",
 	},
+	//nolint:goconst // a column is named as its field
 	{
 		Name:    "expiry",
 		Field:   "expiry",
