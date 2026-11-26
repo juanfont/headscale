@@ -9,11 +9,15 @@ package shape
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
+	"errors"
 	"maps"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Error is an answer that is not of its type's shape. Why says what is
@@ -243,4 +247,103 @@ func (s *shape) items(v any, path string) string {
 	}
 
 	return ""
+}
+
+// DecodeError is a fault the typed decode of an answer found. Err is what
+// the decoder said, as it came; Why says it as an Error does, from where
+// the value is and what its type takes alone, since json/v2 words its own
+// text differently from run to run.
+type DecodeError struct {
+	Why string
+	Err error
+}
+
+func (e *DecodeError) Error() string { return e.Err.Error() }
+
+func (e *DecodeError) Unwrap() error { return e.Err }
+
+// Decoded is err, of the typed decode of an answer into out, a pointer, as
+// a *DecodeError when the decoder says where the value is; any other err
+// as it came.
+func Decoded(err error, out any) error {
+	se, ok := errors.AsType[*jsonv2.SemanticError](err)
+	t := reflect.TypeOf(out)
+
+	if !ok || t == nil || t.Kind() != reflect.Pointer {
+		return err
+	}
+
+	path := learn(t.Elem(), map[reflect.Type]*shape{}).path(se.JSONPointer)
+	what := "it"
+
+	if path != "" {
+		what = "its " + path
+	}
+
+	return &DecodeError{Why: what + " is not " + takes(se.GoType), Err: err}
+}
+
+// path is p, a place in a value of s, as Check says one: names.with.dots,
+// list[1], map["key"].
+func (s *shape) path(p jsontext.Pointer) string {
+	var path string
+
+	for tok := range p.Tokens() {
+		switch {
+		case s != nil && s.elem != nil && s.list:
+			path += "[" + tok + "]"
+			s = s.elem
+		case s != nil && s.elem != nil:
+			path += "[" + strconv.Quote(tok) + "]"
+			s = s.elem
+		default:
+			if path != "" {
+				path += "."
+			}
+
+			path += tok
+
+			var next *shape
+
+			if s != nil {
+				for _, f := range s.fields {
+					if f.name == tok {
+						next = f.shape
+					}
+				}
+			}
+
+			s = next
+		}
+	}
+
+	return path
+}
+
+// takes is what a value of t is, as a sentence says it.
+func takes(t reflect.Type) string {
+	if t == nil {
+		return "of its type"
+	}
+
+	t, _ = unwrap(t)
+
+	switch {
+	case t == reflect.TypeFor[time.Time]():
+		return "an RFC 3339 time"
+	case t.Kind() == reflect.String:
+		return "a string"
+	case t.Kind() == reflect.Bool:
+		return "true or false"
+	case t.Kind() >= reflect.Int && t.Kind() <= reflect.Uint64:
+		return "a whole number in range"
+	case t.Kind() == reflect.Float32 || t.Kind() == reflect.Float64:
+		return "a number"
+	case t.Kind() == reflect.Slice || t.Kind() == reflect.Array:
+		return "a list"
+	case t.Kind() == reflect.Map || t.Kind() == reflect.Struct:
+		return "an object"
+	}
+
+	return "of its type"
 }
