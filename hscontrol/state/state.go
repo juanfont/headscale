@@ -922,6 +922,8 @@ type UserDeletion struct {
 
 // DeleteUser removes a user with the keys it owns, as [State.DeleteUserIf]
 // without nodes, dry run or expect.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) DeleteUser(userID types.UserID) ([]change.Change, error) {
 	_, changes, err := s.DeleteUserIf(userID, false, false, "")
 
@@ -1125,6 +1127,8 @@ func forgetUser(n *types.Node, uid uint, gone set.Set[uint64]) {
 
 // RenameUser changes a user's name. The new name must be unique and a valid
 // username. OIDC users are refused: their name comes from the identity provider.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) RenameUser(userID types.UserID, newName string) (*types.User, change.Change, error) {
 	return s.UpdateUser(userID, func(user *types.User) error {
 		err := util.ValidateUsername(newName)
@@ -1180,6 +1184,8 @@ func (s *State) GetUserByIDContext(ctx context.Context, userID types.UserID) (*t
 }
 
 // GetUserByName retrieves a user by name.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) GetUserByName(name string) (*types.User, error) {
 	return s.db.GetUserByName(name)
 }
@@ -1190,6 +1196,8 @@ func (s *State) GetUserByOIDCIdentifier(id string) (*types.User, error) {
 }
 
 // ListUsersWithFilter retrieves users matching the specified filter criteria.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) ListUsersWithFilter(filter *types.User) ([]types.User, error) {
 	return s.db.ListUsers(filter)
 }
@@ -2177,6 +2185,8 @@ func (s *State) deleteNodeRow(node types.NodeView) error {
 // SetNodeTags assigns tags to a node, making it a "tagged node".
 // Once a node is tagged, it cannot be un-tagged (only tags can be changed).
 // Setting tags clears UserID since tagged nodes are owned by their tags.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) SetNodeTags(nodeID types.NodeID, tags []string) (types.NodeView, change.Change, error) {
 	return s.SetNodeTagsIf(nodeID, tags, func(TagPolicy) (string, error) { return "", nil })
 }
@@ -2441,6 +2451,8 @@ func (s *State) WarnNodesHoldingExtraRecords() []types.NodeID {
 // returned changes tell clients about the new addresses.
 // Like the other writes, it returns the changes alongside an error once the
 // NodeStore holds new addresses; callers publish them before handling it.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) BackfillNodeIPs() ([]string, []change.Change, error) {
 	genBefore := s.polMan.NodesGeneration()
 
@@ -2470,6 +2482,8 @@ func (s *State) BackfillNodeIPs() ([]string, []change.Change, error) {
 // backfillNodeIPsLocked is the part of [State.BackfillNodeIPs] under
 // persistMu, held until NodeStore has the new addresses, or a concurrent
 // persist writes the old ones back from NodeStore in between.
+//
+// TODO(0.33): remove with /api/v1, with BackfillNodeIPs, its only caller.
 func (s *State) backfillNodeIPsLocked() ([]string, []types.NodeID, error) {
 	s.persistMu.Lock()
 	defer s.persistMu.Unlock()
@@ -2905,6 +2919,8 @@ func healthSetter(healthy bool) UpdateNodeFunc {
 }
 
 // ValidateAPIKey checks if an API key is valid and active.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) ValidateAPIKey(keyStr string) (bool, error) {
 	return s.db.ValidateAPIKey(keyStr)
 }
@@ -2927,6 +2943,8 @@ func (s *State) CreateAPIKey(expiration *time.Time) (string, *types.APIKey, erro
 
 // GetAPIKey retrieves an API key by its prefix.
 // Accepts both display format (hskey-api-{12chars}-***) and database format ({12chars}).
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) GetAPIKey(displayPrefix string) (*types.APIKey, error) {
 	// Parse the display prefix to extract the database prefix
 	prefix, err := hsdb.ParseAPIKeyPrefix(displayPrefix)
@@ -2938,16 +2956,22 @@ func (s *State) GetAPIKey(displayPrefix string) (*types.APIKey, error) {
 }
 
 // GetAPIKeyByID retrieves an API key by its database ID.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) GetAPIKeyByID(id uint64) (*types.APIKey, error) {
 	return s.db.GetAPIKeyByID(id)
 }
 
 // ExpireAPIKey marks an API key as expired.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) ExpireAPIKey(key *types.APIKey) error {
 	return s.db.ExpireAPIKey(key)
 }
 
 // ListAPIKeys returns all API keys in the system.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) ListAPIKeys() ([]types.APIKey, error) {
 	return s.db.ListAPIKeys()
 }
@@ -2959,6 +2983,8 @@ func (s *State) RevokeAPIKey(id uint64) error {
 }
 
 // DestroyAPIKey permanently removes an API key.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) DestroyAPIKey(key types.APIKey) error {
 	return s.db.DestroyAPIKey(key)
 }
@@ -3199,6 +3225,8 @@ func (s *State) ListPreAuthKeys() ([]types.PreAuthKey, error) {
 }
 
 // ExpirePreAuthKey marks a pre-authentication key as expired.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) ExpirePreAuthKey(id uint64) error {
 	return s.db.ExpirePreAuthKey(id)
 }
@@ -3206,6 +3234,8 @@ func (s *State) ExpirePreAuthKey(id uint64) error {
 // DeletePreAuthKey permanently deletes a pre-authentication key. The nodes
 // that joined with it forget it in the NodeStore too, as their rows did; an
 // ephemeral key a node refers to is kept, revoked, and so is the reference.
+//
+// TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) DeletePreAuthKey(id uint64) error {
 	err := s.db.DeletePreAuthKey(id)
 	if err != nil {

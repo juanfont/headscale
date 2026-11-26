@@ -78,69 +78,26 @@ func fleet(tb testing.TB, f *fixture) {
 		public            string
 	}{
 		{
-			id:       12,
-			name:     "mynode",
-			host:     "ubuntu-vm",
-			user:     3,
-			version:  "1.82.0-t0f1e2d3c4",
-			os:       "linux",
-			online:   true,
-			expiry:   at(89 * day),
-			created:  -120 * day,
-			method:   "cli",
-			public:   "203.0.113.7",
-			approved: prefixes("10.0.0.0/8"),
-			offered:  prefixes("10.0.0.0/8", "192.168.0.0/24"),
+			id: 12, name: "mynode", host: "ubuntu-vm", user: 3, version: "1.82.0-t0f1e2d3c4", os: "linux", online: true,
+			expiry: at(89 * day), created: -120 * day, method: "cli", public: "203.0.113.7",
+			approved: prefixes("10.0.0.0/8"), offered: prefixes("10.0.0.0/8", "192.168.0.0/24"),
 		},
 		{
-			id:       13,
-			name:     "builder",
-			host:     "builder",
-			user:     3,
-			tags:     []string{"tag:ci", "tag:build"},
-			version:  "1.80.2",
-			os:       "linux",
-			lastSeen: at(-3 * day),
-			created:  -30 * day,
-			method:   "authkey",
+			id: 13, name: "builder", host: "builder", user: 3, tags: []string{"tag:ci", "tag:build"}, version: "1.80.2", os: "linux",
+			lastSeen: at(-3 * day), created: -30 * day, method: "authkey",
 		},
 		{
-			id:       14,
-			name:     "gateway",
-			host:     "gateway",
-			user:     3,
-			tags:     []string{"tag:infra"},
-			version:  "1.84.0",
-			os:       "linux",
-			lastSeen: at(-time.Hour),
-			created:  -20 * day,
-			method:   "authkey",
-			approved: prefixes(exit...),
-			offered:  prefixes(exit...),
+			id: 14, name: "gateway", host: "gateway", user: 3, tags: []string{"tag:infra"}, version: "1.84.0", os: "linux",
+			lastSeen: at(-time.Hour), created: -20 * day, method: "authkey",
+			approved: prefixes(exit...), offered: prefixes(exit...),
 		},
 		{
-			id:       21,
-			name:     "web",
-			host:     "ubuntu",
-			user:     5,
-			tags:     []string{"tag:infra", "tag:old"},
-			version:  "1.78.1",
-			os:       "linux",
-			lastSeen: at(-40 * day),
-			created:  -60 * day,
-			method:   "authkey",
+			id: 21, name: "web", host: "ubuntu", user: 5, tags: []string{"tag:infra", "tag:old"}, version: "1.78.1", os: "linux",
+			lastSeen: at(-40 * day), created: -60 * day, method: "authkey",
 		},
 		{
-			id:       27,
-			name:     "web-1",
-			host:     "web",
-			user:     5,
-			version:  "1.82.1",
-			os:       "macOS",
-			lastSeen: at(-2 * day),
-			expiry:   at(-2 * day),
-			created:  -10 * day,
-			method:   "oidc",
+			id: 27, name: "web-1", host: "web", user: 5, version: "1.82.1", os: "macOS",
+			lastSeen: at(-2 * day), expiry: at(-2 * day), created: -10 * day, method: "oidc",
 		},
 	} {
 		//nolint:gosec // IDs of the fleet are below 256
@@ -267,11 +224,8 @@ func onlyID(ids ...string) func(map[string]any) bool {
 
 var nodesListCases = []cliCase{
 	{
-		name:     "a table across a minute boundary",
-		args:     "nodes list",
-		pageSize: cliPages,
-		stdout:   nodesTable,
-		clock:    behind,
+		name: "a table across a minute boundary", args: "nodes list",
+		pageSize: cliPages, stdout: nodesTable, clock: behind,
 	},
 	{
 		name:   "the table, walked over three pages",
@@ -492,21 +446,15 @@ var nodesGetCases = []cliCase{
 		// The wall clock is always in a later minute and more than a minute
 		// on: a server that printed its own clock as a connected node's last
 		// seen would print another minute, and "in 1m" for "now".
-		name:   "a sheet across a minute boundary",
-		args:   "nodes get mynode",
-		stdout: mynodeSheet,
-		clock:  behind,
+		name: "a sheet across a minute boundary", args: "nodes get mynode",
+		stdout: mynodeSheet, clock: behind,
 	},
 	{
 		name: "by ID as JSON",
 		args: "nodes get 12 -o json",
 		want: nodes.row(onlyID("12")),
 	},
-	{
-		name:   "by tailnet IP",
-		args:   "nodes get 100.64.0.12",
-		stdout: mynodeSheet,
-	},
+	{name: "by tailnet IP", args: "nodes get 100.64.0.12", stdout: mynodeSheet},
 	{
 		name:   "an IP is compared as an address",
 		args:   "nodes get fd7a:115c:a1e0:0:0::c",
@@ -540,8 +488,7 @@ var nodesGetCases = []cliCase{
 		},
 	},
 	{
-		name: "a tagged node with a problem",
-		args: "nodes get 21",
+		name: "a tagged node with a problem", args: "nodes get 21",
 		stdout: `ID:                 21
 Name:               web
 Owner:              tag:infra, tag:old
@@ -907,10 +854,7 @@ var nodesExpireDeleteCases = []cliCase{
 		args:   "nodes delete 12 --force",
 		stdout: "Node 12 (mynode) deleted.\n",
 	},
-	{
-		name: "-o json prints nothing",
-		args: "nodes delete 12 --force -o json",
-	},
+	{name: "-o json prints nothing", args: "nodes delete 12 --force -o json"},
 	{
 		name:   "two arguments",
 		args:   "nodes delete 12 13",
@@ -953,8 +897,7 @@ var nodesExpireDeleteCases = []cliCase{
 		code:     1,
 	},
 	{
-		name: "the node is gone after the lookup",
-		args: "nodes delete 12 --force",
+		name: "the node is gone after the lookup", args: "nodes delete 12 --force",
 		answered: func(tb testing.TB, f *fixture, req string) {
 			tb.Helper()
 
@@ -965,8 +908,7 @@ var nodesExpireDeleteCases = []cliCase{
 				require.NoError(tb, err)
 			}
 		},
-		stderr: "Error: Node 12 (mynode) no longer exists.\n",
-		code:   1,
+		stderr: "Error: Node 12 (mynode) no longer exists.\n", code: 1,
 	},
 	{
 		name: "a credential that may only read",
@@ -1115,8 +1057,7 @@ var updateClientCases = []cliCase{
 		code:   1,
 	},
 	{
-		name: "not connected",
-		args: "nodes update-client builder",
+		name: "not connected", args: "nodes update-client builder",
 		setup: func(tb testing.TB, f *fixture) {
 			tb.Helper()
 			fleet(tb, f)
@@ -1125,8 +1066,7 @@ var updateClientCases = []cliCase{
 			n.Hostinfo.AllowsUpdate = true
 			f.srv.State().PutNodeInStoreForTest(n)
 		},
-		stderr: "Error: Node 13 (builder) is not connected.\n",
-		code:   1,
+		stderr: "Error: Node 13 (builder) is not connected.\n", code: 1,
 	},
 	{
 		name:   "updates not allowed",
@@ -1337,8 +1277,7 @@ func untagged(tb testing.TB, f *fixture, req string) {
 
 var tagsCases = []cliCase{
 	{
-		name: "every tag of the policy and of a node",
-		args: "nodes tags list",
+		name: "every tag of the policy and of a node", args: "nodes tags list",
 		stdout: `TAG          COUNT  IN POLICY  NODES
 tag:build    1      yes        builder
 tag:ci       1      yes        builder

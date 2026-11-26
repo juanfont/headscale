@@ -1,3 +1,5 @@
+// TODO(0.33): remove with /api/v1.
+
 package apiv1
 
 import (

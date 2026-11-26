@@ -563,6 +563,8 @@ func (hsdb *HSDatabase) GetPreAuthKeyByID(id uint64) (*types.PreAuthKey, error) 
 // does not exist. Referenced ephemeral keys are revoked instead, so their
 // nodes keep the key they joined with. Other keys are removed along with their
 // nodes' auth_key_id references.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.DeletePreAuthKey.
 func DestroyPreAuthKey(tx *gorm.DB, id uint64) error {
 	return tx.Transaction(func(db *gorm.DB) error {
 		res := db.Model(&types.Credential{}).
@@ -601,12 +603,18 @@ func DestroyPreAuthKey(tx *gorm.DB, id uint64) error {
 	})
 }
 
+// ExpirePreAuthKey is [ExpirePreAuthKey] in a write transaction.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.ExpirePreAuthKey.
 func (hsdb *HSDatabase) ExpirePreAuthKey(id uint64) error {
 	return hsdb.Write(func(tx *gorm.DB) error {
 		return ExpirePreAuthKey(tx, id)
 	})
 }
 
+// DeletePreAuthKey is [DestroyPreAuthKey] in a write transaction.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.DeletePreAuthKey.
 func (hsdb *HSDatabase) DeletePreAuthKey(id uint64) error {
 	return hsdb.Write(func(tx *gorm.DB) error {
 		return DestroyPreAuthKey(tx, id)
@@ -692,6 +700,8 @@ func ClaimPreAuthKey(tx *gorm.DB, k *types.PreAuthKey, consume bool) error {
 
 // ExpirePreAuthKey marks a [types.PreAuthKey] as expired, returning
 // [ErrPreAuthKeyNotFound] rather than succeeding silently when no such key exists.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.ExpirePreAuthKey.
 func ExpirePreAuthKey(tx *gorm.DB, id uint64) error {
 	now := time.Now()
 

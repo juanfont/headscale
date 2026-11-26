@@ -107,7 +107,7 @@ linters:
     rules:
       # golines (formatters below) wraps only the packages that were written
       # wrapped; the rest of the tree keeps its long lines.
-      - path-except: ^(cmd/headscale/newcli|cmdline|client|hscontrol/api/headscale/v0|hscontrol/offline)/
+      - path-except: ^(cmd/headscale/cli|cmdline|client|hscontrol/api/headscale/v0|hscontrol/offline)/
         linters:
           - golines
       # Config key names repeat across the key tables, validation and error

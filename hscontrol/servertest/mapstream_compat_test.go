@@ -1696,6 +1696,8 @@ func requireUserRoleResult(t *testing.T, step testcapture.Step) {
 // headscale's own admin path. Roles held before the capture's first role
 // call are not mirrored, so the setup step's checks fail if one decides
 // what a node reaches.
+//
+// TODO(0.33): remove with /api/v1: rename through API v0.
 func (r *stepReplay) applyUserRole(t *testing.T, step testcapture.Step) {
 	t.Helper()
 

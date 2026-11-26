@@ -148,6 +148,8 @@ func TestAPIv2ACLCompat(t *testing.T) {
 // API: each write through PUT /api/v1/policy and each validate through
 // /api/v1/policy/check. The verdict, whether the stored policy changed and
 // whether the enforced policy changed must match SaaS's.
+//
+// TODO(0.33): remove with /api/v1.
 func TestAPIV1PolicyVerdictCompat(t *testing.T) {
 	runAPICompat(t, "policy-api", true)
 }
@@ -190,9 +192,10 @@ func runAPICompat(t *testing.T, id string, v1 bool) {
 // ({key:K}, {client:C}, {device:x}, {etag:N}) map to headscale's IDs and
 // ETags as the replay creates them.
 type apiReplay struct {
-	c     *testcapture.Capture
-	app   *Headscale
-	v2    http.Handler
+	c   *testcapture.Capture
+	app *Headscale
+	v2  http.Handler
+	// TODO(0.33): remove with /api/v1, and each use of useV1.
 	v1    http.Handler
 	useV1 bool
 
@@ -235,7 +238,6 @@ func newAPIReplay(t *testing.T, c *testcapture.Capture, useV1 bool) *apiReplay {
 	r := &apiReplay{
 		c:          c,
 		app:        app,
-		v1:         newHumaTestHandler(app),
 		useV1:      useV1,
 		names:      map[string]string{},
 		ids:        map[string]string{},
@@ -249,6 +251,11 @@ func newAPIReplay(t *testing.T, c *testcapture.Capture, useV1 bool) *apiReplay {
 		refusals:   map[string][2][]byte{},
 		aggregates: map[string]map[string][2]map[string]bool{},
 		evaluated:  map[string]bool{},
+	}
+
+	// TODO(0.33): remove with /api/v1.
+	if useV1 {
+		r.v1 = newHumaTestHandler(app)
 	}
 
 	users := map[string]*types.User{}
@@ -1260,6 +1267,8 @@ func (r *apiReplay) enforcedCheck(t *testing.T, step testcapture.Step, kind, bef
 
 // v1Policy sends a policy write or validate through the v1 API. Writes
 // refused by SaaS only for their If-Match have no v1 form and are not sent.
+//
+// TODO(0.33): remove with /api/v1.
 func (r *apiReplay) v1Policy(t *testing.T, step testcapture.Step, i int, a testcapture.Action) []apiCheck {
 	t.Helper()
 

@@ -24,26 +24,10 @@ func script(shell string) func(testing.TB, *fixture, result) string {
 }
 
 var completionCases = []cliCase{
-	{
-		name: "bash",
-		args: "completion bash",
-		want: script("bash"),
-	},
-	{
-		name: "zsh",
-		args: "completion zsh",
-		want: script("zsh"),
-	},
-	{
-		name: "fish",
-		args: "completion fish",
-		want: script("fish"),
-	},
-	{
-		name: "powershell",
-		args: "completion powershell",
-		want: script("powershell"),
-	},
+	{name: "bash", args: "completion bash", want: script("bash")},
+	{name: "zsh", args: "completion zsh", want: script("zsh")},
+	{name: "fish", args: "completion fish", want: script("fish")},
+	{name: "powershell", args: "completion powershell", want: script("powershell")},
 	{
 		name:   "an unknown shell",
 		args:   "completion tcsh",

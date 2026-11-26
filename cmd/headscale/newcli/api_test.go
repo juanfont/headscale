@@ -320,8 +320,7 @@ var apiKeysCases = []cliCase{
 		stdout: "ID\n1\n",
 	},
 	{
-		name: "the columns",
-		args: "api keys list --list-columns",
+		name: "the columns", args: "api keys list --list-columns",
 		stdout: `COLUMN     FIELD     KIND   DEFAULT  DESCRIPTION
 id         id        id     yes      API key ID
 prefix     prefix    text   yes      The part of the key that is not secret
@@ -337,11 +336,7 @@ last-seen  lastSeen  time   yes      When the key was last used, to the minute
 		args: "api keys list --all -o json",
 		want: apiKeys.rows(all),
 	},
-	{
-		name:   "by ID, a sheet",
-		args:   "api keys get 2",
-		stdout: tr81ysSheet,
-	},
+	{name: "by ID, a sheet", args: "api keys get 2", stdout: tr81ysSheet},
 	{
 		name: "by prefix, as JSON",
 		args: "api keys get tr81ys -o json",
@@ -923,12 +918,7 @@ func endCases(k credKind) []cliCase {
 			stderr:   ask + "Aborted.\n",
 			code:     1,
 		},
-		{
-			name:   "no terminal",
-			args:   del + k.valid,
-			stderr: noTerminal,
-			code:   1,
-		},
+		{name: "no terminal", args: del + k.valid, stderr: noTerminal, code: 1},
 		{
 			name:     "a terminal, but stdin is a pipe",
 			args:     del + k.valid,

@@ -134,6 +134,8 @@ func GetAPIKeyCredential(rx *gorm.DB, id uint64) (*types.Credential, error) {
 
 // ListAPIKeys returns every API key that is not revoked, for /api/v1, whose
 // answer cannot say that a key is revoked.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.ListAPIKeys.
 func (hsdb *HSDatabase) ListAPIKeys() ([]types.APIKey, error) {
 	var creds []types.Credential
 
@@ -151,6 +153,8 @@ func (hsdb *HSDatabase) ListAPIKeys() ([]types.APIKey, error) {
 }
 
 // GetAPIKey returns a [types.APIKey] for a given key.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.GetAPIKey.
 func (hsdb *HSDatabase) GetAPIKey(prefix string) (*types.APIKey, error) {
 	var cred types.Credential
 	if result := hsdb.DB.First(&cred, "kind = ? AND identifier = ?", types.CredentialAPIKey, prefix); result.Error != nil {
@@ -161,6 +165,8 @@ func (hsdb *HSDatabase) GetAPIKey(prefix string) (*types.APIKey, error) {
 }
 
 // GetAPIKeyByID returns a [types.APIKey] for a given id.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.GetAPIKeyByID.
 func (hsdb *HSDatabase) GetAPIKeyByID(id uint64) (*types.APIKey, error) {
 	var cred types.Credential
 	// Query on an explicit primary-key clause: a struct condition would drop a
@@ -175,6 +181,8 @@ func (hsdb *HSDatabase) GetAPIKeyByID(id uint64) (*types.APIKey, error) {
 
 // DestroyAPIKey destroys a [types.APIKey]. Returns [ErrAPIKeyNotFound] if the
 // [types.APIKey] does not exist.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.DestroyAPIKey.
 func (hsdb *HSDatabase) DestroyAPIKey(key types.APIKey) error {
 	res := hsdb.DB.Unscoped().
 		Delete(&types.Credential{}, "kind = ? AND id = ?", types.CredentialAPIKey, key.ID)
@@ -183,6 +191,8 @@ func (hsdb *HSDatabase) DestroyAPIKey(key types.APIKey) error {
 }
 
 // ExpireAPIKey marks a [types.APIKey] as expired.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.ExpireAPIKey.
 func (hsdb *HSDatabase) ExpireAPIKey(key *types.APIKey) error {
 	res := hsdb.DB.Model(&types.Credential{}).
 		Where("kind = ? AND id = ?", types.CredentialAPIKey, key.ID).
@@ -211,6 +221,10 @@ func apiKeyAffected(res *gorm.DB) error {
 	return nil
 }
 
+// ValidateAPIKey reports whether keyStr is an API key that is neither expired
+// nor revoked.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.ValidateAPIKey.
 func (hsdb *HSDatabase) ValidateAPIKey(keyStr string) (bool, error) {
 	_, err := hsdb.AuthenticateAPIKey(keyStr)
 	if errors.Is(err, ErrAPIKeyExpired) || errors.Is(err, ErrAPIKeyRevoked) {
@@ -322,7 +336,7 @@ func recordAPIKeyUse(db *gorm.DB, cred *types.Credential, now time.Time) error {
 }
 
 // SetAPIKeyUser sets the owning user of an API key. Used when an admin mints a
-// key on behalf of a user (headscale apikeys create --user).
+// key on behalf of a user (headscale api keys create --user).
 func (hsdb *HSDatabase) SetAPIKeyUser(keyID uint64, userID types.UserID) error {
 	res := hsdb.DB.Model(&types.Credential{}).
 		Where("kind = ? AND id = ?", types.CredentialAPIKey, keyID).
@@ -334,6 +348,8 @@ func (hsdb *HSDatabase) SetAPIKeyUser(keyID uint64, userID types.UserID) error {
 // ParseAPIKeyPrefix extracts the database prefix from a display prefix.
 // Handles formats: "hskey-api-{12chars}-***", "hskey-api-{12chars}", or just "{12chars}".
 // Returns the 12-character prefix suitable for database lookup.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.GetAPIKey.
 func ParseAPIKeyPrefix(displayPrefix string) (string, error) {
 	// If it's already just the 12-character prefix, return it
 	if len(displayPrefix) == keyIdentifierLength && isValidBase64URLSafe(displayPrefix) {

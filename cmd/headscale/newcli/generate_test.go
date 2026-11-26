@@ -65,8 +65,7 @@ func committed(path string) func(testing.TB, *fixture, result) string {
 
 var generateCases = []cliCase{
 	{
-		name: "a private key",
-		args: "generate private-key",
+		name: "a private key", args: "generate private-key",
 		want: func(tb testing.TB, _ *fixture, r result) string {
 			tb.Helper()
 			require.Regexp(tb, `^privkey:[0-9a-f]{64}\n$`, r.stdout)
@@ -121,19 +120,14 @@ var generateCases = []cliCase{
 		code:   1,
 		stderr: "Error: the config file nope.yaml does not exist.\n",
 	},
-	{
-		name: "config --running",
-		args: "generate config --running",
-		want: running(true),
-	},
+	{name: "config --running", args: "generate config --running", want: running(true)},
 	{
 		name: "config --running --no-docs",
 		args: "generate config --running --no-docs",
 		want: running(false),
 	},
 	{
-		name: "config --running with a token of all",
-		args: "generate config --running",
+		name: "config --running with a token of all", args: "generate config --running",
 		setup: func(tb testing.TB, f *fixture) {
 			tb.Helper()
 			f.vars["token"] = f.token(tb, "all")
@@ -175,8 +169,7 @@ var generateCases = []cliCase{
 	},
 
 	{
-		name: "nixos-options",
-		args: "generate nixos-options",
+		name: "nixos-options", args: "generate nixos-options",
 		want: func(tb testing.TB, _ *fixture, _ result) string {
 			tb.Helper()
 

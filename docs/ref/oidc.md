@@ -214,7 +214,7 @@ matches, remain ambiguous.
     value never changes for a particular user. It is usually an opaque and long string and its value is currently only
     available from the [API](api.md), database or directly from your identity provider).
 
-    Use the [API](api.md) with the `/api/v1/user` endpoint to fetch the provider identifier (`providerId`). The value
+    Use the [API](api.md) with the `/api/headscale/v0/users` endpoint to fetch the provider identifier (`providerId`). The value
     (be sure to append an `@` in case the provider identifier doesn't already contain an `@` somewhere) can be used
     directly to reference a user in the policy. To improve readability of the policy, one may use the `groups` section
     as an alias:

@@ -350,79 +350,27 @@ func TestJSONIsTheAnswer(t *testing.T) {
 		stdout, stderr string
 		code           int
 	}{
+		{line: "first -o json", stdout: "{\n  \"healthy\": true,\n  \"databaseConnectivity\": true,\n  \"warnings\": [],\n  \"call\": 1\n}\n"},
 		{
-			line:   "first -o json",
-			stdout: "{\n  \"healthy\": true,\n  \"databaseConnectivity\": true,\n  \"warnings\": [],\n  \"call\": 1\n}\n",
-		},
-		{
-			line:   "first -o json",
-			commit: "3f2a9c1",
+			line: "first -o json", commit: "3f2a9c1",
 			stdout: "{\n  \"healthy\": true,\n  \"databaseConnectivity\": true,\n  \"warnings\": [],\n  \"call\": 1\n}\n",
 			stderr: "warning: this headscale is dev (3f2a9c1), the server is dev (a491228).\n",
 		},
-		{
-			line:   "changed -o json",
-			stderr: notAnswer,
-			code:   1,
-		},
-		{
-			line:   "made",
-			stderr: notAnswer,
-			code:   1,
-		},
-		{
-			line:   "made -o json",
-			stderr: notAnswer,
-			code:   1,
-		},
-		{
-			line:   "zero",
-			stderr: notAnswer,
-			code:   1,
-		},
-		{
-			line:   "local",
-			stderr: "Error: this command is Local and has no server to call\n",
-			code:   1,
-		},
-		{
-			line:   "zero -o json",
-			stderr: notAnswer,
-			code:   1,
-		},
-		{
-			line:   "items -o json",
-			stdout: "[\n  {\n    \"id\": \"2\",\n    \"name\": \"b\",\n    \"x\": 2\n  },\n  {\n    \"id\": \"1\",\n    \"name\": \"a\",\n    \"x\": 1\n  }\n]\n",
-		},
-		{
-			line:   "items",
-			stdout: "ID  NAME\n2   b\n1   a\n",
-		},
-		{
-			line:   "item -o json",
-			stdout: "{\n  \"id\": \"2\",\n  \"name\": \"b\",\n  \"x\": 2\n}\n",
-		},
+		{line: "changed -o json", stderr: notAnswer, code: 1},
+		{line: "made", stderr: notAnswer, code: 1},
+		{line: "made -o json", stderr: notAnswer, code: 1},
+		{line: "zero", stderr: notAnswer, code: 1},
+		{line: "local", stderr: "Error: this command is Local and has no server to call\n", code: 1},
+		{line: "zero -o json", stderr: notAnswer, code: 1},
+		{line: "items -o json", stdout: "[\n  {\n    \"id\": \"2\",\n    \"name\": \"b\",\n    \"x\": 2\n  },\n  {\n    \"id\": \"1\",\n    \"name\": \"a\",\n    \"x\": 1\n  }\n]\n"},
+		{line: "items", stdout: "ID  NAME\n2   b\n1   a\n"},
+		{line: "item -o json", stdout: "{\n  \"id\": \"2\",\n  \"name\": \"b\",\n  \"x\": 2\n}\n"},
 		// An empty --config is a mistake, not a fall back to HEADSCALE_CONFIG.
-		{
-			line:   "items --config=",
-			stderr: "Error: \"\" is not a valid --config: it takes a path.\n",
-			code:   1,
-		},
+		{line: "items --config=", stderr: "Error: \"\" is not a valid --config: it takes a path.\n", code: 1},
 		// A page that fails in the middle prints no part of the list.
-		{
-			line:   "broken",
-			stderr: "Error: the server had an internal error. Its log has the request r1.\n",
-			code:   1,
-		},
-		{
-			line:   "broken -o json",
-			stderr: "Error: the server had an internal error. Its log has the request r1.\n",
-			code:   1,
-		},
-		{
-			line:   "remove",
-			stdout: "removed\n",
-		},
+		{line: "broken", stderr: "Error: the server had an internal error. Its log has the request r1.\n", code: 1},
+		{line: "broken -o json", stderr: "Error: the server had an internal error. Its log has the request r1.\n", code: 1},
+		{line: "remove", stdout: "removed\n"},
 		{line: "remove -o json"},
 	} {
 		t.Run(tt.line+tt.commit, func(t *testing.T) {
@@ -1155,35 +1103,23 @@ func TestQuestionFromTheServer(t *testing.T) {
 		seen              []string
 	}{
 		{
-			name:   "the list under the question, [y/N] on its own line, the token of the dry run sent",
-			args:   "delete b",
-			stdin:  "y\n",
-			stderr: "Delete box b?\n  x, y\n[y/N] ",
-			stdout: "deleted x, y\n",
-			seen:   []string{version, "DELETE /boxes/1?dryRun=true", "DELETE /boxes/1?dryRun=false&expect=t0"},
+			name: "the list under the question, [y/N] on its own line, the token of the dry run sent", args: "delete b", stdin: "y\n",
+			stderr: "Delete box b?\n  x, y\n[y/N] ", stdout: "deleted x, y\n",
+			seen: []string{version, "DELETE /boxes/1?dryRun=true", "DELETE /boxes/1?dryRun=false&expect=t0"},
 		},
 		{
-			name:   "no: nothing is written",
-			args:   "delete b",
-			stdin:  "n\n",
+			name: "no: nothing is written", args: "delete b", stdin: "n\n",
 			stderr: "Delete box b?\n  x, y\n[y/N] Aborted.\n",
 			seen:   []string{version, "DELETE /boxes/1?dryRun=true"},
 		},
 		{
-			name:   "a list cut to the terminal of the question says how many it leaves out",
-			args:   "delete b",
-			stdin:  "y\n",
-			width:  16,
+			name: "a list cut to the terminal of the question says how many it leaves out", args: "delete b", stdin: "y\n", width: 16,
 			items:  []string{"alpha", "beta", "gamma"},
-			stderr: "Delete box b?\n  alpha … (+2)\n[y/N] ",
-			stdout: "deleted alpha, beta, gamma\n",
-			seen:   []string{version, "DELETE /boxes/1?dryRun=true", "DELETE /boxes/1?dryRun=false&expect=t0"},
+			stderr: "Delete box b?\n  alpha … (+2)\n[y/N] ", stdout: "deleted alpha, beta, gamma\n",
+			seen: []string{version, "DELETE /boxes/1?dryRun=true", "DELETE /boxes/1?dryRun=false&expect=t0"},
 		},
 		{
-			name:   "changed once: asked the server again, asked again, written with the new token",
-			args:   "delete b",
-			stdin:  "y\nyes\n",
-			grow:   1,
+			name: "changed once: asked the server again, asked again, written with the new token", args: "delete b", stdin: "y\nyes\n", grow: 1,
 			stderr: "Delete box b?\n  x, y\n[y/N] box 1 (b) changed while you decided.\nDelete box b?\n  x, y, new1\n[y/N] ",
 			stdout: "deleted x, y, new1\n",
 			seen: []string{
@@ -1192,9 +1128,7 @@ func TestQuestionFromTheServer(t *testing.T) {
 			},
 		},
 		{
-			name:   "changed once with --force: nothing asked, nothing said, the new token",
-			args:   "delete b --force",
-			grow:   1,
+			name: "changed once with --force: nothing asked, nothing said, the new token", args: "delete b --force", grow: 1,
 			stdout: "deleted x, y, new1\n",
 			seen: []string{
 				version, "DELETE /boxes/1?dryRun=true", "DELETE /boxes/1?dryRun=false&expect=t0",
@@ -1202,10 +1136,7 @@ func TestQuestionFromTheServer(t *testing.T) {
 			},
 		},
 		{
-			name:   "a warning stands after the list, before [y/N]; who calls is asked once",
-			args:   "delete mine",
-			stdin:  "y\nyes\n",
-			grow:   1,
+			name: "a warning stands after the list, before [y/N]; who calls is asked once", args: "delete mine", stdin: "y\nyes\n", grow: 1,
 			stderr: "Delete box mine?\n  x, y\nIt is yours.\n[y/N] box 1 (mine) changed while you decided.\nDelete box mine?\n  x, y, new1\nIt is yours.\n[y/N] ",
 			stdout: "deleted x, y, new1\n",
 			seen: []string{
@@ -1214,9 +1145,7 @@ func TestQuestionFromTheServer(t *testing.T) {
 			},
 		},
 		{
-			name:   "changed twice: the sentence of the builder, whatever the code, after one retry",
-			args:   "delete b --force",
-			grow:   2,
+			name: "changed twice: the sentence of the builder, whatever the code, after one retry", args: "delete b --force", grow: 2,
 			stderr: "Error: box 1 (b) changed while the command ran. Run it again.\n",
 			seen: []string{
 				version, "DELETE /boxes/1?dryRun=true", "DELETE /boxes/1?dryRun=false&expect=t0",
@@ -1224,19 +1153,14 @@ func TestQuestionFromTheServer(t *testing.T) {
 			},
 		},
 		{
-			name:   "no to the second question",
-			args:   "delete b",
-			stdin:  "y\nn\n",
-			grow:   1,
+			name: "no to the second question", args: "delete b", stdin: "y\nn\n", grow: 1,
 			stderr: "Delete box b?\n  x, y\n[y/N] box 1 (b) changed while you decided.\nDelete box b?\n  x, y, new1\n[y/N] Aborted.\n",
 			seen:   []string{version, "DELETE /boxes/1?dryRun=true", "DELETE /boxes/1?dryRun=false&expect=t0", "DELETE /boxes/1?dryRun=true"},
 		},
 		{
-			name:    "a dry run that answers no token: no question, no write",
-			args:    "delete b --force",
-			noToken: true,
-			stderr:  "Error: the server at {host} sent no token to guard the change with, so nothing was changed. This is a fault of the server.\n",
-			seen:    []string{version, "DELETE /boxes/1?dryRun=true"},
+			name: "a dry run that answers no token: no question, no write", args: "delete b --force", noToken: true,
+			stderr: "Error: the server at {host} sent no token to guard the change with, so nothing was changed. This is a fault of the server.\n",
+			seen:   []string{version, "DELETE /boxes/1?dryRun=true"},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

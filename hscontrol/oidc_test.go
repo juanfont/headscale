@@ -2087,6 +2087,7 @@ func answerPaths(
 
 		return rec.Code
 	}
+	// TODO(0.33): remove with /api/v1.
 	v1 := func(verb string) func() int {
 		return func() int {
 			return call(http.MethodPost, "/api/v1/auth/"+verb, fmt.Appendf(nil, `{"authId":%q}`, id.Raw()))

@@ -23,21 +23,13 @@ import (
 )
 
 var debugCases = []cliCase{
-	{
-		name:   "healthy",
-		args:   "debug health",
-		stdout: "healthy\n",
-	},
-	{
-		name: "-o json is GET /health as it is",
-		args: "debug health -o json",
-		stdout: `{
+	{name: "healthy", args: "debug health", stdout: "healthy\n"},
+	{name: "-o json is GET /health as it is", args: "debug health -o json", stdout: `{
   "healthy": true,
   "databaseConnectivity": true,
   "warnings": []
 }
-`,
-	},
+`},
 	{
 		name:   "the old name points here",
 		args:   "health",

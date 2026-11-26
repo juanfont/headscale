@@ -18,17 +18,8 @@ func TestResolve(t *testing.T) {
 	t.Parallel()
 
 	users := []clientv0.User{
-		{
-			Id:       "3",
-			Name:     "alice",
-			Email:    "alice@example.com",
-			Provider: "local",
-		},
-		{
-			Id:       "8",
-			Name:     "debtquity",
-			Provider: "local",
-		},
+		{Id: "3", Name: "alice", Email: "alice@example.com", Provider: "local"},
+		{Id: "8", Name: "debtquity", Provider: "local"},
 		{
 			Id:         "9",
 			Name:       "debtquity",
@@ -36,18 +27,8 @@ func TestResolve(t *testing.T) {
 			Provider:   "oidc",
 			ProviderId: "https://idp/9",
 		},
-		{
-			Id:       "12",
-			Name:     "3",
-			Provider: "local",
-		},
-		{
-			Id:         "13",
-			Name:       "",
-			Email:      "",
-			Provider:   "oidc",
-			ProviderId: "sub-13",
-		},
+		{Id: "12", Name: "3", Provider: "local"},
+		{Id: "13", Name: "", Email: "", Provider: "oidc", ProviderId: "sub-13"},
 	}
 
 	find2 := func(rows []clientv0.User, word string) (string, error) {

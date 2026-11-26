@@ -32,38 +32,16 @@ func people(tb testing.TB, f *fixture) {
 	day := 24 * time.Hour
 
 	for _, u := range []types.User{
+		{ID: 3, CreatedAt: f.now.Add(-100 * day), Name: "alice", DisplayName: "Alice"},
+		{ID: 4, CreatedAt: f.now.Add(-40 * day), Name: "bob"},
 		{
-			ID:          3,
-			CreatedAt:   f.now.Add(-100 * day),
-			Name:        "alice",
-			DisplayName: "Alice",
+			ID: 5, CreatedAt: f.now.Add(-10 * day), Name: "carol", DisplayName: "Carol C", Email: "carol@example.com",
+			Provider: "oidc", ProviderIdentifier: sql.NullString{String: "https://idp.example.com/carol", Valid: true},
 		},
+		{ID: 8, CreatedAt: f.now.Add(-2 * day), Name: "debtquity"},
 		{
-			ID:        4,
-			CreatedAt: f.now.Add(-40 * day),
-			Name:      "bob",
-		},
-		{
-			ID:                 5,
-			CreatedAt:          f.now.Add(-10 * day),
-			Name:               "carol",
-			DisplayName:        "Carol C",
-			Email:              "carol@example.com",
-			Provider:           "oidc",
-			ProviderIdentifier: sql.NullString{String: "https://idp.example.com/carol", Valid: true},
-		},
-		{
-			ID:        8,
-			CreatedAt: f.now.Add(-2 * day),
-			Name:      "debtquity",
-		},
-		{
-			ID:                 9,
-			CreatedAt:          f.now.Add(-time.Hour),
-			Name:               "debtquity",
-			Email:              "d@example.com",
-			Provider:           "oidc",
-			ProviderIdentifier: sql.NullString{String: "https://idp.example.com/d", Valid: true},
+			ID: 9, CreatedAt: f.now.Add(-time.Hour), Name: "debtquity", Email: "d@example.com",
+			Provider: "oidc", ProviderIdentifier: sql.NullString{String: "https://idp.example.com/d", Valid: true},
 		},
 	} {
 		_, _, err := f.srv.State().CreateUser(u)
@@ -110,9 +88,7 @@ const usersTable = `ID  NAME       DISPLAY NAME  EMAIL              PROVIDER  CO
 
 var usersListCases = []cliCase{
 	{
-		name:   "the table",
-		args:   "users list",
-		stdout: usersTable,
+		name: "the table", args: "users list", stdout: usersTable,
 		check: func(tb testing.TB, _ *fixture, r result) {
 			tb.Helper()
 			require.Equal(tb, []string{
@@ -129,11 +105,7 @@ var usersListCases = []cliCase{
 			require.NotEqual(tb, r.asked[1], r.asked[2])
 		},
 	},
-	{
-		name:   "ls is list",
-		args:   "users ls",
-		stdout: usersTable,
-	},
+	{name: "ls is list", args: "users ls", stdout: usersTable},
 	{
 		name:     "the CLI's own page is the most v0 gives",
 		args:     "users list",
@@ -236,21 +208,9 @@ var usersListCases = []cliCase{
 	},
 
 	// Each rule of --filter on a users column, by kind.
-	{
-		name:   "id =",
-		args:   "users list --filter id=4 --columns id",
-		stdout: "ID\n4\n",
-	},
-	{
-		name:   "id <",
-		args:   "users list --filter id<5 --columns id",
-		stdout: "ID\n3\n4\n",
-	},
-	{
-		name:   "id >",
-		args:   "users list --filter id>5 --columns id",
-		stdout: "ID\n8\n9\n",
-	},
+	{name: "id =", args: "users list --filter id=4 --columns id", stdout: "ID\n4\n"},
+	{name: "id <", args: "users list --filter id<5 --columns id", stdout: "ID\n3\n4\n"},
+	{name: "id >", args: "users list --filter id>5 --columns id", stdout: "ID\n8\n9\n"},
 	{
 		name:   "id compares as a number",
 		args:   "users list --filter id>10 --columns id",
@@ -440,8 +400,7 @@ var usersListCases = []cliCase{
 	},
 
 	{
-		name: "the columns",
-		args: "users list --list-columns",
+		name: "the columns", args: "users list --list-columns",
 		stdout: `COLUMN           FIELD          KIND    DEFAULT  DESCRIPTION
 id               id             id      yes      User ID
 name             name           text    yes      Username; empty for some users from OIDC
@@ -543,10 +502,7 @@ var usersGetCases = []cliCase{
 `,
 		code: 1,
 	},
-	{
-		name: "by username",
-		args: "users get alice",
-		stdout: `ID:               3
+	{name: "by username", args: "users get alice", stdout: `ID:               3
 Name:             alice
 Display name:     Alice
 Email:            -
@@ -557,8 +513,7 @@ Login name:       alice
 Profile pic URL:  -
 Provider ID:      -
 Created:          100d ago ({aliceCreated})
-`,
-	},
+`},
 	{
 		name: "by email, as JSON",
 		args: "users get carol@example.com -o json",
@@ -587,15 +542,13 @@ Created:          100d ago ({aliceCreated})
 		want:  users.row(only("id", "11")),
 	},
 	{
-		name: "a word for two users lists them",
-		args: "users get debtquity",
+		name: "a word for two users lists them", args: "users get debtquity",
 		stderr: `Error: "debtquity" matches 2 users. Use the ID to select one:
 
   ID  NAME       EMAIL          PROVIDER
   8   debtquity  -              local
   9   debtquity  d@example.com  oidc
-`,
-		code: 1,
+`, code: 1,
 	},
 	{
 		name:   "no user",
@@ -928,8 +881,7 @@ var usersSetCases = []cliCase{
 		stdout: "User 3 (alice) updated: display name.\n",
 	},
 	{
-		name: "a user needs a name",
-		args: "users set alice --name '' --email a@b.c",
+		name: "a user needs a name", args: "users set alice --name '' --email a@b.c",
 		stderr: "Error: the server refused a value:\n" +
 			"  --name: is not a valid username: at least 2 characters, starting with a letter, of letters, digits, '-', '.', '_' and at most one '@'\n",
 		code: 1,
@@ -1240,8 +1192,7 @@ var usersDeleteCases = []cliCase{
 		check:    both(gone(3, "mynode", "laptop", "phone"), pinned("3", "true", 1)),
 	},
 	{
-		name:   "--force asks nothing",
-		args:   "users delete alice --with-nodes --force",
+		name: "--force asks nothing", args: "users delete alice --with-nodes --force",
 		stdout: "User 3 (alice) deleted with 3 nodes and 2 auth keys.\n",
 		check:  both(gone(3, "mynode", "laptop", "phone"), pinned("3", "true", 1)),
 	},

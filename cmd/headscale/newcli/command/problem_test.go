@@ -39,17 +39,9 @@ func TestProblemSentence(t *testing.T) {
 		p    clientv0.Problem
 		want string
 	}{
-		{
-			"unauthorized",
-			clientv0.Problem{Code: clientv0.ProblemCodeUnauthorized},
-			"the server did not accept the credential of this CLI: it is unknown, expired or revoked.\nIt is set by cli.api_key in the config file, or HEADSCALE_CLI_API_KEY.",
-		},
+		{"unauthorized", clientv0.Problem{Code: clientv0.ProblemCodeUnauthorized}, "the server did not accept the credential of this CLI: it is unknown, expired or revoked.\nIt is set by cli.api_key in the config file, or HEADSCALE_CLI_API_KEY."},
 		// Text of the server cannot end the line and write one of its own.
-		{
-			"a title with a line break",
-			clientv0.Problem{Code: "new_code", Title: "New\nError: fake"},
-			`New\x0aError: fake (new_code).`,
-		},
+		{"a title with a line break", clientv0.Problem{Code: "new_code", Title: "New\nError: fake"}, `New\x0aError: fake (new_code).`},
 		{
 			"a reason with a line break",
 			clientv0.Problem{Code: clientv0.ProblemCodeUnhealthy, Details: map[string]any{"reasons": []any{map[string]any{"message": "db\nfake"}}}},
@@ -60,11 +52,7 @@ func TestProblemSentence(t *testing.T) {
 			clientv0.Problem{Code: clientv0.ProblemCodeInvalidField, Errors: []clientv0.FieldError{{Location: "body.x", Message: "bad\nError: fake"}}},
 			"the server refused a value:\n  body.x (as the server names it): " + `bad\x0aError: fake`,
 		},
-		{
-			"forbidden",
-			clientv0.Problem{Code: clientv0.ProblemCodeForbidden},
-			"this credential may not do that.",
-		},
+		{"forbidden", clientv0.Problem{Code: clientv0.ProblemCodeForbidden}, "this credential may not do that."},
 		{
 			"forbidden for scopes",
 			clientv0.Problem{Code: clientv0.ProblemCodeForbidden, Details: map[string]any{"scopes": []any{"users", "devices:core"}, "rule": nil}},
@@ -127,19 +115,12 @@ func TestProblemSentence(t *testing.T) {
 		},
 		{
 			"the cache of auth requests is full",
-			clientv0.Problem{
-				Code: clientv0.ProblemCodeUnhealthy,
-				Details: map[string]any{"reasons": []any{
-					map[string]any{"code": "auth_requests_full", "message": "The cache is full."},
-				}},
-			},
+			clientv0.Problem{Code: clientv0.ProblemCodeUnhealthy, Details: map[string]any{"reasons": []any{
+				map[string]any{"code": "auth_requests_full", "message": "The cache is full."},
+			}}},
 			"the server holds as many auth requests as it takes. Answer some, or wait until they time out, then run the command again.",
 		},
-		{
-			"a kind of auth request this build does not know",
-			clientv0.Problem{Code: clientv0.ProblemCodeAuthRequestKind, Title: "Wrong kind", Details: map[string]any{"kind": "new"}},
-			"Wrong kind (auth_request_kind).",
-		},
+		{"a kind of auth request this build does not know", clientv0.Problem{Code: clientv0.ProblemCodeAuthRequestKind, Title: "Wrong kind", Details: map[string]any{"kind": "new"}}, "Wrong kind (auth_request_kind)."},
 		{
 			"a token cannot register a node to a user",
 			clientv0.Problem{Code: clientv0.ProblemCodeForbidden, Details: map[string]any{"scopes": []any{}, "rule": "token_cannot_register_node_to_user"}},
@@ -150,51 +131,19 @@ func TestProblemSentence(t *testing.T) {
 			clientv0.Problem{Code: clientv0.ProblemCodeForbidden, Details: map[string]any{"scopes": []any{}, "rule": "token_cannot_approve_ssh_check"}},
 			"this credential may not do that.\nAn OAuth access token cannot approve an SSH check; an API key can, and a token may reject one.",
 		},
-		{
-			"tags required of what is no node, such as a key",
-			clientv0.Problem{Code: clientv0.ProblemCodeTagsRequired},
-			"the tag list is empty.",
-		},
+		{"tags required of what is no node, such as a key", clientv0.Problem{Code: clientv0.ProblemCodeTagsRequired}, "the tag list is empty."},
 		{
 			"tags not permitted names them, escaped",
 			clientv0.Problem{Code: clientv0.ProblemCodeTagsNotPermitted, Details: map[string]any{"tags": []any{"tag:serverr", "tag:x\nError: fake"}}},
 			"these tags are not in the policy: tag:serverr, " + `tag:x\x0aError: fake.`,
 		},
-		{
-			"expiry in past",
-			clientv0.Problem{Code: clientv0.ProblemCodeExpiryInPast},
-			"the expiry is in the past.",
-		},
-		{
-			"update refused: not connected",
-			refusal("notConnected", ""),
-			"Node 12 (mynode) is not connected.",
-		},
-		{
-			"update refused: updates not allowed",
-			refusal("updatesNotAllowed", ""),
-			`Node 12 (mynode) does not allow remote updates. Run "tailscale set --auto-update" on it.`,
-		},
-		{
-			"update refused: the client's text, escaped",
-			refusal("clientRefused", "not supported\nError: fake"),
-			`Node 12 (mynode) refused the update: not supported\x0aError: fake`,
-		},
-		{
-			"update refused: the client sent no text",
-			refusal("clientRefused", ""),
-			"Node 12 (mynode) refused the update.",
-		},
-		{
-			"update refused: timeout",
-			refusal("timeout", ""),
-			"Node 12 (mynode) did not answer in time.",
-		},
-		{
-			"update refused: a reason this build does not know",
-			refusal("new\nreason", ""),
-			`Node 12 (mynode) did not start the update (new\x0areason).`,
-		},
+		{"expiry in past", clientv0.Problem{Code: clientv0.ProblemCodeExpiryInPast}, "the expiry is in the past."},
+		{"update refused: not connected", refusal("notConnected", ""), "Node 12 (mynode) is not connected."},
+		{"update refused: updates not allowed", refusal("updatesNotAllowed", ""), `Node 12 (mynode) does not allow remote updates. Run "tailscale set --auto-update" on it.`},
+		{"update refused: the client's text, escaped", refusal("clientRefused", "not supported\nError: fake"), `Node 12 (mynode) refused the update: not supported\x0aError: fake`},
+		{"update refused: the client sent no text", refusal("clientRefused", ""), "Node 12 (mynode) refused the update."},
+		{"update refused: timeout", refusal("timeout", ""), "Node 12 (mynode) did not answer in time."},
+		{"update refused: a reason this build does not know", refusal("new\nreason", ""), `Node 12 (mynode) did not start the update (new\x0areason).`},
 		{
 			"forbidden by the rule on tags",
 			clientv0.Problem{Code: clientv0.ProblemCodeForbidden, Details: map[string]any{"scopes": []any{}, "rule": "token_must_own_tags"}},
@@ -205,31 +154,11 @@ func TestProblemSentence(t *testing.T) {
 			clientv0.Problem{Code: clientv0.ProblemCodeForbidden, Details: map[string]any{"scopes": []any{}, "rule": "token_cannot_create_key_for_user"}},
 			"this credential may not do that.\nAn OAuth access token makes only tagged keys; an API key may make a key for a user.",
 		},
-		{
-			"owner conflict, both or none",
-			clientv0.Problem{Code: clientv0.ProblemCodeOwnerConflict},
-			"a key needs one owner: one user, or tags, not both.",
-		},
-		{
-			"an unknown scope",
-			clientv0.Problem{Code: clientv0.ProblemCodeInvalidScope, Details: map[string]any{"scopes": []any{"devices:cor"}}},
-			"unknown scope: devices:cor.",
-		},
-		{
-			"unknown scopes",
-			clientv0.Problem{Code: clientv0.ProblemCodeInvalidScope, Details: map[string]any{"scopes": []any{"a", "b\nError: fake"}}},
-			"unknown scopes: a, " + `b\x0aError: fake.`,
-		},
-		{
-			"a scope that needs tags",
-			clientv0.Problem{Code: clientv0.ProblemCodeScopeRequiresTags, Details: map[string]any{"scopes": []any{"auth_keys"}}},
-			"scope auth_keys needs at least one tag (--tags).",
-		},
-		{
-			"scopes that need tags",
-			clientv0.Problem{Code: clientv0.ProblemCodeScopeRequiresTags, Details: map[string]any{"scopes": []any{"auth_keys", "devices:core"}}},
-			"scopes auth_keys, devices:core need at least one tag (--tags).",
-		},
+		{"owner conflict, both or none", clientv0.Problem{Code: clientv0.ProblemCodeOwnerConflict}, "a key needs one owner: one user, or tags, not both."},
+		{"an unknown scope", clientv0.Problem{Code: clientv0.ProblemCodeInvalidScope, Details: map[string]any{"scopes": []any{"devices:cor"}}}, "unknown scope: devices:cor."},
+		{"unknown scopes", clientv0.Problem{Code: clientv0.ProblemCodeInvalidScope, Details: map[string]any{"scopes": []any{"a", "b\nError: fake"}}}, "unknown scopes: a, " + `b\x0aError: fake.`},
+		{"a scope that needs tags", clientv0.Problem{Code: clientv0.ProblemCodeScopeRequiresTags, Details: map[string]any{"scopes": []any{"auth_keys"}}}, "scope auth_keys needs at least one tag (--tags)."},
+		{"scopes that need tags", clientv0.Problem{Code: clientv0.ProblemCodeScopeRequiresTags, Details: map[string]any{"scopes": []any{"auth_keys", "devices:core"}}}, "scopes auth_keys, devices:core need at least one tag (--tags)."},
 		{
 			"a token makes no API key",
 			clientv0.Problem{Code: clientv0.ProblemCodeForbidden, Details: map[string]any{"scopes": []any{}, "rule": "token_cannot_create_api_key"}},
@@ -240,24 +169,13 @@ func TestProblemSentence(t *testing.T) {
 			clientv0.Problem{Code: clientv0.ProblemCodeForbidden, Details: map[string]any{"scopes": []any{}, "rule": "token_must_hold_scopes"}},
 			"this credential may not do that.\nAn OAuth access token makes an OAuth client with only scopes it holds itself.",
 		},
-		{
-			"expiry required",
-			clientv0.Problem{Code: clientv0.ProblemCodeExpiryRequired},
-			"a key must have an expiry.",
-		},
-		{
-			"not found with no object",
-			clientv0.Problem{Code: clientv0.ProblemCodeNotFound, Title: "Not found"},
-			"Not found (not_found).",
-		},
+		{"expiry required", clientv0.Problem{Code: clientv0.ProblemCodeExpiryRequired}, "a key must have an expiry."},
+		{"not found with no object", clientv0.Problem{Code: clientv0.ProblemCodeNotFound, Title: "Not found"}, "Not found (not_found)."},
 		{
 			"unhealthy lists the reasons",
-			clientv0.Problem{
-				Code: clientv0.ProblemCodeUnhealthy,
-				Details: map[string]any{"reasons": []any{
-					map[string]any{"code": "database_unreachable", "message": "The database does not answer."},
-				}},
-			},
+			clientv0.Problem{Code: clientv0.ProblemCodeUnhealthy, Details: map[string]any{"reasons": []any{
+				map[string]any{"code": "database_unreachable", "message": "The database does not answer."},
+			}}},
 			"the server is not healthy:\n  The database does not answer.",
 		},
 		{
@@ -268,9 +186,8 @@ func TestProblemSentence(t *testing.T) {
 		{
 			"name taken names the holder and the name",
 			clientv0.Problem{
-				Code:    clientv0.ProblemCodeNameTaken,
-				Details: map[string]any{"name": "bob"},
-				Object:  nullable.NewNullableWithValue(clientv0.ProblemObject{Kind: "user", Id: "4", Name: "bob@example.com"}),
+				Code: clientv0.ProblemCodeNameTaken, Details: map[string]any{"name": "bob"},
+				Object: nullable.NewNullableWithValue(clientv0.ProblemObject{Kind: "user", Id: "4", Name: "bob@example.com"}),
 			},
 			`the name "bob" belongs to User 4 (bob@example.com).`,
 		},
@@ -282,9 +199,8 @@ func TestProblemSentence(t *testing.T) {
 		{
 			"email taken names the holder and the email",
 			clientv0.Problem{
-				Code:    clientv0.ProblemCodeEmailTaken,
-				Details: map[string]any{"email": "Bob@example.com"},
-				Object:  nullable.NewNullableWithValue(clientv0.ProblemObject{Kind: "user", Id: "4", Name: "bob@example.com"}),
+				Code: clientv0.ProblemCodeEmailTaken, Details: map[string]any{"email": "Bob@example.com"},
+				Object: nullable.NewNullableWithValue(clientv0.ProblemObject{Kind: "user", Id: "4", Name: "bob@example.com"}),
 			},
 			`the email "Bob@example.com" belongs to User 4 (bob@example.com).`,
 		},
@@ -293,26 +209,14 @@ func TestProblemSentence(t *testing.T) {
 			clientv0.Problem{Code: clientv0.ProblemCodeEmailTaken, Object: nullable.NewNullableWithValue(clientv0.ProblemObject{Kind: "user", Id: "4", Name: "bob"})},
 			"the email belongs to User 4 (bob).",
 		},
-		{
-			"name taken with no holder",
-			clientv0.Problem{Code: clientv0.ProblemCodeNameTaken, Title: "The name is taken"},
-			"The name is taken (name_taken).",
-		},
+		{"name taken with no holder", clientv0.Problem{Code: clientv0.ProblemCodeNameTaken, Title: "The name is taken"}, "The name is taken (name_taken)."},
 		{
 			"a user of OIDC",
 			clientv0.Problem{Code: clientv0.ProblemCodeUserManagedByOidc, Object: nullable.NewNullableWithValue(clientv0.ProblemObject{Kind: "user", Id: "5", Name: "carol@example.com"})},
 			"User 5 (carol@example.com) is managed by OIDC and cannot be edited here.",
 		},
-		{
-			"too large",
-			clientv0.Problem{Code: clientv0.ProblemCodeTooLarge},
-			"the file is too large for the server.",
-		},
-		{
-			"policy source changing",
-			clientv0.Problem{Code: clientv0.ProblemCodePolicySourceChanging},
-			"the policy changed while the server read it; the policy in force stays. Reload again.",
-		},
+		{"too large", clientv0.Problem{Code: clientv0.ProblemCodeTooLarge}, "the file is too large for the server."},
+		{"policy source changing", clientv0.Problem{Code: clientv0.ProblemCodePolicySourceChanging}, "the policy changed while the server read it; the policy in force stays. Reload again."},
 		{
 			"a policy refused, each problem at its line, a control made visible",
 			policyRefused([]any{
@@ -361,26 +265,14 @@ func TestProblemSentence(t *testing.T) {
 				"  150 problems in all; the first 1 are shown.\n" +
 				"  101 failed tests in all; the first 1 are shown.",
 		},
-		{
-			"a policy file",
-			clientv0.Problem{Code: clientv0.ProblemCodePolicyReadOnly, Details: map[string]any{"path": "/etc/headscale/policy.hujson"}},
-			"the policy is read from /etc/headscale/policy.hujson. Edit that file.",
-		},
+		{"a policy file", clientv0.Problem{Code: clientv0.ProblemCodePolicyReadOnly, Details: map[string]any{"path": "/etc/headscale/policy.hujson"}}, "the policy is read from /etc/headscale/policy.hujson. Edit that file."},
 		{
 			"a policy file that is not set",
 			clientv0.Problem{Code: clientv0.ProblemCodePolicyReadOnly, Details: map[string]any{"path": ""}},
 			"no policy file is set (policy.path), and the policy cannot be written while policy.mode is file.",
 		},
-		{
-			"internal names the request",
-			clientv0.Problem{Code: clientv0.ProblemCodeInternal, RequestId: "Zx81kq3f9a0c"},
-			"the server had an internal error. Its log has the request Zx81kq3f9a0c.",
-		},
-		{
-			"a code this build does not know",
-			clientv0.Problem{Code: "user_has_nodes", Title: "The user still owns nodes"},
-			"The user still owns nodes (user_has_nodes).",
-		},
+		{"internal names the request", clientv0.Problem{Code: clientv0.ProblemCodeInternal, RequestId: "Zx81kq3f9a0c"}, "the server had an internal error. Its log has the request Zx81kq3f9a0c."},
+		{"a code this build does not know", clientv0.Problem{Code: "user_has_nodes", Title: "The user still owns nodes"}, "The user still owns nodes (user_has_nodes)."},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

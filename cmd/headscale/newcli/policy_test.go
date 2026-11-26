@@ -1041,8 +1041,7 @@ var bypassCases = func() []cliCase {
 			want:  bypassJSON,
 		},
 		{
-			name: "get: file mode reads the file",
-			args: "policy get --force" + bypass,
+			name: "get: file mode reads the file", args: "policy get --force" + bypass,
 			setup: func(tb testing.TB, f *fixture) {
 				tb.Helper()
 				stopped(
@@ -1578,14 +1577,8 @@ func TestPolicyRoundTrip(t *testing.T) {
 			"// hskey-api-abcdefghijkl-notakey\r\n{\r\n\t\"acls\": [], // ½ ✓ 東京\r\n}\r\n",
 			"// hskey-api-***\\x0d\n{\\x0d\n\t\"acls\": [], // ½ ✓ 東京\\x0d\n}\\x0d\n",
 		},
-		"no last newline": {
-			"/* no last newline */ {\t}",
-			"/* no last newline */ {\t}\n",
-		},
-		"many last newlines": {
-			"{}\n\n\n",
-			"{}\n\n\n",
-		},
+		"no last newline":    {"/* no last newline */ {\t}", "/* no last newline */ {\t}\n"},
+		"many last newlines": {"{}\n\n\n", "{}\n\n\n"},
 	} {
 		text, shown := tt.text, tt.shown
 
@@ -1625,44 +1618,20 @@ func TestPolicyExamples(t *testing.T) {
 	require.NoError(t, os.WriteFile("p.hujson", []byte(goodPolicy), 0o600))
 
 	for _, tc := range []cliCase{
+		{name: "set", args: "policy set policy.hujson", stdout: "Policy updated.\n", check: storedAs(goodPolicy)},
+		{name: "set --dry-run", args: "policy set policy.hujson --dry-run", stdout: "Policy is valid for this server. Nothing was changed.\n"},
 		{
-			name:   "set",
-			args:   "policy set policy.hujson",
-			stdout: "Policy updated.\n",
-			check:  storedAs(goodPolicy),
+			name: "get with the bypass", setup: stopped("database", goodPolicy, withURL),
+			args: "policy get" + bypass, terminal: true, stdin: "y\n", stdout: goodPolicy, stderr: readsDB,
 		},
 		{
-			name:   "set --dry-run",
-			args:   "policy set policy.hujson --dry-run",
-			stdout: "Policy is valid for this server. Nothing was changed.\n",
+			name: "set --dry-run with the bypass", setup: stopped("database", "{}", withURL),
+			args: "policy set p.hujson --dry-run" + bypass, terminal: true, stdin: "y\n",
+			stdout: "Policy is valid for this server. Nothing was changed.\n", stderr: readsDB,
 		},
 		{
-			name:     "get with the bypass",
-			setup:    stopped("database", goodPolicy, withURL),
-			args:     "policy get" + bypass,
-			terminal: true,
-			stdin:    "y\n",
-			stdout:   goodPolicy,
-			stderr:   readsDB,
-		},
-		{
-			name:     "set --dry-run with the bypass",
-			setup:    stopped("database", "{}", withURL),
-			args:     "policy set p.hujson --dry-run" + bypass,
-			terminal: true,
-			stdin:    "y\n",
-			stdout:   "Policy is valid for this server. Nothing was changed.\n",
-			stderr:   readsDB,
-		},
-		{
-			name:     "set with the bypass",
-			setup:    stopped("database", "{}", withURL),
-			args:     "policy set p.hujson" + bypass,
-			terminal: true,
-			stdin:    "y\n",
-			stdout:   "Policy updated.\n",
-			stderr:   writesDB,
-			check:    storedIn(goodPolicy),
+			name: "set with the bypass", setup: stopped("database", "{}", withURL),
+			args: "policy set p.hujson" + bypass, terminal: true, stdin: "y\n", stdout: "Policy updated.\n", stderr: writesDB, check: storedIn(goodPolicy),
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) { runCase(t, policyServer, tc) })
@@ -1686,38 +1655,16 @@ func TestPolicyFileMode(t *testing.T) {
 		code                 int
 		before               string
 	}{
+		{args: "policy get", stdout: goodPolicy},
+		{args: "policy set {dir}/good.hujson", stderr: "Error: the policy is read from " + path + ". Edit that file.\n", code: 1},
+		{args: "policy set {dir}/good.hujson --dry-run", stdout: "Policy is valid for this server. Nothing was changed.\n"},
+		{args: "policy reload", stdout: "Policy reloaded from " + path + ".\n"},
 		{
-			args:   "policy get",
-			stdout: goodPolicy,
+			before: refusedPolicies[1].policy, args: "policy reload",
+			stderr: "Error: the policy is not valid. The old policy is still in use.\n" + refusedPolicies[1].lines, code: 1,
 		},
-		{
-			args:   "policy set {dir}/good.hujson",
-			stderr: "Error: the policy is read from " + path + ". Edit that file.\n",
-			code:   1,
-		},
-		{
-			args:   "policy set {dir}/good.hujson --dry-run",
-			stdout: "Policy is valid for this server. Nothing was changed.\n",
-		},
-		{
-			args:   "policy reload",
-			stdout: "Policy reloaded from " + path + ".\n",
-		},
-		{
-			before: refusedPolicies[1].policy,
-			args:   "policy reload",
-			stderr: "Error: the policy is not valid. The old policy is still in use.\n" + refusedPolicies[1].lines,
-			code:   1,
-		},
-		{
-			args:   "policy get",
-			stdout: goodPolicy,
-		},
-		{
-			args:   "debug health",
-			stdout: "healthy\n",
-			stderr: "warning: The policy file is not valid; the last valid policy, or none, is in force.\n  To see why: headscale policy reload\n",
-		},
+		{args: "policy get", stdout: goodPolicy},
+		{args: "debug health", stdout: "healthy\n", stderr: "warning: The policy file is not valid; the last valid policy, or none, is in force.\n  To see why: headscale policy reload\n"},
 	} {
 		if step.before != "" {
 			require.NoError(t, os.WriteFile(path, []byte(step.before), 0o600))
@@ -1847,39 +1794,16 @@ func TestPolicyBypassAsAProcess(t *testing.T) {
 		setup                      func(testing.TB, *fixture)
 		check                      func(testing.TB, *fixture, result)
 	}{
+		{name: "get", args: "policy get --force" + bypass, stdout: goodPolicy, check: unchanged},
+		{name: "set --dry-run", args: "policy set {dir}/good.hujson --dry-run --force" + bypass, stdout: "Policy is valid for this server. Nothing was changed.\n", check: unchanged},
+		{name: "set", args: "policy set {dir}/good.hujson --force" + bypass, stdout: "Policy updated.\n", check: storedIn(goodPolicy)},
+		{name: "set -o json", args: "policy set {dir}/good.hujson --force -o json" + bypass, check: storedIn(goodPolicy)},
 		{
-			name:   "get",
-			args:   "policy get --force" + bypass,
-			stdout: goodPolicy,
-			check:  unchanged,
+			name: "set while another process has the database open", setup: held(stoppedWith("{}")),
+			args: "policy set {dir}/good.hujson --force" + bypass, stderr: inUse, check: storedIn("{}"),
 		},
 		{
-			name:   "set --dry-run",
-			args:   "policy set {dir}/good.hujson --dry-run --force" + bypass,
-			stdout: "Policy is valid for this server. Nothing was changed.\n",
-			check:  unchanged,
-		},
-		{
-			name:   "set",
-			args:   "policy set {dir}/good.hujson --force" + bypass,
-			stdout: "Policy updated.\n",
-			check:  storedIn(goodPolicy),
-		},
-		{
-			name:  "set -o json",
-			args:  "policy set {dir}/good.hujson --force -o json" + bypass,
-			check: storedIn(goodPolicy),
-		},
-		{
-			name:   "set while another process has the database open",
-			setup:  held(stoppedWith("{}")),
-			args:   "policy set {dir}/good.hujson --force" + bypass,
-			stderr: inUse,
-			check:  storedIn("{}"),
-		},
-		{
-			name:   "get of a database another minor version opened",
-			setup:  migrated(stoppedWith(goodPolicy), "INSERT INTO database_versions (id, version, updated_at) VALUES (1, 'v0.29.5', CURRENT_TIMESTAMP) ON CONFLICT (id) DO UPDATE SET version = excluded.version"),
+			name: "get of a database another minor version opened", setup: migrated(stoppedWith(goodPolicy), "INSERT INTO database_versions (id, version, updated_at) VALUES (1, 'v0.29.5', CURRENT_TIMESTAMP) ON CONFLICT (id) DO UPDATE SET version = excluded.version"),
 			args:   "policy get --force" + bypass,
 			stderr: "Error: the database was last opened by headscale v0.29.5, and this CLI is v0.30.0. Run the CLI of headscale v0.29.5.\n",
 		},

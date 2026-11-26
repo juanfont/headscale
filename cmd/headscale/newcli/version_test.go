@@ -24,21 +24,13 @@ const versionJSON = `{
 `
 
 var versionCases = []cliCase{
-	{
-		name:   "text",
-		args:   "version",
-		stdout: "{versiontext}",
-	},
+	{name: "text", args: "version", stdout: "{versiontext}"},
 	{
 		name:   "json has the Go field names",
 		args:   "version -o json",
 		stdout: versionJSON,
 	},
-	{
-		name:   "-o before the command",
-		args:   "-o json version",
-		stdout: versionJSON,
-	},
+	{name: "-o before the command", args: "-o json version", stdout: versionJSON},
 	{
 		name:   "--version prints the version line",
 		args:   "--version",
