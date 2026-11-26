@@ -5,57 +5,69 @@ interface](integration/web-ui.md), [remote control Headscale](#remote-control) o
 integration and tooling.
 
 The API requires a valid API key before use. To create an API key, log into your Headscale server and generate
-one with the default expiration of 90 days:
+one:
 
 ```shell
-headscale apikeys create
+headscale api keys create
 ```
 
 Copy the output of the command and save it for later. Please note that you can not retrieve an API key again. If the API
-key is lost, expire the old one, and create a new one.
+key is lost, delete the old one, and create a new one.
 
 To list the API keys currently associated with the server:
 
 ```shell
-headscale apikeys list
+headscale api keys list
 ```
 
-and to expire an API key:
+and to delete an API key, which stops it working at once:
 
 ```shell
-headscale apikeys expire --prefix <PREFIX>
+headscale api keys delete <PREFIX>
 ```
 
 ## REST API
 
-- API endpoint: `/api/v1`, e.g. `https://headscale.example.com/api/v1`
-- Documentation: `/api/v1/docs`, e.g. `https://headscale.example.com/api/v1/docs`
+- API endpoint: `/api/headscale/v0`, e.g. `https://headscale.example.com/api/headscale/v0`
+- Documentation: `/api/headscale/v0/docs`, e.g. `https://headscale.example.com/api/headscale/v0/docs`, and the
+  [OpenAPI document](api/headscale-v0.yaml) of this release
+- Errors: every error is a problem (RFC 9457) with a stable `code`, listed under [problem codes](api/problems.md)
 - Headscale Version: `/version`, e.g. `https://headscale.example.com/version`
 - Authenticate using HTTP Bearer authentication by sending the [API key](#api) with the HTTP `Authorization: Bearer <API_KEY>` header.
+- Go: use the package [`github.com/juanfont/headscale/client`](https://pkg.go.dev/github.com/juanfont/headscale/client),
+  as the CLI does. It sets up the generated client (`gen/client/headscale/v0`, which holds the types) with the version
+  check, a timeout for each request, the unix socket of a local server and the refusal of redirects; lists are walked
+  page by page, answers are decoded strictly and every refusal carries its typed problem.
+
+API v0 may change in any minor release; every change is in the changelog under "API v0", and a patch release does not
+break it. The legacy API at `/api/v1` is deprecated and removed in Headscale 0.33: the
+[changelog of 0.30](https://github.com/juanfont/headscale/blob/main/CHANGELOG.md#apiv1-is-deprecated-and-removed-in-033) takes each call to its v0 form.
 
 Start by [creating an API key](#api) and test it with the examples below. Read the API documentation provided by your
-Headscale server at `/api/v1/docs` for details.
+Headscale server at `/api/headscale/v0/docs` for details.
 
-=== "Get details for all users"
+=== "List users"
 
     ```console
     curl -H "Authorization: Bearer <API_KEY>" \
-        https://headscale.example.com/api/v1/user
+        https://headscale.example.com/api/headscale/v0/users
     ```
+
+    This is the first page. When the answer has `nextPageToken`, send it back as `?pageToken=` for the next one.
 
 === "Get details for user 'bob'"
 
     ```console
     curl -H "Authorization: Bearer <API_KEY>" \
-        https://headscale.example.com/api/v1/user?name=bob
+        "https://headscale.example.com/api/headscale/v0/users?name=bob"
     ```
 
 === "Register a node"
 
     ```console
     curl -H "Authorization: Bearer <API_KEY>" \
-        --json '{"user": "<USER>", "authId": "<AUTH_ID>"}' \
-        https://headscale.example.com/api/v1/auth/register
+        --json '{"userId": "<USER_ID>"}' \
+        "https://headscale.example.com/api/headscale/v0/auth-requests/<AUTH_ID>/register"
     ```
 
 ## Join nodes with an OAuth client
@@ -76,7 +88,7 @@ Each tag must exist in the policy's `tagOwners`, or the create fails. The secret
 is shown once:
 
 ```shell
-headscale oauth-clients create --scope auth_keys --tag tag:ci
+headscale api oauth-clients create auth_keys --tags tag:ci
 ```
 
 Scopes apply to the whole tailnet, as in Tailscale: an `auth_keys` token can read
@@ -85,7 +97,7 @@ and revoke auth keys of any tag, an `oauth_keys` token every OAuth client, and a
 Keep the secret as safe as any credential that can revoke keys. Without
 `all=true`, a token lists only the auth keys made through a token, whatever their
 tags; with it, every valid auth key. An admin API key lists OAuth clients only
-with `all=true`, which `headscale oauth-clients list` sends. No listing holds a
+with `all=true`. No listing holds a
 spent, expired or revoked key. Tags limit only the tags a token puts on keys, clients and devices, and
 which tagged devices it may retag. Deleting an OAuth client revokes its secret
 and its access tokens; auth keys, clients and nodes created with it stay until
@@ -224,7 +236,8 @@ Headscale with no extra setup.
 
 ### Troubleshooting
 
-- Make sure you have the _same_ Headscale version on your server and workstation.
+- Make sure you have the _same_ Headscale version on your server and workstation: the CLI refuses a server of
+  another major or minor version.
 - Verify that your TLS certificate is valid and trusted.
 - If you don't have access to a trusted certificate (e.g. from Let's Encrypt), either:
     - Add your self-signed certificate to the trust store of your OS _or_
