@@ -39,30 +39,15 @@ var nodesGroup = command.Group{
 }
 
 var nodeColumns = table.Columns[clientv0.Node]{
-	{
-		Name:    "id",
-		Field:   "id",
-		Default: true,
-		Help:    "Node ID",
-	},
+	{Name: "id", Field: "id", Default: true, Help: "Node ID"},
 	{
 		Name:    "name",
 		Field:   "name",
 		Default: true,
 		Help:    "Name in headscale (MagicDNS uses it)",
 	},
-	{
-		Name:    "owner",
-		Field:   "owner",
-		Default: true,
-		Help:    "Owning user, or the tags",
-	},
-	{
-		Name:    "ip",
-		Field:   "addresses",
-		Default: true,
-		Help:    "Tailnet IP addresses",
-	},
+	{Name: "owner", Field: "owner", Default: true, Help: "Owning user, or the tags"},
+	{Name: "ip", Field: "addresses", Default: true, Help: "Tailnet IP addresses"},
 	{
 		Name:    "version",
 		Field:   "clientVersion",
@@ -76,12 +61,7 @@ var nodeColumns = table.Columns[clientv0.Node]{
 		Default: true,
 		Help:    "Whether the node is connected",
 	},
-	{
-		Name:    "last-seen",
-		Field:   "lastSeen",
-		Default: true,
-		Help:    "Time of last contact",
-	},
+	{Name: "last-seen", Field: "lastSeen", Default: true, Help: "Time of last contact"},
 	//nolint:goconst // a column is named as its field
 	{
 		Name:    "expiry",
@@ -91,16 +71,8 @@ var nodeColumns = table.Columns[clientv0.Node]{
 		Invalid: expiryInvalid,
 		Help:    "When the node key expires",
 	},
-	{
-		Name:  "hostname",
-		Field: "hostname",
-		Help:  "Hostname the node reports",
-	},
-	{
-		Name:  "os",
-		Field: "os",
-		Help:  "Operating system",
-	},
+	{Name: "hostname", Field: "hostname", Help: "Hostname the node reports"},
+	{Name: "os", Field: "os", Help: "Operating system"},
 	{
 		Name:   "enabled-routes",
 		Field:  "enabledRoutes",
@@ -130,11 +102,7 @@ var nodeColumns = table.Columns[clientv0.Node]{
 		Field: `attributes["ip:publicAddress"]`,
 		Help:  "Last seen public address",
 	},
-	{
-		Name:  "ephemeral",
-		Field: "ephemeral",
-		Help:  "Whether the node is ephemeral",
-	},
+	{Name: "ephemeral", Field: "ephemeral", Help: "Whether the node is ephemeral"},
 	{
 		Name:  "update-available",
 		Field: "updateAvailable",
@@ -151,27 +119,11 @@ var nodeColumns = table.Columns[clientv0.Node]{
 		Kind:  table.ID,
 		Help:  "ID of the auth key the node joined with",
 	},
-	{
-		Name:  "machine-key",
-		Field: "machineKey",
-		Help:  "Machine key",
-	},
-	{
-		Name:  "node-key",
-		Field: "nodeKey",
-		Help:  "Node key",
-	},
-	{
-		Name:  "disco-key",
-		Field: "discoKey",
-		Help:  "Disco key",
-	},
+	{Name: "machine-key", Field: "machineKey", Help: "Machine key"},
+	{Name: "node-key", Field: "nodeKey", Help: "Node key"},
+	{Name: "disco-key", Field: "discoKey", Help: "Disco key"},
 	//nolint:goconst // a column is named as its field
-	{
-		Name:  "created",
-		Field: "created",
-		Help:  "When the node registered",
-	},
+	{Name: "created", Field: "created", Help: "When the node registered"},
 	{
 		Name:  "problems",
 		Field: "problems",
@@ -595,18 +547,8 @@ With -o json the command prints the node after the change.`,
 })
 
 var tagColumns = table.Columns[clientv0.Tag]{
-	{
-		Name:    "tag",
-		Field:   "tag",
-		Default: true,
-		Help:    "Tag",
-	},
-	{
-		Name:    "count",
-		Field:   "nodeCount",
-		Default: true,
-		Help:    "Nodes that have the tag",
-	},
+	{Name: "tag", Field: "tag", Default: true, Help: "Tag"},
+	{Name: "count", Field: "nodeCount", Default: true, Help: "Nodes that have the tag"},
 	{
 		Name:    "in-policy",
 		Field:   "inPolicy",

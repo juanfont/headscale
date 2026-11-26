@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"net/url"
 	"runtime"
@@ -3250,7 +3252,7 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 // Scenario:
 // 1. Node registers with user1 via pre-auth key
 // 2. Node logs out (expires)
-// 3. Admin runs: headscale auth register --auth-id <id> --user user2
+// 3. Admin runs: headscale auth register <id> user2
 //
 // Expected behavior:
 // - User1's original node should STILL EXIST (expired)
@@ -3329,7 +3331,7 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 	require.NotEmpty(t, regID, "Should have valid registration ID")
 
 	// Step 4: Admin completes authentication via CLI
-	// This simulates: headscale auth register --auth-id <id> --user user2
+	// This simulates: headscale auth register <id> user2
 	node, _, err := app.state.HandleNodeFromAuthPath(
 		regID,
 		types.UserID(user2.ID), // Register to user2, not user1!
@@ -3448,6 +3450,29 @@ func createTestApp(t *testing.T, options ...func(*types.Config)) *Headscale {
 	return app
 }
 
+// httpResult is one HTTP exchange captured for comparison.
+type httpResult struct {
+	status int
+	body   []byte
+}
+
+func callHandler(handler http.Handler, method, path string, body []byte) httpResult {
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+
+	req := httptest.NewRequestWithContext(context.Background(), method, path, reader)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	return httpResult{status: rec.Code, body: rec.Body.Bytes()}
+}
+
 // TestCreateTestAppStops: once a test that made an app ends, the app's node
 // store writer, map batcher and database pool have stopped, whatever the
 // test left in app.state; an app left running costs the tests after it a
@@ -3535,6 +3560,7 @@ func TestRegistrationFollowupReleasesRejectedSession(t *testing.T) {
 	require.True(t, present, "a canceled poll must leave the pending session available")
 
 	body := fmt.Appendf(nil, `{"authId":%q}`, authID.Raw())
+	// TODO(0.33): remove with /api/v1: reject through v0.
 	rejected := callHandler(newHumaTestHandler(app), http.MethodPost, "/api/v1/auth/reject", body)
 	require.Equal(t, http.StatusOK, rejected.status)
 
@@ -4506,7 +4532,7 @@ func TestTaggedNodeWithoutUserToDifferentUser(t *testing.T) {
 	require.NotNil(t, alice, "Alice user should be created")
 
 	// Step 4: Re-register the node to alice via [state.State.HandleNodeFromAuthPath]
-	// This is what happens when running: headscale auth register --auth-id <id> --user alice
+	// This is what happens when running: headscale auth register <id> alice
 	nodeKey2 := key.NewNode()
 	registrationID := types.MustAuthID()
 	regEntry := types.NewRegisterAuthRequest(&types.RegistrationData{

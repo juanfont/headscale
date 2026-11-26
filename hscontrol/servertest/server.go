@@ -451,6 +451,8 @@ func (s *TestServer) CreateUser(tb testing.TB, name string) *types.User {
 
 // ApproveAuth registers the pending login authID to user through the v1
 // API, as `headscale auth register` does.
+//
+// TODO(0.33): remove with /api/v1: register through API v0.
 func (s *TestServer) ApproveAuth(ctx context.Context, authID, user string) error {
 	apiKey, _, err := s.st.CreateAPIKey(nil)
 	if err != nil {

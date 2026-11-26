@@ -17,30 +17,15 @@ var usersGroup = command.Group{
 }
 
 var userColumns = table.Columns[clientv0.User]{
-	{
-		Name:    "id",
-		Field:   "id",
-		Default: true,
-		Help:    "User ID",
-	},
+	{Name: "id", Field: "id", Default: true, Help: "User ID"},
 	{
 		Name:    "name",
 		Field:   "name",
 		Default: true,
 		Help:    "Username; empty for some users from OIDC",
 	},
-	{
-		Name:    "display-name",
-		Field:   "displayName",
-		Default: true,
-		Help:    "Display name",
-	},
-	{
-		Name:    "email",
-		Field:   "email",
-		Default: true,
-		Help:    "Email address",
-	},
+	{Name: "display-name", Field: "displayName", Default: true, Help: "Display name"},
+	{Name: "email", Field: "email", Default: true, Help: "Email address"},
 	{
 		Name:    "provider",
 		Field:   "provider",
@@ -77,11 +62,7 @@ var userColumns = table.Columns[clientv0.User]{
 		Help:  "Identifier at the identity provider",
 	},
 	//nolint:goconst // a column is named as its field
-	{
-		Name:  "created",
-		Field: "created",
-		Help:  "When the user was created",
-	},
+	{Name: "created", Field: "created", Help: "When the user was created"},
 }
 
 // user names a user in a message, as tables show it.

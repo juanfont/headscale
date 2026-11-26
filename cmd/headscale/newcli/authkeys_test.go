@@ -197,8 +197,7 @@ var authKeysListCases = []cliCase{
 		stdout:   "No auth keys.\n",
 	},
 	{
-		name: "the columns",
-		args: "auth keys list --list-columns",
+		name: "the columns", args: "auth keys list --list-columns",
 		stdout: `COLUMN       FIELD        KIND   DEFAULT  DESCRIPTION
 id           id           id     yes      Auth key ID
 prefix       prefix       text   yes      The part of the key that is not secret
@@ -234,11 +233,7 @@ func TestAuthKeysList(t *testing.T) {
 }
 
 var authKeysGetCases = []cliCase{
-	{
-		name:   "by prefix, a sheet",
-		args:   "auth keys get ab12cd",
-		stdout: ab12cdSheet,
-	},
+	{name: "by prefix, a sheet", args: "auth keys get ab12cd", stdout: ab12cdSheet},
 	{
 		name: "by ID as JSON",
 		args: "auth keys get 7 -o json",

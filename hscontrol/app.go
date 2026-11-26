@@ -99,8 +99,9 @@ type Headscale struct {
 	// The three APIs, built once and shared by the TCP router and the unix
 	// socket: /api/v1 is the legacy API, /api/v2 the Tailscale API and
 	// /api/headscale/v0 Headscale's own.
-	apisOnce                              sync.Once
-	connectedSeen                         func() time.Time // nil is the wall clock; set only by tests
+	apisOnce      sync.Once
+	connectedSeen func() time.Time // nil is the wall clock; set only by tests
+	// TODO(0.33): remove with /api/v1: legacyAPI.
 	legacyAPI, tailscaleAPI, headscaleAPI http.Handler
 
 	DERPServer *derpServer.DERPServer
@@ -619,6 +620,10 @@ func (h *Headscale) createRouter(legacyAPI, tailscaleAPI, headscaleAPI http.Hand
 	r.Use(middleware.RequestLogger(&zerologRequestLogger{}))
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders)
+	// Outermost for /api/v1, so the router's own 404 of the bare path is
+	// marked as well.
+	// TODO(0.33): remove with /api/v1.
+	r.Use(apiv1.DeprecationHeaders)
 
 	// TS2021 accepts both the native client's HTTP POST upgrade and the
 	// browser/WASM client's WebSocket GET upgrade; NoiseUpgradeHandler
@@ -661,6 +666,7 @@ func (h *Headscale) createRouter(legacyAPI, tailscaleAPI, headscaleAPI http.Hand
 	corsMW := cors(h.cfg.API.CORS.AllowedOrigins)
 
 	r.Route("/api", func(r chi.Router) {
+		// TODO(0.33): remove with /api/v1.
 		r.Handle("/v1/*", serveHumaMux(legacyAPI))
 		r.With(corsMW).Handle("/v2/*", serveHumaMux(tailscaleAPI))
 		// The bare path is v0's too, so it answers a v0 problem. The version
@@ -1513,6 +1519,7 @@ func (h *Headscale) SocketHandler() http.Handler {
 // set. Each Huma mux matches its full /api/... paths.
 func (h *Headscale) apiHandlers() (http.Handler, http.Handler, http.Handler) {
 	h.apisOnce.Do(func() {
+		// TODO(0.33): remove with /api/v1.
 		h.legacyAPI, _ = apiv1.Handler(apiv1.Backend{
 			State:  h.state,
 			Change: h.Change,
@@ -1550,9 +1557,13 @@ func socketHandler(legacyAPI, tailscaleAPI, headscaleAPI http.Handler) http.Hand
 	local := requestID(middleware.RequestLogger(&zerologRequestLogger{})(apiv0.WithLocalTrust(headscaleAPI)))
 	mux.Handle(apiv0.Prefix, local)
 	mux.Handle(apiv0.Prefix+"/", local)
+	// TODO(0.33): remove with /api/v1.
 	mux.Handle("/", apiv1.WithLocalTrust(legacyAPI))
 
-	return mux
+	// Around the mux, so its redirects carry it; it marks /api/v1 paths only,
+	// though the catch-all hands every other path to the legacy API.
+	// TODO(0.33): remove with /api/v1: return mux.
+	return apiv1.DeprecationHeaders(mux)
 }
 
 // NoisePublicKey returns the server's Noise protocol public key.

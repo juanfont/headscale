@@ -378,18 +378,10 @@ func TestServeStopsOnASignal(t *testing.T) {
 		// stdout checks what serve wrote there; nil wants nothing.
 		stdout func(t *testing.T, stdout string)
 	}{
+		{name: "SIGTERM", sig: syscall.SIGTERM},
+		{name: "SIGINT", sig: syscall.SIGINT},
 		{
-			name: "SIGTERM",
-			sig:  syscall.SIGTERM,
-		},
-		{
-			name: "SIGINT",
-			sig:  syscall.SIGINT,
-		},
-		{
-			name: "a JSON log on stdout",
-			sig:  syscall.SIGTERM,
-			env:  []string{"HEADSCALE_LOG_FORMAT=json", "HEADSCALE_LOG_LEVEL=info"},
+			name: "a JSON log on stdout", sig: syscall.SIGTERM, env: []string{"HEADSCALE_LOG_FORMAT=json", "HEADSCALE_LOG_LEVEL=info"},
 			stdout: func(t *testing.T, stdout string) {
 				t.Helper()
 

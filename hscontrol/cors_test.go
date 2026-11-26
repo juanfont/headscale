@@ -77,6 +77,7 @@ func TestCORS(t *testing.T) {
 		})
 	}
 
+	// TODO(0.33): remove with /api/v1.
 	t.Run("the legacy API gets no CORS", func(t *testing.T) {
 		rec := do(router, http.MethodGet, "/api/v1/node", allowed, false)
 		require.Empty(t, rec.Header().Get("Access-Control-Allow-Origin"))

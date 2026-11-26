@@ -319,71 +319,32 @@ func TestVersionCheck(t *testing.T) {
 		status              int
 		wantErr, wantStderr string
 	}{
+		{name: "same release", own: "0.30.1", server: "0.30.1", status: 200},
+		{name: "another patch release", own: "0.30.1", server: "v0.30.4", status: 200},
 		{
-			name:   "same release",
-			own:    "0.30.1",
-			server: "0.30.1",
-			status: 200,
-		},
-		{
-			name:   "another patch release",
-			own:    "0.30.1",
-			server: "v0.30.4",
-			status: 200,
-		},
-		{
-			name:      "another minor release",
-			own:       "0.31.2",
-			ownCommit: "3f2a9c1d",
-			server:    "0.30.4",
-			commit:    "a491228",
-			status:    200,
+			name: "another minor release", own: "0.31.2", ownCommit: "3f2a9c1d", server: "0.30.4", commit: "a491228", status: 200,
 			wantErr: "this headscale is 0.31.2 (3f2a9c1), the server is 0.30.4 (a491228).\n" +
 				"The CLI and the server must have the same major and minor version.\n" +
 				"If you just upgraded, restart the server.",
 		},
 		{
-			name:   "another major release, no commits",
-			own:    "1.0.0",
-			server: "0.30.4",
-			status: 200,
+			name: "another major release, no commits", own: "1.0.0", server: "0.30.4", status: 200,
 			wantErr: "this headscale is 1.0.0, the server is 0.30.4.\n" +
 				"The CLI and the server must have the same major and minor version.\n" +
 				"If you just upgraded, restart the server.",
 		},
 		{
-			name:       "builds that are not releases warn on other commits",
-			own:        "dev",
-			ownCommit:  "3f2a9c1",
-			server:     "dev",
-			commit:     "a491228",
-			status:     200,
+			name: "builds that are not releases warn on other commits", own: "dev", ownCommit: "3f2a9c1", server: "dev", commit: "a491228", status: 200,
 			wantStderr: "warning: this headscale is dev (3f2a9c1), the server is dev (a491228).\n",
 		},
+		{name: "a release and a dev build are not stopped", own: "0.30.1", ownCommit: "unknown", server: "v0.29.1-0.20261119195522-9eefa579283e", status: 200},
+		{name: "dev builds with no commit say nothing", own: "dev", ownCommit: "unknown", server: "dev", status: 200},
 		{
-			name:      "a release and a dev build are not stopped",
-			own:       "0.30.1",
-			ownCommit: "unknown",
-			server:    "v0.29.1-0.20261119195522-9eefa579283e",
-			status:    200,
-		},
-		{
-			name:      "dev builds with no commit say nothing",
-			own:       "dev",
-			ownCommit: "unknown",
-			server:    "dev",
-			status:    200,
-		},
-		{
-			name:    "a server with no v0",
-			own:     "0.30.1",
-			status:  404,
+			name: "a server with no v0", own: "0.30.1", status: 404,
 			wantErr: "the server at hs.example.com is too old for this CLI.\nIt has no /api/headscale/v0.",
 		},
 		{
-			name:    "an answer that is not from headscale",
-			own:     "0.30.1",
-			status:  502,
+			name: "an answer that is not from headscale", own: "0.30.1", status: 502,
 			wantErr: "the server at hs.example.com answered 502 Bad Gateway without Headscale-Version.\nIs it headscale?",
 		},
 	} {
@@ -2078,10 +2039,9 @@ func TestRefusedAfterWrite(t *testing.T) {
 		want          string
 	}{
 		{
-			name:    "a write, another minor version",
-			version: "0.31.0",
-			call:    updateUser,
-			want:    refused + mayBe,
+			name: "a write, another minor version", version: "0.31.0",
+			call: updateUser,
+			want: refused + mayBe,
 		},
 		{
 			name: "a write, no version",
@@ -2089,16 +2049,14 @@ func TestRefusedAfterWrite(t *testing.T) {
 			want: "the server at {host} answered 200 OK without Headscale-Version.\nIs it headscale?" + mayBe,
 		},
 		{
-			name:    "a dry run",
-			version: "0.31.0",
+			name: "a dry run", version: "0.31.0",
 			call: func(ctx context.Context, a *API) error {
 				return deleteUser(ctx, a, "3", true)
 			},
 			want: refused,
 		},
 		{
-			name:    "a read",
-			version: "0.31.0",
+			name: "a read", version: "0.31.0",
 			call: func(ctx context.Context, a *API) error {
 				_, err := me(ctx, a)
 
@@ -2408,25 +2366,13 @@ func TestWriteAnswerRefused(t *testing.T) {
 	const made = "\nThe change may have been made: look before you run the command again."
 
 	for _, tt := range []struct{ probe, write, want string }{
-		{
-			"0.30.2",
-			"0.31.0",
-			"this headscale is 0.30.1, the server is 0.31.0.\n" +
-				"The CLI and the server must have the same major and minor version.\n" +
-				"If you just upgraded, restart the server." + made,
-		},
-		{
-			"0.30.2",
-			"",
-			"answered 201 Created without Headscale-Version.\nIs it headscale?" + made,
-		},
-		{
-			"0.31.0",
-			"0.31.0",
-			"this headscale is 0.30.1, the server is 0.31.0.\n" +
-				"The CLI and the server must have the same major and minor version.\n" +
-				"If you just upgraded, restart the server.",
-		},
+		{"0.30.2", "0.31.0", "this headscale is 0.30.1, the server is 0.31.0.\n" +
+			"The CLI and the server must have the same major and minor version.\n" +
+			"If you just upgraded, restart the server." + made},
+		{"0.30.2", "", "answered 201 Created without Headscale-Version.\nIs it headscale?" + made},
+		{"0.31.0", "0.31.0", "this headscale is 0.30.1, the server is 0.31.0.\n" +
+			"The CLI and the server must have the same major and minor version.\n" +
+			"If you just upgraded, restart the server."},
 	} {
 		s := httptest.NewServer(versioned(func(w http.ResponseWriter, r *http.Request) {
 			version := tt.write

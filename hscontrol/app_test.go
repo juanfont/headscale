@@ -569,6 +569,7 @@ func TestServeStopsOnContextCancel(t *testing.T) {
 	}}
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
+		// TODO(0.33): remove with /api/v1: ask v0's /health.
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix/api/v1/health", nil)
 		require.NoError(c, err)
 
@@ -636,6 +637,7 @@ func TestServeWaitsForScheduledTasks(t *testing.T) {
 	}}
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
+		// TODO(0.33): remove with /api/v1: ask v0's /health.
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix/api/v1/health", nil)
 		require.NoError(c, err)
 

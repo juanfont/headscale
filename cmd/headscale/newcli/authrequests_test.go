@@ -282,11 +282,8 @@ var authRegisterCases = []cliCase{
 		stdout: "Node 3 (newlaptop) registered to User 2 (bob).\n",
 	},
 	{
-		name:   "an SSH check takes approve",
-		args:   "auth register " + sshID + " alice",
-		stderr: wrongVerbSS,
-		code:   1,
-		check:  waiting(sshID, true),
+		name: "an SSH check takes approve", args: "auth register " + sshID + " alice",
+		stderr: wrongVerbSS, code: 1, check: waiting(sshID, true),
 	},
 	{
 		name:   "a user nobody is",
@@ -936,127 +933,34 @@ func TestAuthIDOnce(t *testing.T) {
 				setup    func(testing.TB, *fixture)
 				terminal bool
 			}{
-				{
-					name: "a registration",
-					id:   "{reg}",
-				},
-				{
-					name:  "a registration, -o json",
-					id:    "{reg}",
-					after: " -o json",
-				},
-				{
-					name: "an SSH check",
-					id:   "{ssh}",
-				},
-				{
-					name:  "an SSH check, -o json",
-					id:    "{ssh}",
-					after: " -o json",
-				},
-				{
-					name: "unknown",
-					id:   "{new}",
-				},
-				{
-					name: "answered",
-					id:   "{reg}",
-					setup: func(tb testing.TB, f *fixture) {
-						tb.Helper()
-						require.NoError(tb, f.srv.State().AnswerAuthRequest(tb.Context(), types.AuthID(f.vars["reg"]), nil, false))
-					},
-				},
-				{
-					name:     "asked and answered no",
-					id:       "{reg}",
-					terminal: true,
-				},
-				{
-					name:  "a token",
-					id:    "{reg}",
-					setup: tokenWith("devices:core", "users:read"),
-					env:   []string{"HEADSCALE_CLI_ADDRESS={url}", "HEADSCALE_CLI_API_KEY={token}"},
-				},
-				{
-					name: "a server that does not answer",
-					id:   "{reg}",
-					env:  []string{"HEADSCALE_CLI_ADDRESS=http://127.0.0.1:1", "HEADSCALE_CLI_API_KEY=k"},
-				},
-				{
-					name:  "a lost answer",
-					id:    "{reg}",
-					setup: cutAnswer(""),
-					env:   proxy,
-				},
-				{
-					name:  "a redirect to a second host",
-					id:    "{reg}",
-					setup: redirected,
-					env:   proxy,
-				},
-				{
-					name:  "a page of HTML",
-					id:    "{reg}",
-					setup: html,
-					env:   proxy,
-				},
-				{
-					name:  "an answer that repeats the ID",
-					id:    "{reg}",
-					after: " -o json",
-					setup: repeating,
-					env:   proxy,
-				},
-				{
-					name:  "an answer that repeats the ID, text",
-					id:    "{reg}",
-					setup: repeating,
-					env:   proxy,
-				},
-				{
-					name: "a kind this CLI does not know",
-					id:   "{reg}",
-					setup: rewritten(func(_ *fixture, body string) string {
-						return strings.ReplaceAll(body, `"registration"`, `"weird"`)
-					}),
-					env: proxy,
-				},
-				{
-					name:  "the whole URL pasted",
-					id:    "https://hs.example.com/register/{reg}",
-					typed: "{reg}",
-				},
-				{
-					name: "upper case",
-					id:   "{upper}",
-				},
-				{
-					name: "one character more",
-					id:   "{reg}x",
-				},
-				{
-					name: "a dot more",
-					id:   "{reg}.x",
-				},
-				{
-					name: "as a flag",
-					id:   "--{reg}",
-				},
-				{
-					name:  "-h",
-					id:    "{reg}",
-					after: " -h",
-				},
-				{
-					name:  "a word too many",
-					id:    "{reg}",
-					after: " {reg}",
-				},
-				{
-					name:  "an unknown command",
-					id:    "{reg}",
-					after: " nope",
-				},
+				{name: "a registration", id: "{reg}"},
+				{name: "a registration, -o json", id: "{reg}", after: " -o json"},
+				{name: "an SSH check", id: "{ssh}"},
+				{name: "an SSH check, -o json", id: "{ssh}", after: " -o json"},
+				{name: "unknown", id: "{new}"},
+				{name: "answered", id: "{reg}", setup: func(tb testing.TB, f *fixture) {
+					tb.Helper()
+					require.NoError(tb, f.srv.State().AnswerAuthRequest(tb.Context(), types.AuthID(f.vars["reg"]), nil, false))
+				}},
+				{name: "asked and answered no", id: "{reg}", terminal: true},
+				{name: "a token", id: "{reg}", setup: tokenWith("devices:core", "users:read"), env: []string{"HEADSCALE_CLI_ADDRESS={url}", "HEADSCALE_CLI_API_KEY={token}"}},
+				{name: "a server that does not answer", id: "{reg}", env: []string{"HEADSCALE_CLI_ADDRESS=http://127.0.0.1:1", "HEADSCALE_CLI_API_KEY=k"}},
+				{name: "a lost answer", id: "{reg}", setup: cutAnswer(""), env: proxy},
+				{name: "a redirect to a second host", id: "{reg}", setup: redirected, env: proxy},
+				{name: "a page of HTML", id: "{reg}", setup: html, env: proxy},
+				{name: "an answer that repeats the ID", id: "{reg}", after: " -o json", setup: repeating, env: proxy},
+				{name: "an answer that repeats the ID, text", id: "{reg}", setup: repeating, env: proxy},
+				{name: "a kind this CLI does not know", id: "{reg}", setup: rewritten(func(_ *fixture, body string) string {
+					return strings.ReplaceAll(body, `"registration"`, `"weird"`)
+				}), env: proxy},
+				{name: "the whole URL pasted", id: "https://hs.example.com/register/{reg}", typed: "{reg}"},
+				{name: "upper case", id: "{upper}"},
+				{name: "one character more", id: "{reg}x"},
+				{name: "a dot more", id: "{reg}.x"},
+				{name: "as a flag", id: "--{reg}"},
+				{name: "-h", id: "{reg}", after: " -h"},
+				{name: "a word too many", id: "{reg}", after: " {reg}"},
+				{name: "an unknown command", id: "{reg}", after: " nope"},
 			} {
 				t.Run(v.name, func(t *testing.T) {
 					t.Parallel()

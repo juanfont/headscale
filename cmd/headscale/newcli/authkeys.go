@@ -31,12 +31,7 @@ var authGroup = command.Group{
 }
 
 var authKeyColumns = table.Columns[clientv0.AuthKey]{
-	{
-		Name:    "id",
-		Field:   "id",
-		Default: true,
-		Help:    "Auth key ID",
-	},
+	{Name: "id", Field: "id", Default: true, Help: "Auth key ID"},
 	{
 		Name:    "prefix",
 		Field:   "prefix",
@@ -49,11 +44,7 @@ var authKeyColumns = table.Columns[clientv0.AuthKey]{
 		Default: true,
 		Help:    "The user, or the tags, that a node joining with the key gets",
 	},
-	{
-		Name:  "state",
-		Field: "state",
-		Help:  "valid, used, expired or revoked",
-	},
+	{Name: "state", Field: "state", Help: "valid, used, expired or revoked"},
 	{
 		Name:    "reusable",
 		Field:   "reusable",
@@ -75,17 +66,8 @@ var authKeyColumns = table.Columns[clientv0.AuthKey]{
 		Help:    "When the key stops working",
 	},
 	//nolint:goconst // a column is named as its field
-	{
-		Name:    "created",
-		Field:   "created",
-		Default: true,
-		Help:    "When the key was made",
-	},
-	{
-		Name:  "description",
-		Field: "description",
-		Help:  "What the key is for",
-	},
+	{Name: "created", Field: "created", Default: true, Help: "When the key was made"},
+	{Name: "description", Field: "description", Help: "What the key is for"},
 }
 
 // authKey names an auth key in a message, as tables show it.

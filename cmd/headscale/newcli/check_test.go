@@ -426,17 +426,14 @@ var checkCases = []cliCase{
 			"skip  noise.private_key_path  {dir}/noise.key (missing; startup creates it)\n",
 	},
 	{
-		name: "all: a file",
-		args: "check all all.yaml",
+		name: "all: a file", args: "check all all.yaml",
 		stdout: "ok    config                  all.yaml\n" +
 			"ok    policy.path             {dir}/policy.hujson\n" +
 			"ok    derp.paths              derp.yaml\n" +
 			"skip  noise.private_key_path  {dir}/noise.key (missing; startup creates it)\n",
 	},
 	{
-		name: "all: files that fail",
-		args: "check all allfail.yaml",
-		code: 1,
+		name: "all: files that fail", args: "check all allfail.yaml", code: 1,
 		stdout: "ok    config                  allfail.yaml\n" +
 			"FAIL  policy.path             {dir}/failing.hujson\n" +
 			"      test(s) failed:\n" +
@@ -455,9 +452,7 @@ var checkCases = []cliCase{
 		stderr: "Error: check failed: config, files not checked\n",
 	},
 	{
-		name:  "all: stdin",
-		args:  "check all -",
-		stdin: checkFiles["all.yaml"],
+		name: "all: stdin", args: "check all -", stdin: checkFiles["all.yaml"],
 		stdout: "ok    config                  (stdin)\n" +
 			"ok    policy.path             {dir}/policy.hujson\n" +
 			"ok    derp.paths              derp.yaml\n" +
@@ -486,11 +481,7 @@ var checkCases = []cliCase{
 		stderr: "Error: --output does not apply to `check all`.\nRun `headscale check all --help`.\n",
 	},
 
-	{
-		name:   "the group shows its help",
-		args:   "check",
-		stdout: checkHelp,
-	},
+	{name: "the group shows its help", args: "check", stdout: checkHelp},
 }
 
 const checkHelp = `Check files offline: no server, no database, no prompt

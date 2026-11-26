@@ -152,12 +152,7 @@ func described(d string) string {
 }
 
 var apiKeyColumns = table.Columns[clientv0.APIKey]{
-	{
-		Name:    "id",
-		Field:   "id",
-		Default: true,
-		Help:    "API key ID",
-	},
+	{Name: "id", Field: "id", Default: true, Help: "API key ID"},
 	{
 		Name:    "prefix",
 		Field:   "prefix",
@@ -170,11 +165,7 @@ var apiKeyColumns = table.Columns[clientv0.APIKey]{
 		Default: true,
 		Help:    "The user recorded on the key; it does not limit what the key may do",
 	},
-	{
-		Name:  "state",
-		Field: "state",
-		Help:  "valid, expired or revoked",
-	},
+	{Name: "state", Field: "state", Help: "valid, expired or revoked"},
 	//nolint:goconst // a column is named as its field
 	{
 		Name:    "expiry",
@@ -184,12 +175,7 @@ var apiKeyColumns = table.Columns[clientv0.APIKey]{
 		Help:    "When the key stops working",
 	},
 	//nolint:goconst // a column is named as its field
-	{
-		Name:    "created",
-		Field:   "created",
-		Default: true,
-		Help:    "When the key was made",
-	},
+	{Name: "created", Field: "created", Default: true, Help: "When the key was made"},
 	{
 		Name:    "last-seen",
 		Field:   "lastSeen",
@@ -397,11 +383,7 @@ var oauthClientColumns = table.Columns[clientv0.OAuthClient]{
 		Default: true,
 		Help:    "When the client was made",
 	},
-	{
-		Name:  "state",
-		Field: "state",
-		Help:  "valid or revoked",
-	},
+	{Name: "state", Field: "state", Help: "valid or revoked"},
 }
 
 // oauthClient names an OAuth client in a message.

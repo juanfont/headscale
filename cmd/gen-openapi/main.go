@@ -38,6 +38,7 @@ type spec struct {
 // alone reads a document of its own, because v2's request bodies spell out
 // additionalProperties: true (see [apiv2.ClientSpec]).
 var specs = map[string]spec{
+	// TODO(0.33): remove with /api/v1.
 	"v1":           {apiv1.Spec, apiv1.Spec, "openapi/v1/headscale.yaml"},
 	"v2":           {apiv2.Spec, apiv2.ClientSpec, "openapi/v2/headscale.yaml"},
 	"headscale/v0": {apiv0.Spec, apiv0.Spec, "docs/ref/api/headscale-v0.yaml"},

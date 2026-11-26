@@ -393,6 +393,8 @@ func ListUsersPage(tx *gorm.DB, filter *types.User, after types.UserID, limit in
 
 // GetUserByName returns a user if the provided username is
 // unique, and otherwise an error.
+//
+// TODO(0.33): remove with /api/v1, the only caller of State.GetUserByName.
 func (hsdb *HSDatabase) GetUserByName(name string) (*types.User, error) {
 	users, err := hsdb.ListUsers(&types.User{Name: name})
 	if err != nil {

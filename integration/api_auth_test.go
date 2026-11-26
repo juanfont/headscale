@@ -29,6 +29,8 @@ import (
 // The bug: When authentication fails, the middleware writes "Unauthorized"
 // but doesn't return early, allowing the handler to execute and append
 // sensitive data to the response.
+//
+// TODO(0.33): remove with /api/v1.
 func TestAPIAuthenticationBypass(t *testing.T) {
 	IntegrationSkip(t)
 
@@ -239,6 +241,8 @@ func TestAPIAuthenticationBypass(t *testing.T) {
 
 // TestAPIAuthenticationBypassCurl tests the same security issue using curl
 // from inside a container, which is closer to how the issue was discovered.
+//
+// TODO(0.33): remove with /api/v1.
 func TestAPIAuthenticationBypassCurl(t *testing.T) {
 	IntegrationSkip(t)
 

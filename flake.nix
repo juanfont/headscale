@@ -225,6 +225,8 @@
             # The reference page and the man page, compared with the tree.
             ./docs/ref/cli.md
             ./docs/ref/headscale.1
+            # The heading MigrationGuide links to (TestMigrationGuideAnchor).
+            ./CHANGELOG.md
           ];
         };
         # TestKitScripts checks the completion script of each shell it finds

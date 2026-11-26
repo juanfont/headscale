@@ -1,12 +1,11 @@
+// TODO(0.33): remove with /api/v1.
+
 package hscontrol
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -139,29 +138,6 @@ func TestAPIV1FastHarnessCloses(t *testing.T) {
 		}
 	}, 5*time.Second, 10*time.Millisecond)
 	assert.Error(t, h.app.state.PingDB(t.Context()), "the database must be closed")
-}
-
-// httpResult is one HTTP exchange captured for comparison.
-type httpResult struct {
-	status int
-	body   []byte
-}
-
-func callHandler(handler http.Handler, method, path string, body []byte) httpResult {
-	var reader io.Reader
-	if body != nil {
-		reader = bytes.NewReader(body)
-	}
-
-	req := httptest.NewRequestWithContext(context.Background(), method, path, reader)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-
-	return httpResult{status: rec.Code, body: rec.Body.Bytes()}
 }
 
 func (h *apiV1Harness) callHuma(method, path string, body []byte) httpResult {

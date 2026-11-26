@@ -233,7 +233,11 @@ func TestCheckConfig(t *testing.T) {
 
 	// Each problem once: an empty server_url is not also missing a scheme.
 	for _, tt := range []struct{ name, file, want string }{
-		{name: "empty file", file: "# empty\n", want: "server_url is required"},
+		{
+			name: "empty file",
+			file: "# empty\n",
+			want: "server_url is required",
+		},
 		{
 			name: "empty listen_addr",
 			file: "server_url: https://headscale.example.com\nlisten_addr: \"\"\n",
