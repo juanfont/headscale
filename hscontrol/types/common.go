@@ -4,10 +4,12 @@ package types
 //go:generate go run tailscale.com/cmd/viewer --type=User,Node,PreAuthKey,Credential
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -68,9 +70,25 @@ func AuthIDFromString(str string) (AuthID, error) {
 	return r, nil
 }
 
-func (r AuthID) String() string {
+// Raw is the ID itself, for what must carry it: a URL, a page or an answer
+// to the one who holds it. Whoever holds an auth ID may answer its request.
+func (r AuthID) Raw() string {
 	return string(r)
 }
+
+// Hidden is the ID as a log line or an error carries it: its kind and no
+// more, as the request log writes a secret in a path.
+func (AuthID) Hidden() string {
+	return authIDPrefix + "***"
+}
+
+// String, GoString and MarshalText are [AuthID.Hidden], so that formatting,
+// a struct dump and JSON never print the secret by default.
+func (r AuthID) String() string { return r.Hidden() }
+
+func (r AuthID) GoString() string { return strconv.Quote(r.Hidden()) }
+
+func (r AuthID) MarshalText() ([]byte, error) { return []byte(r.Hidden()), nil }
 
 func (r AuthID) Validate() error {
 	if !strings.HasPrefix(string(r), authIDPrefix) {
@@ -124,9 +142,10 @@ type PendingRegistrationConfirmation struct {
 // AuthRequest represents a pending authentication request from a user or a
 // node. It carries the minimum data needed to either complete a node
 // registration (regData or regDataJSON populated) or an SSH check-mode auth (sshBinding
-// populated), and holds its verdict once [AuthRequest.FinishAuth] decides it.
+// populated). One claim decides it, an answer's or its timeout's, and it
+// holds that verdict for every reader.
 //
-// [AuthRequest] is always handled by pointer so the channel and atomic flag
+// [AuthRequest] is always handled by pointer so the channels and the claim
 // have a single canonical instance even when stored in caches that
 // internally copy values.
 type AuthRequest struct {
@@ -158,7 +177,19 @@ type AuthRequest struct {
 	// early or late, sees the same one.
 	verdict AuthVerdict
 	done    chan struct{}
-	closed  *atomic.Bool
+
+	// claim holds a token from a claim to its Deliver or Release.
+	claim chan struct{}
+
+	// expiry is the verdict of a timeout; see [AuthRequest.Expire]. expired
+	// is closed as it is first set, and wakes a waiting claim.
+	expiry  atomic.Pointer[AuthVerdict]
+	expired chan struct{}
+
+	// Test hooks: waiting runs as [AuthRequest.ClaimWait] starts to wait for
+	// a held claim; releasing runs in Release between its first look at
+	// expiry and its unlock, released between the unlock and its second look.
+	waiting, releasing, released func()
 
 	// waiter is closed once a newer request parks on this session; see
 	// [AuthRequest.Park].
@@ -169,8 +200,9 @@ type AuthRequest struct {
 // for non-registration flows that only need a verdict channel.
 func NewAuthRequest() *AuthRequest {
 	return &AuthRequest{
-		done:   make(chan struct{}),
-		closed: &atomic.Bool{},
+		done:    make(chan struct{}),
+		claim:   make(chan struct{}, 1),
+		expired: make(chan struct{}),
 	}
 }
 
@@ -182,7 +214,8 @@ func NewRegisterAuthRequest(data *RegistrationData) *AuthRequest {
 	return &AuthRequest{
 		regData: data,
 		done:    make(chan struct{}),
-		closed:  &atomic.Bool{},
+		claim:   make(chan struct{}, 1),
+		expired: make(chan struct{}),
 	}
 }
 
@@ -221,8 +254,9 @@ func NewSSHCheckAuthRequest(src, dst NodeID) *AuthRequest {
 			SrcNodeID: src,
 			DstNodeID: dst,
 		},
-		done:   make(chan struct{}),
-		closed: &atomic.Bool{},
+		done:    make(chan struct{}),
+		claim:   make(chan struct{}, 1),
+		expired: make(chan struct{}),
 	}
 }
 
@@ -306,10 +340,79 @@ func (rn *AuthRequest) FinishAuth(verdict AuthVerdict) {
 }
 
 // Claim takes the request's verdict for the caller, who must then Deliver or
-// Release it; FinishAuth from anyone else, expiry included, is dropped until
-// then. It reports false when the request is decided or claimed.
+// Release it; FinishAuth from anyone else is dropped until then. It reports
+// false when the request is decided or claimed, and when it timed out, which
+// it then decides with the timeout's verdict: no claim after a recorded
+// timeout wins.
 func (rn *AuthRequest) Claim() bool {
-	return !rn.closed.Swap(true)
+	select {
+	case rn.claim <- struct{}{}:
+		return rn.claimed()
+	default:
+		return false
+	}
+}
+
+// ClaimWait is [AuthRequest.Claim] that waits while another holds the
+// request, so an answer that meets another learns how it ended: refused once
+// it decided, the claim once it released. It stops waiting, refused, once
+// the request times out, and with ctx's error once ctx ends; a ctx that ended
+// while it waited is refused even if the claim came free with it.
+func (rn *AuthRequest) ClaimWait(ctx context.Context) (bool, error) {
+	select {
+	case rn.claim <- struct{}{}:
+	default:
+		if rn.waiting != nil {
+			rn.waiting()
+		}
+
+		select {
+		case rn.claim <- struct{}{}:
+		case <-rn.expired:
+			return false, nil
+		case <-ctx.Done():
+			return false, ctx.Err()
+		}
+	}
+
+	if !rn.claimed() {
+		return false, nil
+	}
+
+	if err := ctx.Err(); err != nil { //nolint:noinlineerr
+		rn.Release()
+
+		return false, err
+	}
+
+	return true, nil
+}
+
+// claimed ends a claim that took the token.
+func (rn *AuthRequest) claimed() bool {
+	if rn.IsFinished() {
+		rn.unlock()
+
+		return false
+	}
+
+	if v := rn.expiry.Load(); v != nil {
+		rn.Deliver(*v)
+
+		return false
+	}
+
+	return true
+}
+
+// unlock gives the claim's token back. Without a claim to end it panics, as a
+// misuse, where a blocking receive would hang.
+func (rn *AuthRequest) unlock() {
+	select {
+	case <-rn.claim:
+	default:
+		panic("types: an auth request released or decided without its claim")
+	}
 }
 
 // Deliver decides a request the caller claimed.
@@ -317,11 +420,51 @@ func (rn *AuthRequest) Deliver(verdict AuthVerdict) {
 	rn.verdict = verdict
 
 	close(rn.done)
+	rn.unlock()
 }
 
-// Release returns a request the caller claimed to pending.
+// Release ends a claim that gave no verdict, and returns the request to
+// pending. When the request timed out first, the timeout's verdict is the
+// request's, given here or by the claim that comes next.
 func (rn *AuthRequest) Release() {
-	rn.closed.Store(false)
+	if v := rn.expiry.Load(); v != nil {
+		rn.Deliver(*v)
+
+		return
+	}
+
+	if rn.releasing != nil {
+		rn.releasing()
+	}
+
+	rn.unlock()
+
+	if rn.released != nil {
+		rn.released()
+	}
+
+	// A timeout after the look above found the request held and left its
+	// verdict to this release, or to a claim that came in between.
+	if v := rn.expiry.Load(); v != nil {
+		rn.FinishAuth(*v)
+	}
+}
+
+// Expire records the request's timeout and decides it with v. It never
+// waits: while a claim holds the request, its Release gives v, and its
+// Deliver wins.
+func (rn *AuthRequest) Expire(v AuthVerdict) {
+	if rn.expiry.CompareAndSwap(nil, &v) {
+		close(rn.expired)
+	}
+
+	rn.FinishAuth(v)
+}
+
+// SetWaitHookForTesting runs fn as [AuthRequest.ClaimWait] starts to wait
+// for a held claim.
+func (rn *AuthRequest) SetWaitHookForTesting(fn func()) {
+	rn.waiting = fn
 }
 
 // WaitForAuth returns a channel that is closed once the request is decided.
