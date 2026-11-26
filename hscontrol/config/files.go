@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -126,7 +127,7 @@ func secretFiles(cfg *types.Config) []File {
 // CheckPolicyFile checks a policy file as "headscale check policy" does,
 // tests and sshTests included.
 func CheckPolicyFile(path string) error {
-	b, err := os.ReadFile(path)
+	b, err := readFile(path, MaxFileSize)
 	if err != nil {
 		return err
 	}
@@ -177,9 +178,12 @@ func CheckDERPMapFile(path string) error {
 
 // CheckExtraRecordsFile parses a dns.extra_records_path file.
 func CheckExtraRecordsFile(path string) error {
-	_, _, err := dns.ReadExtraRecordsFromPath(path)
+	b, err := readFile(path, MaxFileSize)
+	if err != nil {
+		return fmt.Errorf("reading path: %s, err: %w", path, err)
+	}
 
-	return err
+	return CheckExtraRecordsData(path, filepath.Ext(path), b)
 }
 
 // ReadPrivateKey reads and parses a key file.
