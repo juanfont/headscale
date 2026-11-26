@@ -165,6 +165,7 @@ var nodeColumns = table.Columns[clientv0.Node]{
 		Field: "discoKey",
 		Help:  "Disco key",
 	},
+	//nolint:goconst // a column is named as its field
 	{
 		Name:  "created",
 		Field: "created",
