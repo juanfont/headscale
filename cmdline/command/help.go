@@ -37,6 +37,25 @@ func (t *Tree) help(w io.Writer, c *cmdline.Info) error {
 func (t *Tree) rootHelp(w io.Writer, root *cmdline.Info) {
 	fmt.Fprintf(w, "%s\n", t.short)
 
+	wd := width(runnable(root), 0)
+	for _, s := range t.sections(root) {
+		section(w, s.heading+":", s.cmds, 0, wd)
+	}
+
+	fmt.Fprintf(w, "\nServer commands take -o json, which prints the API object.\n")
+	fmt.Fprintf(w, "See `%s <command> --help` for examples.\n", t.name)
+}
+
+// helpSection is a part of the root help: the local commands, the server
+// commands, or the debug commands.
+type helpSection struct {
+	heading string
+	cmds    []*cmdline.Info
+}
+
+// sections splits the commands below root as the root help lists them;
+// a section with no command is left out.
+func (t *Tree) sections(root *cmdline.Info) []helpSection {
 	var local, server, debug []*cmdline.Info
 
 	for _, c := range runnable(root) {
@@ -52,13 +71,19 @@ func (t *Tree) rootHelp(w io.Writer, root *cmdline.Info) {
 		}
 	}
 
-	wd := width(runnable(root), 0)
-	section(w, "Local commands (no server needed):", local, 0, wd)
-	section(w, "Server commands (talk to "+t.prog.Server+"):", server, 0, wd)
-	section(w, "Debug:", debug, 0, wd)
+	var out []helpSection
 
-	fmt.Fprintf(w, "\nServer commands take -o json, which prints the API object.\n")
-	fmt.Fprintf(w, "See `%s <command> --help` for examples.\n", t.name)
+	for _, s := range []helpSection{
+		{"Local commands (no server needed)", local},
+		{"Server commands (talk to " + t.prog.Server + ")", server},
+		{"Debug", debug},
+	} {
+		if len(s.cmds) > 0 {
+			out = append(out, s)
+		}
+	}
+
+	return out
 }
 
 func (t *Tree) groupHelp(w io.Writer, g *cmdline.Info) {
@@ -110,15 +135,7 @@ func (t *Tree) commandHelp(w io.Writer, c *cmdline.Info, l *leaf) {
 			name += " " + typeWord(f.Type)
 		}
 
-		help := f.Help
-		if f.Name == "filter" && l.filter != "" {
-			help = strings.Replace(help, "match;", "match, such as "+l.filter+";", 1)
-		}
-
-		if f.Name == "all" && l.only != "" {
-			help += ", not only " + l.only
-		}
-
+		help := flagHelp(f, l)
 		if f.Default != "" {
 			help += " (default " + f.Default + ")"
 		}
@@ -127,6 +144,21 @@ func (t *Tree) commandHelp(w io.Writer, c *cmdline.Info, l *leaf) {
 	}
 
 	tw.Flush()
+}
+
+// flagHelp is the help of a flag of the command l, with the example of
+// --filter and what --all shows besides.
+func flagHelp(f cmdline.Flag, l *leaf) string {
+	help := f.Help
+	if f.Name == "filter" && l.filter != "" {
+		help = strings.Replace(help, "match;", "match, such as "+l.filter+";", 1)
+	}
+
+	if f.Name == "all" && l.only != "" {
+		help += ", not only " + l.only
+	}
+
+	return help
 }
 
 // section lists the commands under a heading: the path below the group at

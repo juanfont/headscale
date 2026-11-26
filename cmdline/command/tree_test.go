@@ -172,6 +172,29 @@ func TestBuildChecks(t *testing.T) {
 			"get: " + errVerbatim.Error(),
 		},
 		{
+			"a Text with Done",
+			[]Node{New(Spec[testS, NoInput, Text]{
+				Name: "get", Short: "S", Long: "S.", Example: []string{"prog get"}, Local: true, Run: noop[NoInput, Text],
+				Done: func(NoInput, Text, time.Time) string { return "done" },
+			})},
+			"get: " + errVerbatim.Error(),
+		},
+		{
+			"a Text of a server command",
+			[]Node{New(Spec[testS, NoInput, Text]{Name: "get", Short: "S", Long: "S.", Example: []string{"prog get"}, Run: noop[NoInput, Text]})},
+			"get: " + errTextLocal.Error(),
+		},
+		{
+			"IgnoresConfig without ReadsConfig",
+			[]Node{New(func() Spec[testS, NoInput, item] {
+				s := spec()
+				s.IgnoresConfig = func(NoInput) bool { return true }
+
+				return s
+			}())},
+			"get: " + errIgnores.Error(),
+		},
+		{
 			"a list with no default column",
 			[]Node{NewList(ListSpec[testS, NoInput, item]{
 				Name: "list", Short: "List", Long: "List.", Example: []string{"prog list"}, Local: true,
@@ -514,4 +537,25 @@ func TestNoVersion(t *testing.T) {
 		Run(tree, []string{"--version"}, Env{Stdout: io.Discard, Stderr: &stderr}),
 	)
 	require.Contains(t, stderr.String(), "unknown flag --version")
+}
+
+// TestMdText: a word Markdown would read is code, the punctuation around
+// it text, and the rest as written.
+func TestMdText(t *testing.T) {
+	t.Parallel()
+
+	for in, want := range map[string]string{
+		"plain words, kept.":                  "plain words, kept.",
+		"<file> is the file, or - for stdin.": "`<file>` is the file, or `-` for stdin.",
+		"[file] is optional":                  "`[file]` is optional",
+		"set HEADSCALE_CONFIG; or --config.":  "set `HEADSCALE_CONFIG`; or `--config`.",
+		`a "file:<path>" value (EX_CONFIG)`:   "a \"`file:<path>`\" value (`EX_CONFIG`)",
+		"the HEADSCALE_* variables":           "the `HEADSCALE_*` variables",
+		"+name and -name":                     "`+name` and `-name`",
+		"a `quoted` word":                     "a \\`quoted\\` word",
+		"# not a heading":                     `\# not a heading`,
+		"> not a quote":                       "`>` not a quote",
+	} {
+		require.Equal(t, want, mdText(in), in)
+	}
 }
