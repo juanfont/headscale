@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 # Each job only runs `nix build .#checks.<system>.<name>`; the check logic lives
-# in flake.nix via the flake-checks library. The fileset-filtered checks hit the
+# in flake.nix via the kranix library. The fileset-filtered checks hit the
 # hestia cache when their inputs are unchanged, so no changed-files gating.
 permissions:
   contents: read

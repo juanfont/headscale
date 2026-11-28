@@ -97,7 +97,7 @@ zizmor, `golangci-lint --new-from-rev=HEAD~1`, vendor hash). Never skip them
 
 - Any `go.mod`/`go.sum` change needs `go run ./cmd/vendorhash update`, or
   `nix build` breaks.
-- `go.mod`'s `go` directive must not exceed the Go nixpkgs ships; nix builds
+- `go.mod`'s `go` directive must not exceed the pinned Go (the `go` pin); nix builds
   use `GOTOOLCHAIN=local`. `go get` raises it silently.
 - Full rules: `tools/bump/AGENTS.md`.
 

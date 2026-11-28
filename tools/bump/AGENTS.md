@@ -10,7 +10,7 @@ bump follows the same rules:
    cannot be resolved, neither half moves. `go mod tidy` can detach the `go.mod`
    NOTE comments explaining this; check they are still attached.
 2. Any `go.mod`/`go.sum` change needs `go run ./cmd/vendorhash update`.
-3. `go.mod`'s `go` directive must not exceed nixpkgs' Go. `go get` raises it
+3. `go.mod`'s `go` directive must not exceed the pinned Go. `go get` raises it
    silently and local builds download a toolchain; nix builds use
    `GOTOOLCHAIN=local` and fail. `bump verify` reports it; the tool never
    edits the directive.

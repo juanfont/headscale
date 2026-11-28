@@ -441,7 +441,7 @@ func checkDowngrades(before, after *modfile.File) error {
 var errToolchainAhead = errors.New("dependencies require a newer Go than the devShell provides")
 
 // checkToolchain catches a dependency that dragged go.mod's go directive above
-// the toolchain nixpkgs ships.
+// the pinned toolchain.
 //
 // The go command papers over this by downloading the newer toolchain, so
 // `go build` succeeds and nothing looks wrong. The nix builders set
