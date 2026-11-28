@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -89,12 +88,10 @@ func parsePortRange(portDef string) ([]tailcfg.PortRange, error) {
 
 	for part := range parts {
 		if strings.Contains(part, "-") {
+			// A range is exactly "first-last". Stray hyphens such as
+			// "80--90" or "-80-90" must not be silently dropped.
 			rangeParts := strings.Split(part, "-")
-
-			rangeParts = slices.DeleteFunc(rangeParts, func(e string) bool {
-				return e == ""
-			})
-			if len(rangeParts) != 2 {
+			if len(rangeParts) != 2 || rangeParts[0] == "" || rangeParts[1] == "" {
 				return nil, ErrInvalidPortRangeFormat
 			}
 
