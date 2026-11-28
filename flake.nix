@@ -3,28 +3,34 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    # shortcut: Go 1.27.4 reached the release branch before staging-next
-    # landed it in unstable; drop this input once unstable's go_latest has it.
-    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
+    # Go releases reach nixpkgs late, so headscale pins go.dev's source and
+    # builds it with nixpkgs' recipe. Keep in step with go.mod's go directive.
+    go = {
+      url = "https://go.dev/dl/go1.27.4.src.tar.gz";
+      flake = false;
+    };
     flake-utils.url = "github:numtide/flake-utils";
-    # Reusable Go flake checks (build/test/lint/format); CI runs them via
+    # Reusable Go flake checks (build/test/lint/format) and the Go toolchain
+    # built from the `go` input; CI runs them via
     # `nix build .#checks.<system>.<name>` instead of bespoke per-tool steps.
-    flake-checks.url = "github:kradalby/flake-checks";
-    flake-checks.inputs.nixpkgs.follows = "nixpkgs";
+    kranix.url = "github:kradalby/kranix";
+    kranix.inputs.nixpkgs.follows = "nixpkgs";
+    kranix.inputs.flake-utils.follows = "flake-utils";
+    kranix.inputs.go.follows = "go";
   };
 
   outputs =
     {
       self,
       nixpkgs,
-      nixpkgs-stable,
       flake-utils,
-      flake-checks,
+      kranix,
       ...
-    }:
+    }@inputs:
     let
       headscaleVersion = self.shortRev or self.dirtyShortRev;
       commitHash = self.rev or self.dirtyRev;
+
     in
     {
       # NixOS module
@@ -49,23 +55,18 @@
         testkit-peer = ./nix/testkit-peer.nix;
       };
 
+      # Builds with the consumer's nixpkgs; only Go comes from this flake.
       overlays.default =
-        _: prev:
+        final: _:
         let
-          pkgs = nixpkgs.legacyPackages.${prev.stdenv.hostPlatform.system};
-          go = nixpkgs-stable.legacyPackages.${prev.stdenv.hostPlatform.system}.go_1_27;
-          # Tracks the newest Go in nixpkgs so a Go release bump is a
-          # flake.lock update, not a flake.nix edit.
-          buildGo = pkgs.buildGoLatestModule.override { inherit go; };
+          inherit (kranix.lib.goToolchain final inputs.go) buildGoModule;
           vendorHash = (builtins.fromJSON (builtins.readFile ./flakehashes.json)).vendor.sri;
         in
         {
-          go_latest = go;
-
-          headscale = buildGo {
+          headscale = buildGoModule {
             pname = "headscale";
             version = headscaleVersion;
-            src = pkgs.lib.cleanSource self;
+            src = final.lib.cleanSource self;
 
             # Only run unit tests when testing a build
             checkFlags = [ "-short" ];
@@ -81,39 +82,15 @@
             };
           };
 
-          hi = buildGo {
+          hi = buildGoModule {
             pname = "hi";
             version = headscaleVersion;
-            src = pkgs.lib.cleanSource self;
+            src = final.lib.cleanSource self;
 
             checkFlags = [ "-short" ];
             inherit vendorHash;
 
             subPackages = [ "cmd/hi" ];
-          };
-
-          gotestsum = prev.gotestsum.override {
-            buildGoModule = buildGo;
-          };
-
-          gotests = prev.gotests.override {
-            buildGoModule = buildGo;
-          };
-
-          gofumpt = prev.gofumpt.override {
-            buildGoModule = buildGo;
-          };
-
-          # goimports and friends: they parse Go with the parser of the Go
-          # they were built with, so an older one rejects new syntax.
-          gotools = prev.gotools.override {
-            buildGoModule = buildGo;
-            # goimports is wrapped with this go on PATH for module lookups.
-            inherit go;
-          };
-
-          golangci-lint-langserver = prev.golangci-lint-langserver.override {
-            buildGoModule = buildGo;
           };
         };
     }
@@ -126,26 +103,29 @@
           overlays = [ self.overlays.default ];
           inherit system;
         };
+        kn = kranix.lib;
+        devTools = kn.goDevTools common;
         buildDeps = with pkgs; [
           git
-          go_latest
+          devTools.go
           gnumake
         ];
         devDeps =
           with pkgs;
           buildDeps
           ++ [
-            golangci-lint
+            devTools.golangci-lint
+            devTools.gofumpt
+            devTools.gopls
+            devTools.gotools
+            # Generates tests by parsing Go, so it needs the pinned Go's parser.
+            ((kn.goToolchain pkgs inputs.go).withGo gotests)
             golangci-lint-langserver
+            gotestsum
             prettier
             nixfmt
             goreleaser
             nfpm
-            gotestsum
-            gotests
-            gofumpt
-            gopls
-            gotools
 
             gh
             gh-actions-lock
@@ -193,18 +173,17 @@
           config.Env = [ "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" ];
         };
 
-        # Go flake checks from the flake-checks library. CI gates on
+        # Go flake checks from the kranix library. CI gates on
         # `nix build .#checks.<system>.<name>`; the logic lives here, not in
         # bespoke workflow steps. Linux-only: parts of the tree are
         # Linux-specific and the pure unit subset is validated by CI.
-        fc = flake-checks.lib;
         common = {
           inherit pkgs;
           root = ./.;
           pname = "headscale";
           version = headscaleVersion;
           vendorHash = (builtins.fromJSON (builtins.readFile ./flakehashes.json)).vendor.sri;
-          goPkg = pkgs.go_latest;
+          goSource = inputs.go;
           # //go:embed targets and test-read files outside the default whitelist.
           embedDirs = [
             ./hscontrol/assets
@@ -237,7 +216,7 @@
           done
         '';
         goChecks = {
-          build = fc.goBuild (common // { subPackages = [ "cmd/headscale" ]; });
+          build = kn.goBuild (common // { subPackages = [ "cmd/headscale" ]; });
 
           # The pure unit subset. The root ./integration package (Docker) and
           # ./hscontrol/servertest (slow: 10s+ convergence plus race/stress/HA
@@ -246,7 +225,7 @@
           # compile. Pure integration helper tests remain included.
           # TestPostgres* needs a server (the SQLite equivalents still
           # run). This check keeps CGO off; gorace below enables it for tests.
-          gotest = fc.goTest (
+          gotest = kn.goTest (
             common
             // {
               testExclude = [
@@ -262,7 +241,7 @@
           # Test hscontrol, cmdline (the parser, the command library, the table,
           # the durations), the v0 client and the CLI recursively; servertest
           # runs in its own workflow, without -race.
-          gorace = fc.goTest (
+          gorace = kn.goTest (
             common
             // {
               name = "headscale-gorace";
@@ -275,15 +254,15 @@
             }
           );
 
-          # Full-tree golangci-lint (gofumpt, gci, etc.); uses the overlay's
-          # golangci-lint built against the pinned Go.
-          golangci-lint = fc.goLint common;
+          # Full-tree golangci-lint (gofumpt, gci, etc.), built with the
+          # pinned Go.
+          golangci-lint = kn.goLint common;
 
           # nixfmt + prettier, excluding generated output. goFmt = "off":
           # Go formatting (gofumpt, gci) is enforced by the golangci-lint
           # check, not treefmt. prettierExts matches the old prettier-lint glob
           # (no json: testdata fixtures are hand-formatted).
-          formatting = fc.goFormat (
+          formatting = kn.goFormat (
             common
             // {
               goFmt = "off";
@@ -506,7 +485,7 @@
         # `nix fmt` is built from the same treefmt module as the formatting
         # check, so the two cannot disagree. Every formatter the tree is judged
         # by lives here, not in a hand-kept list of pre-commit hooks.
-        formatter = fc.formatter (
+        formatter = kn.formatter (
           common
           // {
             goFmt = "off";

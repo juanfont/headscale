@@ -120,7 +120,7 @@ func verifyBuilders(ctx context.Context, r *repo) []finding {
 }
 
 // verifyToolchain reports, but never edits, a go directive that has outrun the
-// toolchain nixpkgs ships. Raising it is a promise to downstream packagers, so
+// pinned toolchain. Raising it is a promise to downstream packagers, so
 // the decision stays with a human; lowering it is not this tool's call either.
 func verifyToolchain(ctx context.Context, r *repo) []finding {
 	err := checkToolchain(ctx, r)
