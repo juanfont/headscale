@@ -9,7 +9,7 @@ import (
 func TestNotAuthoredBy(t *testing.T) {
 	const bot = "41898282+github-actions[bot]@users.noreply.github.com"
 
-	log := bot + "\x00flake.lock: update nixpkgs\n" +
+	log := bot + "\x00tack: update nixpkgs\n" +
 		"dev@example.com\x00noise: fix deprecation\n" +
 		bot + "\x00go.mod: update dependencies\n" +
 		"dev@example.com\x00capver: regenerate\n"

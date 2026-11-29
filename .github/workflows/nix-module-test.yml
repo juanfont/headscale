@@ -32,7 +32,7 @@ jobs:
             nix:
               - 'nix/**'
               - 'flake.nix'
-              - 'flake.lock'
+              - '.tack/**'
               - 'flakehashes.json'
             go:
               - 'go.*'

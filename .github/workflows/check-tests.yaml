@@ -30,7 +30,7 @@ jobs:
               - '*.nix'
               - 'go.*'
               - '**/*.go'
-              - 'flake.lock'
+              - '.tack/**'
               - '.github/workflows/gh-action-integration-generator.go'
       - uses: NixOS/nix-installer-action@v1.0.0
         if: steps.changed-files.outputs.files == 'true'

@@ -1,36 +1,27 @@
 {
   description = "headscale - Open Source Tailscale Control server";
 
+  # Pins live in .tack/pins.toml; `tack update` moves them. These placeholders
+  # only let a plain flake `follows` a pin (manic-systems/tack#260).
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    # Go releases reach nixpkgs late, so headscale pins go.dev's source and
-    # builds it with nixpkgs' recipe. Keep in step with go.mod's go directive.
-    go = {
-      url = "https://go.dev/dl/go1.27.4.src.tar.gz";
+    empty = {
+      url = "file+https://raw.githubusercontent.com/NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356/nixos/tests/empty-file";
       flake = false;
     };
-    flake-utils.url = "github:numtide/flake-utils";
-    # Reusable Go flake checks (build/test/lint/format) and the Go toolchain
-    # built from the `go` input; CI runs them via
-    # `nix build .#checks.<system>.<name>` instead of bespoke per-tool steps.
-    kranix.url = "github:kradalby/kranix";
-    kranix.inputs.nixpkgs.follows = "nixpkgs";
-    kranix.inputs.flake-utils.follows = "flake-utils";
-    kranix.inputs.go.follows = "go";
+    nixpkgs.follows = "empty";
+    go.follows = "empty";
+    flake-utils.follows = "empty";
   };
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      flake-utils,
-      kranix,
-      ...
-    }@inputs:
+    { self, ... }@args:
     let
+      inputs = (import ./.tack) {
+        overrides = args.tackOverrides or { };
+        flakeInputs = args;
+      };
+      inherit (inputs) nixpkgs flake-utils kranix;
       headscaleVersion = self.shortRev or self.dirtyShortRev;
-      commitHash = self.rev or self.dirtyRev;
-
     in
     {
       # NixOS module
@@ -129,6 +120,7 @@
 
             gh
             gh-actions-lock
+            tack
             zizmor
             ksh
             ko

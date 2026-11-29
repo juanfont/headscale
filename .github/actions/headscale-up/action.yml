@@ -119,9 +119,9 @@ runs:
         PREAUTH: ${{ steps.bootstrap.outputs.preauth }}
       run: |
         set -euo pipefail
-        # Pinned via flake.lock and kept off PATH, so the action's own tailscale
+        # Pinned via the tack lock and kept off PATH, so the action's own tailscale
         # stays the one `tailscale` resolves to in later steps.
-        nix build --inputs-from . nixpkgs#tailscale -o /tmp/pre-ts
+        nix build --impure --expr '(import ./.tack { }).nixpkgs.legacyPackages.${builtins.currentSystem}.tailscale' -o /tmp/pre-ts
 
         # Userspace networking: no tun/root needed. Distinct port so it does not
         # collide with the action's own tailscaled later in the join jobs.

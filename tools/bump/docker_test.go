@@ -135,34 +135,49 @@ func TestHigher(t *testing.T) {
 }
 
 func TestLockDiff(t *testing.T) {
-	node := func(rev string) lockNode {
-		var n lockNode
-
-		n.Locked.Rev = rev
-
-		return n
+	before := tackLock{
+		"nixpkgs":     {Rev: "aaaaaaaaaaaaaaaa"},
+		"flake-utils": {Rev: "bbbbbbbbbbbbbbbb"},
+		"kranix":      {Rev: "cccccccccccccccc"},
+		"go":          {Version: "1.27.4"},
 	}
-
-	before := flakeLock{Nodes: map[string]lockNode{
-		"nixpkgs":      node("aaaaaaaaaaaaaaaa"),
-		"flake-utils":  node("bbbbbbbbbbbbbbbb"),
-		"flake-checks": node("cccccccccccccccc"),
-	}}
-	after := flakeLock{Nodes: map[string]lockNode{
-		"nixpkgs":      node("dddddddddddddddd"),
-		"flake-utils":  node("bbbbbbbbbbbbbbbb"),
-		"flake-checks": node("eeeeeeeeeeeeeeee"),
-	}}
+	after := tackLock{
+		"nixpkgs":     {Rev: "dddddddddddddddd"},
+		"flake-utils": {Rev: "bbbbbbbbbbbbbbbb"},
+		"kranix":      {Rev: "eeeeeeeeeeeeeeee"},
+		"go":          {Version: "1.27.5"},
+	}
 
 	detail, names := lockDiff(before, after)
 
-	if diff := cmp.Diff([]string{"flake-checks", "nixpkgs"}, names); diff != "" {
+	if diff := cmp.Diff([]string{"go", "kranix", "nixpkgs"}, names); diff != "" {
 		t.Errorf("names mismatch (-want +got):\n%s", diff)
 	}
 
-	want := []string{"flake-checks ccccccc -> eeeeeee", "nixpkgs aaaaaaa -> ddddddd"}
+	want := []string{"go 1.27.4 -> 1.27.5", "kranix ccccccc -> eeeeeee", "nixpkgs aaaaaaa -> ddddddd"}
 	if diff := cmp.Diff(want, detail); diff != "" {
 		t.Errorf("detail mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// A lock as tack writes it: commits for repository pins, a release for the go
+// download, and none of tack's bookkeeping read as a pin.
+func TestReadLock(t *testing.T) {
+	lock, err := readLock(&repo{Root: "testdata/tack"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if lock["nixpkgs"].Rev == "" {
+		t.Errorf("nixpkgs has no rev: %+v", lock["nixpkgs"])
+	}
+
+	if lock["go"].Version == "" {
+		t.Errorf("go has no version: %+v", lock["go"])
+	}
+
+	if _, ok := lock["$declared"]; ok {
+		t.Error("$declared read as a pin")
 	}
 }
 
