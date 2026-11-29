@@ -288,14 +288,18 @@ Delete these and import the kit:
 
 ### Cost
 
-- headscale builds from source with your nixpkgs and its own pinned Go (the
-  `go` input, go.dev's source), so the first build compiles Go once. Go is not
-  replaced for anything else. To share one Go across flakes, point them at the
-  same source with `inputs.headscale.inputs.go.follows`.
+- headscale builds from source with your nixpkgs and its own pinned Go
+  (go.dev's source), so the first build compiles Go once. Go is not replaced
+  for anything else.
 - Your nixpkgs needs `go_1_NN` for the pinned major, or a `go_latest` of that
   major, to supply the build recipe.
-- The input also brings headscale's development inputs into your lock file. If
-  you already depend on them, `follows` them.
+- headscale's pins live in `.tack/` and are fetched only when used. Your lock
+  file gains headscale and an empty placeholder, and the module and overlay
+  never fetch a second nixpkgs.
+- `inputs.headscale.inputs.go.follows` (likewise `nixpkgs`, `flake-utils`)
+  replaces that pin, e.g. to share one Go across flakes. A
+  [tack](https://github.com/manic-systems/tack) consumer overrides the pins
+  directly.
 
 ## Upstream
 

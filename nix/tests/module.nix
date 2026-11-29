@@ -67,7 +67,9 @@ let
   # A cross build cannot run the host's headscale.
   crossWith =
     checkConfig:
-    self.inputs.nixpkgs.lib.nixosSystem {
+    # lib.nixosSystem of the nixpkgs pkgs comes from.
+    import (pkgs.path + "/nixos/lib/eval-config.nix") {
+      system = null;
       modules = [
         self.nixosModules.default
         {

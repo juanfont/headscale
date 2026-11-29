@@ -2,35 +2,57 @@ package main
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"sort"
 	"strings"
 )
 
-// lockNode is the slice of a flake.lock entry that identifies what an input is
-// pinned to.
-type lockNode struct {
-	Locked struct {
-		Rev          string `json:"rev"`
-		LastModified int64  `json:"lastModified"`
-	} `json:"locked"`
+// lockPin is the slice of a .tack/pins.lock.json entry that identifies what a
+// pin is locked to: a commit, or a release for a fixed download such as Go.
+type lockPin struct {
+	Rev     string `json:"rev"`
+	Version string `json:"version"`
 }
 
-type flakeLock struct {
-	Nodes map[string]lockNode `json:"nodes"`
-}
-
-func readLock(r *repo) (flakeLock, error) {
-	var lock flakeLock
-
-	b, err := r.readFile("flake.lock")
-	if err != nil {
-		return lock, err
+func (p lockPin) id() string {
+	if p.Rev != "" {
+		return p.Rev
 	}
 
-	if err := json.Unmarshal([]byte(b), &lock); err != nil { //nolint:noinlineerr
-		return lock, fmt.Errorf("parsing flake.lock: %w", err)
+	return p.Version
+}
+
+type tackLock map[string]lockPin
+
+const tackLockFile = ".tack/pins.lock.json"
+
+func readLock(r *repo) (tackLock, error) {
+	b, err := r.readFile(tackLockFile)
+	if err != nil {
+		return nil, err
+	}
+
+	var raw map[string]jsontext.Value
+	if err := json.Unmarshal([]byte(b), &raw); err != nil { //nolint:noinlineerr
+		return nil, fmt.Errorf("parsing %s: %w", tackLockFile, err)
+	}
+
+	lock := tackLock{}
+
+	for name, entry := range raw {
+		// "$declared" and tack's other bookkeeping keys are not pins.
+		if strings.HasPrefix(name, "$") || strings.HasPrefix(name, "_") {
+			continue
+		}
+
+		var pin lockPin
+		if err := json.Unmarshal(entry, &pin); err != nil { //nolint:noinlineerr
+			return nil, fmt.Errorf("parsing %s pin %s: %w", tackLockFile, name, err)
+		}
+
+		lock[name] = pin
 	}
 
 	return lock, nil
@@ -38,16 +60,16 @@ func readLock(r *repo) (flakeLock, error) {
 
 // lockDiff reports the inputs whose revision moved: one detailed line each,
 // plus the bare names for the commit subject.
-func lockDiff(before, after flakeLock) ([]string, []string) {
+func lockDiff(before, after tackLock) ([]string, []string) {
 	var detail, names []string
 
-	for name, post := range after.Nodes {
-		pre, ok := before.Nodes[name]
-		if !ok || post.Locked.Rev == "" || pre.Locked.Rev == post.Locked.Rev {
+	for name, post := range after {
+		pre, ok := before[name]
+		if !ok || post.id() == "" || pre.id() == post.id() {
 			continue
 		}
 
-		detail = append(detail, fmt.Sprintf("%s %s -> %s", name, short(pre.Locked.Rev), short(post.Locked.Rev)))
+		detail = append(detail, fmt.Sprintf("%s %s -> %s", name, short(pre.id()), short(post.id())))
 		names = append(names, name)
 	}
 
@@ -65,16 +87,15 @@ func short(rev string) string {
 	return rev
 }
 
-// applyFlake refreshes every flake input. Because flake.nix asks for
-// buildGoLatestModule and go_latest, this is also how Go and every devShell
-// tool get a new version.
+// applyFlake moves every tack pin. The go pin follows go.dev's releases, so
+// this is also how Go and every devShell tool get a new version.
 func applyFlake(ctx context.Context, r *repo) (change, error) {
 	before, err := readLock(r)
 	if err != nil {
 		return change{}, err
 	}
 
-	if _, err := r.run(ctx, "nix", "flake", "update"); err != nil { //nolint:noinlineerr
+	if _, err := r.nixRun(ctx, "tack", "update"); err != nil { //nolint:noinlineerr
 		return change{}, err
 	}
 

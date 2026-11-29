@@ -1195,6 +1195,7 @@ maps each one to its replacement.
 - The root `config-example.yaml` is removed. `headscale generate config` prints it, and packagers can run it at build time. [#3680](https://github.com/juanfont/headscale/pull/3680)
 - `HEADSCALE_DEBUG_TAILSQL_ENABLED`, `HEADSCALE_DEBUG_TAILSQL_STATE_DIR` and `TS_AUTHKEY` no longer start TailSQL on an external tailnet. Use `tailsql.enabled` and `tailsql.state_dir`, which join headscale's own tailnet.
 - The flake's `overlays.default` builds Headscale with your nixpkgs and Headscale's pinned Go, and adds only `headscale` and `hi`. It no longer replaces `go_latest`, `gotestsum`, `gotests`, `gofumpt`, `gotools` or `golangci-lint-langserver`.
+- The flake's pins are [tack](https://github.com/manic-systems/tack) pins in `.tack/`, fetched only when used; `flake.lock` holds only an empty placeholder. `inputs.headscale.inputs.{nixpkgs,go,flake-utils}.follows` still replace them.
 
 #### Removed and renamed configuration options
 

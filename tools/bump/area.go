@@ -58,7 +58,7 @@ func allAreas() []area {
 			Name:    "flake",
 			Apply:   applyFlake,
 			Gate:    gateFlake,
-			Message: func(c change) string { return "flake.lock: update " + c.Summary },
+			Message: func(c change) string { return "tack: update " + c.Summary },
 		},
 	}
 

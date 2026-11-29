@@ -25,7 +25,7 @@ func cmdPlan(ctx context.Context) error {
 
 func planLines(ctx context.Context, r *repo) []string {
 	return slices.Concat(
-		[]string{"flake.lock: `nix flake update` moves nixpkgs, flake-utils and flake-checks"},
+		[]string{"tack: `tack update` moves nixpkgs, flake-utils, kranix and go"},
 		planBuilders(ctx, r),
 		planLockstep(ctx, r),
 		planImages(ctx, r),
