@@ -21,14 +21,17 @@
         flakeInputs = args;
       };
       inherit (inputs) nixpkgs flake-utils kranix;
-      headscaleVersion = self.shortRev or self.dirtyShortRev;
+      kn = kranix.lib;
+      # The one build of headscale, on whichever nixpkgs it is given, so the
+      # overlay, packages, module default and checks are one derivation.
+      callApp = pkgs: kn.callGoApp pkgs inputs.go ./package.nix { };
     in
     {
       # NixOS module
       nixosModules = rec {
         # Defaults the package to this flake's: the pre-switch checks need
         # `headscale check`. Priority 1001 sits just below mkDefault, so a
-        # user's mkDefault wins instead of conflicting. The overlay, not
+        # user's mkDefault wins instead of conflicting. The host's pkgs, not
         # self.packages, so every system nixpkgs supports evaluates.
         headscale =
           { lib, pkgs, ... }:
@@ -37,7 +40,7 @@
             key = "${toString ./flake.nix}#nixosModules.headscale";
             _file = "${toString ./flake.nix}#nixosModules.headscale";
             imports = [ ./nix/module.nix ];
-            services.headscale.package = lib.mkOverride 1001 (self.overlays.default pkgs pkgs).headscale;
+            services.headscale.package = lib.mkOverride 1001 (callApp pkgs);
           };
         default = headscale;
         # Control node for NixOS VM tests of Tailscale clients, and a peer
@@ -47,54 +50,22 @@
       };
 
       # Builds with the consumer's nixpkgs; only Go comes from this flake.
-      overlays.default =
-        final: _:
-        let
-          inherit (kranix.lib.goToolchain final inputs.go) buildGoModule;
-          vendorHash = (builtins.fromJSON (builtins.readFile ./flakehashes.json)).vendor.sri;
-        in
-        {
-          headscale = buildGoModule {
-            pname = "headscale";
-            version = headscaleVersion;
-            src = final.lib.cleanSource self;
-
-            # Only run unit tests when testing a build
-            checkFlags = [ "-short" ];
-
-            # vendorHash is read from flakehashes.json; refresh via:
-            #   go run ./cmd/vendorhash update
-            inherit vendorHash;
-
-            subPackages = [ "cmd/headscale" ];
-
-            meta = {
-              mainProgram = "headscale";
-            };
-          };
-
-          hi = buildGoModule {
-            pname = "hi";
-            version = headscaleVersion;
-            src = final.lib.cleanSource self;
-
-            checkFlags = [ "-short" ];
-            inherit vendorHash;
-
-            subPackages = [ "cmd/hi" ];
-          };
+      overlays.default = final: _: {
+        headscale = callApp final;
+        hi = (callApp final).overrideAttrs {
+          pname = "hi";
+          subPackages = [ "cmd/hi" ];
+          meta.mainProgram = "hi";
         };
+      };
     }
     # Explicit: nixpkgs no longer evaluates x86_64-darwin, which
     # eachDefaultSystem still lists.
     // flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (
       system:
       let
-        pkgs = import nixpkgs {
-          overlays = [ self.overlays.default ];
-          inherit system;
-        };
-        kn = kranix.lib;
+        pkgs = nixpkgs.legacyPackages.${system};
+        headscale = callApp pkgs;
         devTools = kn.goDevTools common;
         buildDeps = with pkgs; [
           git
@@ -155,13 +126,13 @@
         # docker load < result
         headscale-docker = pkgs.dockerTools.buildLayeredImage {
           name = "headscale";
-          tag = headscaleVersion;
+          tag = headscale.version;
           # CA certificates for outbound HTTPS, such as the DERP map.
           contents = [
-            pkgs.headscale
+            headscale
             pkgs.cacert
           ];
-          config.Entrypoint = [ (pkgs.headscale + "/bin/headscale") ];
+          config.Entrypoint = [ (headscale + "/bin/headscale") ];
           config.Env = [ "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" ];
         };
 
@@ -173,9 +144,10 @@
           inherit pkgs;
           root = ./.;
           pname = "headscale";
-          version = headscaleVersion;
+          inherit (headscale) version;
           vendorHash = (builtins.fromJSON (builtins.readFile ./flakehashes.json)).vendor.sri;
           goSource = inputs.go;
+          package = headscale;
           # //go:embed targets and test-read files outside the default whitelist.
           embedDirs = [
             ./hscontrol/assets
@@ -208,7 +180,7 @@
           done
         '';
         goChecks = {
-          build = kn.goBuild (common // { subPackages = [ "cmd/headscale" ]; });
+          build = headscale;
 
           # The pure unit subset. The root ./integration package (Docker) and
           # ./hscontrol/servertest (slow: 10s+ convergence plus race/stress/HA
@@ -292,7 +264,7 @@
             examples = eval (each (o: o.example));
             doc = pkgs.nixosOptionsDoc { inherit (examples) options; };
             # Development tool, not shipped: loads a file as headscale does.
-            files = pkgs.headscale.overrideAttrs { subPackages = [ "tools/configgen/files" ]; };
+            files = headscale.overrideAttrs { subPackages = [ "tools/configgen/files" ]; };
             # Values of the wrong shape: each must fail the option it is set on.
             rejected = {
               listen_addr = [
@@ -368,7 +340,7 @@
           pkgs.runCommand "headscale-nixos-options"
             {
               nativeBuildInputs = [
-                pkgs.headscale
+                headscale
                 pkgs.yq-go
                 pkgs.jq
               ];
@@ -460,7 +432,7 @@
         };
 
         # `nix build`
-        packages = with pkgs; {
+        packages = {
           inherit headscale;
           inherit headscale-docker;
           default = headscale;
@@ -468,10 +440,10 @@
 
         # `nix run`
         apps.headscale = flake-utils.lib.mkApp {
-          drv = pkgs.headscale;
+          drv = headscale;
         };
         apps.default = flake-utils.lib.mkApp {
-          drv = pkgs.headscale;
+          drv = headscale;
         };
 
         # `nix fmt` is built from the same treefmt module as the formatting

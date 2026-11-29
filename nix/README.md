@@ -188,7 +188,7 @@ CHANGELOG.
   - `dns.override_local_dns = false`.
 - Everything else is plain `services.headscale.*` on that node.
   - Override the package with a plain assignment, e.g. to carry a patch:
-    `services.headscale.package = inputs.headscale.packages.${system}.headscale.overrideAttrs (o: { patches = (o.patches or [ ]) ++ [ ./fix.patch ]; });`
+    `services.headscale.package = (inputs.headscale.overlays.default pkgs pkgs).headscale.overrideAttrs (o: { patches = (o.patches or [ ]) ++ [ ./fix.patch ]; });`
   - Don't bind :80 or :443 on that node yourself.
 
 ### Clients
@@ -300,6 +300,8 @@ Delete these and import the kit:
   replaces that pin, e.g. to share one Go across flakes. A
   [tack](https://github.com/manic-systems/tack) consumer overrides the pins
   directly.
+- To build one package with another Go, override it:
+  `services.headscale.package = (inputs.headscale.overlays.default pkgs pkgs).headscale.override { buildGoModule = pkgs.buildGoLatestModule; };`.
 
 ## Upstream
 
