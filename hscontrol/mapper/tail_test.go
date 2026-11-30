@@ -256,9 +256,10 @@ func TestTailNodeBaselineGates(t *testing.T) {
 	}
 
 	tests := []struct {
-		name string
-		cfg  *types.Config
-		want tailcfg.NodeCapMap
+		name   string
+		cfg    *types.Config
+		policy tailcfg.NodeCapMap
+		want   tailcfg.NodeCapMap
 	}{
 		{
 			name: "taildrop_on_autoupdate_off",
@@ -317,6 +318,38 @@ func TestTailNodeBaselineGates(t *testing.T) {
 			},
 		},
 		{
+			name: "certificates_on_with_directory",
+			cfg: &types.Config{
+				DNSConfig: types.DNSConfig{
+					Certificates: types.CertificatesConfig{Enabled: true, URL: "https://ca.example.com/directory"},
+				},
+			},
+			// A policy nodeAttr of the same name has no value to give.
+			policy: tailcfg.NodeCapMap{"acme-directory-url": nil},
+			want: tailcfg.NodeCapMap{
+				nodecap.Admin:                   []tailcfg.RawMessage{},
+				nodecap.SSH:                     []tailcfg.RawMessage{},
+				nodecap.HTTPS:                   []tailcfg.RawMessage{},
+				"acme-directory-url":            []tailcfg.RawMessage{`"https://ca.example.com/directory"`},
+				nodecap.DefaultAutoUpdate:       autoUpdate(false),
+				nodecap.SSHEnvironmentVariables: []tailcfg.RawMessage{},
+			},
+		},
+		{
+			name: "directory_without_certificates",
+			cfg: &types.Config{
+				DNSConfig: types.DNSConfig{
+					Certificates: types.CertificatesConfig{URL: "https://ca.example.com/directory"},
+				},
+			},
+			want: tailcfg.NodeCapMap{
+				nodecap.Admin:                   []tailcfg.RawMessage{},
+				nodecap.SSH:                     []tailcfg.RawMessage{},
+				nodecap.DefaultAutoUpdate:       autoUpdate(false),
+				nodecap.SSHEnvironmentVariables: []tailcfg.RawMessage{},
+			},
+		},
+		{
 			name: "taildrop_off_autoupdate_on",
 			cfg: &types.Config{
 				Taildrop:   types.TaildropConfig{Enabled: false},
@@ -341,7 +374,7 @@ func TestTailNodeBaselineGates(t *testing.T) {
 				0,
 				func(types.NodeID) []netip.Prefix { return nil },
 				tt.cfg,
-				nil,
+				tt.policy,
 			)
 			if err != nil {
 				t.Fatalf("TailNode: %v", err)

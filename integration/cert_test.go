@@ -36,6 +36,7 @@ import (
 	"github.com/ory/dockertest/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"tailscale.com/tailcfg"
 )
 
 var errNoSuiteAddr = errors.New("test suite has no address in the scenario network")
@@ -104,52 +105,15 @@ func TestTailscaleCert(t *testing.T) {
 			tsic.WithExtraCommands("export TS_DEBUG_ACME_DIRECTORY_URL=" + directoryURL),
 		},
 		hsic.WithTestName("cert"),
-		hsic.WithConfigEnv(map[string]string{
-			"HEADSCALE_DNS_CERTIFICATES_ENABLED":          "true",
-			"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME":       "rfc2136",
-			"HEADSCALE_DNS_CHALLENGE_PROVIDER_SERVER":     net.JoinHostPort(suiteIP, zone.port),
-			"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY_NAME":   "headscale.",
-			"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY_ALG":    dns.HmacSHA256,
-			"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY":        tsigKey,
-			"HEADSCALE_DNS_CHALLENGE_PROPAGATION_TIMEOUT": "0s",
-		}),
+		hsic.WithConfigEnv(certificatesEnv(suiteIP, zone, tsigKey)),
 	)
 	requireNoErrHeadscaleEnv(t, err)
 
 	allClients, err := scenario.ListTailscaleClients()
 	requireNoErrListClients(t, err)
 
-	roots := x509.NewCertPool()
-	require.True(t, roots.AppendCertsFromPEM(issuerRoot))
-
 	for _, client := range allClients {
-		fqdn, err := client.FQDN()
-		require.NoError(t, err)
-
-		fqdn = strings.TrimSuffix(fqdn, ".")
-
-		assert.EventuallyWithT(t, func(c *assert.CollectT) {
-			status, err := client.Status()
-			assert.NoError(c, err)
-			assert.Contains(c, status.CertDomains, fqdn)
-		}, 30*time.Second, 500*time.Millisecond, "%s should be offered a certificate name", client.Hostname())
-
-		_, stderr, err := client.Execute(
-			[]string{"tailscale", "cert", "--cert-file", "/tmp/cert.pem", "--key-file", "/tmp/key.pem", fqdn},
-			dockertestutil.ExecuteCommandTimeout(2*time.Minute),
-		)
-		require.NoError(t, err, "tailscale cert on %s: %s", client.Hostname(), stderr)
-
-		certPEM, err := client.ReadFile("/tmp/cert.pem")
-		require.NoError(t, err)
-
-		leaf, intermediates := parseChain(t, certPEM)
-		_, err = leaf.Verify(x509.VerifyOptions{
-			DNSName:       fqdn,
-			Roots:         roots,
-			Intermediates: intermediates,
-		})
-		require.NoError(t, err, "certificate for %s", fqdn)
+		requireCertFrom(t, client, issuerRoot)
 	}
 
 	// serve refuses HTTPS without the https cap. With it, every serve mode
@@ -241,6 +205,121 @@ func TestTailscaleCert(t *testing.T) {
 			}, 60*time.Second, time.Second, "%s should be served", url)
 		}
 	}
+}
+
+// TestTailscaleCertDirectoryFromControl runs `tailscale cert` on a client
+// that learns the ACME directory from headscale alone: no
+// TS_DEBUG_ACME_DIRECTORY_URL, which would win over it. Left to itself the
+// client asks Let's Encrypt, which cannot issue for the test's zone.
+//
+// Not parallel: Pebble reads its knobs from the environment.
+func TestTailscaleCertDirectoryFromControl(t *testing.T) {
+	IntegrationSkip(t)
+
+	spec := ScenarioSpec{
+		NodesPerUser: 1,
+		Users:        []string{"user1"},
+		// TODO(kradalby): every version, once a release knows the attribute.
+		Versions: []string{tsic.VersionHead},
+	}
+
+	scenario, err := NewScenario(spec)
+	require.NoError(t, err)
+
+	defer scenario.ShutdownAssertNoPanics(t)
+
+	suiteIP, err := suiteAddrIn(scenario.Networks()[0])
+	require.NoError(t, err)
+
+	tsigKey := base64.StdEncoding.EncodeToString([]byte("headscale-integration-tsig-key"))
+	zone := startUpdateDNS(t, "headscale.", tsigKey)
+	directoryURL, pebbleCA, issuerRoot := startPebble(t, zone, suiteIP)
+
+	env := certificatesEnv(suiteIP, zone, tsigKey)
+	env["HEADSCALE_DNS_CERTIFICATES_URL"] = directoryURL
+
+	err = scenario.CreateHeadscaleEnv(
+		[]tsic.Option{
+			// The client only uses a CA its system roots trust, for the
+			// directory and for the certificates it issues.
+			tsic.WithCACert(pebbleCA),
+			tsic.WithCACert(issuerRoot),
+		},
+		hsic.WithTestName("certdir"),
+		hsic.WithConfigEnv(env),
+	)
+	requireNoErrHeadscaleEnv(t, err)
+
+	allClients, err := scenario.ListTailscaleClients()
+	requireNoErrListClients(t, err)
+
+	for _, client := range allClients {
+		// Fatal: a client not told the directory orders from Let's Encrypt.
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			nm, err := client.Netmap()
+			if !assert.NoError(c, err) || !assert.True(c, nm.SelfNode.Valid()) {
+				return
+			}
+
+			got, err := tailcfg.UnmarshalNodeCapViewJSON[string](nm.SelfNode.CapMap(), "acme-directory-url")
+			assert.NoError(c, err)
+			assert.Equal(c, []string{directoryURL}, got)
+		}, 30*time.Second, 500*time.Millisecond, "%s should be told the ACME directory", client.Hostname())
+
+		requireCertFrom(t, client, issuerRoot)
+	}
+}
+
+// certificatesEnv configures headscale to let nodes get certificates,
+// publishing their challenges to zone.
+func certificatesEnv(suiteIP string, zone *updateDNS, tsigKey string) map[string]string {
+	return map[string]string{
+		"HEADSCALE_DNS_CERTIFICATES_ENABLED":          "true",
+		"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME":       "rfc2136",
+		"HEADSCALE_DNS_CHALLENGE_PROVIDER_SERVER":     net.JoinHostPort(suiteIP, zone.port),
+		"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY_NAME":   "headscale.",
+		"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY_ALG":    dns.HmacSHA256,
+		"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY":        tsigKey,
+		"HEADSCALE_DNS_CHALLENGE_PROPAGATION_TIMEOUT": "0s",
+	}
+}
+
+// requireCertFrom runs `tailscale cert` on client and requires the
+// certificate to chain to issuerRoot.
+func requireCertFrom(t *testing.T, client TailscaleClient, issuerRoot []byte) {
+	t.Helper()
+
+	roots := x509.NewCertPool()
+	require.True(t, roots.AppendCertsFromPEM(issuerRoot))
+
+	fqdn, err := client.FQDN()
+	require.NoError(t, err)
+
+	fqdn = strings.TrimSuffix(fqdn, ".")
+
+	assert.EventuallyWithT(t, func(c *assert.CollectT) {
+		status, err := client.Status()
+		if assert.NoError(c, err) {
+			assert.Contains(c, status.CertDomains, fqdn)
+		}
+	}, 30*time.Second, 500*time.Millisecond, "%s should be offered a certificate name", client.Hostname())
+
+	_, stderr, err := client.Execute(
+		[]string{"tailscale", "cert", "--cert-file", "/tmp/cert.pem", "--key-file", "/tmp/key.pem", fqdn},
+		dockertestutil.ExecuteCommandTimeout(2*time.Minute),
+	)
+	require.NoError(t, err, "tailscale cert on %s: %s", client.Hostname(), stderr)
+
+	certPEM, err := client.ReadFile("/tmp/cert.pem")
+	require.NoError(t, err)
+
+	leaf, intermediates := parseChain(t, certPEM)
+	_, err = leaf.Verify(x509.VerifyOptions{
+		DNSName:       fqdn,
+		Roots:         roots,
+		Intermediates: intermediates,
+	})
+	require.NoError(t, err, "certificate for %s", fqdn)
 }
 
 // suiteAddrIn returns this test process's address in network, which the
