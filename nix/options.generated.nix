@@ -555,7 +555,7 @@ in
       type = lib.types.str;
       default = "tailnet.internal";
       description = ''
-        The domain MagicDNS names live under, without a trailing dot, e.g. `example.com`. The host of `server_url` must not be this domain or a name below it: clients take the domain over. The default is a private-use name, so `dns.certificates` needs a public domain you control.
+        The domain MagicDNS names live under, without a trailing dot, e.g. `example.com`. The host of `server_url` must not be this domain or a name below it: clients take the domain over. The default is a private-use name, so `dns.certificates` needs a domain you control: a public one, unless `dns.certificates.url` names a CA that resolves it.
       '';
       example = "tailnet.example.com";
     };
@@ -683,9 +683,17 @@ in
         type = lib.types.str;
         default = "";
         description = ''
-          The public DNS zone challenge records are written to, when `dns.base_domain` sits below the zone apex. It must contain `dns.base_domain`. Empty uses `dns.base_domain`.
+          The DNS zone challenge records are written to, when `dns.base_domain` sits below the zone apex. It must contain `dns.base_domain`. Empty uses `dns.base_domain`.
         '';
         example = "example.com";
+      };
+      url = lib.mkOption {
+        type = t.httpURL;
+        default = "";
+        description = ''
+          The ACME directory of the CA nodes get their certificate from, for a private CA such as step-ca. It must be an `https://` URL without credentials, and every node must trust the CA. Empty uses Let's Encrypt, as do clients too old to know the setting.
+        '';
+        example = "https://ca.example.com/acme/acme/directory";
       };
     };
     challenge = {

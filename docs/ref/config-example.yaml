@@ -256,7 +256,8 @@ dns:
   # The domain MagicDNS names live under, without a trailing dot, e.g.
   # `example.com`. The host of `server_url` must not be this domain or a name
   # below it: clients take the domain over. The default is a private-use name,
-  # so `dns.certificates` needs a public domain you control.
+  # so `dns.certificates` needs a domain you control: a public one, unless
+  # `dns.certificates.url` names a CA that resolves it.
   base_domain: tailnet.internal
   # Makes clients use `dns.nameservers.global` instead of their local DNS
   # settings; with no global nameserver there is nothing to override with, and
@@ -292,10 +293,15 @@ dns:
     # Lets nodes run `tailscale cert`. It requires `dns.magic_dns`, a lowercase
     # `dns.base_domain` and `dns.challenge.provider`.
     enabled: false
-    # The public DNS zone challenge records are written to, when
-    # `dns.base_domain` sits below the zone apex. It must contain
-    # `dns.base_domain`. Empty uses `dns.base_domain`.
+    # The DNS zone challenge records are written to, when `dns.base_domain` sits
+    # below the zone apex. It must contain `dns.base_domain`. Empty uses
+    # `dns.base_domain`.
     zone: ""
+    # The ACME directory of the CA nodes get their certificate from, for a
+    # private CA such as step-ca. It must be an `https://` URL without
+    # credentials, and every node must trust the CA. Empty uses Let's Encrypt,
+    # as do clients too old to know the setting.
+    url: ""
   # The DNS provider answering ACME DNS-01 challenges, for node certificates and
   # for headscale's own certificate when `tls.acme.challenge_type` is `DNS-01`.
   # See [DNS-01 challenge
