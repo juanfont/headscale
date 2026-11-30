@@ -3052,6 +3052,20 @@ tls:
 			wantErr: "dns.base_domain is not inside dns.certificates.zone",
 		},
 		{
+			name: "plain http directory",
+			yaml: base + `  certificates:
+    url: http://ca.example.com/directory
+`,
+			wantErr: "dns.certificates.url must be an https:// URL without credentials",
+		},
+		{
+			name: "directory with credentials",
+			yaml: base + `  certificates:
+    url: https://marker-user:marker-secret@ca.example.com/directory
+`,
+			wantErr: "dns.certificates.url must be an https:// URL without credentials",
+		},
+		{
 			name: "uppercase base_domain",
 			yaml: strings.Replace(base, "ts.example.com", "TS.example.com", 1) + `  certificates:
     enabled: true

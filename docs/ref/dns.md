@@ -137,6 +137,22 @@ dns:
 
 See the [configuration options](configuration-options.md#dns.challenge.provider) for all providers and their settings.
 
+Nodes get their certificate from Let's Encrypt. Set `dns.certificates.url` to the ACME directory of a private CA, such
+as [step-ca](https://smallstep.com/docs/step-ca/), to use that instead:
+
+```yaml title="config.yaml"
+dns:
+  certificates:
+    enabled: true
+    url: https://ca.example.com/acme/acme/directory
+```
+
+The CA validates the DNS-01 challenge Headscale publishes, so it must be able to resolve the `_acme-challenge` records
+of the nodes. `dns.base_domain` need not be public then; point `dns.challenge.resolvers` at DNS that can find its
+zone's nameservers, as Headscale waits for the record to show up on them. Every node must trust the CA in its system
+certificate store, both for the directory and for the certificates it issues. Clients that do not know the setting keep
+using Let's Encrypt.
+
 !!! tip "Keep credentials out of the configuration file"
 
     Any setting accepts `file:<path>` to read its value from a file. A setting that is not text, such as the `config`

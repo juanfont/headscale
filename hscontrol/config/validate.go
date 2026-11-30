@@ -624,6 +624,20 @@ func validateCertificates(c *types.Config, v *configValidator) {
 		})
 	}
 
+	// The client refuses anything else and does not fall back to Let's
+	// Encrypt, so every certificate would fail. The value is not shown:
+	// its userinfo may be a credential.
+	if directory := c.DNSConfig.Certificates.URL; directory != "" {
+		u, err := url.Parse(string(directory))
+		if err != nil || u.Scheme != "https" || u.User != nil {
+			v.Add(&types.ConfigError{
+				Reason: "dns.certificates.url must be an https:// URL without credentials",
+				Hint:   "set it to the CA's ACME directory, e.g. https://ca.example.com/acme/acme/directory",
+				See:    dnsDocsURL,
+			})
+		}
+	}
+
 	enabled := c.DNSConfig.Certificates.Enabled
 	challengeType := c.TLS.ACME.ChallengeType
 	ownDNS01 := c.TLS.ACME.Hostname != "" && challengeType == types.DNS01ChallengeType
@@ -657,7 +671,7 @@ func validateCertificates(c *types.Config, v *configValidator) {
 		v.Add(&types.ConfigError{
 			Reason:  "dns.base_domain must be a lowercase DNS name for dns.certificates",
 			Current: []types.KV{{Key: "dns.base_domain", Value: base}},
-			Hint:    "Tailscale clients match certificate names exactly; use a lowercase public domain you control",
+			Hint:    "Tailscale clients match certificate names exactly; use a lowercase domain you control",
 			See:     dnsDocsURL,
 		})
 	}

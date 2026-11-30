@@ -88,6 +88,9 @@ clients, and how to run the same setup without Nix.
 the ACME DNS-01 challenge through a built-in DNS provider: `acmedns`,
 `cloudflare`, `gigahost`, `hetzner`, `powerdns` or `rfc2136`. `dns.base_domain` must be a public domain you control. [#3554](https://github.com/juanfont/headscale/pull/3554)
 
+`dns.certificates.url` points nodes at the ACME directory of a private CA, such
+as step-ca, instead of Let's Encrypt; `dns.base_domain` need not be public then. [#3764](https://github.com/juanfont/headscale/issues/3764)
+
 ### Update clients remotely
 
 `headscale nodes update-client` and `POST /api/v2/device/{id}/update-client` ask a
