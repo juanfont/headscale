@@ -32,6 +32,8 @@ import (
 
 var (
 	errSTUNAddressNotSet                   = errors.New("STUN address not set")
+	errSocketInUse                         = errors.New("another headscale is serving unix_socket")
+	errSocketNotASocket                    = errors.New("unix_socket exists and is not a socket")
 	errTLSCertificateNotValidNow           = errors.New("TLS certificate is not valid now")
 	errUnsupportedLetsEncryptChallengeType = errors.New(
 		"unknown value for Lets Encrypt challenge type",
