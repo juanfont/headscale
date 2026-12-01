@@ -30,8 +30,10 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"tailscale.com/control/ts2021"
 	"tailscale.com/derp/derphttp"
 	"tailscale.com/net/netmon"
+	"tailscale.com/net/tsdial"
 	"tailscale.com/types/key"
 )
 
@@ -764,4 +766,45 @@ func TestServeDisconnectsDERPClients(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the DERP client is still connected after Serve returned")
 	}
+}
+
+// TestServeClosesNoiseTunnels: a Noise tunnel is hijacked and runs its own
+// HTTP/2 server, which Shutdown does not reach; after Serve returns no
+// request gets through on a tunnel opened before.
+func TestServeClosesNoiseTunnels(t *testing.T) {
+	cfg := serveTestConfig(t, "127.0.0.1:0")
+	cfg.Addr = types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t))))
+
+	app, stop := startServe(t, cfg)
+
+	dialer := tsdial.NewDialer(netmon.NewStatic())
+
+	t.Cleanup(func() { _ = dialer.Close() })
+
+	client, err := ts2021.NewClient(ts2021.ClientOpts{
+		ServerURL:    "http://" + string(cfg.Addr),
+		PrivKey:      key.NewMachine(),
+		ServerPubKey: app.NoisePublicKey(),
+		Dialer:       dialer,
+		Logf:         t.Logf,
+	})
+	require.NoError(t, err)
+
+	t.Cleanup(func() { _ = client.Close() })
+
+	whoami := func() error {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+
+		resp, err := client.DoWithBody(ctx, http.MethodGet, "/machine/whoami", key.NodePublic{}, nil)
+		if err != nil {
+			return err
+		}
+
+		return resp.Body.Close()
+	}
+
+	require.NoError(t, whoami(), "the tunnel works before the stop")
+	require.NoError(t, stop())
+	require.Error(t, whoami(), "a tunnel outlived Serve")
 }

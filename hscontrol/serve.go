@@ -164,6 +164,9 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		defer cancel()
 
 		h.clientStreams.closeAndWait(drainCtx)
+
+		// After the sessions: a tunnel carries them until they end.
+		h.noiseTunnels.closeAll(drainCtx)
 	}()
 	defer h.mapBatcher.Close()
 
@@ -352,6 +355,8 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				h.mapBatcher.Close()
 				log.Info().Msg("waiting for netmap stream to close")
 				h.clientStreams.wait(shutdownCtx)
+				log.Info().Msg("closing Noise tunnels")
+				h.noiseTunnels.closeAll(shutdownCtx)
 
 				// The deferred stops above release the rest, state last.
 				return nil
