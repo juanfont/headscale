@@ -515,10 +515,6 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				insecureTLS.shutdown(shutdownCtx)
 				acme.shutdown(shutdownCtx)
 
-				if acme != nil {
-					acme.ln.Close()
-				}
-
 				if tlsBundle.Stop != nil {
 					tlsBundle.Stop()
 				}
@@ -540,23 +536,6 @@ func (h *Headscale) Serve(ctx context.Context) error {
 					info("shutting down tailsql")
 					tailsqlCancel()
 				}
-
-				// Close network listeners
-				info("closing network listeners")
-
-				if debug != nil {
-					debug.ln.Close()
-				}
-
-				mainHTTP.ln.Close()
-
-				if insecureTLS != nil {
-					insecureTLS.ln.Close()
-				}
-
-				// Stop listening (and unlink the socket if unix type):
-				info("closing socket listener")
-				socket.ln.Close()
 
 				// The OIDC state cache runs its own TTL sweeper goroutine.
 				if p, ok := h.authProvider.(*AuthProviderOIDC); ok {
