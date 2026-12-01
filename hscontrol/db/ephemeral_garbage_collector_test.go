@@ -525,3 +525,44 @@ func TestEphemeralGarbageCollectorCloseTwice(t *testing.T) {
 
 	assert.NotPanics(t, gc.Close)
 }
+
+// TestEphemeralGarbageCollectorCloseWaitsForDelete: Close returns only after a
+// deletion already running ends, so the caller can close the database next.
+func TestEphemeralGarbageCollectorCloseWaitsForDelete(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+
+	gc := NewEphemeralGarbageCollector(func(types.NodeID) {
+		close(entered)
+		<-release
+	})
+	go gc.Start()
+
+	gc.Schedule(types.NodeID(1), time.Millisecond)
+
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("deletion never ran")
+	}
+
+	closed := make(chan struct{})
+
+	go func() {
+		gc.Close()
+		close(closed)
+	}()
+
+	select {
+	case <-closed:
+		t.Fatal("Close returned while a deletion was running")
+	case <-time.After(oneHundred):
+	}
+
+	close(release)
+
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close did not return after the deletion ended")
+	}
+}
