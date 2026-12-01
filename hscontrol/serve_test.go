@@ -163,7 +163,9 @@ func TestServeReturnsSTUNBindError(t *testing.T) {
 
 	defer taken.Close()
 
-	app, err := NewHeadscale(serveTestConfig(t, taken.LocalAddr().String()))
+	cfg := serveTestConfig(t, taken.LocalAddr().String())
+
+	app, err := NewHeadscale(cfg)
 	require.NoError(t, err)
 
 	err = app.Serve(t.Context())
@@ -171,6 +173,8 @@ func TestServeReturnsSTUNBindError(t *testing.T) {
 
 	var bindErr *types.ListenerBindError
 	require.ErrorAs(t, err, &bindErr)
+
+	assert.Zero(t, openFiles(t, cfg.Database.Sqlite.Path), "database still open")
 }
 
 // TestServeReturnsMainBindError: a taken listen_addr comes back from Serve
@@ -193,6 +197,10 @@ func TestServeReturnsMainBindError(t *testing.T) {
 	var bindErr *types.ListenerBindError
 	require.ErrorAs(t, err, &bindErr)
 	assert.Equal(t, "listen_addr", bindErr.YAMLKey)
+
+	// The socket bound before listen_addr failed; it is gone with the rest.
+	assert.NoFileExists(t, cfg.UnixSocket)
+	assert.Zero(t, openFiles(t, cfg.Database.Sqlite.Path), "database still open")
 }
 
 // Cancelling the context must run the graceful shutdown and return nil, so
