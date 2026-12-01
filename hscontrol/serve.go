@@ -333,6 +333,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 
 	// Dependents start once every listener is bound.
 	sdNotify("READY=1")
+	h.ready.Store(true)
 
 	// Stop signals belong to the caller, which cancels ctx; SIGHUP reloads.
 	sighup := make(chan os.Signal, 1)
@@ -352,6 +353,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 
 			case <-ctx.Done():
 				log.Info().Str("reason", context.Cause(ctx).Error()).Msg("shutting down gracefully")
+				h.ready.Store(false)
 				sdNotify("STOPPING=1")
 
 				// The GC and the scheduled tasks call Change and write state;

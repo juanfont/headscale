@@ -875,9 +875,11 @@ func TestServeNotifiesSystemd(t *testing.T) {
 		return string(buf[:n])
 	}
 
-	_, stop := startServe(t, serveTestConfig(t, "127.0.0.1:0"))
+	app, stop := startServe(t, serveTestConfig(t, "127.0.0.1:0"))
 	assert.Equal(t, "READY=1", next())
+	assert.True(t, app.ready.Load(), "/ready passes once systemd is told")
 
 	require.NoError(t, stop())
 	assert.Equal(t, "STOPPING=1", next())
+	assert.False(t, app.ready.Load(), "/ready fails from the stop on")
 }
