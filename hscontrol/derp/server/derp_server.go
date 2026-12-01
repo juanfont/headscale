@@ -80,6 +80,12 @@ func NewDERPServer(
 	}, nil
 }
 
+// Close disconnects every DERP client. Their connections are hijacked, so
+// shutting down the HTTP server does not reach them.
+func (d *DERPServer) Close() error {
+	return d.tailscaleDERP.Close()
+}
+
 func (d *DERPServer) GenerateRegion() (tailcfg.DERPRegion, error) {
 	serverURL, err := url.Parse(d.serverURL)
 	if err != nil {
