@@ -2,6 +2,7 @@ package hscontrol
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"sync"
@@ -237,13 +238,9 @@ func (h *Headscale) refreshDERPMap(ctx context.Context) {
 				return nil, err
 			}
 
-			if h.cfg.DERP.Server.Enabled && h.cfg.DERP.Server.AutomaticallyAddEmbeddedDerpRegion {
-				region, err := h.DERPServer.GenerateRegion() //nolint:contextcheck // only a debug DNS lookup uses a context
-				if err != nil {
-					return nil, fmt.Errorf("generating embedded DERP region: %w", err)
-				}
-
-				derpMap.Regions[region.RegionID] = &region
+			err = h.addEmbeddedRegion(derpMap) //nolint:contextcheck // only a debug DNS lookup uses a context
+			if err != nil {
+				return nil, err
 			}
 
 			return derpMap, nil
@@ -257,4 +254,44 @@ func (h *Headscale) refreshDERPMap(ctx context.Context) {
 
 		h.Change(change.DERPMap())
 	}
+}
+
+// loadInitialDERPMap sets the DERP map Serve starts with. It starts on the
+// sources that loaded; only a map with no region at all, after the embedded
+// region and the policy's derpMap, is fatal.
+func (h *Headscale) loadInitialDERPMap(ctx context.Context) error {
+	derpMap, derpErr := derp.GetDERPMap(ctx, h.cfg.DERP, h.cfg.DERPShuffleSeed())
+	if derpErr != nil {
+		log.Warn().Err(derpErr).Msg("skipping DERP map sources that failed to load")
+	}
+
+	err := h.addEmbeddedRegion(derpMap) //nolint:contextcheck // only a debug DNS lookup uses a context
+	if err != nil {
+		return err
+	}
+
+	h.state.SetDERPMap(derpMap)
+
+	if h.state.DERPMap().Regions().Len() == 0 {
+		return errors.Join(errEmptyInitialDERPMap, derpErr)
+	}
+
+	return nil
+}
+
+// addEmbeddedRegion adds the embedded DERP server's region to derpMap when
+// the config asks for it.
+func (h *Headscale) addEmbeddedRegion(derpMap *tailcfg.DERPMap) error {
+	if !h.cfg.DERP.Server.Enabled || !h.cfg.DERP.Server.AutomaticallyAddEmbeddedDerpRegion {
+		return nil
+	}
+
+	region, err := h.DERPServer.GenerateRegion()
+	if err != nil {
+		return fmt.Errorf("generating embedded DERP region: %w", err)
+	}
+
+	derpMap.Regions[region.RegionID] = &region
+
+	return nil
 }
