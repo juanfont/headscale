@@ -677,3 +677,34 @@ func TestServeSignalsProcess(t *testing.T) {
 	// A drain that never ends.
 	<-time.After(time.Hour)
 }
+
+// TestServeClosesConnectionsAfterTheDeadline: a request that does not
+// finish within the shutdown deadline has its connection closed, rather
+// than left to its read timeout after Serve returned.
+func TestServeClosesConnectionsAfterTheDeadline(t *testing.T) {
+	old := shutdownTimeout
+	shutdownTimeout = 200 * time.Millisecond
+
+	t.Cleanup(func() { shutdownTimeout = old })
+
+	cfg := serveTestConfig(t, "127.0.0.1:0")
+	cfg.Addr = types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t))))
+
+	_, stop := startServe(t, cfg)
+
+	conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", string(cfg.Addr))
+	require.NoError(t, err)
+
+	defer conn.Close()
+
+	// Half a request: the connection is active until the rest arrives.
+	_, err = conn.Write([]byte("GET /health HTTP/1.1\r\nHost: headscale\r\n"))
+	require.NoError(t, err)
+
+	require.NoError(t, stop())
+
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+
+	_, err = conn.Read(make([]byte, 1))
+	require.ErrorIs(t, err, io.EOF, "the server left the connection open")
+}
