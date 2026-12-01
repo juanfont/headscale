@@ -3576,9 +3576,17 @@ func (s *State) reclaimFinishedFor(entry *types.AuthRequest) bool {
 	return false
 }
 
-// DeleteAuthCacheEntry releases a consumed authentication transaction and
-// reports whether this call removed it.
-func (s *State) DeleteAuthCacheEntry(id types.AuthID) bool {
+// DeleteAuthCacheEntry retires rn, the request the caller examined, and
+// reports whether this call removed it. A different request admitted under id
+// since is not the caller's to retire.
+func (s *State) DeleteAuthCacheEntry(id types.AuthID, rn *types.AuthRequest) bool {
+	s.authCacheMu.Lock()
+	defer s.authCacheMu.Unlock()
+
+	if !s.authRequestLive(id, rn) {
+		return false
+	}
+
 	return s.authCache.Remove(id)
 }
 
@@ -3587,7 +3595,7 @@ func (s *State) DeleteAuthCacheEntry(id types.AuthID) bool {
 // (expired, evicted, or dropped on a control-plane restart) without faking an
 // auth_id.
 func (s *State) DeleteAuthCacheEntryForTest(id types.AuthID) {
-	s.DeleteAuthCacheEntry(id)
+	s.authCache.Remove(id)
 }
 
 // SetLastSSHAuth records a successful SSH check authentication

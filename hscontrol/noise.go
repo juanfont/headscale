@@ -755,7 +755,7 @@ func (ns *noiseServer) sshActionFollowUp(
 	// session acts on its verdict, so a replay re-decides. Expiry retires the
 	// session itself and is refused to whoever waited.
 	verdict := auth.Verdict()
-	if !ns.headscale.state.DeleteAuthCacheEntry(authID) &&
+	if !ns.headscale.state.DeleteAuthCacheEntry(authID, auth) &&
 		!errors.Is(verdict.Err, state.ErrRegistrationExpired) {
 		return sessionGone("SSH check verdict already consumed; re-delegating")
 	}

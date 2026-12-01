@@ -257,7 +257,7 @@ func TestAuthCacheAdmissionReleasesCapacity(t *testing.T) {
 
 			if removal == "consumption" {
 				pending.FinishAuth(types.AuthVerdict{})
-				s.DeleteAuthCacheEntry(id)
+				s.DeleteAuthCacheEntry(id, pending)
 			} else {
 				requireExpiredVerdict(t, pending)
 			}
