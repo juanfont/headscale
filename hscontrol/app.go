@@ -91,6 +91,8 @@ type Headscale struct {
 	// One per long-poll session, held through its Disconnect cleanup, so
 	// shutdown can close state after waiting on it.
 	clientStreams sessions
+
+	noiseTunnels tunnels
 }
 
 var (
