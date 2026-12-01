@@ -3,8 +3,10 @@ package types
 import "time"
 
 const (
-	HTTPTimeout         = 30 * time.Second
-	HTTPShutdownTimeout = 3 * time.Second
+	HTTPTimeout = 30 * time.Second
+	// HTTPShutdownTimeout bounds the whole drain on stop. It stays inside
+	// Kubernetes' 30 s grace period and systemd's stop timeout.
+	HTTPShutdownTimeout = 25 * time.Second
 
 	// TLSALPN01ChallengeType has the CA check a special certificate on
 	// port 443, answered on `listen_addr`, which must be reachable there.
