@@ -343,7 +343,9 @@ func TestServeWaitsForScheduledTasks(t *testing.T) {
 }
 
 // serveParkedInWait reports whether a goroutine of [Headscale.Serve] is
-// blocked in a [sync.WaitGroup.Wait] it calls itself.
+// blocked in a [sync.WaitGroup.Wait] it calls itself. It matches by frame
+// name: moving tasks.Wait out of Serve or its closures needs a new prefix
+// here, or the test passes only because the batcher closed.
 func serveParkedInWait() bool {
 	buf := make([]byte, 1<<22)
 	buf = buf[:runtime.Stack(buf, true)]
@@ -356,7 +358,7 @@ func serveParkedInWait() bool {
 
 		// Skip the rest of the Wait line and its file line.
 		frames := strings.SplitN(after, "\n", 3)
-		if len(frames) == 3 && strings.HasPrefix(frames[2], "github.com/juanfont/headscale/hscontrol.(*Headscale).Serve.func") {
+		if len(frames) == 3 && strings.HasPrefix(frames[2], "github.com/juanfont/headscale/hscontrol.(*Headscale).Serve") {
 			return true
 		}
 	}
