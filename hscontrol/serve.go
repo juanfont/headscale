@@ -334,6 +334,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				mainHTTP.shutdown(shutdownCtx)
 				insecureTLS.shutdown(shutdownCtx)
 				acme.shutdown(shutdownCtx)
+				socket.shutdown(shutdownCtx)
 
 				// No new map session after this. Closing the batcher ends the
 				// open ones; each saves its state on the way out, so state
@@ -343,8 +344,6 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				h.mapBatcher.Close()
 				log.Info().Msg("waiting for netmap stream to close")
 				h.clientStreams.wait()
-
-				socket.shutdown(shutdownCtx)
 
 				// The deferred stops above release the rest, state last.
 				return nil
