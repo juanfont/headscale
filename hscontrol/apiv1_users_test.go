@@ -5,6 +5,7 @@ package hscontrol
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -219,6 +220,34 @@ func TestAPIV1ListUsers(t *testing.T) {
 		res := h.assertParity(t, http.MethodGet, "/api/v1/user?id=abc", nil)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
+}
+
+// TestAPIV1UserIDBeyondUint: a user id beyond uint is refused, not wrapped
+// onto another user. Only a 32-bit build can wrap; on 64-bit the id is beyond
+// uint64 and refused either way.
+func TestAPIV1UserIDBeyondUint(t *testing.T) {
+	beyond := "4294967297" // 1<<32 + 1, user 1 once wrapped
+	if strconv.IntSize == 64 {
+		beyond = "18446744073709551617"
+	}
+
+	for _, call := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/user?id=" + beyond},
+		{http.MethodPost, "/api/v1/user/" + beyond + "/rename/bob"},
+		{http.MethodDelete, "/api/v1/user/" + beyond},
+	} {
+		t.Run(call.method, func(t *testing.T) {
+			h := newAPIV1Harness(t)
+			seedUsers("alice")(t, h.app)
+
+			res := h.callHuma(call.method, call.path, nil)
+			assertStatus(t, res, http.StatusBadRequest)
+
+			got, err := h.app.state.GetUserByID(1)
+			require.NoError(t, err)
+			assert.Equal(t, "alice", got.Name)
+		})
+	}
 }
 
 // TestAPIV1UserConflictDocumented pins the 409 of user create and rename in
