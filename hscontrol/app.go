@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/config"
@@ -271,11 +273,7 @@ func NewHeadscale(cfg *types.Config) (_ *Headscale, err error) {
 		}
 
 		if cfg.DERP.Server.VerifyClients {
-			t := http.DefaultTransport.(*http.Transport) //nolint:forcetypeassert
-			t.RegisterProtocol(
-				derpServer.DerpVerifyScheme,
-				derpServer.NewDERPVerifyTransport(app.handleVerifyRequest),
-			)
+			registerDERPVerify(app.handleVerifyRequest)
 		}
 
 		embeddedDERPServer, err := derpServer.NewDERPServer(
@@ -365,4 +363,28 @@ func (h *Headscale) MapBatcher() *mapper.Batcher {
 // before they start the batcher.
 func (h *Headscale) isConnected(id types.NodeID) bool {
 	return h.mapBatcher.IsConnected(id)
+}
+
+// derpVerify is the verify handler of the newest server; the default
+// transport is process-wide and takes a scheme only once.
+// shortcut: with several servers in one process, the newest answers every
+// embedded DERP server's verify; give each DERP server its own client if
+// embedders need more than one.
+var (
+	derpVerify     atomic.Pointer[func(*http.Request, io.Writer) error]
+	derpVerifyOnce sync.Once
+)
+
+func registerDERPVerify(handle func(*http.Request, io.Writer) error) {
+	derpVerify.Store(&handle)
+
+	derpVerifyOnce.Do(func() {
+		t := http.DefaultTransport.(*http.Transport) //nolint:forcetypeassert
+		t.RegisterProtocol(
+			derpServer.DerpVerifyScheme,
+			derpServer.NewDERPVerifyTransport(func(r *http.Request, w io.Writer) error {
+				return (*derpVerify.Load())(r, w)
+			}),
+		)
+	})
 }

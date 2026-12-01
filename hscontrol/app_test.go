@@ -413,3 +413,18 @@ func TestNewHeadscaleClosesTheDatabaseOnError(t *testing.T) {
 		})
 	}
 }
+
+// TestNewHeadscaleTwiceWithVerifyClients: the derpverify scheme lives on the
+// process-wide default transport; a second server in one process, as an
+// embedder or a test makes, must not panic registering it again.
+func TestNewHeadscaleTwiceWithVerifyClients(t *testing.T) {
+	for range 2 {
+		cfg := serveTestConfig(t, "127.0.0.1:0")
+		cfg.DERP.Server.VerifyClients = true
+
+		require.NotPanics(t, func() {
+			_, err := NewHeadscale(cfg)
+			require.NoError(t, err)
+		})
+	}
+}
