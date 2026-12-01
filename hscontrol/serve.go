@@ -30,8 +30,8 @@ import (
 )
 
 // RunServer runs the server that l configures, as `headscale serve` does,
-// until ctx ends or the process gets SIGINT, SIGTERM or SIGQUIT. The diff of
-// a SQLite schema that fails to validate goes to stdout.
+// until ctx ends or the process gets SIGINT or SIGTERM; see [serveSignals].
+// The diff of a SQLite schema that fails to validate goes to stdout.
 func RunServer(ctx context.Context, l *config.Loaded, stdout io.Writer) error {
 	logNoConfigFile(l)
 
@@ -42,7 +42,7 @@ func RunServer(ctx context.Context, l *config.Loaded, stdout io.Writer) error {
 
 	// Before startup: a stop during migrations or OIDC discovery ends it
 	// cleanly instead of killing the process.
-	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
+	ctx, stop := serveSignals(ctx)
 	defer stop()
 
 	app, err := NewHeadscale(ctx, cfg)
@@ -626,4 +626,31 @@ func (h *Headscale) closeOIDC() {
 	if p, ok := h.authProvider.(*AuthProviderOIDC); ok {
 		p.authCache.Close()
 	}
+}
+
+// serveSignals is the context serve runs under. SIGINT or SIGTERM cancels
+// it; a second one kills the process, for a drain that hangs. SIGHUP is
+// ignored until Serve takes it for reloads, so a reload during startup does
+// not kill the server. SIGQUIT keeps Go's default: exit with a stack dump.
+func serveSignals(parent context.Context) (context.Context, context.CancelFunc) {
+	signal.Ignore(syscall.SIGHUP)
+
+	ctx, cancel := context.WithCancelCause(parent)
+	sigs := make(chan os.Signal, 1)
+
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+
+	go func() {
+		select {
+		case sig := <-sigs:
+			// Default handling first, so the stop a caller sees can
+			// already be forced.
+			signal.Stop(sigs)
+			cancel(fmt.Errorf("received %s", sig)) //nolint:err113 // a cause for logs, never matched
+		case <-ctx.Done():
+			signal.Stop(sigs)
+		}
+	}()
+
+	return ctx, func() { cancel(context.Canceled) }
 }

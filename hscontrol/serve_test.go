@@ -1,14 +1,18 @@
 package hscontrol
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -550,4 +554,126 @@ func TestServeStopsWithTailSQL(t *testing.T) {
 	_, stop := startServe(t, cfg)
 
 	require.NoError(t, stop())
+}
+
+// TestServeSignals runs serve's signal handling in a child whose drain
+// hangs: SIGHUP during startup does not kill it, the first SIGINT starts
+// the drain, a second one ends the process, and SIGQUIT dumps the stacks.
+func TestServeSignals(t *testing.T) {
+	start := func(t *testing.T, mode string) (*exec.Cmd, *bufio.Reader, *bytes.Buffer) {
+		t.Helper()
+
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestServeSignalsProcess$") //nolint:gosec // this test binary
+
+		cmd.Env = append(os.Environ(), "HEADSCALE_TEST_SIGNALS="+mode)
+
+		var stderr bytes.Buffer
+
+		cmd.Stderr = &stderr
+
+		stdout, err := cmd.StdoutPipe()
+		require.NoError(t, err)
+		require.NoError(t, cmd.Start())
+
+		out := bufio.NewReader(stdout)
+		line, err := out.ReadString('\n')
+		require.NoError(t, err)
+		require.Equal(t, "ready\n", line)
+
+		return cmd, out, &stderr
+	}
+
+	// exited waits for the child, which a broken handler leaves running.
+	exited := func(t *testing.T, cmd *exec.Cmd) error {
+		t.Helper()
+
+		done := make(chan error, 1)
+
+		go func() { done <- cmd.Wait() }()
+
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(10 * time.Second):
+			_ = cmd.Process.Kill()
+
+			t.Fatal("the process ignored the signal")
+
+			return nil
+		}
+	}
+
+	t.Run("second interrupt forces exit", func(t *testing.T) {
+		cmd, out, _ := start(t, "drain")
+
+		require.NoError(t, cmd.Process.Signal(syscall.SIGHUP))
+		require.NoError(t, cmd.Process.Signal(syscall.SIGINT))
+
+		line, err := out.ReadString('\n')
+		require.NoError(t, err, "SIGHUP or the first SIGINT killed the process")
+		require.Equal(t, "draining\n", line)
+
+		require.NoError(t, cmd.Process.Signal(syscall.SIGINT))
+
+		var exitErr *exec.ExitError
+		require.ErrorAs(t, exited(t, cmd), &exitErr)
+
+		status, ok := exitErr.Sys().(syscall.WaitStatus)
+		require.True(t, ok)
+		assert.True(t, status.Signaled(), "ended by the signal")
+		assert.Equal(t, syscall.SIGINT, status.Signal())
+	})
+
+	t.Run("serve still reloads on hangup", func(t *testing.T) {
+		cmd, out, _ := start(t, "reload")
+
+		require.NoError(t, cmd.Process.Signal(syscall.SIGHUP))
+
+		line, err := out.ReadString('\n')
+		require.NoError(t, err)
+		require.Equal(t, "reload\n", line)
+
+		require.NoError(t, cmd.Process.Kill())
+
+		_ = cmd.Wait()
+	})
+
+	t.Run("quit dumps stacks", func(t *testing.T) {
+		cmd, _, stderr := start(t, "drain")
+
+		require.NoError(t, cmd.Process.Signal(syscall.SIGQUIT))
+		require.Error(t, exited(t, cmd))
+		assert.Contains(t, stderr.String(), "goroutine ")
+	})
+}
+
+// TestServeSignalsProcess is the child of TestServeSignals.
+func TestServeSignalsProcess(t *testing.T) {
+	mode := os.Getenv("HEADSCALE_TEST_SIGNALS")
+	if mode == "" {
+		t.Skip("child of TestServeSignals")
+	}
+
+	ctx, stop := serveSignals(context.Background())
+	defer stop()
+
+	if mode == "reload" {
+		// As Serve takes SIGHUP once it is ready.
+		hup := make(chan os.Signal, 1)
+		signal.Notify(hup, syscall.SIGHUP)
+
+		fmt.Println("ready")
+		<-hup
+		fmt.Println("reload")
+		<-time.After(time.Hour)
+
+		return
+	}
+
+	fmt.Println("ready")
+	<-ctx.Done()
+	fmt.Println("draining")
+
+	// A drain that never ends.
+	<-time.After(time.Hour)
 }
