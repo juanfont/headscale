@@ -68,7 +68,7 @@ func TestHandleVerifyRequest_OversizedBodyRejected(t *testing.T) {
 func TestVerifyHandler_SuccessSetsJSONContentType(t *testing.T) {
 	cfg := validConfig(t)
 
-	h, err := NewHeadscale(&cfg)
+	h, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = h.state.Close() })
 

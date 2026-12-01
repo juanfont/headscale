@@ -3429,7 +3429,7 @@ func createTestApp(t *testing.T, options ...func(*types.Config)) *Headscale {
 		option(&cfg)
 	}
 
-	app, err := NewHeadscale(&cfg)
+	app, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err)
 
 	// Each close is registered as its part is made, so the parts close in

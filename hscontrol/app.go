@@ -101,8 +101,9 @@ var (
 
 // NewHeadscale logs cfg's advisories, validates it and builds the server.
 // An invalid cfg is returned as Validate's error before anything is read
-// or written.
-func NewHeadscale(cfg *types.Config) (_ *Headscale, err error) {
+// or written. Cancelling ctx stops it after the database migrations, which
+// always run to the end, and ends a pending OIDC discovery.
+func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err error) {
 	// First: an advisory can explain the error.
 	for _, w := range config.Warnings(cfg) {
 		log.Warn().Msg(w)
@@ -155,7 +156,7 @@ func NewHeadscale(cfg *types.Config) (_ *Headscale, err error) {
 
 	cfg.StartDNS(provider)
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(cfg) //nolint:contextcheck // migrations always run to the end; ctx is checked after
 	if err != nil {
 		return nil, fmt.Errorf("init state: %w", err)
 	}
@@ -173,6 +174,11 @@ func NewHeadscale(cfg *types.Config) (_ *Headscale, err error) {
 			_ = s.Close()
 		}
 	}()
+	// Migrations ran to the end; a stop asked for meanwhile ends startup here.
+	err = ctx.Err()
+	if err != nil {
+		return nil, err
+	}
 
 	if cfg.DNSConfig.Certificates.Enabled {
 		app.challenges = dns.NewChallenges(
@@ -235,32 +241,10 @@ func NewHeadscale(cfg *types.Config) (_ *Headscale, err error) {
 	})
 	app.ephemeralGC = ephemeralGC
 
-	var authProvider AuthProvider
-
-	authProvider = NewAuthProviderWeb(cfg.ServerURL)
-	if cfg.OIDC.Issuer != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-
-		oidcProvider, err := NewAuthProviderOIDC(
-			ctx,
-			&app,
-			cfg.ServerURL,
-			&cfg.OIDC,
-			oidcClientSecret,
-		)
-		if err != nil {
-			if cfg.OIDC.OnlyStartIfOIDCIsAvailable {
-				return nil, err
-			} else {
-				log.Warn().Err(err).Msg("failed to set up OIDC provider, falling back to CLI based authentication")
-			}
-		} else {
-			authProvider = oidcProvider
-		}
+	app.authProvider, err = app.newAuthProvider(ctx, oidcClientSecret)
+	if err != nil {
+		return nil, err
 	}
-
-	app.authProvider = authProvider
 
 	if cfg.DERP.Server.Enabled {
 		derpServerKey, err := readOrCreatePrivateKey(cfg.AbsPath(cfg.DERP.Server.PrivateKeyPath))
@@ -387,4 +371,43 @@ func registerDERPVerify(handle func(*http.Request, io.Writer) error) {
 			}),
 		)
 	})
+}
+
+// newAuthProvider is OIDC when oidc.issuer is set and the provider answers,
+// web login otherwise. A stop during discovery, or an unavailable provider
+// with oidc.only_start_if_oidc_is_available, is an error.
+func (h *Headscale) newAuthProvider(ctx context.Context, oidcClientSecret string) (AuthProvider, error) {
+	cfg := h.cfg
+
+	var authProvider AuthProvider
+
+	authProvider = NewAuthProviderWeb(cfg.ServerURL)
+	if cfg.OIDC.Issuer != "" {
+		discoverCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+
+		oidcProvider, err := NewAuthProviderOIDC(
+			discoverCtx,
+			h,
+			cfg.ServerURL,
+			&cfg.OIDC,
+			oidcClientSecret,
+		)
+		if err != nil {
+			// A stop is not an unavailable provider: do not start without it.
+			if ctx.Err() != nil {
+				return nil, fmt.Errorf("discovering OIDC provider: %w", ctx.Err())
+			}
+
+			if cfg.OIDC.OnlyStartIfOIDCIsAvailable {
+				return nil, err
+			} else {
+				log.Warn().Err(err).Msg("failed to set up OIDC provider, falling back to CLI based authentication")
+			}
+		} else {
+			authProvider = oidcProvider
+		}
+	}
+
+	return authProvider, nil
 }

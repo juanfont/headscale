@@ -279,7 +279,7 @@ func NewServerFromConfig(tb testing.TB, cfg types.Config) *TestServer {
 func start(tb testing.TB, cfg types.Config, ephemeralTimeout time.Duration, realListener bool, connectedSeen func() time.Time) *TestServer {
 	tb.Helper()
 
-	app, err := hscontrol.NewHeadscale(&cfg)
+	app, err := hscontrol.NewHeadscale(tb.Context(), &cfg)
 	if err != nil {
 		tb.Fatalf("servertest: NewHeadscale: %v", err)
 	}

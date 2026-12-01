@@ -40,7 +40,12 @@ func RunServer(ctx context.Context, l *config.Loaded, stdout io.Writer) error {
 	// reference.
 	cfg.CLI.APIKey = ""
 
-	app, err := NewHeadscale(cfg) //nolint:contextcheck // making the server takes no context
+	// Before startup: a stop during migrations or OIDC discovery ends it
+	// cleanly instead of killing the process.
+	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
+	defer stop()
+
+	app, err := NewHeadscale(ctx, cfg)
 	if err != nil {
 		if squibbleErr, ok := errors.AsType[squibble.ValidationError](err); ok {
 			fmt.Fprintf(stdout, "SQLite schema failed to validate:\n")
@@ -49,9 +54,6 @@ func RunServer(ctx context.Context, l *config.Loaded, stdout io.Writer) error {
 
 		return fmt.Errorf("initializing: creating new headscale: %w", err)
 	}
-
-	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
-	defer stop()
 
 	err = app.Serve(ctx)
 	if err != nil {
