@@ -106,6 +106,12 @@ func (h *Headscale) ensureUnixSocketIsAbsent() error {
 func (h *Headscale) Serve(ctx context.Context) error {
 	var err error
 
+	// Every start below is followed by its deferred stop, so any return
+	// stops what started, in reverse. State closes last.
+	defer h.closeState()
+	defer h.closeOIDC()
+	defer h.closeChallenges() //nolint:contextcheck // each delete has its own bounded context
+
 	capver.CanOldCodeBeCleanedUp()
 
 	if profilingEnabled {
@@ -136,25 +142,22 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		Str("minimum_version", capver.TailscaleVersion(capver.MinSupportedCapabilityVersion)).
 		Msg("Clients with a lower minimum version will be rejected")
 
-	// The cancel stops what already started when Serve returns early.
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
 	errorGroup, ctx := errgroup.WithContext(ctx)
-
-	h.mapBatcher = mapper.NewBatcherAndMapper(h.cfg, h.state)
-
-	h.mapBatcher.Start()
-	defer h.mapBatcher.Close()
-
-	// The scheduled tasks log, feed the batcher and touch the state: they end
-	// before the batcher closes and before Serve returns, on every path.
-	var tasks sync.WaitGroup
 
 	defer func() {
 		cancel()
-		tasks.Wait()
+
+		_ = errorGroup.Wait()
 	}()
+
+	// Before anything can call Change. Closing it ends the map sessions;
+	// state stays open until they have saved their last state.
+	h.mapBatcher = mapper.NewBatcherAndMapper(h.cfg, h.state)
+	h.mapBatcher.Start()
+
+	defer h.clientStreamsOpen.Wait()
+	defer h.mapBatcher.Close()
 
 	if h.cfg.DERP.Server.Enabled {
 		// When embedded DERP is enabled we always need a STUN server
@@ -177,6 +180,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	}
 
 	h.startEphemeralGC()
+	defer h.ephemeralGC.Close()
 
 	stopExtraRecords, err := h.startExtraRecords()
 	if err != nil {
@@ -192,8 +196,16 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		return err
 	}
 
-	// Start all scheduled tasks, e.g. expiring nodes, derp updates and
-	// records updates
+	// The scheduled tasks log, feed the batcher and touch the state: they end
+	// before the batcher closes and before Serve returns, on every path, and
+	// before the extra records they read.
+	var tasks sync.WaitGroup
+
+	defer func() {
+		cancel()
+		tasks.Wait()
+	}()
+
 	tasks.Go(func() { h.scheduledTasks(ctx) })
 
 	// One instance of each API serves both the unix socket and the remote
@@ -205,12 +217,15 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		return err
 	}
 
+	defer socket.close()
+
 	errorGroup.Go(socket.serve)
 
 	tlsBundle, err := h.getTLSSettings(ctx)
 	if err != nil {
 		return fmt.Errorf("configuring TLS settings: %w", err)
 	}
+	defer stopTLS(tlsBundle)
 
 	router := h.createRouter(legacyAPI, tailscaleAPI, headscaleAPI)
 
@@ -219,12 +234,16 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		return err
 	}
 
+	defer mainHTTP.close()
+
 	errorGroup.Go(mainHTTP.serve)
 
 	insecureTLS, err := listenInsecureTLS(router)
 	if err != nil {
 		return err
 	}
+
+	defer insecureTLS.close()
 
 	if insecureTLS != nil {
 		errorGroup.Go(insecureTLS.serve)
@@ -238,6 +257,8 @@ func (h *Headscale) Serve(ctx context.Context) error {
 			srv:  tlsBundle.ACMEServer,
 			ln:   tlsBundle.ACMEListener,
 		}
+
+		defer acme.close()
 
 		log.Info().Msgf(
 			"listening and serving ACME HTTP-01 challenge on: %s",
@@ -266,6 +287,8 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		return err
 	}
 
+	defer debug.close()
+
 	if debug != nil {
 		errorGroup.Go(debug.serve)
 	}
@@ -274,6 +297,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	defer stopTailSQL()
 
 	// Stop signals belong to the caller, which cancels ctx; SIGHUP reloads.
 	sighup := make(chan os.Signal, 1)
@@ -308,7 +332,6 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				mainHTTP.shutdown(shutdownCtx)
 				insecureTLS.shutdown(shutdownCtx)
 				acme.shutdown(shutdownCtx)
-				h.stopTLS(tlsBundle) //nolint:contextcheck // each challenge delete has its own bounded context
 
 				// Closing the batcher ends every map session; each saves its
 				// state on the way out, so state stays open until they end.
@@ -318,19 +341,8 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				h.clientStreamsOpen.Wait()
 
 				socket.shutdown(shutdownCtx)
-				stopTailSQL()
-				h.closeOIDC()
 
-				// Last: nothing above may write after this.
-				log.Info().Msg("closing state and database")
-
-				err := h.state.Close()
-				if err != nil {
-					log.Error().Err(err).Msg("failed to close state")
-				}
-
-				log.Info().Msg("Headscale stopped")
-
+				// The deferred stops above release the rest, state last.
 				return nil
 			}
 		}
@@ -355,6 +367,14 @@ func (l *httpListener) serve() error {
 	}
 
 	return err
+}
+
+// close stops serving at once. It follows shutdown on a graceful stop,
+// where it has nothing left to do, and replaces it on an early return.
+func (l *httpListener) close() {
+	if l != nil {
+		_ = l.srv.Close()
+	}
 }
 
 // shutdown does nothing on nil, so a listener the config turned off needs
@@ -393,6 +413,8 @@ func (h *Headscale) listenSocket(ctx context.Context, legacyAPI, tailscaleAPI, h
 
 	// Change socket permissions
 	if err := os.Chmod(h.cfg.UnixSocket, fs.FileMode(h.cfg.UnixSocketPermission)); err != nil { //nolint:noinlineerr
+		_ = socketListener.Close()
+
 		return nil, fmt.Errorf("changing socket permission: %w", err)
 	}
 
@@ -568,17 +590,31 @@ func (h *Headscale) reload(tlsBundle *tlsBundle) {
 	}
 }
 
-// stopTLS ends certificate maintenance and removes the ACME challenge
-// records still pending.
-func (h *Headscale) stopTLS(tlsBundle *tlsBundle) {
+// stopTLS ends certificate maintenance.
+func stopTLS(tlsBundle *tlsBundle) {
 	if tlsBundle.Stop != nil {
 		tlsBundle.Stop()
 	}
+}
 
+// closeChallenges removes the ACME challenge records still pending.
+func (h *Headscale) closeChallenges() {
 	if h.challenges != nil {
 		log.Info().Msg("removing pending ACME challenge records")
 		h.challenges.Close()
 	}
+}
+
+// closeState closes the state and its database. Nothing may write after.
+func (h *Headscale) closeState() {
+	log.Info().Msg("closing state and database")
+
+	err := h.state.Close()
+	if err != nil {
+		log.Error().Err(err).Msg("failed to close state")
+	}
+
+	log.Info().Msg("Headscale stopped")
 }
 
 // closeOIDC stops the OIDC state cache's TTL sweeper goroutine.
