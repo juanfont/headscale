@@ -1,6 +1,7 @@
 package hscontrol
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -85,7 +86,7 @@ func TestNewHeadscaleDNSProvider(t *testing.T) {
 			cfg.DNSConfig.Certificates.Enabled = tt.certificates
 			cfg.DNSConfig.Challenge = tt.challenge
 
-			app, err := NewHeadscale(&cfg)
+			app, err := NewHeadscale(t.Context(), &cfg)
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 
@@ -161,7 +162,7 @@ func TestNewHeadscaleSecrets(t *testing.T) {
 			tmpDir := filepath.Dir(cfg.Noise.PrivateKeyPath)
 			tt.set(&cfg)
 
-			app, err := NewHeadscale(&cfg)
+			app, err := NewHeadscale(t.Context(), &cfg)
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 				require.ErrorContains(t, err, "readable by the user running headscale")
@@ -230,7 +231,7 @@ func TestNewHeadscaleRejectsInvalidConfig(t *testing.T) {
 			cfg := validConfig(t)
 			tt.set(&cfg)
 
-			_, err := NewHeadscale(&cfg)
+			_, err := NewHeadscale(t.Context(), &cfg)
 			require.ErrorContains(t, err, tt.key)
 			require.ErrorIs(t, err, types.ErrConfig)
 
@@ -262,7 +263,7 @@ func TestNewHeadscaleRejectsSharedKey(t *testing.T) {
 	t.Run("go", func(t *testing.T) {
 		cfg, dir := shared(t)
 
-		_, err := NewHeadscale(&cfg)
+		_, err := NewHeadscale(t.Context(), &cfg)
 		require.ErrorContains(t, err, "derp.server.private_key_path must differ from noise.private_key_path")
 
 		entries, err := os.ReadDir(dir)
@@ -276,7 +277,7 @@ func TestNewHeadscaleRejectsSharedKey(t *testing.T) {
 
 		t.Chdir(dir)
 
-		_, err := NewHeadscale(&cfg)
+		_, err := NewHeadscale(t.Context(), &cfg)
 		require.ErrorContains(t, err, "derp.server.private_key_path must differ from noise.private_key_path")
 
 		entries, err := os.ReadDir(dir)
@@ -294,7 +295,7 @@ func TestNewHeadscaleRejectsSharedKey(t *testing.T) {
 		l, err := config.Load(filepath.Join(dir, "config.yaml"), true, nil)
 		require.NoError(t, err)
 
-		_, err = NewHeadscale(l.Config)
+		_, err = NewHeadscale(t.Context(), l.Config)
 		require.ErrorContains(t, err, "derp.server.private_key_path must differ from noise.private_key_path")
 
 		entries, err := os.ReadDir(dir)
@@ -316,7 +317,7 @@ func TestNewHeadscaleWarnsBeforeRejecting(t *testing.T) {
 	warnings := config.Warnings(&cfg)
 	require.NotEmpty(t, warnings)
 
-	_, err := NewHeadscale(&cfg)
+	_, err := NewHeadscale(t.Context(), &cfg)
 	require.ErrorContains(t, err, "tuning.batch_change_delay must be positive")
 	assert.Len(t, buf.entries(t, warnings[0]), 1)
 }
@@ -332,7 +333,7 @@ func TestNewHeadscaleGoOnlyProvider(t *testing.T) {
 	cfg.DNSConfig.Certificates.Enabled = true
 	cfg.DNSConfig.Challenge.Provider = provider
 
-	app, err := NewHeadscale(&cfg)
+	app, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = app.state.Close() })
 
@@ -406,7 +407,7 @@ func TestNewHeadscaleClosesTheDatabaseOnError(t *testing.T) {
 			cfg := validConfig(t)
 			tt.edit(t, &cfg)
 
-			_, err := NewHeadscale(&cfg)
+			_, err := NewHeadscale(t.Context(), &cfg)
 			require.Error(t, err)
 
 			assert.Zero(t, openFiles(t, cfg.Database.Sqlite.Path), "database still open")
@@ -423,8 +424,34 @@ func TestNewHeadscaleTwiceWithVerifyClients(t *testing.T) {
 		cfg.DERP.Server.VerifyClients = true
 
 		require.NotPanics(t, func() {
-			_, err := NewHeadscale(cfg)
+			_, err := NewHeadscale(t.Context(), cfg)
 			require.NoError(t, err)
 		})
 	}
+}
+
+// TestNewHeadscaleStopsOnCancel: a stop signal during startup ends a held
+// OIDC discovery at once, rather than after its timeout or by falling back
+// to CLI login and starting anyway.
+func TestNewHeadscaleStopsOnCancel(t *testing.T) {
+	issuer := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	t.Cleanup(issuer.Close)
+
+	cfg := validConfig(t)
+	cfg.OIDC.Issuer = types.HTTPURL(issuer.URL)
+	cfg.OIDC.ClientID = "id"
+	cfg.OIDC.ClientSecret = "secret"
+	cfg.OIDC.OnlyStartIfOIDCIsAvailable = false
+
+	ctx, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(100*time.Millisecond, cancel)
+
+	start := time.Now()
+	_, err := NewHeadscale(ctx, &cfg)
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Less(t, time.Since(start), 10*time.Second)
+	assert.Zero(t, openFiles(t, cfg.Database.Sqlite.Path), "database still open")
 }
