@@ -115,9 +115,9 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				return fmt.Errorf("creating profiling directory: %w", err)
 			}
 
-			defer profile.Start(profile.ProfilePath(profilingPath)).Stop()
+			defer profile.Start(profile.ProfilePath(profilingPath), profile.NoShutdownHook).Stop()
 		} else {
-			defer profile.Start().Stop()
+			defer profile.Start(profile.NoShutdownHook).Stop()
 		}
 	}
 
