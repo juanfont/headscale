@@ -347,6 +347,11 @@ type EphemeralGarbageCollector struct {
 	deleteCh  chan pendingDeletion
 	cancelCh  chan struct{}
 	closeOnce sync.Once
+
+	// closed stops new deletions; deletes holds the running ones, which
+	// Close waits for. Both under mu.
+	closed  bool
+	deletes sync.WaitGroup
 }
 
 // ephemeralTimer pairs a node's pending-deletion timer with a done channel
@@ -381,15 +386,20 @@ func NewEphemeralGarbageCollector(deleteFunc func(types.NodeID)) *EphemeralGarba
 // Close stops the garbage collector. It is safe to call more than once.
 func (e *EphemeralGarbageCollector) Close() {
 	e.mu.Lock()
-	defer e.mu.Unlock()
 
 	// Stop all timers
 	for _, t := range e.toBeDeleted {
 		t.timer.Stop()
 	}
 
+	e.closed = true
+
 	// Close the cancel channel to signal all goroutines to exit
 	e.closeOnce.Do(func() { close(e.cancelCh) })
+	e.mu.Unlock()
+
+	// A deletion writes the database, which the caller closes next.
+	e.deletes.Wait()
 }
 
 // Schedule schedules a node for deletion after the expiry duration.
@@ -489,9 +499,17 @@ func (e *EphemeralGarbageCollector) Start() {
 			}
 
 			delete(e.toBeDeleted, pd.nodeID)
-			e.mu.Unlock()
 
-			go e.deleteFunc(pd.nodeID)
+			// select picks either when both are ready; a closed collector
+			// must not start a deletion Close no longer waits for.
+			if e.closed {
+				e.mu.Unlock()
+
+				return
+			}
+
+			e.deletes.Go(func() { e.deleteFunc(pd.nodeID) })
+			e.mu.Unlock()
 		}
 	}
 }
