@@ -1984,7 +1984,7 @@ func TestOIDCRegistrationRejectsOversizedMergedHostinfo(t *testing.T) {
 	})))
 
 	provider := &AuthProviderOIDC{h: app}
-	registered, err := provider.handleRegistration(t.Context(), user, authID, nil)
+	registered, err := provider.handleRegistration(t.Context(), user, authID, nil, nil)
 	require.ErrorIs(t, err, types.ErrHostinfoTooLarge)
 
 	var httpErr HTTPError

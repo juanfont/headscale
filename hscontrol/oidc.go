@@ -1088,7 +1088,7 @@ func (a *AuthProviderOIDC) RegisterConfirmHandler(
 			types.UserID(user.ID),
 		)
 
-		node, err := a.handleRegistration(req.Context(), user, authID, pending.NodeExpiry)
+		node, err := a.handleRegistration(req.Context(), user, authID, authReq, pending.NodeExpiry)
 		if err != nil {
 			if requestEnded(req, err) {
 				return
@@ -1139,12 +1139,13 @@ func (a *AuthProviderOIDC) handleRegistration(
 	ctx context.Context,
 	user *types.User,
 	registrationID types.AuthID,
+	authReq *types.AuthRequest,
 	expiry *time.Time,
 ) (types.NodeView, error) {
 	node, _, nodeChange, err := a.h.state.HandleNodeFromAuthPathBy(
 		ctx,
 		registrationID,
-		nil,
+		authReq,
 		types.UserID(user.ID),
 		expiry,
 		util.RegisterMethodOIDC,
