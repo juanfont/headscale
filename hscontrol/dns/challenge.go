@@ -182,8 +182,11 @@ func (c *Challenges) append(ctx context.Context, owner uint64, k challengeKey) e
 	}
 
 	// The call must finish even if the client goes away, or a record
-	// could be created that nothing tracks and deletes.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), providerTimeout)
+	// could be created that nothing tracks and deletes. The value's
+	// removal on expiry outlives the request the same way.
+	detached := context.WithoutCancel(ctx)
+
+	ctx, cancel := context.WithTimeout(detached, providerTimeout)
 	defer cancel()
 
 	got, err := c.provider.AppendRecords(ctx, c.zone, []libdns.Record{record})
@@ -200,7 +203,7 @@ func (c *Challenges) append(ctx context.Context, owner uint64, k challengeKey) e
 		owner:   owner,
 		record:  stored,
 		expires: time.Now().Add(c.lifetime),
-		timer:   time.AfterFunc(c.lifetime, func() { c.expire(k) }), //nolint:contextcheck // outlives the request
+		timer:   time.AfterFunc(c.lifetime, func() { c.expire(detached, k) }),
 	}
 	c.waiting[owner]++
 
@@ -249,7 +252,7 @@ func (c *Challenges) show(k challengeKey) time.Time {
 }
 
 // expire removes k once it has gone unused for the lifetime.
-func (c *Challenges) expire(k challengeKey) {
+func (c *Challenges) expire(ctx context.Context, k challengeKey) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -264,19 +267,19 @@ func (c *Challenges) expire(k challengeKey) {
 		return
 	}
 
-	c.remove(k)
+	c.remove(ctx, k)
 }
 
 // remove deletes one tracked value from the provider; c.mu must be held.
 // It never deletes by name alone: providers treat an empty value as
 // "every record here", which would take out the operator's records and
 // the other value of a wildcard order.
-func (c *Challenges) remove(k challengeKey) {
+func (c *Challenges) remove(ctx context.Context, k challengeKey) {
 	v := c.values[k]
 	v.timer.Stop()
 	delete(c.values, k)
 
-	ctx, cancel := context.WithTimeout(context.Background(), providerTimeout)
+	ctx, cancel := context.WithTimeout(ctx, providerTimeout)
 	defer cancel()
 
 	_, err := c.provider.DeleteRecords(ctx, c.zone, []libdns.Record{v.record})
@@ -285,15 +288,15 @@ func (c *Challenges) remove(k challengeKey) {
 	}
 }
 
-// Close deletes every pending value and refuses new ones.
-func (c *Challenges) Close() {
+// Close deletes every pending value, until ctx ends, and refuses new ones.
+func (c *Challenges) Close(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	c.closed = true
 
 	for k := range c.values {
-		c.remove(k)
+		c.remove(ctx, k)
 	}
 }
 

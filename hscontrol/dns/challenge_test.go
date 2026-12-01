@@ -70,7 +70,7 @@ func TestChallengesResendExtendsLifetime(t *testing.T) {
 		time.Sleep(challengeLifetime - time.Minute) //nolint:forbidigo // synctest fake clock
 		require.NoError(t, c.Present(ctx, testOwner, testName, "value"))
 
-		c.expire(challengeKey{fqdn: testName, value: "value"})
+		c.expire(t.Context(), challengeKey{fqdn: testName, value: "value"})
 		time.Sleep(2 * time.Minute) //nolint:forbidigo // synctest fake clock
 		synctest.Wait()
 		assert.Equal(t, []string{"value"}, p.Values(testName))
@@ -107,7 +107,7 @@ func TestChallengesLimitPerNode(t *testing.T) {
 		require.NoError(t, c.Present(ctx, testOwner+1, testName, "value-a"))
 		require.NoError(t, c.Present(ctx, testOwner, renamedName, "value"))
 
-		c.Close()
+		c.Close(t.Context())
 	})
 }
 
@@ -141,7 +141,7 @@ func TestChallengesHoldsNewValueForCACache(t *testing.T) {
 		cancel()
 		require.ErrorIs(t, c.Present(ctx, testOwner, testName, "value-4"), context.Canceled)
 
-		c.Close()
+		c.Close(t.Context())
 	})
 }
 
@@ -161,7 +161,7 @@ func TestChallengesResendKeepsHold(t *testing.T) {
 		require.NoError(t, c.Present(ctx, testOwner, testName, "value-2"))
 		assert.Equal(t, start.Add(ChallengeTTL+caLookupDelay), time.Now())
 
-		c.Close()
+		c.Close(t.Context())
 	})
 }
 
@@ -217,7 +217,7 @@ func TestChallengesLimitsWaiters(t *testing.T) {
 
 		c.wait = func(context.Context, string, string) error { return nil }
 		require.NoError(t, c.Present(context.Background(), testOwner, testName, "value"))
-		c.Close()
+		c.Close(t.Context())
 	})
 }
 
@@ -230,7 +230,7 @@ func TestChallengesProviderError(t *testing.T) {
 	require.ErrorIs(t, err, ErrChallengeProvider)
 
 	p.SetError(nil)
-	c.Close()
+	c.Close(t.Context())
 	assert.Len(t, p.Calls(), 1, "failed append must not be tracked for deletion")
 }
 
@@ -243,7 +243,7 @@ func TestChallengesClose(t *testing.T) {
 
 		require.NoError(t, c.Present(ctx, testOwner, testName, "value-1"))
 		require.NoError(t, c.Present(ctx, testOwner, testName, "value-2"))
-		c.Close()
+		c.Close(t.Context())
 
 		assert.Equal(t, []string{operatorValue}, p.Values(testName))
 
@@ -287,7 +287,7 @@ func TestChallengesCloseRefusesNewValues(t *testing.T) {
 	closed := make(chan struct{})
 
 	go func() {
-		c.Close()
+		c.Close(t.Context())
 		close(closed)
 	}()
 
@@ -377,7 +377,7 @@ func TestChallengesNameTakenOver(t *testing.T) {
 		c.values[old].shownAt = time.Time{}
 		c.mu.Unlock()
 
-		first := func() { c.expire(old) }
+		first := func() { c.expire(t.Context(), old) }
 		second := func() { assert.NoError(t, c.Present(ctx, testOwner+1, name, "new")) }
 
 		if i == 1 {
@@ -400,5 +400,5 @@ func TestChallengesNameTakenOver(t *testing.T) {
 	}
 
 	assert.False(t, p.overlapped.Load(), "provider calls overlapped")
-	c.Close()
+	c.Close(t.Context())
 }
