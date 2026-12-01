@@ -150,7 +150,8 @@ func (h *Headscale) startTailSQL(ctx context.Context, eg *errgroup.Group, srv *h
 		return nil, fmt.Errorf("embedded control listener: %w", err)
 	}
 
-	eg.Go(func() error { return srv.Serve(controlLn) })
+	// Shares the main server: its Shutdown ends this Serve too.
+	eg.Go((&httpListener{name: "embedded control", srv: srv, ln: controlLn}).serve)
 
 	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
 		if addr == embeddedControlAddr {
