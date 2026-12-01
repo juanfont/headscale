@@ -484,3 +484,62 @@ func TestServeRefusesADERPPipe(t *testing.T) {
 		t.Fatal("Serve did not return promptly with a pipe in derp.paths")
 	}
 }
+
+// startServe runs Serve on cfg until the unix socket answers /health. The
+// returned stop cancels Serve and returns its error.
+func startServe(t *testing.T, cfg *types.Config) (*Headscale, func() error) {
+	t.Helper()
+
+	app, err := NewHeadscale(cfg)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+
+	served := make(chan error, 1)
+
+	go func() { served <- app.Serve(ctx) }()
+
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "unix", cfg.UnixSocket)
+		},
+	}}
+
+	assert.EventuallyWithT(t, func(c *assert.CollectT) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix/api/v1/health", nil)
+		require.NoError(c, err)
+
+		res, err := client.Do(req)
+		require.NoError(c, err)
+
+		defer res.Body.Close()
+
+		assert.Equal(c, http.StatusOK, res.StatusCode)
+	}, 10*time.Second, 50*time.Millisecond)
+
+	return app, func() error {
+		cancel()
+
+		select {
+		case err := <-served:
+			return err
+		case <-time.After(30 * time.Second):
+			t.Fatal("Serve did not return after its context was cancelled")
+
+			return nil
+		}
+	}
+}
+
+// TestServeStopsWithTailSQL: a graceful stop with tailsql on returns nil, so
+// `headscale serve` exits 0 and systemd does not mark the unit failed.
+func TestServeStopsWithTailSQL(t *testing.T) {
+	cfg := serveTestConfig(t, "127.0.0.1:0")
+	cfg.TailSQL.Enabled = true
+	cfg.TailSQL.StateDir = t.TempDir()
+
+	_, stop := startServe(t, cfg)
+
+	require.NoError(t, stop())
+}
