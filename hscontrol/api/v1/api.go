@@ -2,7 +2,7 @@
 
 // Package apiv1 is the code-first Huma implementation of the Headscale v1 API.
 // Handlers are a thin adapter over hscontrol/state; Huma emits the OpenAPI 3.1
-// spec from the Go definitions (see Spec), and that spec drives the client.
+// spec from the Go definitions (see Spec).
 //
 // It depends only on the domain layer (hscontrol/state, hscontrol/types) via
 // Backend, never on the hscontrol server package, so a future hscontrol/api/v2

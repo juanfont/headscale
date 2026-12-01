@@ -4,12 +4,14 @@ package hscontrol
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 
-	clientv1 "github.com/juanfont/headscale/gen/client/v1"
+	apiv1 "github.com/juanfont/headscale/hscontrol/api/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -40,24 +42,31 @@ func TestAPIV1SocketClient(t *testing.T) {
 		},
 	}
 
-	client, err := clientv1.NewClientWithResponses(
-		"http://local",
-		clientv1.WithHTTPClient(httpClient),
-	)
-	require.NoError(t, err)
+	call := func(method, path, body string, out any) {
+		t.Helper()
 
-	ctx := context.Background()
+		req, err := http.NewRequestWithContext(t.Context(), method, "http://local"+path, strings.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
 
-	health, err := client.HealthWithResponse(ctx)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, health.StatusCode())
-	require.NotNil(t, health.JSON200)
-	assert.True(t, health.JSON200.DatabaseConnectivity)
+		resp, err := httpClient.Do(req)
+		require.NoError(t, err)
 
-	name := "socket-user"
-	created, err := client.CreateUserWithResponse(ctx, clientv1.CreateUserJSONRequestBody{Name: &name})
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, created.StatusCode())
-	require.NotNil(t, created.JSON200)
-	assert.Equal(t, "socket-user", created.JSON200.User.Name)
+		defer resp.Body.Close()
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(out))
+	}
+
+	var health apiv1.HealthResponseBody
+
+	call(http.MethodGet, "/api/v1/health", "", &health)
+	assert.True(t, health.DatabaseConnectivity)
+
+	var created struct {
+		User apiv1.User `json:"user"`
+	}
+
+	call(http.MethodPost, "/api/v1/user", `{"name": "socket-user"}`, &created)
+	assert.Equal(t, "socket-user", created.User.Name)
 }

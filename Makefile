@@ -84,12 +84,13 @@ generate: check-deps
 	go generate ./...
 	$(MAKE) client
 
-# Emit the OpenAPI spec on demand. The server serves it live at /openapi.yaml;
-# this is for external consumers or inspection and is not committed.
+# Emit the OpenAPI document of API v2 on demand, for external consumers or
+# inspection; it is not committed. Each API serves its own live under
+# <prefix>/openapi; API v0's is committed, written by `make client`.
 .PHONY: openapi
 openapi:
 	@echo "Emitting OpenAPI spec from code..."
-	go run ./cmd/gen-openapi
+	go run ./cmd/gen-openapi -api v2
 
 # Generate the strongly-typed Go HTTP clients, each the same way: oapi-codegen
 # reads the API's 3.1 document with cmd/gen-openapi/<api>-client.yaml. The v0
@@ -100,7 +101,7 @@ client:
 	@echo "Generating API clients..."
 	go run ./cmd/gen-openapi -api headscale/v0
 	@set -e; tmp=$$(mktemp -t headscale-openapi.XXXXXX.yaml); trap 'rm -f "$$tmp"' EXIT; \
-	for api in v1 v2 headscale/v0; do \
+	for api in v2 headscale/v0; do \
 		go run ./cmd/gen-openapi -api $$api -client "$$tmp"; \
 		go tool oapi-codegen -config cmd/gen-openapi/$$(echo $$api | tr / -)-client.yaml "$$tmp"; \
 	done
