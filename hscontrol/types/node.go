@@ -50,6 +50,13 @@ type RouteFunc func(id NodeID) []netip.Prefix
 // See https://tailscale.com/docs/reference/troubleshooting/network-configuration/cgnat-conflicts.
 const NodeAttrDisableIPv4 nodecap.Cap = "disable-ipv4"
 
+// NodeAttrACMEDirectoryURL tells a node which ACME directory to get its
+// certificate from, as one JSON string.
+//
+// TODO(kradalby): replace with nodecap.ACMEDirectoryURL once the
+// tailscale.com dependency has it.
+const NodeAttrACMEDirectoryURL nodecap.Cap = "acme-directory-url"
+
 // filterIPv4 returns ps with every IPv4 prefix dropped. Used by
 // [NodeView.TailNode] when the node carries the disable-ipv4 nodeAttr.
 func filterIPv4(ps []netip.Prefix) []netip.Prefix {
@@ -1485,7 +1492,8 @@ func (nv NodeView) TailNode(
 		capMap[nodecap.FileSharing] = []tailcfg.RawMessage{}
 	}
 
-	if _, ok := nv.CertDomain(cfg); ok {
+	_, certs := nv.CertDomain(cfg)
+	if certs {
 		capMap[nodecap.HTTPS] = []tailcfg.RawMessage{}
 	}
 
@@ -1504,6 +1512,17 @@ func (nv NodeView) TailNode(
 	// Policy nodeAttrs overlay the baseline on the self view. Peers
 	// pass nil; their CapMap is replaced downstream by [policyv2.PeerCapMap].
 	maps.Copy(capMap, selfPolicyCaps)
+
+	// After the overlay: a policy nodeAttr carries no value, and a node
+	// given the attribute without one refuses to get a certificate.
+	if directory := cfg.DNSConfig.Certificates.URL; certs && directory != "" {
+		val, err := tailcfg.MarshalCapJSON(string(directory))
+		if err != nil {
+			return nil, err
+		}
+
+		capMap[NodeAttrACMEDirectoryURL] = []tailcfg.RawMessage{val}
+	}
 
 	tNode := tailcfg.Node{
 		//nolint:gosec // G115: NodeID values are within int64 range

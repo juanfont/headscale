@@ -106,6 +106,7 @@ func TestConfigFields(t *testing.T) {
 		"dns.extra_records_path",
 		"dns.certificates.enabled",
 		"dns.certificates.zone",
+		"dns.certificates.url",
 		"dns.challenge.propagation_timeout",
 		"dns.challenge.resolvers",
 		"dns.challenge.provider",

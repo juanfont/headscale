@@ -268,6 +268,7 @@ jobs:
           - TestAuthWebFlowReloginExpiredNode
           - TestAuthWebFlowLogoutAndReloginNewUser
           - TestTailscaleCert
+          - TestTailscaleCertDirectoryFromControl
           - TestTLSCertificateReload
           - TestApiKeyCommand
           - TestApiKeyCommandValidation

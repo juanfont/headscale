@@ -1804,6 +1804,7 @@ Replaces `dns_config` ([removed](#dns_config)).
       certificates:
         enabled: false
         zone: ""
+        url: ""
       challenge:
         propagation_timeout: 2m
         resolvers:
@@ -1847,7 +1848,7 @@ Replaces `dns_config.magic_dns` ([removed](#dns_config.magic_dns)).
 - **Default:** `tailnet.internal`
 - **Env:** `HEADSCALE_DNS_BASE_DOMAIN`
 
-The domain MagicDNS names live under, without a trailing dot, e.g. `example.com`. The host of [`server_url`](#server_url) must not be this domain or a name below it: clients take the domain over. The default is a private-use name, so [`dns.certificates`](#dns.certificates) needs a public domain you control.
+The domain MagicDNS names live under, without a trailing dot, e.g. `example.com`. The host of [`server_url`](#server_url) must not be this domain or a name below it: clients take the domain over. The default is a private-use name, so [`dns.certificates`](#dns.certificates) needs a domain you control: a public one, unless [`dns.certificates.url`](#dns.certificates.url) names a CA that resolves it.
 
 === "YAML"
 
@@ -2119,6 +2120,7 @@ Lets nodes get TLS certificates for their MagicDNS names with `tailscale cert`. 
       certificates:
         enabled: false
         zone: ""
+        url: ""
     ```
 
 #### `dns.certificates.enabled` { #dns.certificates.enabled data-toc-label="enabled" }
@@ -2155,7 +2157,7 @@ Lets nodes run `tailscale cert`. It requires [`dns.magic_dns`](#dns.magic_dns), 
 - **Default:** `""`
 - **Env:** `HEADSCALE_DNS_CERTIFICATES_ZONE`
 
-The public DNS zone challenge records are written to, when [`dns.base_domain`](#dns.base_domain) sits below the zone apex. It must contain [`dns.base_domain`](#dns.base_domain). Empty uses [`dns.base_domain`](#dns.base_domain).
+The DNS zone challenge records are written to, when [`dns.base_domain`](#dns.base_domain) sits below the zone apex. It must contain [`dns.base_domain`](#dns.base_domain). Empty uses [`dns.base_domain`](#dns.base_domain).
 
 === "YAML"
 
@@ -2175,6 +2177,34 @@ The public DNS zone challenge records are written to, when [`dns.base_domain`](#
 
     ```nix
     services.headscale.settings.dns.certificates.zone = "example.com";
+    ```
+
+#### `dns.certificates.url` { #dns.certificates.url data-toc-label="url" }
+
+- **Type:** [URL](#type-URL)
+- **Default:** `""`
+- **Env:** `HEADSCALE_DNS_CERTIFICATES_URL`
+
+The ACME directory of the CA nodes get their certificate from, for a private CA such as step-ca. It must be an `https://` URL without credentials, and every node must trust the CA. Empty uses Let's Encrypt, as do clients too old to know the setting.
+
+=== "YAML"
+
+    ```yaml
+    dns:
+      certificates:
+        url: https://ca.example.com/acme/acme/directory
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_DNS_CERTIFICATES_URL=https://ca.example.com/acme/acme/directory
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.dns.certificates.url = "https://ca.example.com/acme/acme/directory";
     ```
 
 ### `dns.challenge` { #dns.challenge data-toc-label="challenge" }
