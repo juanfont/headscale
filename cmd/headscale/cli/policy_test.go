@@ -98,8 +98,7 @@ disable_check_updates: true
 
 // TestPolicyCheckBypassProceedsWhileServerRuns pins the read-only bypass
 // flow against a live server: policy check and get open the database
-// directly while headscale answers on the configured unix socket, as the
-// integration harness does non-interactively with --force.
+// directly while headscale answers on the configured unix socket.
 func TestPolicyCheckBypassProceedsWhileServerRuns(t *testing.T) {
 	dir := t.TempDir()
 	socketPath := filepath.Join(dir, "headscale.sock")

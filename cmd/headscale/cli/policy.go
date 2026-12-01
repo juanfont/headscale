@@ -64,10 +64,7 @@ func validateLocalPolicy(d *db.HSDatabase, policyBytes []byte) error {
 // openBypassDB confirms the destructive bypass action and opens the database
 // directly. The caller is responsible for closing the returned handle.
 //
-// Only the mutating policy set guards against a running server; check and
-// get read the database directly against a live server by design — the
-// integration harness runs policy check --bypass --force non-interactively
-// against a running headscale.
+// Only policy set refuses a running server; check and get only read.
 func openBypassDB(cmd *cobra.Command, refuseRunning bool) (*db.HSDatabase, error) {
 	if !confirmAction(cmd, "This command opens the headscale database directly, bypassing the API. Only policy set refuses unless the configured unix socket shows no headscale runs; continue?") {
 		return nil, errAborted
