@@ -17,7 +17,6 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/capver"
 	"github.com/juanfont/headscale/hscontrol/config"
-	"github.com/juanfont/headscale/hscontrol/derp"
 	derpServer "github.com/juanfont/headscale/hscontrol/derp/server"
 	"github.com/juanfont/headscale/hscontrol/dns"
 	"github.com/juanfont/headscale/hscontrol/mapper"
@@ -172,26 +171,10 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		errorGroup.Go(stunServer.Serve)
 	}
 
-	// Start on the sources that loaded; only a map with no region at all,
-	// after the embedded region and the policy's derpMap, is fatal.
-	derpMap, derpErr := derp.GetDERPMap(ctx, h.cfg.DERP, h.cfg.DERPShuffleSeed())
-	if derpErr != nil {
-		log.Warn().Err(derpErr).Msg("skipping DERP map sources that failed to load")
-	}
-
-	if h.cfg.DERP.Server.Enabled && h.cfg.DERP.Server.AutomaticallyAddEmbeddedDerpRegion {
-		region, err := h.DERPServer.GenerateRegion() //nolint:contextcheck // only a debug DNS lookup uses a context
-		if err != nil {
-			return fmt.Errorf("generating embedded DERP region: %w", err)
-		}
-
-		derpMap.Regions[region.RegionID] = &region
-	}
-
-	h.state.SetDERPMap(derpMap)
-
-	if h.state.DERPMap().Regions().Len() == 0 {
-		return errors.Join(errEmptyInitialDERPMap, derpErr)
+	// Nodes need a DERP map before any listener takes them.
+	err = h.loadInitialDERPMap(ctx)
+	if err != nil {
+		return err
 	}
 
 	// Start ephemeral node garbage collector and schedule all nodes
