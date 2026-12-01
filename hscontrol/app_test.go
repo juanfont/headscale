@@ -1,9 +1,13 @@
 package hscontrol
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -333,4 +337,79 @@ func TestNewHeadscaleGoOnlyProvider(t *testing.T) {
 	t.Cleanup(func() { _ = app.state.Close() })
 
 	assert.Same(t, provider, cfg.DNSProvider())
+}
+
+// openFiles counts this process's descriptors open on path or its SQLite
+// side files. Linux only.
+func openFiles(t *testing.T, path string) int {
+	t.Helper()
+
+	if runtime.GOOS != "linux" {
+		t.Skip("reads /proc/self/fd")
+	}
+
+	fds, err := os.ReadDir("/proc/self/fd")
+	require.NoError(t, err)
+
+	n := 0
+
+	for _, fd := range fds {
+		target, err := os.Readlink(filepath.Join("/proc/self/fd", fd.Name()))
+		if err == nil && strings.HasPrefix(target, path) {
+			n++
+		}
+	}
+
+	return n
+}
+
+// TestNewHeadscaleClosesTheDatabaseOnError: a startup that fails after the
+// database opened closes it, so nothing keeps the file or its lock.
+// https://github.com/juanfont/headscale/issues/1747
+func TestNewHeadscaleClosesTheDatabaseOnError(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(t *testing.T, cfg *types.Config)
+	}{
+		{
+			// Fails in NewState, after migrations.
+			name: "invalid policy",
+			edit: func(t *testing.T, cfg *types.Config) {
+				t.Helper()
+
+				path := filepath.Join(t.TempDir(), "policy.hujson")
+				require.NoError(t, os.WriteFile(path, []byte(`{"acls": [{"action": "nope"}]}`), 0o600))
+
+				cfg.Policy.Mode = types.PolicyModeFile
+				cfg.Policy.Path = path
+			},
+		},
+		{
+			// Fails in NewHeadscale, after NewState.
+			name: "unavailable OIDC",
+			edit: func(t *testing.T, cfg *types.Config) {
+				t.Helper()
+
+				issuer := httptest.NewServer(http.NotFoundHandler())
+				t.Cleanup(issuer.Close)
+
+				cfg.OIDC.Issuer = types.HTTPURL(issuer.URL)
+				cfg.OIDC.ClientID = "id"
+				cfg.OIDC.ClientSecret = "secret"
+				cfg.OIDC.OnlyStartIfOIDCIsAvailable = true
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := validConfig(t)
+			tt.edit(t, &cfg)
+
+			_, err := NewHeadscale(&cfg)
+			require.Error(t, err)
+
+			assert.Zero(t, openFiles(t, cfg.Database.Sqlite.Path), "database still open")
+		})
+	}
 }

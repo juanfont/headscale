@@ -51,11 +51,17 @@ type HSDatabase struct {
 // NewHeadscaleDatabase creates a new database connection and runs migrations.
 //
 //nolint:gocyclo // migration closures inflate the count; each is linear
-func NewHeadscaleDatabase(cfg *types.Config) (*HSDatabase, error) {
+func NewHeadscaleDatabase(cfg *types.Config) (_ *HSDatabase, err error) {
 	dbConn, err := openDB(cfg.Database, cfg.SQLitePath())
 	if err != nil {
 		return nil, err
 	}
+
+	defer func() {
+		if err != nil {
+			closeGorm(dbConn)
+		}
+	}()
 
 	err = checkMinimumMigration(dbConn)
 	if err != nil {
@@ -1177,4 +1183,12 @@ func Write[T any](db *gorm.DB, fn func(tx *gorm.DB) (T, error)) (T, error) {
 	}
 
 	return ret, tx.Commit().Error
+}
+
+// closeGorm closes the connections under db, for a failed open.
+func closeGorm(db *gorm.DB) {
+	sqlDB, err := db.DB()
+	if err == nil {
+		_ = sqlDB.Close()
+	}
 }
