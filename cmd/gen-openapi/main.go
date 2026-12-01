@@ -33,9 +33,10 @@ type spec struct {
 	outPath string
 }
 
-// specs is every API, each generated the same way: oapi-codegen reads its
-// 3.1 document with cmd/gen-openapi/<api>-client.yaml. The client of v2
-// alone reads a document of its own, because v2's request bodies spell out
+// specs is the document of every API. v1 has no client; each other client
+// is generated the same way: oapi-codegen reads its 3.1 document with
+// cmd/gen-openapi/<api>-client.yaml. The client of v2 alone reads a
+// document of its own, because v2's request bodies spell out
 // additionalProperties: true (see [apiv2.ClientSpec]).
 var specs = map[string]spec{
 	// TODO(0.33): remove with /api/v1.
@@ -45,13 +46,13 @@ var specs = map[string]spec{
 }
 
 func main() {
-	api := flag.String("api", "v1", "which API spec to emit: v1, v2 or headscale/v0")
+	api := flag.String("api", "headscale/v0", "which API spec to emit: headscale/v0, v2 or v1")
 	client := flag.String("client", "", "write the document the API's client is generated from to this path instead")
 	flag.Parse()
 
 	s, ok := specs[*api]
 	if !ok {
-		log.Fatalf("unknown -api %q (want v1, v2 or headscale/v0)", *api)
+		log.Fatalf("unknown -api %q (want headscale/v0, v2 or v1)", *api)
 	}
 
 	if *client != "" {

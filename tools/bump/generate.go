@@ -16,7 +16,6 @@ var generatedPaths = map[string]bool{
 	"hscontrol/types/config_docs_generated.go": true,
 	"hscontrol/capver/capver_generated.go":     true,
 	"hscontrol/capver/capver_test_data.go":     true,
-	"gen/client/v1/client.gen.go":              true,
 	"gen/client/v2/client.gen.go":              true,
 	"gen/client/headscale/v0/client.gen.go":    true,
 	"docs/ref/api/headscale-v0.yaml":           true,

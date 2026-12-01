@@ -12,7 +12,6 @@ import (
 	"time"
 
 	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	clientv1 "github.com/juanfont/headscale/gen/client/v1"
 	"github.com/juanfont/headscale/integration/hsic"
 	"github.com/juanfont/headscale/integration/integrationutil"
 	"github.com/juanfont/headscale/integration/tsic"
@@ -219,7 +218,7 @@ func TestAPIAuthenticationBypass(t *testing.T) {
 			"Expected 200 status code with valid API key")
 
 		// Should be able to parse as JSON
-		var response clientv1.ListUsersOutputBody
+		var response v1Users
 
 		err = json.Unmarshal(body, &response)
 		require.NoError(t, err, "Response should be valid JSON with valid API key")
@@ -412,7 +411,7 @@ func TestAPIAuthenticationBypassCurl(t *testing.T) {
 			"Curl with valid API key should return 200")
 
 		// Should contain user data
-		var response clientv1.ListUsersOutputBody
+		var response v1Users
 
 		err = json.Unmarshal([]byte(responseBody), &response)
 		require.NoError(t, err, "Response should be valid JSON")
@@ -702,4 +701,13 @@ cli:
 		assert.Contains(t, userNames, "cliuser1")
 		assert.Contains(t, userNames, "cliuser2")
 	})
+}
+
+// v1Users is the part of a /api/v1 user list these tests read.
+//
+// TODO(0.33): remove with /api/v1.
+type v1Users struct {
+	Users []struct {
+		Name string `json:"name"`
+	} `json:"users"`
 }
