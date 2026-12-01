@@ -55,7 +55,6 @@ func init() {
 const (
 	updateInterval     = 5 * time.Second
 	privateKeyFileMode = 0o600
-	headscaleDirPerm   = 0o700
 )
 
 // Headscale represents the base app of the service.
