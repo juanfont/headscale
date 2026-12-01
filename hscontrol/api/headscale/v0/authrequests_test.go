@@ -774,7 +774,7 @@ func TestRegisterAuthRequestErrors(t *testing.T) {
 
 		b.State.SetAuthRequestClaimedHookForTesting(func() {
 			b.State.SetAuthRequestClaimedHookForTesting(nil)
-			b.State.DeleteAuthCacheEntry(id) // what the timeout does
+			b.State.DeleteAuthCacheEntryForTest(id) // what the timeout does
 		})
 
 		p := secretProblem(
@@ -1196,7 +1196,7 @@ func TestRegisterFailureMeetsAnotherAnswer(t *testing.T) {
 		other := inside(t, req, func() *httptest.ResponseRecorder {
 			return postJSON(api, authRequestPath(id, "register"), auth, body)
 		}, func() {
-			go b.State.DeleteAuthCacheEntry(id)
+			go b.State.DeleteAuthCacheEntryForTest(id)
 
 			require.Eventually(t, func() bool {
 				_, ok := b.State.AuthRequest(id)

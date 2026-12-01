@@ -2118,7 +2118,7 @@ func answerPaths(
 		},
 		"oidc confirm": confirm,
 		// The cache's eviction runs what its timeout runs.
-		"timeout": func() int { b.app.state.DeleteAuthCacheEntry(id); return 0 },
+		"timeout": func() int { b.app.state.DeleteAuthCacheEntryForTest(id); return 0 },
 	}
 }
 
