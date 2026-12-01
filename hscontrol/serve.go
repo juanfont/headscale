@@ -156,7 +156,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	h.mapBatcher = mapper.NewBatcherAndMapper(h.cfg, h.state)
 	h.mapBatcher.Start()
 
-	defer h.clientStreamsOpen.Wait()
+	defer h.clientStreams.closeAndWait()
 	defer h.mapBatcher.Close()
 
 	if h.cfg.DERP.Server.Enabled {
@@ -333,12 +333,14 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				insecureTLS.shutdown(shutdownCtx)
 				acme.shutdown(shutdownCtx)
 
-				// Closing the batcher ends every map session; each saves its
-				// state on the way out, so state stays open until they end.
+				// No new map session after this. Closing the batcher ends the
+				// open ones; each saves its state on the way out, so state
+				// stays open until they end.
+				h.clientStreams.close()
 				log.Info().Msg("closing batcher")
 				h.mapBatcher.Close()
 				log.Info().Msg("waiting for netmap stream to close")
-				h.clientStreamsOpen.Wait()
+				h.clientStreams.wait()
 
 				socket.shutdown(shutdownCtx)
 

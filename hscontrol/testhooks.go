@@ -37,7 +37,7 @@ func (h *Headscale) StartBatcherForTest(tb testing.TB) {
 	h.mapBatcher.Start()
 	tb.Cleanup(func() {
 		h.mapBatcher.Close()
-		h.clientStreamsOpen.Wait()
+		h.clientStreams.closeAndWait()
 	})
 }
 
