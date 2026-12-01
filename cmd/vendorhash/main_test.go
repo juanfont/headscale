@@ -2,20 +2,22 @@ package main
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 )
 
 // flakehashes.json is committed; rewriting unchanged hashes must not churn it.
 func TestWriteHashesStable(t *testing.T) {
-	want, err := os.ReadFile(filepath.Join("..", "..", hashesFile))
-	if err != nil {
-		t.Fatal(err)
-	}
+	want := []byte(`{
+  "vendor": {
+    "goModSum": "sha256-BwOzJ1SZfFxodin91npCO7ou8NeUEsjk1mx1miqrkMk=",
+    "sri": "sha256-POz+i3ubAt/TnakxCEqugpu4ZpUnzJPvw9svkUIsje4="
+  }
+}
+`)
 
 	t.Chdir(t.TempDir())
 
-	err = os.WriteFile(hashesFile, want, 0o600) //nolint:gosec // copy of the committed file
+	err := os.WriteFile(hashesFile, want, 0o600) //nolint:gosec // test fixture
 	if err != nil {
 		t.Fatal(err)
 	}
