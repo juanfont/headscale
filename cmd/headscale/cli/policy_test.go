@@ -610,7 +610,8 @@ func openStopped(tb testing.TB, f *fixture) *hsdb.HSDatabase {
 	l, err := config.Load(file, true, f.env)
 	require.NoError(tb, err)
 
-	d, err := hsdb.NewHeadscaleDatabase(l.Config)
+	// Shared: a case may still hold the database, as a running server does.
+	d, err := hsdb.NewHeadscaleDatabaseShared(l.Config)
 	require.NoError(tb, err)
 
 	return d

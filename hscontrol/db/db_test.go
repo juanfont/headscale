@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -1745,6 +1746,11 @@ func TestOpenAsIs(t *testing.T) {
 
 				entries, err := os.ReadDir(filepath.Dir(cfg.SQLitePath()))
 				require.NoError(t, err)
+
+				// The server's lock file stays by design; see lockSQLite.
+				entries = slices.DeleteFunc(entries, func(e os.DirEntry) bool {
+					return e.Name() == filepath.Base(cfg.SQLitePath())+".lock"
+				})
 				require.Len(t, entries, 1, "a write left files beside the database")
 
 				d, err = OpenAsIs(cfg, true)
