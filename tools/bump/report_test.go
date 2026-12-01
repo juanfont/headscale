@@ -104,3 +104,21 @@ func TestDetailKeepsCompareLinks(t *testing.T) {
 		t.Errorf("writeDetails() did not render the link unchanged:\n%s", got)
 	}
 }
+
+// Earlier runs left markers in open pull request bodies; the bytes must stay
+// stable or a rerun cannot tell its own marker from a changed one.
+func TestMarkerBytes(t *testing.T) {
+	results := []result{
+		{Area: "gomod", State: stateDropped},
+		{Area: "flake", State: stateApplied},
+		{Area: "tools", State: stateEmpty},
+		{Area: "actions", State: stateSkipped},
+	}
+
+	got := markerOf(results, "tree-sha", "head-sha").render()
+	want := markerPrefix + `{"tree":"tree-sha","head":"head-sha","areas":{"actions":"skipped","flake":"applied","gomod":"dropped","tools":"unchanged"}} -->`
+
+	if got != want {
+		t.Errorf("render() =\n%s\nwant\n%s", got, want)
+	}
+}
