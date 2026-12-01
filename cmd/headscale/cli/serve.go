@@ -13,8 +13,8 @@ import (
 var serveCmd = command.New(command.Spec[command.NoInput, command.NoOutput]{
 	Name:  "serve",
 	Short: "Run the control server",
-	Long: `Run the headscale control server until it gets SIGINT, SIGTERM or
-SIGQUIT, and exit 0 then.
+	Long: `Run the headscale control server until it gets SIGINT or SIGTERM, and
+exit 0 then. A second one ends it at once; SIGQUIT exits with a stack dump.
 
 The configuration is the file that --config or HEADSCALE_CONFIG names, or
 the first file found in /etc/headscale, $XDG_CONFIG_HOME/headscale,
