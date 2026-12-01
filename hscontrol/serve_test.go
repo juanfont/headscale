@@ -30,6 +30,9 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"tailscale.com/derp/derphttp"
+	"tailscale.com/net/netmon"
+	"tailscale.com/types/key"
 )
 
 func TestLogNoConfigFile(t *testing.T) {
@@ -726,4 +729,39 @@ func TestServeDoesNotWaitForeverOnASession(t *testing.T) {
 
 	require.NoError(t, stop())
 	assert.Less(t, time.Since(start), 10*time.Second)
+}
+
+// TestServeDisconnectsDERPClients: the embedded DERP server's connections
+// are hijacked, so Shutdown does not reach them; Serve closes the server.
+func TestServeDisconnectsDERPClients(t *testing.T) {
+	cfg := serveTestConfig(t, "127.0.0.1:0")
+	cfg.Addr = types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t))))
+
+	_, stop := startServe(t, cfg)
+
+	c, err := derphttp.NewClient(key.NewNode(), "http://"+string(cfg.Addr)+"/derp", t.Logf, netmon.NewStatic())
+	require.NoError(t, err)
+
+	defer c.Close()
+
+	require.NoError(t, c.Connect(t.Context()))
+
+	_, err = c.Recv()
+	require.NoError(t, err, "server info")
+
+	require.NoError(t, stop())
+
+	recv := make(chan error, 1)
+
+	go func() {
+		_, err := c.Recv()
+		recv <- err
+	}()
+
+	select {
+	case err := <-recv:
+		require.Error(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the DERP client is still connected after Serve returned")
+	}
 }
