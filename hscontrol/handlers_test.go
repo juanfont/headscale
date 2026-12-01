@@ -573,3 +573,25 @@ func TestWebAuthPagesCarryTheID(t *testing.T) {
 		require.Contains(t, rec.Body.String(), path)
 	}
 }
+
+// TestReadyHandler: /ready fails while the server starts or drains, so a
+// load balancer sends it no new client, and passes in between. /health is
+// liveness and does not follow it.
+func TestReadyHandler(t *testing.T) {
+	app := createTestApp(t)
+
+	get := func() int {
+		rec := httptest.NewRecorder()
+		app.ReadyHandler(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ready", nil))
+
+		return rec.Code
+	}
+
+	assert.Equal(t, http.StatusServiceUnavailable, get(), "starting")
+
+	app.ready.Store(true)
+	assert.Equal(t, http.StatusOK, get(), "ready")
+
+	app.ready.Store(false)
+	assert.Equal(t, http.StatusServiceUnavailable, get(), "draining")
+}

@@ -258,6 +258,28 @@ func (h *Headscale) KeyHandler(
 	}
 }
 
+// ReadyHandler answers 200 while the server takes clients and 503 while it
+// starts or drains, for a readiness probe or load balancer. Liveness is
+// /health: a server that is draining is not dead.
+func (h *Headscale) ReadyHandler(writer http.ResponseWriter, _ *http.Request) {
+	writer.Header().Set("Content-Type", "application/health+json; charset=utf-8")
+
+	res := struct {
+		Status string `json:"status"`
+	}{Status: "pass"}
+
+	if !h.ready.Load() {
+		writer.WriteHeader(http.StatusServiceUnavailable)
+
+		res.Status = "fail"
+	}
+
+	err := json.NewEncoder(writer).Encode(res)
+	if err != nil {
+		log.Error().Err(err).Msg("failed to encode ready response")
+	}
+}
+
 func (h *Headscale) HealthHandler(
 	writer http.ResponseWriter,
 	req *http.Request,

@@ -110,6 +110,9 @@ Registry](https://github.com/juanfont/headscale/pkgs/container/headscale). The c
     curl http://127.0.0.1:8080/health
     ```
 
+    `/health` is for liveness. `/ready` answers 503 while headscale starts or
+    drains, for a readiness probe or a load balancer.
+
 Continue on the [getting started page](../../usage/getting-started.md) to register your first machine.
 
 ## Debugging headscale running in Docker
