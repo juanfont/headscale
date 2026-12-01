@@ -708,3 +708,22 @@ func TestServeClosesConnectionsAfterTheDeadline(t *testing.T) {
 	_, err = conn.Read(make([]byte, 1))
 	require.ErrorIs(t, err, io.EOF, "the server left the connection open")
 }
+
+// TestServeDoesNotWaitForeverOnASession: a map session that never ends
+// holds the drain only until the deadline.
+func TestServeDoesNotWaitForeverOnASession(t *testing.T) {
+	old := shutdownTimeout
+	shutdownTimeout = 200 * time.Millisecond
+
+	t.Cleanup(func() { shutdownTimeout = old })
+
+	app, stop := startServe(t, serveTestConfig(t, "127.0.0.1:0"))
+
+	// A session whose cleanup never finishes.
+	require.True(t, app.clientStreams.add())
+
+	start := time.Now()
+
+	require.NoError(t, stop())
+	assert.Less(t, time.Since(start), 10*time.Second)
+}

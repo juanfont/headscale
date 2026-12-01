@@ -695,6 +695,11 @@ func policyPeersFunc(pm policy.PolicyManager) PeersFunc {
 	}
 }
 
+// Vacuum compacts the database; see [hsdb.HSDatabase.Vacuum].
+func (s *State) Vacuum(ctx context.Context) error {
+	return s.db.Vacuum(ctx)
+}
+
 // Close gracefully shuts down the [State] instance and releases all resources.
 func (s *State) Close() error {
 	s.authCacheMu.Lock()

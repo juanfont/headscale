@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/juanfont/headscale/hscontrol/capver"
 	"github.com/juanfont/headscale/hscontrol/config"
@@ -110,9 +111,9 @@ func (h *Headscale) Serve(ctx context.Context) error {
 
 	// Every start below is followed by its deferred stop, so any return
 	// stops what started, in reverse. State closes last.
-	defer h.closeState()
+	defer h.closeState(ctx)
 	defer h.closeOIDC()
-	defer h.closeChallenges() //nolint:contextcheck // each delete has its own bounded context
+	defer h.closeChallenges(ctx)
 
 	capver.CanOldCodeBeCleanedUp()
 
@@ -158,7 +159,12 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	h.mapBatcher = mapper.NewBatcherAndMapper(h.cfg, h.state)
 	h.mapBatcher.Start()
 
-	defer h.clientStreams.closeAndWait()
+	defer func() {
+		drainCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+		defer cancel()
+
+		h.clientStreams.closeAndWait(drainCtx)
+	}()
 	defer h.mapBatcher.Close()
 
 	if h.cfg.DERP.Server.Enabled {
@@ -343,7 +349,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				log.Info().Msg("closing batcher")
 				h.mapBatcher.Close()
 				log.Info().Msg("waiting for netmap stream to close")
-				h.clientStreams.wait()
+				h.clientStreams.wait(shutdownCtx)
 
 				// The deferred stops above release the rest, state last.
 				return nil
@@ -603,19 +609,37 @@ func stopTLS(tlsBundle *tlsBundle) {
 	}
 }
 
-// closeChallenges removes the ACME challenge records still pending.
-func (h *Headscale) closeChallenges() {
+// closeChallenges removes the ACME challenge records still pending, for at
+// most the shutdown deadline.
+func (h *Headscale) closeChallenges(ctx context.Context) {
 	if h.challenges != nil {
 		log.Info().Msg("removing pending ACME challenge records")
-		h.challenges.Close()
+
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+		defer cancel()
+
+		h.challenges.Close(ctx)
 	}
 }
 
-// closeState closes the state and its database. Nothing may write after.
-func (h *Headscale) closeState() {
+// vacuumTimeout bounds the VACUUM before close, so a large database cannot
+// hold up shutdown past a service manager's stop timeout.
+const vacuumTimeout = 10 * time.Second
+
+// closeState compacts and closes the state's database. Nothing may write
+// after.
+func (h *Headscale) closeState(ctx context.Context) {
+	vacuumCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), vacuumTimeout)
+	defer cancel()
+
+	err := h.state.Vacuum(vacuumCtx)
+	if err != nil {
+		log.Warn().Err(err).Msg("vacuuming the database before close")
+	}
+
 	log.Info().Msg("closing state and database")
 
-	err := h.state.Close()
+	err = h.state.Close()
 	if err != nil {
 		log.Error().Err(err).Msg("failed to close state")
 	}

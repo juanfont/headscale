@@ -492,10 +492,26 @@ func (s *sessions) close() {
 	s.mu.Unlock()
 }
 
-// closeAndWait refuses new sessions and waits for the open ones.
-func (s *sessions) closeAndWait() {
+// closeAndWait refuses new sessions and waits for the open ones until ctx
+// ends.
+func (s *sessions) closeAndWait(ctx context.Context) {
 	s.close()
-	s.open.Wait()
+	s.wait(ctx)
 }
 
-func (s *sessions) wait() { s.open.Wait() }
+// wait waits for the open sessions until ctx ends, and logs when it ends
+// first: a session past the deadline may fail to save its last state.
+func (s *sessions) wait(ctx context.Context) {
+	done := make(chan struct{})
+
+	go func() {
+		s.open.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-ctx.Done():
+		log.Warn().Msg("map sessions still open at the shutdown deadline; closing state anyway")
+	}
+}

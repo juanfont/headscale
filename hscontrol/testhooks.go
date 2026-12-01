@@ -1,6 +1,7 @@
 package hscontrol
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -37,7 +38,7 @@ func (h *Headscale) StartBatcherForTest(tb testing.TB) {
 	h.mapBatcher.Start()
 	tb.Cleanup(func() {
 		h.mapBatcher.Close()
-		h.clientStreams.closeAndWait()
+		h.clientStreams.closeAndWait(context.WithoutCancel(tb.Context()))
 	})
 }
 

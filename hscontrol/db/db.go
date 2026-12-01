@@ -1127,14 +1127,21 @@ func (hsdb *HSDatabase) PingDB(ctx context.Context) error {
 	return sqlDB.PingContext(ctx)
 }
 
+// Vacuum compacts a SQLite database in WAL mode, where the file otherwise
+// keeps the space of deleted rows; one opened by OpenAsIs stays as it is.
+// Interrupted by ctx, VACUUM rolls back and the database stays as it was.
+func (hsdb *HSDatabase) Vacuum(ctx context.Context) error {
+	if !hsdb.cfg.Database.IsSQLite() || !hsdb.cfg.Database.Sqlite.WriteAheadLog || hsdb.asIs {
+		return nil
+	}
+
+	return hsdb.DB.WithContext(ctx).Exec("VACUUM").Error
+}
+
 func (hsdb *HSDatabase) Close() error {
 	db, err := hsdb.DB.DB()
 	if err != nil {
 		return err
-	}
-
-	if hsdb.cfg.Database.IsSQLite() && hsdb.cfg.Database.Sqlite.WriteAheadLog && !hsdb.asIs {
-		db.Exec("VACUUM") //nolint:errcheck,noctx
 	}
 
 	return db.Close()

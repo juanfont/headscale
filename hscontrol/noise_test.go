@@ -1687,7 +1687,8 @@ func setDNSTestApp(t *testing.T) (*Headscale, *dnstest.Provider) {
 
 	provider := &dnstest.Provider{}
 	app.challenges = dns.NewChallenges(provider, setDNSZone, nil, 0)
-	t.Cleanup(app.challenges.Close)
+
+	t.Cleanup(func() { app.challenges.Close(context.Background()) })
 
 	return app, provider
 }
@@ -1952,7 +1953,7 @@ func TestSetDNSHandlerProviderErrors(t *testing.T) {
 	renamed.Name = "_acme-challenge.renamed." + setDNSZone
 	assert.Equal(t, http.StatusTooManyRequests, setDNS(t, ns, renamed).Code)
 
-	app.challenges.Close()
+	app.challenges.Close(t.Context())
 	assert.Equal(t, http.StatusServiceUnavailable, setDNS(t, ns, renamed).Code)
 }
 
