@@ -125,7 +125,7 @@ headscale check all
   needs `-f`.
 - `headscale policy check -f` checks a policy file against the live users and
   nodes, through the running server, or the database with
-  `--bypass-server-and-access-database-directly`.
+  `--bypass-server-and-access-database-directly`. [#3778](https://github.com/juanfont/headscale/pull/3778)
 - `check all` checks the configuration and then every file it names:
   - the policy
   - DERP maps
@@ -458,7 +458,7 @@ Every option below is under `services.headscale`.
 
 ### Changes
 
-- `headscale policy set --bypass-server-and-access-database-directly` refuses while a headscale answers on the configured unix socket, or the socket cannot be probed. The write would race the running server and leave its policy stale. `--force` skips only the prompt.
+- `headscale policy set --bypass-server-and-access-database-directly` refuses while a headscale answers on the configured unix socket, or the socket cannot be probed. The write would race the running server and leave its policy stale. `--force` skips only the prompt. [#3778](https://github.com/juanfont/headscale/pull/3778)
 - A SIGHUP reloads the certificate from `tls.cert_path` and `tls.key_path` without a restart. A certificate that cannot be loaded or is not valid is logged as an error, and the previous one keeps serving. [#3027](https://github.com/juanfont/headscale/issues/3027)
 - The NixOS module's `headscale` service supports `systemctl reload`.
 - Peers carry their own capability version, not the version of the node that receives the map. Newer clients use it to pick per-peer features such as hybrid WireGuard handshakes. With the wrong version, a newer client could not connect to an older one.
