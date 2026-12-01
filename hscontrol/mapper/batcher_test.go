@@ -220,7 +220,7 @@ func setupBatcherWithTestData(
 	// half-way leaves nothing open and the parts close in reverse.
 	making("database")
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	if err != nil {
 		tb.Fatalf("setting up database: %s", err)
 	}
@@ -448,7 +448,7 @@ func TestStopEachReportsTheSetup(t *testing.T) {
 			path += "/headscale.db"
 		}
 
-		database, err := db.NewHeadscaleDatabase(&types.Config{
+		database, err := db.NewHeadscaleDatabaseShared(&types.Config{
 			Database: types.DatabaseConfig{
 				Type:   types.DatabaseSqlite,
 				Sqlite: types.SqliteConfig{Path: path, WriteAheadLog: true},

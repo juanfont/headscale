@@ -3489,6 +3489,9 @@ func TestCreateTestAppStops(t *testing.T) {
 		{"its state swapped for one the test closes", func(t *testing.T, app *Headscale) {
 			t.Helper()
 
+			// One state per database: the first lets go before the reopen.
+			require.NoError(t, app.state.Close())
+
 			st, err := state.NewState(app.cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = st.Close() })

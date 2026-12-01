@@ -60,7 +60,7 @@ func setupStormBatcher(tb testing.TB, nodeCount, workers int, policy string) (*T
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	require.NoError(tb, err)
 
 	users := database.CreateUsersForTest(1, "testuser")

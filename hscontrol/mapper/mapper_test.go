@@ -384,7 +384,7 @@ func TestBuildFromChangeFiltersPeerPatchesByVisibility(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	require.NoError(t, err)
 
 	user1 := database.CreateUserForTest("u1")
@@ -468,7 +468,7 @@ func TestBuildFromChangeFiltersUserProfilesByVisibility(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	require.NoError(t, err)
 
 	user1 := database.CreateUserForTest("u1")
@@ -551,7 +551,7 @@ func TestBuildFromChangeVisibilityMatchesFullMap(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	require.NoError(t, err)
 
 	user1 := database.CreateUserForTest("u1")
@@ -761,7 +761,7 @@ func TestFullMapResponseSurvivesPeerWithInvalidData(t *testing.T) {
 				},
 			}
 
-			database, err := db.NewHeadscaleDatabase(cfg)
+			database, err := db.NewHeadscaleDatabaseShared(cfg)
 			require.NoError(t, err)
 
 			user := database.CreateUserForTest("u1")
@@ -862,7 +862,7 @@ func TestPeerCarriesOwnCapabilityVersion(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("u1")
@@ -1121,7 +1121,7 @@ func TestBackfillNodeIPsReachesBackfilledNode(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("u1")
@@ -1196,7 +1196,7 @@ func TestFailedExpiryOfPrimaryAnnouncesBackup(t *testing.T) {
 
 	route := netip.MustParsePrefix("10.77.0.0/24")
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("u1")
@@ -1286,7 +1286,7 @@ func TestGenerateMapResponseDebugOnlyOnFullMaps(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("u1")
@@ -1955,7 +1955,7 @@ func capMapsMapperFixture(tb testing.TB, n int, attrs string) (*mapper, []types.
 			NodeStoreBatchTimeout: state.TestBatchTimeout,
 		},
 	}
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(cfg)
 	require.NoError(tb, err)
 
 	user := database.CreateUserForTest("capuser")
