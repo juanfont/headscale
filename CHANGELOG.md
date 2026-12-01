@@ -123,6 +123,9 @@ headscale check all
   [search path](https://headscale.net/stable/ref/configuration/).
 - `check policy` checks a policy file and runs its `tests` and `sshTests`. It
   needs `-f`.
+- `headscale policy check -f` checks a policy file against the live users and
+  nodes, through the running server, or the database with
+  `--bypass-server-and-access-database-directly`.
 - `check all` checks the configuration and then every file it names:
   - the policy
   - DERP maps
@@ -390,13 +393,13 @@ The [removed keys](https://headscale.net/stable/ref/configuration-options/#remov
 
 #### CLI
 
-| Before                                                        | Now                                                                                                                | PR                                                       |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `headscale configtest`                                        | `headscale check config`. It checks only the configuration; `headscale check all` also checks every file it names. | [#3669](https://github.com/juanfont/headscale/pull/3669) |
-| `headscale policy check`                                      | `headscale check policy`. Like `headscale policy set`, it refuses an empty file: use `{}` to allow all.            | [#3668](https://github.com/juanfont/headscale/pull/3668) |
-| `headscale dumpConfig` (hidden)                               | `/debug/config`, or `HEADSCALE_DEBUG_DUMP_CONFIG=1` when starting                                                  | [#3680](https://github.com/juanfont/headscale/pull/3680) |
-| `headscale policy --bypass-grpc-and-access-database-directly` | `--bypass-server-and-access-database-directly`                                                                     | [#3324](https://github.com/juanfont/headscale/pull/3324) |
-| `--output json` and `--output yaml` in the Protobuf encoding  | The shape of the API: camelCase fields, string-encoded IDs, RFC3339 timestamps                                     | [#3324](https://github.com/juanfont/headscale/pull/3324) |
+| Before                                                        | Now                                                                                                                                                                                                     | PR                                                       |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `headscale configtest`                                        | `headscale check config`. It checks only the configuration; `headscale check all` also checks every file it names.                                                                                      | [#3669](https://github.com/juanfont/headscale/pull/3669) |
+| `headscale policy check`                                      | `headscale check policy` checks a file alone. Like `headscale policy set`, it refuses an empty file: use `{}` to allow all. `headscale policy check` stays and checks against the live users and nodes. | [#3668](https://github.com/juanfont/headscale/pull/3668) |
+| `headscale dumpConfig` (hidden)                               | `/debug/config`, or `HEADSCALE_DEBUG_DUMP_CONFIG=1` when starting                                                                                                                                       | [#3680](https://github.com/juanfont/headscale/pull/3680) |
+| `headscale policy --bypass-grpc-and-access-database-directly` | `--bypass-server-and-access-database-directly`                                                                                                                                                          | [#3324](https://github.com/juanfont/headscale/pull/3324) |
+| `--output json` and `--output yaml` in the Protobuf encoding  | The shape of the API: camelCase fields, string-encoded IDs, RFC3339 timestamps                                                                                                                          | [#3324](https://github.com/juanfont/headscale/pull/3324) |
 
 #### NixOS module
 
@@ -455,6 +458,7 @@ Every option below is under `services.headscale`.
 
 ### Changes
 
+- `headscale policy set --bypass-server-and-access-database-directly` refuses while a headscale answers on the configured unix socket, or the socket cannot be probed. The write would race the running server and leave its policy stale. `--force` skips only the prompt.
 - A SIGHUP reloads the certificate from `tls.cert_path` and `tls.key_path` without a restart. A certificate that cannot be loaded or is not valid is logged as an error, and the previous one keeps serving. [#3027](https://github.com/juanfont/headscale/issues/3027)
 - The NixOS module's `headscale` service supports `systemctl reload`.
 - Peers carry their own capability version, not the version of the node that receives the map. Newer clients use it to pick per-peer features such as hybrid WireGuard handshakes. With the wrong version, a newer client could not connect to an older one.
