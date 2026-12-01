@@ -264,12 +264,16 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	// router.
 	legacyAPI, tailscaleAPI, headscaleAPI := h.apiHandlers() //nolint:contextcheck // builds handlers; each request brings its context
 
-	socketServer := &http.Server{
-		Handler:     socketHandler(legacyAPI, tailscaleAPI, headscaleAPI),
-		ReadTimeout: types.HTTPTimeout,
+	socket := &httpListener{
+		name: "api server (socket)",
+		srv: &http.Server{
+			Handler:     socketHandler(legacyAPI, tailscaleAPI, headscaleAPI),
+			ReadTimeout: types.HTTPTimeout,
+		},
+		ln: socketListener,
 	}
 
-	errorGroup.Go(serveHTTP(socketServer, socketListener))
+	errorGroup.Go(socket.serve)
 
 	//
 	//
@@ -301,13 +305,13 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		WriteTimeout: types.HTTPTimeout,
 	}
 
-	var httpListener net.Listener
+	var mainLn net.Listener
 
 	if tlsConfig != nil {
 		httpServer.TLSConfig = tlsConfig
-		httpListener, err = tls.Listen("tcp", string(h.cfg.Addr), tlsConfig)
+		mainLn, err = tls.Listen("tcp", string(h.cfg.Addr), tlsConfig)
 	} else {
-		httpListener, err = new(net.ListenConfig).Listen(ctx, "tcp", string(h.cfg.Addr))
+		mainLn, err = new(net.ListenConfig).Listen(ctx, "tcp", string(h.cfg.Addr))
 	}
 
 	if err != nil {
@@ -319,15 +323,14 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		}
 	}
 
-	errorGroup.Go(serveHTTP(httpServer, httpListener))
+	mainHTTP := &httpListener{name: "main http server", srv: httpServer, ln: mainLn}
+
+	errorGroup.Go(mainHTTP.serve)
 
 	log.Info().
 		Msgf("listening and serving HTTP on: %s", h.cfg.Addr)
 
-	var (
-		insecureTLSServer   *http.Server
-		insecureTLSListener net.Listener
-	)
+	var insecureTLS *httpListener
 
 	if addr := derpServer.DebugInsecureTLSListenAddr(); addr != "" {
 		insecureTLSConfig, err := selfSignedTLSConfig()
@@ -335,7 +338,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 			return fmt.Errorf("creating self-signed TLS certificate: %w", err)
 		}
 
-		insecureTLSListener, err = tls.Listen("tcp", addr, insecureTLSConfig)
+		insecureTLSListener, err := tls.Listen("tcp", addr, insecureTLSConfig)
 		if err != nil {
 			return &types.ListenerBindError{
 				Listener: "insecure TLS",
@@ -345,26 +348,38 @@ func (h *Headscale) Serve(ctx context.Context) error {
 			}
 		}
 
-		insecureTLSServer = &http.Server{
-			Handler:      router,
-			ReadTimeout:  types.HTTPTimeout,
-			WriteTimeout: types.HTTPTimeout,
+		insecureTLS = &httpListener{
+			name: "insecure TLS server",
+			srv: &http.Server{
+				Handler:      router,
+				ReadTimeout:  types.HTTPTimeout,
+				WriteTimeout: types.HTTPTimeout,
+			},
+			ln: insecureTLSListener,
 		}
 
-		errorGroup.Go(serveHTTP(insecureTLSServer, insecureTLSListener))
+		errorGroup.Go(insecureTLS.serve)
 
 		log.Warn().
 			Str("addr", addr).
 			Msg("serving TLS with a self-signed certificate (HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR); for tests only")
 	}
 
+	var acme *httpListener
+
 	if tlsBundle.ACMEServer != nil {
+		acme = &httpListener{
+			name: "ACME HTTP-01 challenge server",
+			srv:  tlsBundle.ACMEServer,
+			ln:   tlsBundle.ACMEListener,
+		}
+
 		log.Info().Msgf(
 			"listening and serving ACME HTTP-01 challenge on: %s",
 			tlsBundle.ACMEListener.Addr())
 		errorGroup.Go(func() error {
-			err := tlsBundle.ACMEServer.Serve(tlsBundle.ACMEListener)
-			if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			err := acme.serve()
+			if err != nil {
 				return fmt.Errorf("ACME HTTP-01 challenge listener: %w", err)
 			}
 
@@ -380,12 +395,10 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	}
 
 	// Only start debug/metrics server if address is configured
-	var debugHTTPServer *http.Server
-
-	var debugHTTPListener net.Listener
+	var debug *httpListener
 
 	if h.cfg.MetricsAddr != "" {
-		debugHTTPListener, err = (&net.ListenConfig{}).Listen(ctx, "tcp", string(h.cfg.MetricsAddr))
+		debugHTTPListener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", string(h.cfg.MetricsAddr))
 		if err != nil {
 			return &types.ListenerBindError{
 				Listener: "metrics",
@@ -395,9 +408,9 @@ func (h *Headscale) Serve(ctx context.Context) error {
 			}
 		}
 
-		debugHTTPServer = h.debugHTTPServer()
+		debug = &httpListener{name: "debug http server", srv: h.debugHTTPServer(), ln: debugHTTPListener}
 
-		errorGroup.Go(serveHTTP(debugHTTPServer, debugHTTPListener))
+		errorGroup.Go(debug.serve)
 
 		log.Info().
 			Msgf("listening and serving debug and metrics on: %s", h.cfg.MetricsAddr)
@@ -497,40 +510,13 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				)
 				defer cancel()
 
-				if debugHTTPServer != nil {
-					info("shutting down debug http server")
+				debug.shutdown(shutdownCtx)
+				mainHTTP.shutdown(shutdownCtx)
+				insecureTLS.shutdown(shutdownCtx)
+				acme.shutdown(shutdownCtx)
 
-					err := debugHTTPServer.Shutdown(shutdownCtx)
-					if err != nil {
-						log.Error().Err(err).Msg("failed to shutdown prometheus http")
-					}
-				}
-
-				info("shutting down main http server")
-
-				err := httpServer.Shutdown(shutdownCtx)
-				if err != nil {
-					log.Error().Err(err).Msg("failed to shutdown http")
-				}
-
-				if insecureTLSServer != nil {
-					info("shutting down insecure TLS server")
-
-					err := insecureTLSServer.Shutdown(shutdownCtx)
-					if err != nil {
-						log.Error().Err(err).Msg("failed to shutdown insecure TLS server")
-					}
-				}
-
-				if tlsBundle.ACMEServer != nil {
-					info("shutting down ACME HTTP-01 challenge server")
-
-					err := tlsBundle.ACMEServer.Shutdown(shutdownCtx)
-					if err != nil {
-						log.Error().Err(err).Msg("failed to shutdown ACME HTTP-01 server")
-					}
-
-					tlsBundle.ACMEListener.Close()
+				if acme != nil {
+					acme.ln.Close()
 				}
 
 				if tlsBundle.Stop != nil {
@@ -548,11 +534,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				info("waiting for netmap stream to close")
 				h.clientStreamsOpen.Wait()
 
-				info("shutting down api server (socket)")
-
-				if err := socketServer.Shutdown(shutdownCtx); err != nil { //nolint:noinlineerr
-					log.Error().Err(err).Msg("failed to shutdown socket server")
-				}
+				socket.shutdown(shutdownCtx)
 
 				if tailsqlCancel != nil {
 					info("shutting down tailsql")
@@ -562,19 +544,19 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				// Close network listeners
 				info("closing network listeners")
 
-				if debugHTTPListener != nil {
-					debugHTTPListener.Close()
+				if debug != nil {
+					debug.ln.Close()
 				}
 
-				httpListener.Close()
+				mainHTTP.ln.Close()
 
-				if insecureTLSListener != nil {
-					insecureTLSListener.Close()
+				if insecureTLS != nil {
+					insecureTLS.ln.Close()
 				}
 
 				// Stop listening (and unlink the socket if unix type):
 				info("closing socket listener")
-				socketListener.Close()
+				socket.ln.Close()
 
 				// The OIDC state cache runs its own TTL sweeper goroutine.
 				if p, ok := h.authProvider.(*AuthProviderOIDC); ok {
@@ -584,7 +566,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				// Close state connections
 				info("closing state and database")
 
-				err = h.state.Close()
+				err := h.state.Close()
 				if err != nil {
 					log.Error().Err(err).Msg("failed to close state")
 				}
@@ -600,15 +582,35 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	return errorGroup.Wait()
 }
 
-// serveHTTP treats a graceful Shutdown as success so only a real failure
-// cancels the group.
-func serveHTTP(srv *http.Server, l net.Listener) func() error {
-	return func() error {
-		err := srv.Serve(l)
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
+// httpListener is one HTTP server and the listener it serves on.
+type httpListener struct {
+	name string
+	srv  *http.Server
+	ln   net.Listener
+}
 
-		return err
+// serve treats a graceful Shutdown as success so only a real failure
+// cancels the group.
+func (l *httpListener) serve() error {
+	err := l.srv.Serve(l.ln)
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+
+	return err
+}
+
+// shutdown does nothing on nil, so a listener the config turned off needs
+// no check at the call site.
+func (l *httpListener) shutdown(ctx context.Context) {
+	if l == nil {
+		return
+	}
+
+	log.Info().Msgf("shutting down %s", l.name)
+
+	err := l.srv.Shutdown(ctx)
+	if err != nil {
+		log.Error().Err(err).Msgf("failed to shut down %s", l.name)
 	}
 }
