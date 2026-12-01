@@ -90,12 +90,31 @@ func logNoConfigFile(l *config.Loaded) {
 	}
 }
 
-// ensureUnixSocketIsAbsent will check if the given path for headscales unix socket is clear
-// and will remove it if it is not.
-func (h *Headscale) ensureUnixSocketIsAbsent() error {
-	// File does not exist, all fine
-	if _, err := os.Stat(h.cfg.UnixSocket); errors.Is(err, os.ErrNotExist) { //nolint:noinlineerr
+// ensureUnixSocketIsAbsent clears unix_socket for a new listener. A socket
+// another server still answers on is refused, so a second headscale does not
+// take the running one's CLI; anything but a socket is never removed.
+func (h *Headscale) ensureUnixSocketIsAbsent(ctx context.Context) error {
+	fi, err := os.Lstat(h.cfg.UnixSocket)
+	if errors.Is(err, os.ErrNotExist) {
 		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if fi.Mode().Type() != fs.ModeSocket {
+		return fmt.Errorf("%w: %q", errSocketNotASocket, h.cfg.UnixSocket)
+	}
+
+	dialCtx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+
+	conn, err := new(net.Dialer).DialContext(dialCtx, "unix", h.cfg.UnixSocket)
+	if err == nil {
+		_ = conn.Close()
+
+		return fmt.Errorf("%w %q", errSocketInUse, h.cfg.UnixSocket)
 	}
 
 	return os.Remove(h.cfg.UnixSocket)
@@ -413,7 +432,7 @@ func (l *httpListener) shutdown(ctx context.Context) {
 
 // listenSocket serves the APIs over the unix socket; see [socketHandler].
 func (h *Headscale) listenSocket(ctx context.Context, legacyAPI, tailscaleAPI, headscaleAPI http.Handler) (*httpListener, error) {
-	err := h.ensureUnixSocketIsAbsent()
+	err := h.ensureUnixSocketIsAbsent(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("removing old socket file: %w", err)
 	}

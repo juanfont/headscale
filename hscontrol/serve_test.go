@@ -808,3 +808,44 @@ func TestServeClosesNoiseTunnels(t *testing.T) {
 	require.NoError(t, stop())
 	require.Error(t, whoami(), "a tunnel outlived Serve")
 }
+
+// TestServeRefusesASocketInUse: a second server on the same unix_socket
+// fails, and the first one keeps its socket and CLI. A path that is not a
+// socket is never removed.
+func TestServeRefusesASocketInUse(t *testing.T) {
+	t.Run("live socket", func(t *testing.T) {
+		first := serveTestConfig(t, "127.0.0.1:0")
+		startServe(t, first)
+
+		second := serveTestConfig(t, "127.0.0.1:0")
+		second.UnixSocket = first.UnixSocket
+
+		app, err := NewHeadscale(t.Context(), second)
+		require.NoError(t, err)
+
+		// Bounded: a second server that took the socket would serve until then.
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+
+		err = app.Serve(ctx)
+		require.ErrorIs(t, err, errSocketInUse)
+
+		conn, err := new(net.Dialer).DialContext(t.Context(), "unix", first.UnixSocket)
+		require.NoError(t, err, "the first server lost its socket")
+		require.NoError(t, conn.Close())
+	})
+
+	t.Run("not a socket", func(t *testing.T) {
+		cfg := serveTestConfig(t, "127.0.0.1:0")
+		require.NoError(t, os.WriteFile(cfg.UnixSocket, []byte("keep"), 0o600))
+
+		app, err := NewHeadscale(t.Context(), cfg)
+		require.NoError(t, err)
+
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+
+		require.Error(t, app.Serve(ctx))
+		assert.FileExists(t, cfg.UnixSocket)
+	})
+}
