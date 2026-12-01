@@ -41,13 +41,13 @@ func (h *Headscale) StartBatcherForTest(tb testing.TB) {
 	})
 }
 
-// StartEphemeralGCForTest starts the ephemeral node garbage collector.
-// It registers a cleanup function on tb to stop the collector.
-// It panics when called outside of tests.
+// StartEphemeralGCForTest starts the ephemeral node garbage collector as
+// [Headscale.Serve] does. It registers a cleanup function on tb to stop the
+// collector.
 func (h *Headscale) StartEphemeralGCForTest(tb testing.TB) {
 	tb.Helper()
 
-	go h.ephemeralGC.Start()
+	h.startEphemeralGC()
 
 	tb.Cleanup(func() { h.ephemeralGC.Close() })
 }

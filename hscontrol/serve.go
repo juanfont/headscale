@@ -177,32 +177,13 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		return err
 	}
 
-	// Start ephemeral node garbage collector and schedule all nodes
-	// that are already in the database and ephemeral. If they are still
-	// around between restarts, they will reconnect and the GC will
-	// be cancelled.
-	go h.ephemeralGC.Start()
+	h.startEphemeralGC()
 
-	ephmNodes := h.state.ListEphemeralNodes()
-	for _, node := range ephmNodes.All() {
-		h.ephemeralGC.Schedule(node.ID(), h.cfg.Node.Ephemeral.InactivityTimeout)
+	stopExtraRecords, err := h.startExtraRecords()
+	if err != nil {
+		return err
 	}
-
-	if h.cfg.DNSConfig.ExtraRecordsPath != "" {
-		h.extraRecordMan, err = dns.NewExtraRecordsManager(h.cfg.DNSConfig.ExtraRecordsPath)
-		if err != nil {
-			return fmt.Errorf("setting up extrarecord manager: %w", err)
-		}
-
-		h.cfg.SetExtraRecords(h.extraRecordMan.Records())
-
-		// Deferred before Close, so it waits for Run to see Close.
-		var watcher sync.WaitGroup
-		defer watcher.Wait()
-
-		watcher.Go(h.extraRecordMan.Run) //nolint:contextcheck // stopped by Close
-		defer h.extraRecordMan.Close()
-	}
+	defer stopExtraRecords()
 
 	// Covers the records from the config too.
 	h.state.WarnNodesHoldingExtraRecords()
@@ -599,4 +580,41 @@ func (h *Headscale) listenMetrics(ctx context.Context) (*httpListener, error) {
 		Msgf("listening and serving debug and metrics on: %s", h.cfg.MetricsAddr)
 
 	return &httpListener{name: "debug http server", srv: h.debugHTTPServer(), ln: debugHTTPListener}, nil
+}
+
+// startEphemeralGC starts the ephemeral node garbage collector and schedules
+// the ephemeral nodes already stored. Nodes still around after a restart
+// reconnect, which cancels their collection.
+func (h *Headscale) startEphemeralGC() {
+	go h.ephemeralGC.Start()
+
+	for _, node := range h.state.ListEphemeralNodes().All() {
+		h.ephemeralGC.Schedule(node.ID(), h.cfg.Node.Ephemeral.InactivityTimeout)
+	}
+}
+
+// startExtraRecords loads dns.extra_records_path and watches it. The
+// returned stop closes the watcher and waits for it.
+func (h *Headscale) startExtraRecords() (func(), error) {
+	if h.cfg.DNSConfig.ExtraRecordsPath == "" {
+		return func() {}, nil
+	}
+
+	var err error
+
+	h.extraRecordMan, err = dns.NewExtraRecordsManager(h.cfg.DNSConfig.ExtraRecordsPath)
+	if err != nil {
+		return nil, fmt.Errorf("setting up extrarecord manager: %w", err)
+	}
+
+	h.cfg.SetExtraRecords(h.extraRecordMan.Records())
+
+	var watcher sync.WaitGroup
+
+	watcher.Go(h.extraRecordMan.Run)
+
+	return func() {
+		h.extraRecordMan.Close()
+		watcher.Wait()
+	}, nil
 }
