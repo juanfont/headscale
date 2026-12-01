@@ -393,7 +393,7 @@ func snapshotPrimariesCopy(ns *NodeStore) map[netip.Prefix]types.NodeID {
 	return out
 }
 
-// TestPrimaryRoutesProperty drives NodeStore with a randomised
+// TestRapidPrimaryRoutes drives NodeStore with a randomised
 // sequence of high-level operations and checks that the snapshot's
 // primaries map matches a reference model after every step.
 //
@@ -416,7 +416,7 @@ func snapshotPrimariesCopy(ns *NodeStore) map[netip.Prefix]types.NodeID {
 //   - OfflineExpiry: IsOnline=false WITHOUT clearing Unhealthy
 //     (matches the Disconnect path's actual semantics versus
 //     ConnectAdvertise's full reset)
-func TestPrimaryRoutesProperty(t *testing.T) {
+func TestRapidPrimaryRoutes(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		const numNodes = 4
 

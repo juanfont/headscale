@@ -71,8 +71,8 @@ func TestRapidGrantsInvariants(t *testing.T) {
 	})
 }
 
-// TestSuperScopeProperties fuzzes the super-scope rules.
-func TestSuperScopeProperties(t *testing.T) {
+// TestRapidSuperScope fuzzes the super-scope rules.
+func TestRapidSuperScope(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		want := scopeGen().Draw(rt, "want")
 

@@ -319,7 +319,7 @@ func snapshotPrimaries(
 	return readPrimaries(rt, srv, clients)
 }
 
-// TestHAProberProperty drives a real Headscale TestServer with a small
+// TestRapidHAProber drives a real Headscale TestServer with a small
 // fleet of HA-route-advertising clients through a randomised sequence
 // of connect / disconnect / reconnect / prober-tick operations and
 // asserts that the live PrimaryRoutes() snapshot honours every HA
@@ -368,7 +368,7 @@ func snapshotPrimaries(
 // require setting up auth keys and waiting for peer convergence
 // inside the rapid body, which would dominate the per-check budget
 // for little extra coverage.
-func TestHAProberProperty(t *testing.T) {
+func TestRapidHAProber(t *testing.T) {
 	// Per-check wall-cost is ~15-25s (real Noise handshake on each
 	// reconnect), so the default 100-check rapid budget blows past
 	// the 10-minute go test timeout used by the Tests workflow.
