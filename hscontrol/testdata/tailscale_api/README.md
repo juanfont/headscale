@@ -4,17 +4,20 @@ Purpose: know what Tailscale's API really does, so that Headscale can mimic it
 where that is sensible. The CLI and Headscale's own API (v0) come first; a
 Tailscale behaviour is copied only where it does not hurt them.
 
-Captured against the tscap test tailnet (`kratail2tid@passkey`), with the API
-key that tscap uses. Probes that needed nodes joined disposable ones
+Captured against the tscap test tailnet, with the API key that tscap uses. Probes that needed nodes joined disposable ones
 with a local `tailscaled` in userspace mode. Every node and key that a probe
 made was deleted by its ID. The tailnet had 0 devices before and after. No
 policy was written: every `POST /acl` carried a wrong `If-Match`. Users and
 settings were only read.
 
-Raw output, with keys redacted, is in the `probe-*.txt` files next to this one.
-They are transcripts of `curl` calls, not golden files in tscap's capture
-format. No test reads them yet; they are kept so that tests can be written
-from them.
+Raw output is in the `probe-*.txt` files next to this one. They are transcripts
+of `curl` calls, not golden files in tscap's capture format. No test reads
+them; the `/api/v2` tests cite their row IDs (`probe-U U5k`) in the comments
+that explain why Headscale answers as it does.
+
+Secrets are cut to `…-REDACTED`, the public IP to `REDACTED-IP`, and the
+tailnet owner's login to `REDACTED-USER`. Keep every file as it is; a new
+recording is a new file.
 
 The decisions that were made from these captures are in
 `docs/proposals/002-api.md`, "Checked against the Tailscale API". The "v0"

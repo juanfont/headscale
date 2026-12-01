@@ -1,7 +1,7 @@
 auth key id for probe B: kyBWL6oKa511CNTRL
 device id: 8047738158082534
 ### B1: tagged device, right after it joined
-{"hostname":"hs-probe-tagged","tags":["tag:server"],"user":"kratail2tid@passkey","authorized":true,"keyExpiryDisabled":true,"expires":"2027-05-11T18:10:15Z","connectedToControl":true,"lastSeen":"2026-11-12T18:10:19Z","now":"2026-11-12T18:10:18Z"}
+{"hostname":"hs-probe-tagged","tags":["tag:server"],"user":"REDACTED-USER","authorized":true,"keyExpiryDisabled":true,"expires":"2027-05-11T18:10:15Z","connectedToControl":true,"lastSeen":"2026-11-12T18:10:19Z","now":"2026-11-12T18:10:18Z"}
 node side:
 {"BackendState":"Running","AuthURL":"","KeyExpiry":null,"Tags":["tag:server"]}
 
