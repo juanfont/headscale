@@ -8,3 +8,10 @@ hscontrol/types/config_docs_generated.go linguist-generated
 nix/options.generated.nix linguist-generated
 docs/ref/configuration-options.md linguist-generated
 docs/ref/config-example.yaml linguist-generated
+
+# Generated: GitHub collapses these in pull request diffs.
+.tack/default.nix linguist-generated
+.tack/pins.lock.json linguist-generated
+flake.lock linguist-generated
+go.sum linguist-generated
+flakehashes.json linguist-generated
