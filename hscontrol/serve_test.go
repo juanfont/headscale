@@ -849,3 +849,35 @@ func TestServeRefusesASocketInUse(t *testing.T) {
 		assert.FileExists(t, cfg.UnixSocket)
 	})
 }
+
+// TestServeNotifiesSystemd: under Type=notify, systemd starts dependents on
+// READY=1, sent once every listener is bound, and learns of the stop from
+// STOPPING=1 before the drain.
+func TestServeNotifiesSystemd(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "notify")
+
+	conn, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: sock, Net: "unixgram"})
+	require.NoError(t, err)
+
+	defer conn.Close()
+
+	t.Setenv("NOTIFY_SOCKET", sock)
+
+	next := func() string {
+		t.Helper()
+
+		require.NoError(t, conn.SetReadDeadline(time.Now().Add(10*time.Second)))
+
+		buf := make([]byte, 256)
+		n, err := conn.Read(buf)
+		require.NoError(t, err)
+
+		return string(buf[:n])
+	}
+
+	_, stop := startServe(t, serveTestConfig(t, "127.0.0.1:0"))
+	assert.Equal(t, "READY=1", next())
+
+	require.NoError(t, stop())
+	assert.Equal(t, "STOPPING=1", next())
+}

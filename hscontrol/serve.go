@@ -331,6 +331,9 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	}
 	defer stopTailSQL()
 
+	// Dependents start once every listener is bound.
+	sdNotify("READY=1")
+
 	// Stop signals belong to the caller, which cancels ctx; SIGHUP reloads.
 	sighup := make(chan os.Signal, 1)
 
@@ -349,6 +352,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 
 			case <-ctx.Done():
 				log.Info().Str("reason", context.Cause(ctx).Error()).Msg("shutting down gracefully")
+				sdNotify("STOPPING=1")
 
 				// The GC and the scheduled tasks call Change and write state;
 				// they stop first, before the servers' grace period starts.
@@ -714,5 +718,14 @@ func (h *Headscale) closeDERP() {
 	err := h.DERPServer.Close()
 	if err != nil {
 		log.Error().Err(err).Msg("failed to close embedded DERP server")
+	}
+}
+
+// sdNotify tells systemd, under Type=notify, what the server is doing. A
+// failure only logs: the server runs the same without it.
+func sdNotify(state string) {
+	err := util.SDNotify(state)
+	if err != nil {
+		log.Warn().Err(err).Str("state", state).Msg("notifying systemd")
 	}
 }

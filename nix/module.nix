@@ -308,7 +308,8 @@ in
           # headscale serve exits 78 (EX_CONFIG) on a configuration it rejects,
           # which a restart cannot fix.
           RestartPreventExitStatus = 78;
-          Type = "simple";
+          # serve sends READY=1 once every listener is bound.
+          Type = "notify";
           # Read here, so setting either read-only option fails evaluation.
           User = cfg.user;
           Group = cfg.group;

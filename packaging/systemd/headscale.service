@@ -3,7 +3,8 @@ After=network.target
 Description=headscale coordination server for Tailscale
 
 [Service]
-Type=simple
+# serve sends READY=1 once every listener is bound.
+Type=notify
 User=headscale
 Group=headscale
 ExecStart=/usr/bin/headscale serve
