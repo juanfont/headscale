@@ -100,13 +100,13 @@ var (
 // NewHeadscale logs cfg's advisories, validates it and builds the server.
 // An invalid cfg is returned as Validate's error before anything is read
 // or written.
-func NewHeadscale(cfg *types.Config) (*Headscale, error) {
+func NewHeadscale(cfg *types.Config) (_ *Headscale, err error) {
 	// First: an advisory can explain the error.
 	for _, w := range config.Warnings(cfg) {
 		log.Warn().Msg(w)
 	}
 
-	err := config.Validate(cfg)
+	err = config.Validate(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -164,6 +164,14 @@ func NewHeadscale(cfg *types.Config) (*Headscale, error) {
 		clientStreamsOpen: sync.WaitGroup{},
 		state:             s,
 	}
+	// A later failure must not leave the database or the OIDC cache open.
+	defer func() {
+		if err != nil {
+			app.closeOIDC()
+
+			_ = s.Close()
+		}
+	}()
 
 	if cfg.DNSConfig.Certificates.Enabled {
 		app.challenges = dns.NewChallenges(
