@@ -289,26 +289,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 					Str("signal", sig.String()).
 					Msg("Received SIGHUP")
 
-				if tlsBundle.Reload != nil {
-					err := tlsBundle.Reload()
-					if err != nil {
-						log.Error().Err(err).Msg("reloading TLS certificate failed, still serving the previous one")
-					}
-				}
-
-				if h.cfg.Policy.IsEmpty() {
-					continue
-				}
-
-				log.Info().Msg("Reloading ACL policy")
-
-				changes, err := h.state.ReloadPolicy() //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
-				h.Change(changes...)
-
-				if err != nil {
-					log.Error().Err(err).Msgf("reloading policy")
-					continue
-				}
+				h.reload(tlsBundle) //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
 
 			case <-ctx.Done():
 				info := func(msg string) { log.Info().Msg(msg) }
@@ -582,4 +563,28 @@ func (h *Headscale) startExtraRecords() (func(), error) {
 		h.extraRecordMan.Close()
 		watcher.Wait()
 	}, nil
+}
+
+// reload swaps in the TLS certificate now on disk and reloads the policy.
+// A failed step logs and keeps what was in force.
+func (h *Headscale) reload(tlsBundle *tlsBundle) {
+	if tlsBundle.Reload != nil {
+		err := tlsBundle.Reload()
+		if err != nil {
+			log.Error().Err(err).Msg("reloading TLS certificate failed, still serving the previous one")
+		}
+	}
+
+	if h.cfg.Policy.IsEmpty() {
+		return
+	}
+
+	log.Info().Msg("Reloading ACL policy")
+
+	changes, err := h.state.ReloadPolicy() //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+	h.Change(changes...)
+
+	if err != nil {
+		log.Error().Err(err).Msgf("reloading policy")
+	}
 }
