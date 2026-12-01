@@ -1,7 +1,7 @@
 package main
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"strings"
 )
@@ -21,7 +21,8 @@ type marker struct {
 }
 
 func (m marker) render() string {
-	b, err := json.Marshal(m)
+	// Sorted keys, as v1 wrote them: open pull requests carry old markers.
+	b, err := json.Marshal(m, json.Deterministic(true))
 	if err != nil {
 		return ""
 	}

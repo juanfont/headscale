@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log"
@@ -101,7 +101,8 @@ type handoff struct {
 }
 
 func writeHandoff(path string, h handoff) error {
-	data, err := json.Marshal(h)
+	// null, as v1 wrote it, so a nil Carried reads back nil.
+	data, err := json.Marshal(h, json.FormatNilSliceAsNull(true))
 	if err != nil {
 		return fmt.Errorf("encoding handoff: %w", err)
 	}

@@ -21,7 +21,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -208,7 +209,7 @@ func loadHashes() (FlakeHashes, error) {
 }
 
 func writeHashes(h FlakeHashes) error {
-	b, err := json.MarshalIndent(h, "", "  ")
+	b, err := json.Marshal(h, jsontext.WithIndent("  "))
 	if err != nil {
 		return err
 	}
