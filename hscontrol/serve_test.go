@@ -173,6 +173,28 @@ func TestServeReturnsSTUNBindError(t *testing.T) {
 	require.ErrorAs(t, err, &bindErr)
 }
 
+// TestServeReturnsMainBindError: a taken listen_addr comes back from Serve
+// as a ListenerBindError, as STUN does.
+func TestServeReturnsMainBindError(t *testing.T) {
+	taken, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	defer taken.Close()
+
+	cfg := serveTestConfig(t, "127.0.0.1:0")
+	cfg.Addr = types.ListenAddr(taken.Addr().String())
+
+	app, err := NewHeadscale(cfg)
+	require.NoError(t, err)
+
+	err = app.Serve(t.Context())
+	require.ErrorIs(t, err, syscall.EADDRINUSE)
+
+	var bindErr *types.ListenerBindError
+	require.ErrorAs(t, err, &bindErr)
+	assert.Equal(t, "listen_addr", bindErr.YAMLKey)
+}
+
 // Cancelling the context must run the graceful shutdown and return nil, so
 // an embedder can stop Serve without sending the process a signal.
 func TestServeStopsOnContextCancel(t *testing.T) {

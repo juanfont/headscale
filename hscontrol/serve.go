@@ -233,136 +233,38 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	// records updates
 	tasks.Go(func() { h.scheduledTasks(ctx) })
 
-	//
-	//
-	// Set up LOCAL listeners
-	//
-
-	err = h.ensureUnixSocketIsAbsent()
-	if err != nil {
-		return fmt.Errorf("removing old socket file: %w", err)
-	}
-
-	socketDir := filepath.Dir(h.cfg.UnixSocket)
-
-	err = util.EnsureDir(socketDir)
-	if err != nil {
-		return fmt.Errorf("setting up unix socket: %w", err)
-	}
-
-	socketListener, err := new(net.ListenConfig).Listen(ctx, "unix", h.cfg.UnixSocket)
-	if err != nil {
-		return fmt.Errorf("setting up socket: %w", err)
-	}
-
-	// Change socket permissions
-	if err := os.Chmod(h.cfg.UnixSocket, fs.FileMode(h.cfg.UnixSocketPermission)); err != nil { //nolint:noinlineerr
-		return fmt.Errorf("changing socket permission: %w", err)
-	}
-
 	// One instance of each API serves both the unix socket and the remote
 	// router.
 	legacyAPI, tailscaleAPI, headscaleAPI := h.apiHandlers() //nolint:contextcheck // builds handlers; each request brings its context
 
-	socket := &httpListener{
-		name: "api server (socket)",
-		srv: &http.Server{
-			Handler:     socketHandler(legacyAPI, tailscaleAPI, headscaleAPI),
-			ReadTimeout: types.HTTPTimeout,
-		},
-		ln: socketListener,
+	socket, err := h.listenSocket(ctx, legacyAPI, tailscaleAPI, headscaleAPI)
+	if err != nil {
+		return err
 	}
 
 	errorGroup.Go(socket.serve)
-
-	//
-	//
-	// Set up REMOTE listeners
-	//
 
 	tlsBundle, err := h.getTLSSettings(ctx)
 	if err != nil {
 		return fmt.Errorf("configuring TLS settings: %w", err)
 	}
 
-	tlsConfig := tlsBundle.Config
-
-	//
-	//
-	// HTTP setup
-	//
-	// This is the regular router that we expose
-	// over our main Addr
 	router := h.createRouter(legacyAPI, tailscaleAPI, headscaleAPI)
 
-	httpServer := &http.Server{
-		Addr:        string(h.cfg.Addr),
-		Handler:     router,
-		ReadTimeout: types.HTTPTimeout,
-
-		// Long polling should not have any timeout, this is overridden
-		// further down the chain
-		WriteTimeout: types.HTTPTimeout,
-	}
-
-	var mainLn net.Listener
-
-	if tlsConfig != nil {
-		httpServer.TLSConfig = tlsConfig
-		mainLn, err = tls.Listen("tcp", string(h.cfg.Addr), tlsConfig)
-	} else {
-		mainLn, err = new(net.ListenConfig).Listen(ctx, "tcp", string(h.cfg.Addr))
-	}
-
+	mainHTTP, err := h.listenMain(ctx, tlsBundle.Config, router)
 	if err != nil {
-		return &types.ListenerBindError{
-			Listener: "main HTTP",
-			YAMLKey:  "listen_addr",
-			Addr:     string(h.cfg.Addr),
-			Err:      err,
-		}
+		return err
 	}
-
-	mainHTTP := &httpListener{name: "main http server", srv: httpServer, ln: mainLn}
 
 	errorGroup.Go(mainHTTP.serve)
 
-	log.Info().
-		Msgf("listening and serving HTTP on: %s", h.cfg.Addr)
+	insecureTLS, err := listenInsecureTLS(router)
+	if err != nil {
+		return err
+	}
 
-	var insecureTLS *httpListener
-
-	if addr := derpServer.DebugInsecureTLSListenAddr(); addr != "" {
-		insecureTLSConfig, err := selfSignedTLSConfig()
-		if err != nil {
-			return fmt.Errorf("creating self-signed TLS certificate: %w", err)
-		}
-
-		insecureTLSListener, err := tls.Listen("tcp", addr, insecureTLSConfig)
-		if err != nil {
-			return &types.ListenerBindError{
-				Listener: "insecure TLS",
-				YAMLKey:  "HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR",
-				Addr:     addr,
-				Err:      err,
-			}
-		}
-
-		insecureTLS = &httpListener{
-			name: "insecure TLS server",
-			srv: &http.Server{
-				Handler:      router,
-				ReadTimeout:  types.HTTPTimeout,
-				WriteTimeout: types.HTTPTimeout,
-			},
-			ln: insecureTLSListener,
-		}
-
+	if insecureTLS != nil {
 		errorGroup.Go(insecureTLS.serve)
-
-		log.Warn().
-			Str("addr", addr).
-			Msg("serving TLS with a self-signed certificate (HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR); for tests only")
 	}
 
 	var acme *httpListener
@@ -387,6 +289,8 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		})
 	}
 
+	// After the challenge listeners bind, or certmagic binds the port
+	// itself.
 	if tlsBundle.Manage != nil {
 		err := tlsBundle.Manage(ctx)
 		if err != nil {
@@ -394,28 +298,13 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		}
 	}
 
-	// Only start debug/metrics server if address is configured
-	var debug *httpListener
+	debug, err := h.listenMetrics(ctx)
+	if err != nil {
+		return err
+	}
 
-	if h.cfg.MetricsAddr != "" {
-		debugHTTPListener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", string(h.cfg.MetricsAddr))
-		if err != nil {
-			return &types.ListenerBindError{
-				Listener: "metrics",
-				YAMLKey:  "metrics_listen_addr",
-				Addr:     string(h.cfg.MetricsAddr),
-				Err:      err,
-			}
-		}
-
-		debug = &httpListener{name: "debug http server", srv: h.debugHTTPServer(), ln: debugHTTPListener}
-
+	if debug != nil {
 		errorGroup.Go(debug.serve)
-
-		log.Info().
-			Msgf("listening and serving debug and metrics on: %s", h.cfg.MetricsAddr)
-	} else {
-		log.Info().Msg("metrics server disabled (metrics_listen_addr is empty)")
 	}
 
 	var tailsqlCancel context.CancelFunc
@@ -430,7 +319,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 			return fmt.Errorf("embedded control listener: %w", err)
 		}
 
-		errorGroup.Go(func() error { return httpServer.Serve(controlLn) })
+		errorGroup.Go(func() error { return mainHTTP.srv.Serve(controlLn) })
 
 		dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
 			if addr == embeddedControlAddr {
@@ -592,4 +481,139 @@ func (l *httpListener) shutdown(ctx context.Context) {
 	if err != nil {
 		log.Error().Err(err).Msgf("failed to shut down %s", l.name)
 	}
+}
+
+// listenSocket serves the APIs over the unix socket; see [socketHandler].
+func (h *Headscale) listenSocket(ctx context.Context, legacyAPI, tailscaleAPI, headscaleAPI http.Handler) (*httpListener, error) {
+	err := h.ensureUnixSocketIsAbsent()
+	if err != nil {
+		return nil, fmt.Errorf("removing old socket file: %w", err)
+	}
+
+	socketDir := filepath.Dir(h.cfg.UnixSocket)
+
+	err = util.EnsureDir(socketDir)
+	if err != nil {
+		return nil, fmt.Errorf("setting up unix socket: %w", err)
+	}
+
+	socketListener, err := new(net.ListenConfig).Listen(ctx, "unix", h.cfg.UnixSocket)
+	if err != nil {
+		return nil, fmt.Errorf("setting up socket: %w", err)
+	}
+
+	// Change socket permissions
+	if err := os.Chmod(h.cfg.UnixSocket, fs.FileMode(h.cfg.UnixSocketPermission)); err != nil { //nolint:noinlineerr
+		return nil, fmt.Errorf("changing socket permission: %w", err)
+	}
+
+	return &httpListener{
+		name: "api server (socket)",
+		srv: &http.Server{
+			Handler:     socketHandler(legacyAPI, tailscaleAPI, headscaleAPI),
+			ReadTimeout: types.HTTPTimeout,
+		},
+		ln: socketListener,
+	}, nil
+}
+
+// listenMain binds listen_addr, with TLS when tlsConfig is set.
+func (h *Headscale) listenMain(ctx context.Context, tlsConfig *tls.Config, router http.Handler) (*httpListener, error) {
+	httpServer := &http.Server{
+		Addr:        string(h.cfg.Addr),
+		Handler:     router,
+		ReadTimeout: types.HTTPTimeout,
+
+		// Long polling should not have any timeout, this is overridden
+		// further down the chain
+		WriteTimeout: types.HTTPTimeout,
+	}
+
+	var (
+		mainLn net.Listener
+		err    error
+	)
+
+	if tlsConfig != nil {
+		httpServer.TLSConfig = tlsConfig
+		mainLn, err = tls.Listen("tcp", string(h.cfg.Addr), tlsConfig)
+	} else {
+		mainLn, err = new(net.ListenConfig).Listen(ctx, "tcp", string(h.cfg.Addr))
+	}
+
+	if err != nil {
+		return nil, &types.ListenerBindError{
+			Listener: "main HTTP",
+			YAMLKey:  "listen_addr",
+			Addr:     string(h.cfg.Addr),
+			Err:      err,
+		}
+	}
+
+	log.Info().
+		Msgf("listening and serving HTTP on: %s", h.cfg.Addr)
+
+	return &httpListener{name: "main http server", srv: httpServer, ln: mainLn}, nil
+}
+
+// listenInsecureTLS binds HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR with a
+// self-signed certificate. Nil when unset.
+func listenInsecureTLS(router http.Handler) (*httpListener, error) {
+	addr := derpServer.DebugInsecureTLSListenAddr()
+	if addr == "" {
+		return nil, nil //nolint:nilnil // nil listener means off
+	}
+
+	insecureTLSConfig, err := selfSignedTLSConfig()
+	if err != nil {
+		return nil, fmt.Errorf("creating self-signed TLS certificate: %w", err)
+	}
+
+	insecureTLSListener, err := tls.Listen("tcp", addr, insecureTLSConfig)
+	if err != nil {
+		return nil, &types.ListenerBindError{
+			Listener: "insecure TLS",
+			YAMLKey:  "HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR",
+			Addr:     addr,
+			Err:      err,
+		}
+	}
+
+	log.Warn().
+		Str("addr", addr).
+		Msg("serving TLS with a self-signed certificate (HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR); for tests only")
+
+	return &httpListener{
+		name: "insecure TLS server",
+		srv: &http.Server{
+			Handler:      router,
+			ReadTimeout:  types.HTTPTimeout,
+			WriteTimeout: types.HTTPTimeout,
+		},
+		ln: insecureTLSListener,
+	}, nil
+}
+
+// listenMetrics binds metrics_listen_addr. Nil when unset.
+func (h *Headscale) listenMetrics(ctx context.Context) (*httpListener, error) {
+	if h.cfg.MetricsAddr == "" {
+		log.Info().Msg("metrics server disabled (metrics_listen_addr is empty)")
+
+		return nil, nil //nolint:nilnil // nil listener means off
+	}
+
+	debugHTTPListener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", string(h.cfg.MetricsAddr))
+	if err != nil {
+		return nil, &types.ListenerBindError{
+			Listener: "metrics",
+			YAMLKey:  "metrics_listen_addr",
+			Addr:     string(h.cfg.MetricsAddr),
+			Err:      err,
+		}
+	}
+
+	log.Info().
+		Msgf("listening and serving debug and metrics on: %s", h.cfg.MetricsAddr)
+
+	return &httpListener{name: "debug http server", srv: h.debugHTTPServer(), ln: debugHTTPListener}, nil
 }
