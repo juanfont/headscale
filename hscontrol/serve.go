@@ -292,65 +292,44 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				h.reload(tlsBundle) //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
 
 			case <-ctx.Done():
-				info := func(msg string) { log.Info().Msg(msg) }
+				log.Info().Str("reason", context.Cause(ctx).Error()).Msg("shutting down gracefully")
 
-				log.Info().
-					Str("reason", context.Cause(ctx).Error()).
-					Msg("shutting down gracefully")
-
+				// The GC and the scheduled tasks call Change and write state;
+				// they stop first, before the servers' grace period starts.
 				h.ephemeralGC.Close()
-
-				// Before the shutdown clock starts: the servers' grace period
-				// is theirs alone.
-				info("waiting for scheduled tasks")
+				log.Info().Msg("waiting for scheduled tasks")
 				tasks.Wait()
 
-				// Gracefully shut down servers
-				shutdownCtx, cancel := context.WithTimeout(
-					context.WithoutCancel(ctx),
-					types.HTTPShutdownTimeout,
-				)
+				shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), types.HTTPShutdownTimeout)
 				defer cancel()
 
+				// No new request after this; long polls keep their sessions.
 				debug.shutdown(shutdownCtx)
 				mainHTTP.shutdown(shutdownCtx)
 				insecureTLS.shutdown(shutdownCtx)
 				acme.shutdown(shutdownCtx)
+				h.stopTLS(tlsBundle) //nolint:contextcheck // each challenge delete has its own bounded context
 
-				if tlsBundle.Stop != nil {
-					tlsBundle.Stop()
-				}
-
-				if h.challenges != nil {
-					info("removing pending ACME challenge records")
-					h.challenges.Close() //nolint:contextcheck // each delete has its own bounded context
-				}
-
-				info("closing batcher")
+				// Closing the batcher ends every map session; each saves its
+				// state on the way out, so state stays open until they end.
+				log.Info().Msg("closing batcher")
 				h.mapBatcher.Close()
-
-				info("waiting for netmap stream to close")
+				log.Info().Msg("waiting for netmap stream to close")
 				h.clientStreamsOpen.Wait()
 
 				socket.shutdown(shutdownCtx)
-
 				stopTailSQL()
+				h.closeOIDC()
 
-				// The OIDC state cache runs its own TTL sweeper goroutine.
-				if p, ok := h.authProvider.(*AuthProviderOIDC); ok {
-					p.authCache.Close()
-				}
-
-				// Close state connections
-				info("closing state and database")
+				// Last: nothing above may write after this.
+				log.Info().Msg("closing state and database")
 
 				err := h.state.Close()
 				if err != nil {
 					log.Error().Err(err).Msg("failed to close state")
 				}
 
-				log.Info().
-					Msg("Headscale stopped")
+				log.Info().Msg("Headscale stopped")
 
 				return nil
 			}
@@ -586,5 +565,25 @@ func (h *Headscale) reload(tlsBundle *tlsBundle) {
 
 	if err != nil {
 		log.Error().Err(err).Msgf("reloading policy")
+	}
+}
+
+// stopTLS ends certificate maintenance and removes the ACME challenge
+// records still pending.
+func (h *Headscale) stopTLS(tlsBundle *tlsBundle) {
+	if tlsBundle.Stop != nil {
+		tlsBundle.Stop()
+	}
+
+	if h.challenges != nil {
+		log.Info().Msg("removing pending ACME challenge records")
+		h.challenges.Close()
+	}
+}
+
+// closeOIDC stops the OIDC state cache's TTL sweeper goroutine.
+func (h *Headscale) closeOIDC() {
+	if p, ok := h.authProvider.(*AuthProviderOIDC); ok {
+		p.authCache.Close()
 	}
 }
