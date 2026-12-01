@@ -15,6 +15,8 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/tailscale/tailsql/authorizer"
 	"github.com/tailscale/tailsql/server/tailsql"
+	"golang.org/x/sync/errgroup"
+	"tailscale.com/net/memnet"
 	"tailscale.com/net/netx"
 )
 
@@ -129,4 +131,48 @@ func runTailSQLService(
 func serveTailSQL(ln net.Listener, h http.Handler) {
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	_ = srv.Serve(ln)
+}
+
+// startTailSQL runs tailsql as a node of headscale's own tailnet, reaching
+// control through srv on an in-memory listener. The returned stop cancels
+// it.
+func (h *Headscale) startTailSQL(ctx context.Context, eg *errgroup.Group, srv *http.Server) (func(), error) {
+	if !h.cfg.TailSQL.Enabled {
+		return func() {}, nil
+	}
+
+	// Embedded nodes reach control in memory: no port, and no TLS or
+	// proxy between them and the server. Noise encrypts the stream.
+	var controlNet memnet.Network
+
+	controlLn, err := controlNet.Listen("tcp", embeddedControlAddr)
+	if err != nil {
+		return nil, fmt.Errorf("embedded control listener: %w", err)
+	}
+
+	eg.Go(func() error { return srv.Serve(controlLn) })
+
+	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if addr == embeddedControlAddr {
+			return controlNet.Dial(ctx, network, addr)
+		}
+
+		return new(net.Dialer).DialContext(ctx, network, addr)
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+
+	eg.Go(func() error {
+		err := runTailSQLService(ctx, h.state, dial, "http://"+embeddedControlAddr, h.cfg.AbsPath(h.cfg.TailSQL.StateDir), h.cfg.SQLitePath())
+		if err != nil {
+			log.Error().Err(err).Msg("tailsql stopped")
+		}
+
+		return nil
+	})
+
+	return func() {
+		log.Info().Msg("shutting down tailsql")
+		cancel()
+	}, nil
 }

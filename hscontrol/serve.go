@@ -27,7 +27,6 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/tailscale/squibble"
 	"golang.org/x/sync/errgroup"
-	"tailscale.com/net/memnet"
 )
 
 // RunServer runs the server that l configures, as `headscale serve` does,
@@ -271,40 +270,9 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		errorGroup.Go(debug.serve)
 	}
 
-	var tailsqlCancel context.CancelFunc
-
-	if h.cfg.TailSQL.Enabled {
-		// Embedded nodes reach control in memory: no port, and no TLS or
-		// proxy between them and the server. Noise encrypts the stream.
-		var controlNet memnet.Network
-
-		controlLn, err := controlNet.Listen("tcp", embeddedControlAddr)
-		if err != nil {
-			return fmt.Errorf("embedded control listener: %w", err)
-		}
-
-		errorGroup.Go(func() error { return mainHTTP.srv.Serve(controlLn) })
-
-		dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
-			if addr == embeddedControlAddr {
-				return controlNet.Dial(ctx, network, addr)
-			}
-
-			return new(net.Dialer).DialContext(ctx, network, addr)
-		}
-
-		var tailsqlCtx context.Context
-
-		tailsqlCtx, tailsqlCancel = context.WithCancel(ctx)
-
-		errorGroup.Go(func() error {
-			err := runTailSQLService(tailsqlCtx, h.state, dial, "http://"+embeddedControlAddr, h.cfg.AbsPath(h.cfg.TailSQL.StateDir), h.cfg.SQLitePath())
-			if err != nil {
-				log.Error().Err(err).Msg("tailsql stopped")
-			}
-
-			return nil
-		})
+	stopTailSQL, err := h.startTailSQL(ctx, errorGroup, mainHTTP.srv)
+	if err != nil {
+		return err
 	}
 
 	// Stop signals belong to the caller, which cancels ctx; SIGHUP reloads.
@@ -385,10 +353,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 
 				socket.shutdown(shutdownCtx)
 
-				if tailsqlCancel != nil {
-					info("shutting down tailsql")
-					tailsqlCancel()
-				}
+				stopTailSQL()
 
 				// The OIDC state cache runs its own TTL sweeper goroutine.
 				if p, ok := h.authProvider.(*AuthProviderOIDC); ok {
