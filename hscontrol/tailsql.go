@@ -60,11 +60,12 @@ func runTailSQLService(
 		return fmt.Errorf("tailsql database url: %w", err)
 	}
 
-	ts, err := newEmbeddedNode(ctx, st, dial, controlURL, stateDir, tailsqlHostname, tailsqlTag)
+	ts, wait, err := newEmbeddedNode(ctx, st, dial, controlURL, stateDir, tailsqlHostname, tailsqlTag)
 	if err != nil {
 		return err
 	}
 	defer ts.Close()
+	defer wait()
 
 	lc, err := ts.LocalClient()
 	if err != nil {
