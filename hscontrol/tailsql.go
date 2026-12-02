@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"sync"
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/db/sqliteconfig"
@@ -101,6 +102,19 @@ func runTailSQLService(
 		url = "http://" + tailsqlHostname
 	)
 
+	// Closed and waited for before returning: they read the database.
+	var (
+		servers []*http.Server
+		serving sync.WaitGroup
+	)
+
+	serve := func(ln net.Listener, h http.Handler) {
+		srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+		servers = append(servers, srv)
+
+		serving.Go(func() { _ = srv.Serve(ln) })
+	}
+
 	// Headscale sends cert domains only with MagicDNS and dns.certificates.
 	if domains := ts.CertDomains(); len(domains) > 0 {
 		url = "https://" + domains[0]
@@ -110,12 +124,12 @@ func runTailSQLService(
 			return fmt.Errorf("tailsql listen :443: %w", err)
 		}
 
-		go serveTailSQL(ln80, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serve(ln80, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, url+r.RequestURI, http.StatusPermanentRedirect) //nolint:gosec // G710: url is a trusted cert domain
 		}))
 	}
 
-	go serveTailSQL(ln, tsql.NewMux())
+	serve(ln, tsql.NewMux())
 
 	ip4, ip6 := ts.TailscaleIPs()
 	log.Info().
@@ -126,17 +140,18 @@ func runTailSQLService(
 
 	<-ctx.Done()
 
-	return nil
-}
+	for _, srv := range servers {
+		_ = srv.Close()
+	}
 
-func serveTailSQL(ln net.Listener, h http.Handler) {
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
-	_ = srv.Serve(ln)
+	serving.Wait()
+
+	return nil
 }
 
 // startTailSQL runs tailsql as a node of headscale's own tailnet, reaching
 // control through srv on an in-memory listener. The returned stop cancels
-// it.
+// it and waits until it has returned.
 func (h *Headscale) startTailSQL(ctx context.Context, eg *errgroup.Group, srv *http.Server) (func(), error) {
 	if !h.cfg.TailSQL.Enabled {
 		return func() {}, nil
@@ -163,8 +178,11 @@ func (h *Headscale) startTailSQL(ctx context.Context, eg *errgroup.Group, srv *h
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
 
 	eg.Go(func() error {
+		defer close(done)
+
 		err := runTailSQLService(ctx, h.state, dial, "http://"+embeddedControlAddr, h.cfg.AbsPath(h.cfg.TailSQL.StateDir), h.cfg.SQLitePath())
 		if err != nil {
 			log.Error().Err(err).Msg("tailsql stopped")
@@ -173,8 +191,9 @@ func (h *Headscale) startTailSQL(ctx context.Context, eg *errgroup.Group, srv *h
 		return nil
 	})
 
-	return func() {
+	return sync.OnceFunc(func() {
 		log.Info().Msg("shutting down tailsql")
 		cancel()
-	}, nil
+		<-done
+	}), nil
 }

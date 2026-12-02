@@ -552,13 +552,71 @@ func startServe(t *testing.T, cfg *types.Config) (*Headscale, func() error) {
 // TestServeStopsWithTailSQL: a graceful stop with tailsql on returns nil, so
 // `headscale serve` exits 0 and systemd does not mark the unit failed.
 func TestServeStopsWithTailSQL(t *testing.T) {
+	ready := logged(t, "tailsql ready")
+
 	cfg := serveTestConfig(t, "127.0.0.1:0")
 	cfg.TailSQL.Enabled = true
 	cfg.TailSQL.StateDir = t.TempDir()
 
 	_, stop := startServe(t, cfg)
 
+	select {
+	case <-ready:
+	case <-time.After(30 * time.Second):
+		t.Fatal("tailsql never became ready")
+	}
+
 	require.NoError(t, stop())
+
+	// Its servers read the database file; none may outlive Serve.
+	assert.Empty(t, goroutinesIn("hscontrol.runTailSQLService", "hscontrol.serveTailSQL"))
+}
+
+// logged returns a channel closed once a log message starting with prefix
+// is written, until t ends.
+func logged(t *testing.T, prefix string) <-chan struct{} {
+	t.Helper()
+
+	seen := make(chan struct{})
+	once := sync.OnceFunc(func() { close(seen) })
+
+	old, oldLevel := log.Logger, zerolog.GlobalLevel()
+	log.Logger = zerolog.New(io.Discard).Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
+		if strings.HasPrefix(msg, prefix) {
+			once()
+		}
+	}))
+
+	zerolog.SetGlobalLevel(zerolog.InfoLevel)
+
+	t.Cleanup(func() {
+		log.Logger = old
+
+		zerolog.SetGlobalLevel(oldLevel)
+	})
+
+	return seen
+}
+
+// goroutinesIn returns the stacks of the goroutines running in a function
+// whose name starts with one of prefixes.
+func goroutinesIn(prefixes ...string) []string {
+	buf := make([]byte, 1<<22)
+	buf = buf[:runtime.Stack(buf, true)]
+
+	var found []string
+
+	for g := range strings.SplitSeq(string(buf), "\n\n") {
+		for _, p := range prefixes {
+			if strings.Contains(g, "github.com/juanfont/headscale/"+p) {
+				found = append(found, g)
+
+				break
+			}
+		}
+	}
+
+	return found
 }
 
 // TestServeSignals runs serve's signal handling in a child whose drain
