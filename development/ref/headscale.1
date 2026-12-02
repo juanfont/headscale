@@ -1,0 +1,2466 @@
+.\" Generated from the command specs by `headscale generate man`; do not edit.
+.TH HEADSCALE 1 "" "headscale" "User Commands"
+.SH NAME
+headscale \- an open source implementation of the Tailscale control server
+.SH SYNOPSIS
+.B headscale
+.I command
+.RI [ flags ]
+.SH DESCRIPTION
+This page holds every command of headscale: the tree, the flags that more than
+one command takes, and the help of each command.
+.SH COMMANDS
+.SS "Local commands (no server needed)"
+.nf
+headscale
+|\-\- serve                      Run the control server
+|\-\- version                    Print the version
+|\-\- check                      Check files offline: no server, no database, no prompt
+|   |\-\- config [file]          Check a config file
+|   |\-\- policy <file>          Check a policy file and run its tests
+|   |\-\- derp\-map <file>        Check a DERP map file
+|   |\-\- extra\-records <file>   Check an extra records file
+|   \(ga\-\- all [config\-file]      Check the config and every file it points at
+|\-\- generate                   Print a key, a config file or the pages made from the code
+|   |\-\- private\-key            Print a new private key
+|   |\-\- config                 Print a configuration file with every key
+|   |\-\- nixos\-options          Print the NixOS options for services.headscale.settings
+|   |\-\- cli\-reference          Print the reference page of the command line
+|   \(ga\-\- man                    Print the man page
+\(ga\-\- completion <shell>         Print the completion script of a shell
+.fi
+.SS "Server commands (talk to a running headscale)"
+.nf
+headscale
+|\-\- nodes                           Manage nodes
+|   |\-\- list                        List the nodes (alias: ls)
+|   |\-\- get <node>                  Show one node
+|   |\-\- set <node>                  Change the name or expiry of a node
+|   |\-\- expire <node>               Log a node out
+|   |\-\- delete <node>               Delete a node (alias: rm)
+|   |\-\- update\-client <node>        Ask a node to update its Tailscale client
+|   |\-\- routes                      Manage the routes of a node
+|   |   |\-\- list [node]             List routes (alias: ls)
+|   |   |\-\- set <node> <routes>     Replace the enabled routes of a node (alias: approve)
+|   |   \(ga\-\- clear <node>            Remove all enabled routes of a node
+|   \(ga\-\- tags                        Manage the tags of a node
+|       |\-\- list [node]             List tags and their nodes (alias: ls)
+|       \(ga\-\- set <node> <tags>       Replace the tags of a node
+|\-\- users                           Manage users
+|   |\-\- list                        List the users (alias: ls)
+|   |\-\- get <user>                  Show one user
+|   |\-\- create <name>               Create a local user
+|   |\-\- set <user>                  Change a local user
+|   \(ga\-\- delete <user>               Delete a user with its keys (alias: rm)
+|\-\- auth                            Authentication of nodes to headscale
+|   |\-\- register <auth\-id> <user>   Register a node that waits to join
+|   |\-\- approve <auth\-id>           Let an SSH check pass
+|   |\-\- reject <auth\-id>            Refuse a registration or an SSH check
+|   \(ga\-\- keys                        Manage auth keys
+|       |\-\- list                    List the auth keys (alias: ls)
+|       |\-\- get <key>               Show one auth key
+|       |\-\- create <owner>          Create an auth key
+|       \(ga\-\- delete <key>            Revoke an auth key (alias: rm)
+|\-\- api                             Authentication towards the headscale API
+|   |\-\- whoami                      Show who the server sees calling
+|   |\-\- keys                        Manage API keys
+|   |   |\-\- list                    List the API keys (alias: ls)
+|   |   |\-\- get <key>               Show one API key
+|   |   |\-\- create                  Create an API key
+|   |   \(ga\-\- delete <key>            Revoke an API key (alias: rm)
+|   \(ga\-\- oauth\-clients               Manage OAuth clients
+|       |\-\- list                    List the OAuth clients (alias: ls)
+|       |\-\- get <client>            Show one OAuth client
+|       |\-\- create <scopes>         Create an OAuth client
+|       \(ga\-\- delete <client>         Revoke an OAuth client (alias: rm)
+\(ga\-\- policy                          Read, check and replace the policy
+    |\-\- get                         Print the policy
+    |\-\- set <file>                  Replace the policy
+    \(ga\-\- reload                      Read the policy again from where it is kept
+.fi
+.SS "Debug"
+.nf
+headscale
+\(ga\-\- debug             A health check and test tools
+    |\-\- health        Check that the server is healthy
+    |\-\- create\-node   Make a registration of a made\-up node, for tests
+    \(ga\-\- mockoidc      Run a mock OIDC server for tests
+.fi
+.SH GLOBAL FLAGS
+.TP
+.B \-o, \-\-output
+On every server command except debug create\-node; also version.
+.TP
+.B \-c, \-\-config
+On every server command; also serve, version, check config, check all, generate
+config.
+.TP
+.B \-h, \-\-help
+On every command.
+.TP
+.B \-\-version
+On headscale alone.
+.SH SHORT FLAGS
+A short flag has one meaning in the whole CLI. Every other flag is long only.
+.TP
+.B \-c
+\-\-config, on see GLOBAL FLAGS.
+.TP
+.B \-d
+\-\-description, on auth keys create, api oauth\-clients create.
+.TP
+.B \-e
+\-\-expiry, on nodes set, auth keys create, api keys create.
+.TP
+.B \-h
+\-\-help, on see GLOBAL FLAGS.
+.TP
+.B \-o
+\-\-output, on see GLOBAL FLAGS.
+.TP
+.B \-u
+\-\-user, on api keys create.
+.SH ALIASES
+.TP
+.B ls
+list, on nodes list, nodes routes list, nodes tags list, users list, auth keys
+list, api keys list, api oauth\-clients list.
+.TP
+.B rm
+delete, on nodes delete, users delete, auth keys delete, api keys delete, api
+oauth\-clients delete.
+.TP
+.B approve
+set, on nodes routes set.
+.SH COMMAND HELP
+.SS "headscale serve"
+Run the headscale control server until it gets SIGINT, SIGTERM or SIGQUIT, and
+exit 0 then.
+.PP
+The configuration is the file that \-\-config or HEADSCALE_CONFIG names, or the
+first file found in /etc/headscale, $XDG_CONFIG_HOME/headscale, headscale under
+each $XDG_CONFIG_DIRS entry, ~/.headscale and the working directory, with the
+HEADSCALE_* variables of the environment. Each directory is searched for
+config.json, config.toml, config.yaml, config.yml, config.hujson, config.dotenv
+and config.env, in that order; a .toml, .dotenv or .env file, a format of old
+releases, is an error, and the search does not go past it. Without a file, the
+defaults and the environment are the configuration, and the log says so.
+.PP
+The log goes to stderr, or to stdout as JSON with log.format: json. At startup,
+serve checks GitHub for a newer release in the background and logs one line when
+there is one; disable_check_updates turns this off.
+.PP
+serve exits 78 (EX_CONFIG) when the configuration file it loaded is wrong, which
+a restart cannot fix, and 1 for every other failure. The systemd units of
+headscale do not restart it on 78.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale serve [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale serve
+headscale serve \-c config.yaml
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale version"
+Print the version of headscale, and check GitHub for a newer release.
+.PP
+The hint about a newer release goes to stderr. The check has a short timeout;
+when it fails, no hint is printed and the command still succeeds. The config key
+disable_check_updates turns the check off. A build that is not a release does
+not check.
+.PP
+With \-o json the command prints the version with the keys Version, Commit,
+BuildTime, Go and Dirty.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale version [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale version
+headscale version \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale check config"
+Check the configuration: its syntax, its keys and its values.
+.PP
+Unknown and removed keys are errors. The files that the configuration names are
+not checked; check all does that. Without a file, the command checks the file
+that \-\-config or HEADSCALE_CONFIG names, or the one that serve finds, and the
+environment; with one, it does not look at \-\-config or HEADSCALE_CONFIG. The
+file \- reads the configuration from stdin, as HuJSON when it starts with { or [
+after space and comments, and as YAML otherwise; paths in it are relative to the
+working directory.
+.PP
+It prints one line to stdout when the configuration is valid. Otherwise it
+prints the reason to stderr and exits 1. What the configuration warns about goes
+to stderr either way, as "warning: ...".
+.PP
+It needs no server and no database, and it writes no file.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale check config [file] [flags]
+.fi
+.RE
+.PP
+[file] is the config file, or \- for stdin; by default the one \-\-config names
+or serve finds.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale check config
+headscale check config config.yaml
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale check policy"
+Check a policy file and run its "tests" and "sshTests".
+.PP
+The tests run against stand\-in users and nodes built from the policy itself,
+one for each user and tag it names, not against your tailnet. A host alias or an
+IP address matches no stand\-in, so an SSH test that names one is always denied.
+To test a policy against the users and nodes of a running server, use policy set
+\-\-dry\-run.
+.PP
+The file \- reads the policy from stdin, as in "generate\-policy.sh | headscale
+check policy \-".
+.PP
+It prints one line to stdout when the policy is valid and its tests pass.
+Otherwise it prints the reason to stderr and exits 1. It needs no server, no
+database and no config, and it writes no file.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale check policy <file> [flags]
+.fi
+.RE
+.PP
+<file> is the file to check, or \- for stdin.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale check policy policy.hujson
+.fi
+.RE
+.SS "headscale check derp\-map"
+Check a DERP map file, as derp.paths names one: its format, its keys and its
+regions. The extension names the format, .json, .hujson, .yaml or .yml; stdin,
+the file \-, is read as HuJSON when it starts with { or [ after space and
+comments, and as YAML otherwise.
+.PP
+It prints one line to stdout when the file is valid. Otherwise it prints the
+reason to stderr and exits 1. It needs no server and no config.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale check derp\-map <file> [flags]
+.fi
+.RE
+.PP
+<file> is the file to check, or \- for stdin.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale check derp\-map derp.yaml
+.fi
+.RE
+.SS "headscale check extra\-records"
+Check a file of extra DNS records, as dns.extra_records_path names one. The
+extension names the format, .json, .hujson, .yaml or .yml; stdin, the file \-,
+is read as HuJSON when it starts with { or [ after space and comments, and as
+YAML otherwise.
+.PP
+It prints one line to stdout when the file is valid. Otherwise it prints the
+reason to stderr and exits 1. It needs no server and no config.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale check extra\-records <file> [flags]
+.fi
+.RE
+.PP
+<file> is the file to check, or \- for stdin.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale check extra\-records records.json
+.fi
+.RE
+.SS "headscale check all"
+Check the configuration, then each file it names: the policy, the DERP maps, the
+extra records, the TLS certificate and key, and the private keys.
+.PP
+It prints its whole report to stdout, one line per file: ok, FAIL with the error
+below it, or skip. Skip is a key file that startup creates when it is missing,
+or a "file:<path>" secret, which no check reads. It exits 1 when a line is FAIL.
+A derp.paths file that fails to parse is FAIL here, although startup only skips
+it with a warning.
+.PP
+Without a file, the command checks the file that \-\-config or HEADSCALE_CONFIG
+names, or the one that serve finds; with one, it does not look at \-\-config or
+HEADSCALE_CONFIG. The file \- reads the configuration from stdin, as check
+config does. What the configuration warns about goes to stderr, as "warning:
+\&...". It needs no server and no database, and it writes no file.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale check all [config\-file] [flags]
+.fi
+.RE
+.PP
+[config\-file] is the config file, or \- for stdin; by default the one
+\-\-config names or serve finds.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale check all
+headscale check all config.yaml
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale generate private\-key"
+Print a new private key for the headscale server, such as for
+noise.private_key_path or derp.server.private_key_path, to stdout.
+.PP
+The key is printed alone. Headscale creates the key files that are missing at
+startup; this is for a key made beforehand.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale generate private\-key [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale generate private\-key
+.fi
+.RE
+.SS "headscale generate config"
+Print a YAML configuration with every key, its default and its documentation as
+comments, as for "> /etc/headscale/config.yaml". Set the keys marked "Required"
+before starting headscale. With \-\-minimal, print only those keys.
+.PP
+With \-\-running, print instead the configuration of the running server, without
+the client\-only cli section: literal secrets, DNS provider settings other than
+its name, and the credentials in URLs are removed, "file:" references kept as
+written. \-\-running asks the server, so it takes \-\-config and needs a server;
+the rest needs none.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale generate config [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale generate config
+headscale generate config \-\-minimal
+headscale generate config \-\-running
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-no\-docs\fR
+Leave out the documentation comments
+.TP
+\fB\-\-running\fR
+Print the running server\(aqs configuration, secrets removed, instead of the
+defaults
+.TP
+\fB\-\-minimal\fR
+Print only the keys every server must set
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale generate nixos\-options"
+Print the NixOS options for services.headscale.settings: one option per
+configuration key, with its type, default, documentation and an example. The
+output is a function of lib only, not a module:
+.PP
+.RS 4
+.nf
+options = import ./options.generated.nix { inherit lib; };
+.fi
+.RE
+.PP
+With \-\-release, its header names this binary\(aqs version and commit instead
+of the development tree.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale generate nixos\-options [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale generate nixos\-options
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-release\fR
+Stamp the version and commit of this binary, which must be a clean build of a
+known commit
+.SS "headscale generate cli\-reference"
+Print the reference page of the command line, in Markdown: the command tree, the
+flags that more than one command takes, the short flags, the aliases, and the
+help of every command, with the columns of each list.
+.PP
+It is made from the command specs, as the help is, and committed as
+docs/ref/cli.md. A check fails when the committed page is stale.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale generate cli\-reference [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale generate cli\-reference
+.fi
+.RE
+.SS "headscale generate man"
+Print the man page headscale(1), in roff: one page with the command tree and
+every command, as the reference page has them.
+.PP
+It is made from the command specs, as the help is, and committed as
+docs/ref/headscale.1, which a package installs. A check fails when the committed
+page is stale.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale generate man [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale generate man
+.fi
+.RE
+.SS "headscale completion"
+Print the completion script of a shell to stdout.
+.PP
+The script calls headscale itself to answer Tab, so it completes the commands,
+the flags and their values of the binary that runs. Tab reads no config and
+never calls the server. bash, zsh and fish are tested in real shells; PowerShell
+gets a script too.
+.PP
+To load completions in the running shell:
+.PP
+.RS 4
+.nf
+bash:        source <(headscale completion bash)
+zsh:         source <(headscale completion zsh)
+fish:        headscale completion fish | source
+PowerShell:  headscale completion powershell | Out\-String | Invoke\-Expression
+.fi
+.RE
+.PP
+.B Usage
+.RS 4
+.nf
+headscale completion <shell> [flags]
+.fi
+.RE
+.PP
+<shell> is bash, zsh, fish or powershell.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale completion bash
+headscale completion zsh
+headscale completion fish
+headscale completion powershell
+.fi
+.RE
+.SS "headscale nodes list"
+List every node, with its owner, addresses, client and times.
+.PP
+OWNER is the user that owns the node, or its tags: a node is owned by one or the
+other. \-\-filter owner=alice finds the nodes of a user, named as users get
+names one; \-\-filter owner=tag:ci the nodes with that tag. PROBLEMS names the
+health checks a node fails, which debug health counts.
+.PP
+With \-o json the command prints an array of the nodes as the API gives them;
+\-\-filter and \-\-sort apply to it as to the table.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes list [flags]
+.fi
+.RE
+.PP
+Aliases: ls
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes list
+headscale nodes list \-\-columns +os,+hostname \-\-sort \-last\-seen
+headscale nodes list \-\-filter owner=alice \-o json
+headscale nodes ls \-\-filter \(aqlast\-seen>30d\(aq
+headscale nodes list \-\-filter \(aqversion<1.80\(aq
+headscale nodes list \-\-filter problems=node_expiry_invalid
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-columns\fR \fIstring\fR
+Columns to show: a list, or +name and \-name to change the default
+.TP
+\fB\-\-list\-columns\fR
+List the columns, the API field behind each, and exit
+.TP
+\fB\-\-filter\fR \fIstring\fR
+Keep the rows that match, such as owner=alice; may be repeated
+.TP
+\fB\-\-sort\fR \fIstring\fR
+Column to sort by; \-name sorts in reverse
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.PP
+.B Columns
+.TP
+.B id
+Node ID. Field id, kind id, shown by default.
+.TP
+.B name
+Name in headscale (MagicDNS uses it). Field name, kind text, shown by default.
+.TP
+.B owner
+Owning user, or the tags. Field owner, kind owner, shown by default.
+.TP
+.B ip
+Tailnet IP addresses. Field addresses, kind list, shown by default.
+.TP
+.B version
+Tailscale client version. Field clientVersion, kind version, shown by default.
+.TP
+.B online
+Whether the node is connected. Field connectedToControl, kind bool, shown by
+default.
+.TP
+.B last\-seen
+Time of last contact. Field lastSeen, kind time, shown by default.
+.TP
+.B expiry
+When the node key expires. Field expiry, kind time, shown by default.
+.TP
+.B hostname
+Hostname the node reports. Field hostname, kind text, hidden by default.
+.TP
+.B os
+Operating system. Field os, kind text, hidden by default.
+.TP
+.B enabled\-routes
+Routes the admin approved. Field enabledRoutes, kind list, hidden by default.
+.TP
+.B advertised\-routes
+Routes the node announces. Field advertisedRoutes, kind list, hidden by default.
+.TP
+.B serving\-routes
+Routes in use. Field servingRoutes, kind list, hidden by default.
+.TP
+.B public\-ip
+Last seen public address. Field attributes["ip:publicAddress"], kind text,
+hidden by default.
+.TP
+.B ephemeral
+Whether the node is ephemeral. Field ephemeral, kind bool, hidden by default.
+.TP
+.B update\-available
+Whether a newer Tailscale client exists. Field updateAvailable, kind bool,
+hidden by default.
+.TP
+.B register\-method
+How the node joined: authKey, cli or oidc. Field registerMethod, kind text,
+hidden by default.
+.TP
+.B auth\-key
+ID of the auth key the node joined with. Field authKeyId, kind id, hidden by
+default.
+.TP
+.B machine\-key
+Machine key. Field machineKey, kind text, hidden by default.
+.TP
+.B node\-key
+Node key. Field nodeKey, kind text, hidden by default.
+.TP
+.B disco\-key
+Disco key. Field discoKey, kind text, hidden by default.
+.TP
+.B created
+When the node registered. Field created, kind time, hidden by default.
+.TP
+.B problems
+Health checks the node fails, by code, as debug health counts them. Field
+problems, kind list, hidden by default.
+.SS "headscale nodes get"
+Show one node, with every column of nodes list and its attributes.
+.PP
+An ID wins, then a tailnet IP; the name and the hostname are searched together,
+and a word that matches more than one node is an error that lists them.
+Attributes are the node attributes of the server, under their Tailscale names.
+.PP
+With \-o json the command prints the node as the API gives it.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes get <node> [flags]
+.fi
+.RE
+.PP
+<node> is an ID, a tailnet IP, a name or a hostname.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes get mynode
+headscale nodes get 12 \-o json
+headscale nodes get 100.64.0.12
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale nodes set"
+Change the name of a node, the expiry of its key, or both.
+.PP
+A flag you do not pass leaves the field alone, and at least one is needed.
+\-\-name "" gives the node the name made from its hostname again. \-\-expiry
+takes a time (2999\-08\-27T10:00:00Z), a date (midnight UTC), a duration from
+now (90d), now, which expires the node like nodes expire, or never. A time in
+the past is an error. Both fields change in one call, or neither does.
+.PP
+With \-o json the command prints the node after the change.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes set <node> [flags]
+.fi
+.RE
+.PP
+<node> is an ID, a tailnet IP, a name or a hostname.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes set mynode \-\-name web\-1
+headscale nodes set mynode \-\-expiry 2999\-08\-27T10:00:00Z
+headscale nodes set mynode \-\-expiry 2999\-08\-27
+headscale nodes set mynode \-\-expiry 90d
+headscale nodes set mynode \-\-expiry now
+headscale nodes set mynode \-\-expiry never
+headscale nodes set mynode \-\-name web\-1 \-\-expiry never
+headscale nodes set 12 \-\-name web\-1 \-o json | jq \-r .name
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-name\fR \fIstring\fR
+New name of the node
+.TP
+\fB\-e\fR, \fB\-\-expiry\fR \fIstring\fR
+New expiry of the node key
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale nodes expire"
+Expire the key of a node now: the node is logged out and must log in again. It
+keeps its record, so this can be undone by a new login. It does the same as
+nodes set \-\-expiry now, at the server\(aqs clock.
+.PP
+With \-o json the command prints the node after the change.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes expire <node> [flags]
+.fi
+.RE
+.PP
+<node> is an ID, a tailnet IP, a name or a hostname.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes expire mynode
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale nodes delete"
+Delete a node and its record. It cannot be undone: the node must be registered
+again. The command asks first; \-\-force does not ask.
+.PP
+With \-o json the command prints nothing; the exit code says it worked.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes delete <node> [flags]
+.fi
+.RE
+.PP
+<node> is an ID, a tailnet IP, a name or a hostname.
+.PP
+Aliases: rm
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes delete mynode
+headscale nodes delete 12 \-\-force
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.TP
+\fB\-\-force\fR
+Do not ask
+.SS "headscale nodes update\-client"
+Ask a connected node to update its Tailscale client. The command ends when the
+node started the update, not when it is done.
+.PP
+A node can refuse: when it is not connected, when it does not allow remote
+updates (tailscale set \-\-auto\-update allows them), when its client refuses,
+with the client\(aqs text, or when it does not answer in time.
+.PP
+With \-o json the command prints the node.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes update\-client <node> [flags]
+.fi
+.RE
+.PP
+<node> is an ID, a tailnet IP, a name or a hostname.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes update\-client mynode
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale nodes routes list"
+List the nodes that have routes, with three route columns. ENABLED is what the
+admin approved, ADVERTISED what the node announces, SERVING what is in use. exit
+stands for the two exit routes, 0.0.0.0/0 and ::/0.
+.PP
+A node that has no enabled, advertised or serving route is left out. A node
+argument shows that node alone. The view has every column of nodes list.
+.PP
+With \-o json the command prints an array of the nodes as the API gives them.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes routes list [node] [flags]
+.fi
+.RE
+.PP
+<node> narrows the list to one node: an ID, a tailnet IP, a name or a hostname.
+.PP
+Aliases: ls
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes routes list
+headscale nodes routes list mynode
+headscale nodes routes ls \-\-filter enabled\-routes=exit
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-columns\fR \fIstring\fR
+Columns to show: a list, or +name and \-name to change the default
+.TP
+\fB\-\-list\-columns\fR
+List the columns, the API field behind each, and exit
+.TP
+\fB\-\-filter\fR \fIstring\fR
+Keep the rows that match, such as enabled\-routes=exit; may be repeated
+.TP
+\fB\-\-sort\fR \fIstring\fR
+Column to sort by; \-name sorts in reverse
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.PP
+.B Columns
+.TP
+.B id
+Node ID. Field id, kind id, shown by default.
+.TP
+.B name
+Name in headscale (MagicDNS uses it). Field name, kind text, shown by default.
+.TP
+.B owner
+Owning user, or the tags. Field owner, kind owner, hidden by default.
+.TP
+.B ip
+Tailnet IP addresses. Field addresses, kind list, hidden by default.
+.TP
+.B version
+Tailscale client version. Field clientVersion, kind version, hidden by default.
+.TP
+.B online
+Whether the node is connected. Field connectedToControl, kind bool, hidden by
+default.
+.TP
+.B last\-seen
+Time of last contact. Field lastSeen, kind time, hidden by default.
+.TP
+.B expiry
+When the node key expires. Field expiry, kind time, hidden by default.
+.TP
+.B hostname
+Hostname the node reports. Field hostname, kind text, hidden by default.
+.TP
+.B os
+Operating system. Field os, kind text, hidden by default.
+.TP
+.B enabled\-routes
+Routes the admin approved. Field enabledRoutes, kind list, shown by default.
+.TP
+.B advertised\-routes
+Routes the node announces. Field advertisedRoutes, kind list, shown by default.
+.TP
+.B serving\-routes
+Routes in use. Field servingRoutes, kind list, shown by default.
+.TP
+.B public\-ip
+Last seen public address. Field attributes["ip:publicAddress"], kind text,
+hidden by default.
+.TP
+.B ephemeral
+Whether the node is ephemeral. Field ephemeral, kind bool, hidden by default.
+.TP
+.B update\-available
+Whether a newer Tailscale client exists. Field updateAvailable, kind bool,
+hidden by default.
+.TP
+.B register\-method
+How the node joined: authKey, cli or oidc. Field registerMethod, kind text,
+hidden by default.
+.TP
+.B auth\-key
+ID of the auth key the node joined with. Field authKeyId, kind id, hidden by
+default.
+.TP
+.B machine\-key
+Machine key. Field machineKey, kind text, hidden by default.
+.TP
+.B node\-key
+Node key. Field nodeKey, kind text, hidden by default.
+.TP
+.B disco\-key
+Disco key. Field discoKey, kind text, hidden by default.
+.TP
+.B created
+When the node registered. Field created, kind time, hidden by default.
+.TP
+.B problems
+Health checks the node fails, by code, as debug health counts them. Field
+problems, kind list, hidden by default.
+.SS "headscale nodes routes set"
+Replace the enabled routes of a node with the given list. It does not add: a
+route left out is no longer enabled. routes clear removes them all.
+.PP
+exit is the pair 0.0.0.0/0 and ::/0, an exit node, and mixes with subnet routes.
+The server enables both when given one of them.
+.PP
+With \-o json the command prints the node after the change.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes routes set <node> <routes> [flags]
+.fi
+.RE
+.PP
+<node> is an ID, a tailnet IP, a name or a hostname.
+.PP
+<routes> are IP prefixes, comma separated; exit is 0.0.0.0/0 and ::/0.
+.PP
+Aliases: approve
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes routes set 12 10.0.0.0/8,192.168.0.0/24
+headscale nodes routes approve 12 10.0.0.0/8,192.168.0.0/24
+headscale nodes routes set 14 exit
+headscale nodes routes set 14 10.0.0.0/8,exit
+headscale nodes routes set 14 0.0.0.0/0
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale nodes routes clear"
+Remove every enabled route of a node, the exit routes included. The node keeps
+advertising its routes, so they can be enabled again.
+.PP
+With \-o json the command prints the node after the change.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes routes clear <node> [flags]
+.fi
+.RE
+.PP
+<node> is an ID, a tailnet IP, a name or a hostname.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes routes clear 12
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale nodes tags list"
+List every tag that the policy names or that a node has, one row per tag: a tag
+no node has counts 0, and a tag that is gone from the policy but still on a node
+is not in the policy.
+.PP
+A node argument keeps the rows of the tags that node has; COUNT and NODES still
+cover every node.
+.PP
+NODES is truncated to fit your terminal. For all nodes of a tag:
+.PP
+.RS 4
+.nf
+headscale nodes list \-\-filter owner=tag:ci \-o json | jq \-r \(aq.[].name\(aq
+.fi
+.RE
+.PP
+With \-o json the command prints an array of the tags as the API gives them.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes tags list [node] [flags]
+.fi
+.RE
+.PP
+<node> narrows the list to one node: an ID, a tailnet IP, a name or a hostname.
+.PP
+Aliases: ls
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes tags list
+headscale nodes tags list builder
+headscale nodes tags list builder \-o json
+headscale nodes tags ls \-\-filter in\-policy=no
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-columns\fR \fIstring\fR
+Columns to show: a list, or +name and \-name to change the default
+.TP
+\fB\-\-list\-columns\fR
+List the columns, the API field behind each, and exit
+.TP
+\fB\-\-filter\fR \fIstring\fR
+Keep the rows that match, such as in\-policy=no; may be repeated
+.TP
+\fB\-\-sort\fR \fIstring\fR
+Column to sort by; \-name sorts in reverse
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.PP
+.B Columns
+.TP
+.B tag
+Tag. Field tag, kind text, shown by default.
+.TP
+.B count
+Nodes that have the tag. Field nodeCount, kind number, shown by default.
+.TP
+.B in\-policy
+Whether tagOwners of the policy names the tag. Field inPolicy, kind bool, shown
+by default.
+.TP
+.B nodes
+Names of the nodes that have the tag. Field nodes, kind list, shown by default.
+.SS "headscale nodes tags set"
+Replace the tags of a node with the given list. A tag that tagOwners of the
+policy does not name is refused.
+.PP
+A node is owned by a user or by its tags. Tagging a node that a user owns ends
+that ownership for good, so the command asks first; \-\-force does not ask. A
+tagged node needs at least one tag.
+.PP
+With \-o json the command prints the node after the change.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale nodes tags set <node> <tags> [flags]
+.fi
+.RE
+.PP
+<node> is an ID, a tailnet IP, a name or a hostname.
+.PP
+<tags> are the tags, comma separated, each named in tagOwners of the policy.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale nodes tags set 13 tag:ci,tag:build,tag:test
+headscale nodes tags set mynode tag:server \-\-force
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.TP
+\fB\-\-force\fR
+Do not ask
+.SS "headscale users list"
+List every user, local and from OIDC, with the nodes each one owns.
+.PP
+NAME is the stored username; a user from OIDC can have none. COUNT and NODES are
+the nodes the user owns; a tagged node is owned by its tags and is in neither.
+.PP
+NODES is truncated to fit your terminal. For all nodes of a user:
+.PP
+.RS 4
+.nf
+headscale users get carol \-o json | jq \-r \(aq.nodes[].name\(aq
+.fi
+.RE
+.PP
+With \-o json the command prints an array of the users as the API gives them;
+\-\-filter and \-\-sort apply to it as to the table.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale users list [flags]
+.fi
+.RE
+.PP
+Aliases: ls
+.PP
+.B Examples
+.RS 4
+.nf
+headscale users list
+headscale users list \-\-filter provider=oidc \-\-sort \-count
+headscale users ls \-\-columns +login\-name,\-nodes
+headscale users list \-\-filter email=carol@example.com \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-columns\fR \fIstring\fR
+Columns to show: a list, or +name and \-name to change the default
+.TP
+\fB\-\-list\-columns\fR
+List the columns, the API field behind each, and exit
+.TP
+\fB\-\-filter\fR \fIstring\fR
+Keep the rows that match, such as provider=oidc; may be repeated
+.TP
+\fB\-\-sort\fR \fIstring\fR
+Column to sort by; \-name sorts in reverse
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.PP
+.B Columns
+.TP
+.B id
+User ID. Field id, kind id, shown by default.
+.TP
+.B name
+Username; empty for some users from OIDC. Field name, kind text, shown by
+default.
+.TP
+.B display\-name
+Display name. Field displayName, kind text, shown by default.
+.TP
+.B email
+Email address. Field email, kind text, shown by default.
+.TP
+.B provider
+Where the user comes from: local or oidc. Field provider, kind text, shown by
+default.
+.TP
+.B count
+Nodes the user owns, tagged nodes not counted. Field nodeCount, kind number,
+shown by default.
+.TP
+.B nodes
+Names of the nodes the user owns. Field nodes, kind list, shown by default.
+.TP
+.B login\-name
+What headscale shows for the user: the email, else the username, else the
+provider identifier. Field loginName, kind text, hidden by default.
+.TP
+.B profile\-pic\-url
+URL of the profile picture. Field profilePicUrl, kind text, hidden by default.
+.TP
+.B provider\-id
+Identifier at the identity provider. Field providerId, kind text, hidden by
+default.
+.TP
+.B created
+When the user was created. Field created, kind time, hidden by default.
+.SS "headscale users get"
+Show one user, with every column of users list.
+.PP
+An ID wins; the email, the username and the provider identifier are searched
+together, and a word that matches more than one user is an error that lists
+them.
+.PP
+With \-o json the command prints the user as the API gives it.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale users get <user> [flags]
+.fi
+.RE
+.PP
+<user> is an ID, an email, a username or a provider identifier.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale users get alice
+headscale users get carol@example.com \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale users create"
+Create a local user with a username.
+.PP
+The server checks the values: the username, \-\-email as one address, and
+\-\-picture\-url as an absolute http or https URL. A username or an email that
+equals the username, the email or the provider identifier of another user, in
+any case, is refused: a policy names a user by these texts.
+.PP
+With \-o json the command prints the new user.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale users create <name> [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale users create dave
+headscale users create dave \-\-display\-name "Dave D" \-\-email dave@example.com
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-display\-name\fR \fIstring\fR
+Display name
+.TP
+\fB\-\-email\fR \fIstring\fR
+Email address
+.TP
+\fB\-\-picture\-url\fR \fIstring\fR
+Profile picture: an absolute http or https URL
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale users set"
+Change any field of a local user, the username included.
+.PP
+A flag you do not pass leaves the field alone, and at least one is needed. An
+empty value clears the field; a user needs a username, so \-\-name "" is
+refused. The server checks the values as for users create. All given fields
+change in one call, or none do. An OAuth access token cannot change the username
+or the email; an API key can.
+.PP
+A user from OIDC is refused: the identity provider owns its fields, and the next
+login would overwrite them.
+.PP
+With \-o json the command prints the user after the change.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale users set <user> [flags]
+.fi
+.RE
+.PP
+<user> is an ID, an email, a username or a provider identifier.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale users set alice \-\-display\-name "Alice A" \-\-email a@b.c
+headscale users set alice \-\-name alice2
+headscale users set 3 \-\-name alice2 \-\-email a@b.c
+headscale users set alice \-\-picture\-url ""
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-name\fR \fIstring\fR
+New username
+.TP
+\fB\-\-display\-name\fR \fIstring\fR
+New display name; "" clears it
+.TP
+\fB\-\-email\fR \fIstring\fR
+New email address; "" clears it
+.TP
+\fB\-\-picture\-url\fR \fIstring\fR
+New profile picture URL; "" clears it
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale users delete"
+Delete a user together with its auth keys and its API keys, revoked and expired
+ones too, so the counts may be more than the lists show by default. Tagged keys
+and OAuth clients the user made stay.
+.PP
+A user who still owns nodes is refused; \-\-with\-nodes deletes the nodes too.
+It is one step on the server: all of it, or nothing.
+.PP
+The command asks the server first what the delete would remove, and shows it:
+the nodes by name, and the keys counted. The delete then removes only what was
+shown. When that changed in between, nothing is removed, and the command asks
+again with what is there now; with \-\-force it tries once more without asking.
+A second change is an error. A node or a key that comes or goes is a change; a
+rename, an expiry or a revoke is not.
+.PP
+With \-o json the command prints what was removed.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale users delete <user> [flags]
+.fi
+.RE
+.PP
+<user> is an ID, an email, a username or a provider identifier.
+.PP
+Aliases: rm
+.PP
+.B Examples
+.RS 4
+.nf
+headscale users delete bob
+headscale users delete alice \-\-with\-nodes
+headscale users delete alice \-\-with\-nodes \-\-force
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-with\-nodes\fR
+Delete the nodes of the user too
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.TP
+\fB\-\-force\fR
+Do not ask
+.SS "headscale auth register"
+Answer a registration: the node that shows the auth ID joins the tailnet, owned
+by the user. A node that asked for tags the user may give joins tagged instead.
+.PP
+The auth ID is a secret: whoever holds it can put that machine into the tailnet.
+The command sends it to the server and prints it nowhere. A request that timed
+out or was answered already is gone. An SSH check is answered with auth approve,
+not here.
+.PP
+With \-o json the command prints the new node. In the examples, $id holds the
+auth ID.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale auth register <auth\-id> <user> [flags]
+.fi
+.RE
+.PP
+<auth\-id> is the ID the node shows, hskey\-authreq\- and the rest, as at the
+end of its URL.
+.PP
+<user> is an ID, an email, a username or a provider identifier.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale auth register "$id" alice
+headscale auth register "$id" 3 \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale auth approve"
+Answer an SSH check with yes: the SSH connection that waits for it goes on.
+.PP
+The command reads the request first, so its message says which nodes the check
+is between. The auth ID is a secret, which the command sends to the server and
+prints nowhere. A registration is answered with auth register, not here. A
+request that timed out or was answered already is gone.
+.PP
+With \-o json the command prints nothing; the exit code says it worked. In the
+example, $id holds the auth ID.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale auth approve <auth\-id> [flags]
+.fi
+.RE
+.PP
+<auth\-id> is the ID the node shows, hskey\-authreq\- and the rest, as at the
+end of its URL.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale auth approve "$id"
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale auth reject"
+Answer an auth request with no: a node that waits to join must start again, and
+an SSH connection that waits for a check is refused.
+.PP
+The command reads the request first and asks, with what it is; \-\-force does
+not ask. The auth ID is a secret, which the command sends to the server and
+prints nowhere. A request that timed out or was answered already is gone.
+.PP
+With \-o json the command prints nothing; the exit code says it worked. In the
+examples, $id holds the auth ID.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale auth reject <auth\-id> [flags]
+.fi
+.RE
+.PP
+<auth\-id> is the ID the node shows, hskey\-authreq\- and the rest, as at the
+end of its URL.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale auth reject "$id"
+headscale auth reject "$id" \-\-force
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.TP
+\fB\-\-force\fR
+Do not ask
+.SS "headscale auth keys list"
+List the auth keys that work: the ones in the state valid.
+.PP
+A key that is used (single\-use, and a node joined with it), expired or revoked
+is hidden; \-\-all shows every key and adds the STATE column, and a filter on
+state shows the keys it names. A revoked key is listed until the server removes
+its record. No list shows the secret of a key; only auth keys create prints it,
+once.
+.PP
+\-\-filter owner=alice finds the keys of a user, named as users get names one;
+\-\-filter owner=tag:ci the keys for that tag.
+.PP
+With \-o json the command prints an array of the keys as the API gives them, the
+hidden ones left out as in the table.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale auth keys list [flags]
+.fi
+.RE
+.PP
+Aliases: ls
+.PP
+.B Examples
+.RS 4
+.nf
+headscale auth keys list
+headscale auth keys list \-\-all
+headscale auth keys list \-\-filter owner=tag:ci
+headscale auth keys list \-\-filter state=expired
+headscale auth keys ls \-\-filter \(aqexpiry<7d\(aq \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-columns\fR \fIstring\fR
+Columns to show: a list, or +name and \-name to change the default
+.TP
+\fB\-\-list\-columns\fR
+List the columns, the API field behind each, and exit
+.TP
+\fB\-\-filter\fR \fIstring\fR
+Keep the rows that match, such as owner=tag:ci; may be repeated
+.TP
+\fB\-\-sort\fR \fIstring\fR
+Column to sort by; \-name sorts in reverse
+.TP
+\fB\-\-all\fR
+Show every row, not only state=valid
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.PP
+.B Columns
+.TP
+.B id
+Auth key ID. Field id, kind id, shown by default.
+.TP
+.B prefix
+The part of the key that is not secret. Field prefix, kind text, shown by
+default.
+.TP
+.B owner
+The user, or the tags, that a node joining with the key gets. Field owner, kind
+owner, shown by default.
+.TP
+.B state
+valid, used, expired or revoked; the list shows only state=valid, \-\-all every
+row and this column. Field state, kind text, hidden by default.
+.TP
+.B reusable
+Whether more than one node may join with the key. Field reusable, kind bool,
+shown by default.
+.TP
+.B ephemeral
+Whether a node that joins is removed some time after it disconnects. Field
+ephemeral, kind bool, shown by default.
+.TP
+.B expiry
+When the key stops working. Field expiry, kind time, shown by default.
+.TP
+.B created
+When the key was made. Field created, kind time, shown by default.
+.TP
+.B description
+What the key is for. Field description, kind text, hidden by default.
+.SS "headscale auth keys get"
+Show the stored details of one auth key, in any state, with every column of auth
+keys list. It never shows the secret: the server keeps only a hash of it.
+.PP
+An ID wins over a prefix.
+.PP
+With \-o json the command prints the key as the API gives it, with who made it
+(createdBy), when it was revoked and when its record is removed.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale auth keys get <key> [flags]
+.fi
+.RE
+.PP
+<key> is an ID or a prefix; hskey\-auth\-<prefix>\-*** names the key too.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale auth keys get ab12cd345678
+headscale auth keys get 7 \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale auth keys create"
+Create a key that lets a node join the tailnet. A node that joins with it is
+owned by the owner of the key: a user, or tags, never both. A tag must be in
+tagOwners of the policy.
+.PP
+\-\-expiry says when the key expires, its default under Flags: a time
+(2999\-08\-27T10:00:00Z), a date (midnight UTC) or a duration from now (90d). A
+key must expire; there is no upper limit. A time in the past is an error.
+.PP
+The key is printed on stdout, alone, so a script can capture it:
+.PP
+.RS 4
+.nf
+KEY=$(headscale auth keys create tag:ci)
+.fi
+.RE
+.PP
+Its ID, owner and expiry go to stderr. This is the only time the key is shown:
+the server keeps only a hash of it.
+.PP
+With \-o json the command prints the new key as the API gives it, the secret in
+the field key.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale auth keys create <owner> [flags]
+.fi
+.RE
+.PP
+<owner> is a user (an ID, an email, a username or a provider identifier), or
+tags, comma separated, each named in tagOwners of the policy.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale auth keys create alice
+headscale auth keys create alice \-\-reusable \-\-expiry 24h
+headscale auth keys create tag:ci,tag:build \-\-ephemeral \-d "CI runners"
+headscale auth keys create tag:ci \-\-expiry 2999\-08\-27
+headscale auth keys create tag:ci \-o json | jq \-r .key
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-reusable\fR
+Let more than one node join with the key
+.TP
+\fB\-\-ephemeral\fR
+Remove a node that joined with the key some time after it disconnects
+.TP
+\fB\-e\fR, \fB\-\-expiry\fR \fIstring\fR
+When the key stops working: a time, a date or a duration from now (default 1h)
+.TP
+\fB\-d\fR, \fB\-\-description\fR \fIstring\fR
+What the key is for, shown by list and get
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale auth keys delete"
+Revoke an auth key: it stops working at once. Nodes that joined with it are not
+touched. The command asks first; \-\-force does not ask.
+.PP
+The record stays, in the state revoked, so that list \-\-all and get show what
+was stopped. The server removes it after the retention time,
+credentials.revoked_retention; a retention of 0 keeps it, and so does a node
+that still refers to the key. Deleting a revoked key succeeds and changes
+nothing, and does not ask.
+.PP
+With \-o json the command prints the revoked key as the API gives it, with
+removal, the time its record is removed; nothing when that read fails.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale auth keys delete <key> [flags]
+.fi
+.RE
+.PP
+<key> is an ID or a prefix; hskey\-auth\-<prefix>\-*** names the key too.
+.PP
+Aliases: rm
+.PP
+.B Examples
+.RS 4
+.nf
+headscale auth keys delete 7
+headscale auth keys rm ab12cd345678 \-\-force
+headscale auth keys delete 7 \-\-force \-o json | jq \-r .removal
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.TP
+\fB\-\-force\fR
+Do not ask
+.SS "headscale api whoami"
+Show who the server sees calling: who or what the call is from (the principal),
+how the call is proven (the credential), and what the server lets it do.
+.PP
+The key owner is not who is calling: it is the user recorded on the API key.
+"Tags: any" means that tags do not limit the caller; a token shows the tags it
+may give out, and none when it may give no tag. A line that does not apply is
+left out: the socket has no credential.
+.PP
+With \-o json the command prints the answer of GET /me as it is.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale api whoami [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale api whoami
+headscale api whoami \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale api keys list"
+List the API keys that work: the ones in the state valid.
+.PP
+An expired or revoked key is hidden; \-\-all shows every key and adds the STATE
+column, and a filter on state shows the keys it names. A revoked key is listed
+until the server removes its record. No list shows the secret of a key; only api
+keys create prints it, once.
+.PP
+OWNER is the user recorded on the key, \- for none; every API key may do
+everything, with or without an owner. LAST SEEN is when the key was last used,
+to the minute.
+.PP
+With \-o json the command prints an array of the keys as the API gives them, the
+hidden ones left out as in the table.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale api keys list [flags]
+.fi
+.RE
+.PP
+Aliases: ls
+.PP
+.B Examples
+.RS 4
+.nf
+headscale api keys list
+headscale api keys list \-\-all
+headscale api keys list \-\-filter owner=alice
+headscale api keys ls \-\-filter \(aqlast\-seen>30d\(aq \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-columns\fR \fIstring\fR
+Columns to show: a list, or +name and \-name to change the default
+.TP
+\fB\-\-list\-columns\fR
+List the columns, the API field behind each, and exit
+.TP
+\fB\-\-filter\fR \fIstring\fR
+Keep the rows that match, such as owner=alice; may be repeated
+.TP
+\fB\-\-sort\fR \fIstring\fR
+Column to sort by; \-name sorts in reverse
+.TP
+\fB\-\-all\fR
+Show every row, not only state=valid
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.PP
+.B Columns
+.TP
+.B id
+API key ID. Field id, kind id, shown by default.
+.TP
+.B prefix
+The part of the key that is not secret. Field prefix, kind text, shown by
+default.
+.TP
+.B owner
+The user recorded on the key; it does not limit what the key may do. Field
+owner, kind owner, shown by default.
+.TP
+.B state
+valid, expired or revoked; the list shows only state=valid, \-\-all every row
+and this column. Field state, kind text, hidden by default.
+.TP
+.B expiry
+When the key stops working. Field expiry, kind time, shown by default.
+.TP
+.B created
+When the key was made. Field created, kind time, shown by default.
+.TP
+.B last\-seen
+When the key was last used, to the minute. Field lastSeen, kind time, shown by
+default.
+.SS "headscale api keys get"
+Show the stored details of one API key, in any state, with every column of api
+keys list. It never shows the secret: the server keeps only a hash of it.
+.PP
+An ID wins over a prefix.
+.PP
+With \-o json the command prints the key as the API gives it, with when it was
+revoked and when its record is removed.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale api keys get <key> [flags]
+.fi
+.RE
+.PP
+<key> is an ID or a prefix; hskey\-api\-<prefix>\-*** names the key too.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale api keys get 2
+headscale api keys get f0e1d2c3b4a5 \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale api keys create"
+Create an API key. Every API key may do everything that the API allows, with or
+without an owner: keep it as a password of the server.
+.PP
+\-\-user gives the key an owner. The owner does not limit the key; the key is
+deleted with its user, and the Tailscale API (/api/v2) makes the auth keys that
+this key asks for owned by that user.
+.PP
+\-\-expiry says when the key expires, its default under Flags: a time
+(2999\-08\-27T10:00:00Z), a date (midnight UTC) or a duration from now (30d). A
+key must expire; there is no upper limit. A time in the past is an error.
+.PP
+The key is printed on stdout, alone, so a script can capture it:
+.PP
+.RS 4
+.nf
+KEY=$(headscale api keys create)
+.fi
+.RE
+.PP
+Its ID, owner and expiry go to stderr. This is the only time the key is shown:
+the server keeps only a hash of it. Only an API key or the socket can make one;
+an OAuth access token cannot.
+.PP
+With \-o json the command prints the new key as the API gives it, the secret in
+the field key.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale api keys create [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale api keys create
+headscale api keys create \-\-expiry 30d
+headscale api keys create \-\-user alice \-\-expiry 90d
+headscale api keys create \-u alice \-o json | jq \-r .key
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-u\fR, \fB\-\-user\fR \fIstring\fR
+The owner of the key: a user, named as users get names one. It does not limit
+what the key may do
+.TP
+\fB\-e\fR, \fB\-\-expiry\fR \fIstring\fR
+When the key stops working: a time, a date or a duration from now (default 90d)
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale api keys delete"
+Revoke an API key: it stops working at once. The command asks first; \-\-force
+does not ask. When the key is the one this CLI calls with, the question says so,
+and so does the error when no terminal can answer: the delete works, and every
+later call with the key is refused.
+.PP
+The record stays, in the state revoked, so that list \-\-all and get show what
+was stopped. The server removes it after the retention time,
+credentials.revoked_retention; a retention of 0 keeps it. Deleting a revoked key
+succeeds and changes nothing, and does not ask.
+.PP
+With \-o json the command prints the revoked key as the API gives it, with
+removal, the time its record is removed; nothing when that read fails, as it
+does after the CLI revoked the key it calls with.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale api keys delete <key> [flags]
+.fi
+.RE
+.PP
+<key> is an ID or a prefix; hskey\-api\-<prefix>\-*** names the key too.
+.PP
+Aliases: rm
+.PP
+.B Examples
+.RS 4
+.nf
+headscale api keys delete f0e1d2c3b4a5
+headscale api keys rm 2 \-\-force
+headscale api keys delete 2 \-\-force \-o json | jq \-r .removal
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.TP
+\fB\-\-force\fR
+Do not ask
+.SS "headscale api oauth\-clients list"
+List the OAuth clients that work: the ones in the state valid, in the order they
+were made.
+.PP
+A revoked client is hidden; \-\-all shows every client and adds the STATE
+column, and a filter on state shows the clients it names. A revoked client is
+listed until the server removes its record. No list shows the secret of a
+client; only api oauth\-clients create prints it, once.
+.PP
+An OAuth client has no expiry. Its ID is no number: it sorts as text, and a
+filter compares it with = and :, never with < or >.
+.PP
+With \-o json the command prints an array of the clients as the API gives them,
+with who made each (createdBy), the hidden ones left out as in the table.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale api oauth\-clients list [flags]
+.fi
+.RE
+.PP
+Aliases: ls
+.PP
+.B Examples
+.RS 4
+.nf
+headscale api oauth\-clients list
+headscale api oauth\-clients list \-\-all
+headscale api oauth\-clients ls \-\-filter tags=tag:ci \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-columns\fR \fIstring\fR
+Columns to show: a list, or +name and \-name to change the default
+.TP
+\fB\-\-list\-columns\fR
+List the columns, the API field behind each, and exit
+.TP
+\fB\-\-filter\fR \fIstring\fR
+Keep the rows that match, such as tags=tag:ci; may be repeated
+.TP
+\fB\-\-sort\fR \fIstring\fR
+Column to sort by; \-name sorts in reverse
+.TP
+\fB\-\-all\fR
+Show every row, not only state=valid
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.PP
+.B Columns
+.TP
+.B id
+OAuth client ID, which is no number. Field id, kind text, shown by default.
+.TP
+.B scopes
+The scopes the client may give its tokens. Field scopes, kind list, shown by
+default.
+.TP
+.B tags
+The tags the client may give its tokens. Field tags, kind list, shown by
+default.
+.TP
+.B description
+What the client is for. Field description, kind text, shown by default.
+.TP
+.B created
+When the client was made. Field created, kind time, shown by default.
+.TP
+.B state
+valid or revoked; the list shows only state=valid, \-\-all every row and this
+column. Field state, kind text, hidden by default.
+.SS "headscale api oauth\-clients get"
+Show the stored details of one OAuth client, in any state, with every column of
+api oauth\-clients list. A client is named by its ID only. It never shows the
+secret: the server keeps only a hash of it.
+.PP
+With \-o json the command prints the client as the API gives it, with who made
+it (createdBy), when it was revoked and when its record is removed.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale api oauth\-clients get <client> [flags]
+.fi
+.RE
+.PP
+<client> is the ID of the client.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale api oauth\-clients get c9f2aa000001
+headscale api oauth\-clients get c9f2aa000001 \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale api oauth\-clients create"
+Create an OAuth client: an ID and a secret that a program trades at POST
+/api/v2/oauth/token for short\-lived access tokens, with the scopes and the tags
+of the client. Scopes are required; the scopes devices:core and auth_keys need
+at least one tag. A tag must be in tagOwners of the policy.
+.PP
+An OAuth client has no expiry. It works until it is deleted.
+.PP
+The secret is printed on stdout, alone, so a script can capture it:
+.PP
+.RS 4
+.nf
+SECRET=$(headscale api oauth\-clients create devices:core \-\-tags tag:ci)
+.fi
+.RE
+.PP
+The client ID, its scopes and its tags go to stderr. This is the only time the
+secret is shown: the server keeps only a hash of it. An OAuth access token makes
+a client with only scopes it holds and tags it owns.
+.PP
+With \-o json the command prints the new client as the API gives it, the secret
+in the field key.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale api oauth\-clients create <scopes> [flags]
+.fi
+.RE
+.PP
+<scopes> are the scopes the client may give its tokens, comma separated, such as
+devices:core,auth_keys; devices:core and auth_keys need \-\-tags.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale api oauth\-clients create devices:core:read
+headscale api oauth\-clients create devices:core,auth_keys \-\-tags tag:ci
+headscale api oauth\-clients create devices:core \-\-tags tag:ci \-d "CI"
+headscale api oauth\-clients create devices:core \-\-tags tag:ci \-o json | jq \-r \(aq.id, .key\(aq
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-tags\fR \fIstring\fR
+The tags the client may give its tokens, comma separated, each named in
+tagOwners of the policy
+.TP
+\fB\-d\fR, \fB\-\-description\fR \fIstring\fR
+What the client is for, shown by list and get
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale api oauth\-clients delete"
+Revoke an OAuth client: it stops working at once, and every access token it gave
+is refused from its next request. The command asks first, and names the client
+with its description; \-\-force does not ask. When the CLI calls with a token of
+the client, the question says so, and so does the error when no terminal can
+answer.
+.PP
+The record stays, in the state revoked, so that list \-\-all and get show what
+was stopped. The server removes it after the retention time,
+credentials.revoked_retention; a retention of 0 keeps it. Deleting a revoked
+client succeeds and changes nothing, and does not ask.
+.PP
+With \-o json the command prints the revoked client as the API gives it, with
+removal, the time its record is removed; nothing when that read fails.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale api oauth\-clients delete <client> [flags]
+.fi
+.RE
+.PP
+<client> is the ID of the client.
+.PP
+Aliases: rm
+.PP
+.B Examples
+.RS 4
+.nf
+headscale api oauth\-clients delete c9f2aa000001
+headscale api oauth\-clients rm c9f2aa000001 \-\-force
+headscale api oauth\-clients delete c9f2aa000001 \-\-force \-o json | jq \-r .removal
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.TP
+\fB\-\-force\fR
+Do not ask
+.SS "headscale policy get"
+Print the policy in force exactly as it is stored, comments, tabs and line ends
+included, so that policy get > file and policy set file give the same policy
+back. In file mode it is the file the server last took. With none in force it
+prints nothing, and says so on stderr.
+.PP
+With \-o json the command prints the policy object of the API: policy, updated,
+mode and path.
+.PP
+With \-\-bypass\-server\-and\-access\-database\-directly the command does not
+talk to the server: it reads the policy the server would start with, from the
+database (or the policy file in file mode) that the config names. It needs the
+server\(aqs full config, and asks first, since the server must be stopped;
+\-\-force answers.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale policy get [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale policy get > policy.hujson
+headscale policy get \-o json | jq \-r .updated
+headscale policy get \-\-bypass\-server\-and\-access\-database\-directly > p.hujson
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-bypass\-server\-and\-access\-database\-directly\fR
+Open the database of a stopped server, with no server: the rescue path when a
+policy keeps it from starting
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.TP
+\fB\-\-force\fR
+Do not ask
+.SS "headscale policy set"
+Replace the whole policy with a file, sent as it is. It does not ask: you hold
+the file, and the server refuses a policy that is not valid and keeps the one in
+force. A refusal names each problem and each failed test, at its line of the
+file. A file of \- is read from stdin.
+.PP
+\-\-dry\-run runs every check of set against the users and nodes of the server,
+the tests of the policy included, and changes nothing. In file mode set is
+refused, and \-\-dry\-run still works.
+.PP
+With \-o json the command prints the policy object of the API.
+.PP
+With \-\-bypass\-server\-and\-access\-database\-directly the command does not
+talk to the server: it runs the same checks against the users and nodes in the
+database that the config names, and stores the policy there. It needs the
+server\(aqs full config, and asks first, since the server must be stopped;
+\-\-force answers, and stdin as the file needs it.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale policy set <file> [flags]
+.fi
+.RE
+.PP
+<file> is the policy, HuJSON; \- reads it from stdin.
+.PP
+.B Examples
+.RS 4
+.nf
+headscale policy set policy.hujson
+headscale policy set policy.hujson \-\-dry\-run
+generate\-policy.sh | headscale policy set \-
+headscale policy set p.hujson \-\-dry\-run \-\-bypass\-server\-and\-access\-database\-directly
+headscale policy set p.hujson \-\-bypass\-server\-and\-access\-database\-directly
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-dry\-run\fR
+Run every check of set against the users and nodes, and change nothing
+.TP
+\fB\-\-bypass\-server\-and\-access\-database\-directly\fR
+Open the database of a stopped server, with no server: the rescue path when a
+policy keeps it from starting
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.TP
+\fB\-\-force\fR
+Do not ask
+.SS "headscale policy reload"
+Ask the server to read the policy again from where it is kept, the policy file
+or the database, and put it in force. The server reads the file by itself when
+it is saved; reload is for knowing at once whether it took it. A policy it
+refuses leaves the one in force, and the refusal names each problem at its line.
+.PP
+With \-o json the command prints the policy object of the API, as it is in force
+now.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale policy reload [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale policy reload
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale debug health"
+Ask the running server whether it is healthy.
+.PP
+It prints healthy and exits 0, or prints the reasons on stderr and exits 1. A
+container healthcheck relies on the exit code.
+.PP
+A warning is something an admin should know that does not stop the server, such
+as a node whose stored data is not valid. Each warning is printed on stderr, a
+warning about nodes with the nodes list command that shows them, and the command
+still exits 0, so a healthcheck does not restart the server over one.
+.PP
+With \-o json the command prints the answer of GET /health, warnings included,
+and writes no warning on stderr.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale debug health [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale debug health
+headscale debug health \-o json
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIstring\fR
+Output format: json (the API object)
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale debug create\-node"
+Make a registration that waits under the auth ID given with \-\-key, as a node
+that wants to join would. auth register answers it with a user; the node never
+connects. It is a test tool: it is unstable, and it prints one fixed sentence,
+with no \-o json.
+.PP
+The auth ID is yours: hskey\-authreq\- and 24 lower\-case hex digits. The
+command does not print it back, and the help shows an ID it holds as
+hskey\-authreq\-***, so keep it for auth register:
+.PP
+.RS 4
+.nf
+id="hskey\-authreq\-$(openssl rand \-hex 12)"
+headscale debug create\-node \-\-name fake\-1 \-\-key "$id"
+headscale auth register "$id" alice
+.fi
+.RE
+.PP
+.B Usage
+.RS 4
+.nf
+headscale debug create\-node [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale debug create\-node \-\-name fake\-1 \-\-key "$id"
+headscale debug create\-node \-\-name fake\-2 \-\-key "$id" \-\-route 10.0.0.0/8,192.168.0.0/24
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-name\fR \fIstring\fR
+The hostname of the made\-up node; required
+.TP
+\fB\-\-key\fR \fIstring\fR
+The auth ID it waits under, hskey\-authreq\- and the rest; required
+.TP
+\fB\-\-route\fR \fIstring\fR
+Routes it advertises once it is registered, comma separated
+.TP
+\fB\-c\fR, \fB\-\-config\fR \fIstring\fR
+Config file
+.SS "headscale debug mockoidc"
+Run a mock OpenID Connect server until it gets SIGINT or SIGTERM. It is a test
+tool for the integration tests: unstable, and outside the rules of the rest of
+the CLI.
+.PP
+It reads no headscale config. The environment sets it up: MOCKOIDC_ADDR and
+MOCKOIDC_PORT where it listens, MOCKOIDC_CLIENT_ID and MOCKOIDC_CLIENT_SECRET,
+MOCKOIDC_USERS (a JSON list of users, served in order), and MOCKOIDC_ACCESS_TTL
+(a Go duration, with a default when unset).
+.PP
+.B Usage
+.RS 4
+.nf
+headscale debug mockoidc [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+MOCKOIDC_ADDR=127.0.0.1 MOCKOIDC_PORT=10000 MOCKOIDC_CLIENT_ID=superclient MOCKOIDC_CLIENT_SECRET=supersecret MOCKOIDC_USERS=\(aq[]\(aq headscale debug mockoidc
+.fi
+.RE
+.SH SEE ALSO
+https://headscale.net/stable/ref/cli/

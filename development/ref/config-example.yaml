@@ -111,13 +111,12 @@ node:
       # unhealthy; at least 1s and less than `node.routes.ha.probe_interval`.
       probe_timeout: 5s
 
-# Covers the cleanup of revoked pre-auth keys. See [Pre authenticated
-# key](https://headscale.net/stable/ref/registration/#pre-authenticated-key).
-preauth_keys:
-  # How long a revoked pre-auth key or OAuth client is kept retrievable before
-  # the background collector hard-deletes it. Keys still backing a node are kept
-  # until the node is deleted. A zero or negative duration disables the
-  # collector.
+# Covers the removal of revoked auth keys, API keys and OAuth clients.
+credentials:
+  # How long a revoked auth key, API key or OAuth client is kept readable, with
+  # its state revoked, before an hourly job removes it. An auth key that a node
+  # still refers to is kept until the node is deleted. A zero or negative
+  # duration keeps revoked records for ever.
   revoked_retention: 168h
 
 # The DERP map: the relay servers clients use when they cannot connect directly,
@@ -232,8 +231,9 @@ database:
     # The user to connect as.
     user: ""
     # The password, or `file:<path>` to read it from a file, read only when
-    # `database.type` is `postgres`. `/debug/config` shows a literal password as
-    # `<redacted>` and a `file:` reference as written.
+    # `database.type` is `postgres`. `headscale generate config --running` and
+    # `/debug/config` show a literal password as `<redacted>` and a `file:`
+    # reference as written.
     pass: ""
     # The TLS mode: `true` keeps the driver's default `sslmode`, `false`
     # disables TLS, any other value is passed as `sslmode` (`require`,
@@ -315,9 +315,9 @@ dns:
     # other keys are its settings. Keys are lowercased on load, at every depth;
     # two that differ only in case are an error. Any setting may be
     # `file:<path>` to read it from a file; a non-string one, such as acme-dns
-    # `config`, is the JSON in it. `/debug/config` shows `name` and `file:`
-    # references; every other setting is `<redacted>`, as any may be a
-    # credential. See [DNS-01 challenge
+    # `config`, is the JSON in it. `headscale generate config --running` and
+    # `/debug/config` show `name` and `file:` references; every other setting is
+    # `<redacted>`, as any may be a credential. See [DNS-01 challenge
     # provider](https://headscale.net/stable/ref/dns/#dns-01-challenge-provider)
     # to set a provider up, acme-dns included, and to set it from environment
     # variables.
@@ -365,8 +365,9 @@ oidc:
   # The client ID from the provider; required when `oidc.issuer` is set.
   client_id: ""
   # The client secret from the provider, or `file:<path>` to read it from a
-  # file; required when `oidc.issuer` is set. `/debug/config` shows a literal
-  # secret as `<redacted>` and a `file:` reference as written.
+  # file; required when `oidc.issuer` is set. `headscale generate config
+  # --running` and `/debug/config` show a literal secret as `<redacted>` and a
+  # `file:` reference as written.
   client_secret: ""
   # The scopes requested; include `openid`.
   scope:
@@ -420,6 +421,13 @@ auto_update:
   # Clients store the default they first see, so a later change reaches only new
   # clients.
   enabled: false
+  # Reads the newest stable Tailscale client from
+  # https://pkgs.tailscale.com/stable/?mode=json at start and every six hours,
+  # for the `updateAvailable` of a node in the API. Set it to false for a server
+  # that must not call out, or that cannot reach the internet; `updateAvailable`
+  # is then always false. `disable_check_updates` is about Headscale's own
+  # version and does not change it.
+  check_versions: true
 
 # [tailsql](https://github.com/tailscale/tailsql), a read-only SQL web UI over
 # the headscale database, served as the node `tailsql` with `tag:tailsql` on
@@ -453,6 +461,17 @@ cli:
   timeout: 5s
   # Skips TLS certificate verification of `cli.address`.
   insecure: false
+
+# Covers the HTTP APIs the server answers. See
+# [API](https://headscale.net/stable/ref/api/).
+api:
+  # Which web pages in a browser may call the API.
+  cors:
+    # The origins, `scheme://host[:port]`, whose pages may call
+    # `/api/headscale/v0` and `/api/v2` from a browser. Empty sends no CORS
+    # headers. `*` is not accepted: this is an admin API. `/api/v1` never sends
+    # CORS headers.
+    allowed_origins: []
 
 # Holds performance settings that rarely need changing.
 tuning:
