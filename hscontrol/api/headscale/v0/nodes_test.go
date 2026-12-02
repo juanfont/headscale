@@ -1345,7 +1345,7 @@ func BenchmarkWalkNodes(b *testing.B) {
 	require.NoError(b, be.State.DB().DB.CreateInBatches(nodes, 500).Error)
 	require.NoError(b, be.State.Close())
 
-	st, err := state.NewState(be.Cfg)
+	st, err := state.NewState(b.Context(), be.Cfg)
 	require.NoError(b, err)
 	b.Cleanup(func() { _ = st.Close() })
 

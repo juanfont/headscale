@@ -39,7 +39,7 @@ func eachDatabaseWith(t *testing.T, tune func(*types.Config), test func(t *testi
 		t.Helper()
 		tune(cfg)
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -595,7 +595,7 @@ func (failingUsersPM) SetUsers([]types.User) (bool, bool, error) {
 // committed is logged, not answered: the delete happened, and its answer
 // is what it removed.
 func TestDeleteUserAfterTheCommit(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

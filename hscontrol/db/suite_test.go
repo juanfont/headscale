@@ -21,7 +21,7 @@ import (
 func newSQLiteTestDB(t *testing.T) (*HSDatabase, error) {
 	t.Helper()
 
-	db, err := NewHeadscaleDatabase(
+	db, err := NewHeadscaleDatabase(t.Context(),
 		&types.Config{
 			Database: types.DatabaseConfig{
 				Type: types.DatabaseSqlite,
@@ -135,7 +135,7 @@ func newPostgresDBForTest(t *testing.T) *url.URL {
 func newHeadscaleDBFromPostgresURL(t *testing.T, pu *url.URL) *HSDatabase {
 	t.Helper()
 
-	db, err := NewHeadscaleDatabase(postgresTestConfig(pu))
+	db, err := NewHeadscaleDatabase(t.Context(), postgresTestConfig(pu))
 	if err != nil {
 		t.Fatal(err)
 	}

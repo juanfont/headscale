@@ -60,7 +60,7 @@ func setupStormBatcher(tb testing.TB, nodeCount, workers int, policy string) (*T
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabaseShared(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(tb.Context(), cfg)
 	require.NoError(tb, err)
 
 	users := database.CreateUsersForTest(1, "testuser")
@@ -74,7 +74,7 @@ func setupStormBatcher(tb testing.TB, nodeCount, workers int, policy string) (*T
 		})
 	}
 
-	st, err := state.NewState(cfg)
+	st, err := state.NewState(tb.Context(), cfg)
 	require.NoError(tb, err)
 
 	derpMap, err := derp.GetDERPMap(tb.Context(), cfg.DERP, cfg.DNSConfig.BaseDomain)

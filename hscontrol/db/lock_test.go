@@ -16,15 +16,15 @@ func TestDatabaseRefusesASecondServer(t *testing.T) {
 	check := func(t *testing.T, cfg *types.Config) {
 		t.Helper()
 
-		first, err := NewHeadscaleDatabase(cfg)
+		first, err := NewHeadscaleDatabase(t.Context(), cfg)
 		require.NoError(t, err)
 
-		_, err = NewHeadscaleDatabase(cfg)
+		_, err = NewHeadscaleDatabase(t.Context(), cfg)
 		require.ErrorIs(t, err, ErrDatabaseInUse)
 
 		require.NoError(t, first.Close())
 
-		again, err := NewHeadscaleDatabase(cfg)
+		again, err := NewHeadscaleDatabase(t.Context(), cfg)
 		require.NoError(t, err, "the lock outlived Close")
 		require.NoError(t, again.Close())
 	}

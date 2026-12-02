@@ -277,7 +277,7 @@ func TestPolicyWriteHoldsTheLockBriefly(t *testing.T) {
 	cfg := persistTestConfig(dbPath)
 	cfg.Tuning.NodeStoreBatchTimeout = 500 * time.Millisecond
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -324,7 +324,7 @@ func TestReloadPolicyFile(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 	cfg.Policy = types.PolicyConfig{Mode: types.PolicyModeFile, Path: path}
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -484,7 +484,7 @@ func TestPolicyStoreFailsChangesNothing(t *testing.T) {
 	policyStores(t, func(t *testing.T, cfg *types.Config) {
 		t.Helper()
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 
 		_, _, err = s.CreateUser(types.User{Name: "persist-user"})
@@ -531,7 +531,7 @@ func TestPolicyStoreFailsChangesNothing(t *testing.T) {
 
 		require.NoError(t, s.Close())
 
-		s, err = NewState(cfg)
+		s, err = NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -715,7 +715,7 @@ func TestReloadPreparesOutsideTheLock(t *testing.T) {
 			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 			cfg.Policy = types.PolicyConfig{Mode: types.PolicyModeFile, Path: path}
 
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			require.NoError(t, err)
 
 			return s, write
@@ -723,7 +723,7 @@ func TestReloadPreparesOutsideTheLock(t *testing.T) {
 		"database": func(t *testing.T) (*State, func(string)) {
 			t.Helper()
 
-			s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+			s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 			require.NoError(t, err)
 
 			write := func(text string) {
@@ -815,7 +815,7 @@ func TestPolicyWriteHoldIsIndependentOfTests(t *testing.T) {
 	cfg := persistTestConfig(dbPath)
 	cfg.Tuning.NodeStoreBatchTimeout = 500 * time.Millisecond
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	for u := range 10 {
@@ -827,7 +827,7 @@ func TestPolicyWriteHoldIsIndependentOfTests(t *testing.T) {
 
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	require.Equal(t, 100, s.ListNodes().Len())
@@ -959,7 +959,7 @@ func TestPolicyFileRetriedWhenUsersChange(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 	cfg.Policy = types.PolicyConfig{Mode: types.PolicyModeFile, Path: path}
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1015,7 +1015,7 @@ func TestPolicyStoreLandsDespiteError(t *testing.T) {
 	policyStores(t, func(t *testing.T, cfg *types.Config) {
 		t.Helper()
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 
 		_, _, err = s.UpdatePolicy([]byte(policyOwner))
@@ -1042,7 +1042,7 @@ func TestPolicyStoreLandsDespiteError(t *testing.T) {
 
 		require.NoError(t, s.Close())
 
-		s, err = NewState(cfg)
+		s, err = NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 		require.JSONEq(t, policyOpen, s.Policy().Data)
@@ -1056,7 +1056,7 @@ func TestPolicyStoreUnreadable(t *testing.T) {
 	policyStores(t, func(t *testing.T, cfg *types.Config) {
 		t.Helper()
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -1084,7 +1084,7 @@ func TestPolicyStoreUnreadable(t *testing.T) {
 // prepared before it writes stores what was prepared, not what the slice
 // holds then: the text and the parsed policy are one.
 func TestPreparedPolicyKeepsItsSource(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1419,7 +1419,7 @@ func TestPolicyWarningsEndWithWhatTheyWarnOf(t *testing.T) {
 			policyStores(t, func(t *testing.T, cfg *types.Config) {
 				t.Helper()
 
-				s, err := NewState(cfg)
+				s, err := NewState(t.Context(), cfg)
 				require.NoError(t, err)
 				t.Cleanup(func() { _ = s.Close() })
 
@@ -1444,7 +1444,7 @@ func TestPolicyPanicAfterInstall(t *testing.T) {
 	policyStores(t, func(t *testing.T, cfg *types.Config) {
 		t.Helper()
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -1495,7 +1495,7 @@ func TestStoredPolicyHasADeadline(t *testing.T) {
 			t.Skip("PostgreSQL only")
 		}
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -1548,7 +1548,7 @@ func TestPolicyStoreHasADeadline(t *testing.T) {
 			t.Skip("PostgreSQL only")
 		}
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -1649,13 +1649,13 @@ func TestPolicyTextTheSameEveryWay(t *testing.T) {
 			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 			cfg.Policy = types.PolicyConfig{Mode: types.PolicyModeFile, Path: path}
 
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			if tt.stops != "" {
 				require.ErrorContains(t, err, tt.stops, "start-up stops, as it did")
 
 				require.NoError(t, os.WriteFile(path, []byte(policyOwner), 0o600))
 
-				s, err = NewState(cfg)
+				s, err = NewState(t.Context(), cfg)
 			}
 
 			require.NoError(t, err)
@@ -1691,13 +1691,13 @@ func TestPolicyTextTheSameEveryWay(t *testing.T) {
 		t.Run("database/"+tt.name, func(t *testing.T) {
 			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			require.NoError(t, err)
 			_, err = s.SetPolicyInDB(tt.text)
 			require.NoError(t, err)
 			require.NoError(t, s.Close())
 
-			s, err = NewState(cfg)
+			s, err = NewState(t.Context(), cfg)
 			if tt.stops != "" {
 				require.ErrorContains(t, err, tt.stops, "start-up stops, as it did")
 
@@ -1747,7 +1747,7 @@ func TestPolicyNULByte(t *testing.T) {
 		cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 		cfg.Policy = types.PolicyConfig{Mode: types.PolicyModeFile, Path: path}
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -1769,7 +1769,7 @@ func TestPolicyNULByte(t *testing.T) {
 		policyStores(t, func(t *testing.T, cfg *types.Config) {
 			t.Helper()
 
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 
@@ -1833,7 +1833,7 @@ func TestPolicyWriteWaitsForLogins(t *testing.T) {
 			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 			cfg.Tuning.NodeStoreBatchTimeout = 500 * time.Millisecond
 
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 
@@ -1920,7 +1920,7 @@ func TestPolicyWarningsWalk(t *testing.T) {
 	policyStores(t, func(t *testing.T, cfg *types.Config) {
 		t.Helper()
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -2170,7 +2170,7 @@ func TestReloadAnswers(t *testing.T) {
 	policyStores(t, func(t *testing.T, cfg *types.Config) {
 		t.Helper()
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 

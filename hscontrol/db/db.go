@@ -55,20 +55,20 @@ type HSDatabase struct {
 // NewHeadscaleDatabase creates a new database connection and runs migrations.
 // It holds the database against a second server until Close, and fails with
 // [ErrDatabaseInUse] when another holds it.
-func NewHeadscaleDatabase(cfg *types.Config) (*HSDatabase, error) {
-	return newHeadscaleDatabase(cfg, true)
+func NewHeadscaleDatabase(ctx context.Context, cfg *types.Config) (*HSDatabase, error) {
+	return newHeadscaleDatabase(ctx, cfg, true)
 }
 
 // NewHeadscaleDatabaseShared is [NewHeadscaleDatabase] without the server
 // lock, for a second handle beside the server's: a tool that only reads
 // while a server may run, or a test that seeds a database a state also has
 // open.
-func NewHeadscaleDatabaseShared(cfg *types.Config) (*HSDatabase, error) {
-	return newHeadscaleDatabase(cfg, false)
+func NewHeadscaleDatabaseShared(ctx context.Context, cfg *types.Config) (*HSDatabase, error) {
+	return newHeadscaleDatabase(ctx, cfg, false)
 }
 
 //nolint:gocyclo // migration closures inflate the count; each is linear
-func newHeadscaleDatabase(cfg *types.Config, exclusive bool) (_ *HSDatabase, err error) {
+func newHeadscaleDatabase(ctx context.Context, cfg *types.Config, exclusive bool) (_ *HSDatabase, err error) {
 	var lock io.Closer
 
 	// SQLite: before opening, so a second server never touches the file.
@@ -95,7 +95,7 @@ func newHeadscaleDatabase(cfg *types.Config, exclusive bool) (_ *HSDatabase, err
 
 	// PostgreSQL: before the migrations.
 	if exclusive && cfg.Database.Type == types.DatabasePostgres {
-		lock, err = lockPostgresDB(dbConn, cfg.Database.Postgres.MaxOpenConnections)
+		lock, err = lockPostgresDB(ctx, dbConn, cfg.Database.Postgres.MaxOpenConnections)
 		if err != nil {
 			return nil, err
 		}
@@ -199,7 +199,10 @@ func newHeadscaleDatabase(cfg *types.Config, exclusive bool) (_ *HSDatabase, err
 			return nil, fmt.Errorf("getting DB from gorm: %w", err)
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), contextTimeout)
+		// Read-only and short, so it finishes like the migrations before it:
+		// a stop cut short here would read as an invalid schema. The caller
+		// checks ctx after.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), contextTimeout)
 		defer cancel()
 
 		// squibble nests queries. Without WAL a second connection would
@@ -1237,7 +1240,7 @@ func Write[T any](db *gorm.DB, fn func(tx *gorm.DB) (T, error)) (T, error) {
 
 // lockPostgresDB takes the advisory lock on a connection of the pool, which
 // grows by one so max_open_conns still holds for queries.
-func lockPostgresDB(db *gorm.DB, maxOpen int) (io.Closer, error) {
+func lockPostgresDB(ctx context.Context, db *gorm.DB, maxOpen int) (io.Closer, error) {
 	sqlDB, err := db.DB()
 	if err != nil {
 		return nil, err
@@ -1247,7 +1250,7 @@ func lockPostgresDB(db *gorm.DB, maxOpen int) (io.Closer, error) {
 		sqlDB.SetMaxOpenConns(maxOpen + 1)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), lockTimeout)
+	ctx, cancel := context.WithTimeout(ctx, lockTimeout)
 	defer cancel()
 
 	return lockPostgres(ctx, sqlDB)

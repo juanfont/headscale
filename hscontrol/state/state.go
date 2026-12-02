@@ -479,7 +479,7 @@ func checkNodeAddresses(nodes types.Nodes) error {
 
 // NewState creates and initializes a new [State] instance, setting up the database,
 // IP allocator, DERP map, policy manager, and loading existing users and nodes.
-func NewState(cfg *types.Config) (_ *State, err error) {
+func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 	defaults := config.Default().Tuning
 
 	cacheExpiration := cmp.Or(cfg.Tuning.RegisterCacheExpiration, defaults.RegisterCacheExpiration)
@@ -489,7 +489,7 @@ func NewState(cfg *types.Config) (_ *State, err error) {
 		cacheMaxEntries = cfg.Tuning.RegisterCacheMaxEntries
 	}
 
-	db, err := hsdb.NewHeadscaleDatabase(cfg)
+	db, err := hsdb.NewHeadscaleDatabase(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("initializing database: %w", err)
 	}

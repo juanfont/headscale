@@ -83,7 +83,7 @@ func TestDebugRegistrationCache(t *testing.T) {
 			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 			cfg.Tuning.RegisterCacheExpiration = tt.set
 
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, s.Close()) })
 

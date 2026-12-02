@@ -44,7 +44,7 @@ func TestRenameUserRefreshFails(t *testing.T) {
 	cfg.Policy.Mode = types.PolicyModeDB
 	cfg.Tuning.NodeStoreBatchTimeout = time.Millisecond
 
-	st, err := state.NewState(&cfg)
+	st, err := state.NewState(t.Context(), &cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = st.Close() })
 

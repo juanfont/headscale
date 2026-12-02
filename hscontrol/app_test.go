@@ -455,3 +455,16 @@ func TestNewHeadscaleStopsOnCancel(t *testing.T) {
 	assert.Less(t, time.Since(start), 10*time.Second)
 	assert.Zero(t, openFiles(t, cfg.Database.Sqlite.Path), "database still open")
 }
+
+// TestNewHeadscaleCancelledBeforeStart: a stop that comes before startup
+// is reported as the stop, and leaves the database closed.
+func TestNewHeadscaleCancelledBeforeStart(t *testing.T) {
+	cfg := validConfig(t)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := NewHeadscale(ctx, &cfg)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Zero(t, openFiles(t, cfg.Database.Sqlite.Path), "database still open")
+}
