@@ -35,7 +35,11 @@ func watch(t *testing.T, path, last string) *fileWatch {
 		return fw.quiet
 	}
 
-	require.NoError(t, watchFile(t.Context(), path, []byte(last), func() { fw.changes.Add(1) }, after, func() { fw.read <- struct{}{} }))
+	wait, err := watchFile(t.Context(), path, []byte(last), func() { fw.changes.Add(1) }, after, func() { fw.read <- struct{}{} })
+	require.NoError(t, err)
+
+	// t's context ends before its cleanups, which ends the watch.
+	t.Cleanup(wait)
 
 	return fw
 }

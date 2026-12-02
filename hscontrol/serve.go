@@ -271,10 +271,11 @@ func (h *Headscale) Serve(ctx context.Context) (err error) {
 	stopGC := h.startEphemeralGC()
 	defer stopGC()
 
-	err = h.watchPolicyFile(ctx)
+	stopPolicyWatch, err := h.startPolicyWatch(ctx)
 	if err != nil {
 		return err
 	}
+	defer stopPolicyWatch()
 
 	stopTasks := h.startTasks(ctx)
 	defer stopTasks()

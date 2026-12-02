@@ -979,3 +979,19 @@ func checkResources(t *testing.T) {
 
 	tstest.ResourceCheck(t)
 }
+
+// TestServeStopsThePolicyWatch: the watch on a policy file reloads the
+// policy and calls Change; it ends with Serve, before the state closes.
+func TestServeStopsThePolicyWatch(t *testing.T) {
+	checkResources(t)
+
+	cfg := serveTestConfig(t, "127.0.0.1:0")
+	cfg.Policy.Mode = types.PolicyModeFile
+	cfg.Policy.Path = filepath.Join(t.TempDir(), "policy.hujson")
+	require.NoError(t, os.WriteFile(cfg.Policy.Path, []byte("{}"), 0o600))
+
+	_, stop := startServe(t, cfg)
+
+	require.NoError(t, stop())
+	assert.Empty(t, goroutinesIn("hscontrol/util.watchFile", "hscontrol.(*Headscale).startPolicyWatch"))
+}
