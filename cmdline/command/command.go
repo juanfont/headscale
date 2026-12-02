@@ -489,8 +489,8 @@ type Env struct {
 	// script knows what it answers.
 	DiscardInput func()
 	// StdoutTerminal reports whether stdout is a terminal: an empty list
-	// then says so in words, and a table is drawn in colour, unless
-	// NO_COLOR is set, and cut to Width.
+	// then says so in words, a table and a sheet are drawn in colour,
+	// unless NO_COLOR is set and not empty, and a table is cut to Width.
 	StdoutTerminal bool
 	// Width is the width of the terminal in cells; 0 cuts nothing.
 	Width int

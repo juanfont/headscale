@@ -139,26 +139,81 @@ func TestScreen(t *testing.T) {
 15  x
 `, show(28, false), "then the name, down to its header; an ID, a route and a list's first entry stay whole, and the line runs over")
 
-	require.Equal(t, "\x1b[1mID\x1b[0m  \x1b[1mEXPIRY\x1b[0m  \x1b[1mHINT\x1b[0m\n"+
-		"1   \x1b[31m2d ago\x1b[0m  \x1b[2m-\x1b[0m\n"+
-		"2   in 2d   h\n", func() string {
+	paint := func(colour bool) string {
 		var b bytes.Buffer
-		require.NoError(t, Render(&b, []row{
-			{
-				ID:     "1",
-				Expiry: nullable.NewNullableWithValue(now.Add(-48 * time.Hour)),
-			},
-			{
-				ID:     "2",
-				Expiry: nullable.NewNullableWithValue(now.Add(48 * time.Hour)),
-				Inner: &struct {
-					Hint string `json:"hint"`
-				}{"h"},
-			},
-		}, Columns[row]{cols[0], cols[6], cols[8]}, now, &Screen{Colour: true}))
+		require.NoError(t, Render(&b, toned, tonedCols, now, &Screen{Colour: colour}))
 
 		return b.String()
-	}())
+	}
+
+	require.Equal(
+		t,
+		"\x1b[1mID\x1b[0m  \x1b[1mEXPIRY\x1b[0m  \x1b[1mHINT\x1b[0m  \x1b[1mONLINE\x1b[0m\n"+
+			"1   \x1b[31m2d ago\x1b[0m  \x1b[2m-\x1b[0m     \x1b[31mno\x1b[0m\n"+
+			"2   \x1b[32min 2d\x1b[0m   h     \x1b[32myes\x1b[0m\n"+
+			"3   never   \x1b[2m-\x1b[0m     \x1b[32myes\x1b[0m\n",
+		paint(true),
+		"widths are of the text alone",
+	)
+	require.Equal(
+		t,
+		"ID  EXPIRY  HINT  ONLINE\n1   2d ago  -     no\n2   in 2d   h     yes\n3   never   -     yes\n",
+		paint(false),
+		"no colour, no escape",
+	)
+}
+
+// toned is a table whose colours the columns give: an expiry ahead green
+// until it passes, red after, and a declared Tone.
+var toned = []row{
+	{
+		ID:     "1",
+		Expiry: nullable.NewNullableWithValue(now.Add(-48 * time.Hour)),
+	},
+	{
+		ID:     "2",
+		Online: true,
+		Expiry: nullable.NewNullableWithValue(now.Add(48 * time.Hour)),
+		Inner: &struct {
+			Hint string `json:"hint"`
+		}{"h"},
+	},
+	{
+		ID:     "3",
+		Online: true,
+	},
+}
+
+// online is a column that declares its Tone.
+var online = Column[row]{
+	Name:    "online",
+	Field:   "online",
+	Default: true,
+	Tone: func(r row) Tone {
+		if r.Online {
+			return Green
+		}
+
+		return Red
+	},
+}
+
+// tonedCols are the columns of toned.
+var tonedCols = Columns[row]{cols[0], cols[6], cols[8], online}
+
+// TestSheetColour: a sheet on a terminal draws each value in the tone of
+// its column, and only the value.
+func TestSheetColour(t *testing.T) {
+	t.Parallel()
+
+	for colour, want := range map[bool]string{
+		true:  "ID:      2\nExpiry:  \x1b[32min 2d (2026-11-12 09:14 UTC)\x1b[0m\nHint:    h\nOnline:  \x1b[32myes\x1b[0m\n",
+		false: "ID:      2\nExpiry:  in 2d (2026-11-12 09:14 UTC)\nHint:    h\nOnline:  yes\n",
+	} {
+		var b bytes.Buffer
+		require.NoError(t, Sheet(&b, toned[1], tonedCols, nil, now, colour))
+		require.Equal(t, want, b.String(), "colour %v", colour)
+	}
 }
 
 // TestJoiningEdges pins the limit stated at width: a text that begins with

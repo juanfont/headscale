@@ -430,7 +430,7 @@ func printOne[Out any](
 		return writeText(c.stdout, text)
 	}
 
-	return table.Sheet(c.stdout, out, cols, blocks, c.Now())
+	return table.Sheet(c.stdout, out, cols, blocks, c.Now(), c.colour)
 }
 
 // printVerbatim prints text, a text of the server's answer out, with
