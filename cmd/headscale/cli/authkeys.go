@@ -52,6 +52,7 @@ var authKeyColumns = table.Columns[clientv0.AuthKey]{
 	{
 		Name:  "state",
 		Field: "state",
+		Tone:  func(k clientv0.AuthKey) table.Tone { return stateTone(k.State) },
 		Help:  "valid, used, expired or revoked",
 	},
 	{

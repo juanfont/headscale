@@ -474,6 +474,18 @@ var nodesListCases = []cliCase{
 		width:    80,
 		stdout:   "\x1b[1mID\x1b[0m  \x1b[1mEXPIRY\x1b[0m   \x1b[1mPUBLIC IP\x1b[0m\n21  invalid  \x1b[2m-\x1b[0m\n27  \x1b[31m2d ago\x1b[0m   \x1b[2m-\x1b[0m\n",
 	},
+	{
+		name:     "a terminal colours online green, offline red, an expiry ahead green",
+		args:     "nodes list --columns id,online,expiry",
+		terminal: true,
+		width:    80,
+		stdout: "\x1b[1mID\x1b[0m  \x1b[1mONLINE\x1b[0m  \x1b[1mEXPIRY\x1b[0m\n" +
+			"12  \x1b[32myes\x1b[0m     \x1b[32min 89d\x1b[0m\n" +
+			"13  \x1b[31mno\x1b[0m      never\n" +
+			"14  \x1b[31mno\x1b[0m      never\n" +
+			"21  \x1b[31mno\x1b[0m      invalid\n" +
+			"27  \x1b[31mno\x1b[0m      \x1b[31m2d ago\x1b[0m\n",
+	},
 }
 
 func TestNodesList(t *testing.T) {
@@ -483,6 +495,15 @@ func TestNodesList(t *testing.T) {
 }
 
 var nodesGetCases = []cliCase{
+	{
+		name:     "a sheet on a terminal takes the colours of the table",
+		args:     "nodes get mynode",
+		terminal: true,
+		stdout: strings.NewReplacer(
+			"Online:             yes", "Online:             \x1b[32myes\x1b[0m",
+			"in 89d ({in89d})", "\x1b[32min 89d ({in89d})\x1b[0m",
+		).Replace(mynodeSheet),
+	},
 	{
 		name:   "by name, a sheet with the attributes",
 		args:   "nodes get mynode",
