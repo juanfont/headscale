@@ -143,7 +143,7 @@ Its best suited for automation.
     this auth key to register a node non-interactively:
 
     ```console
-    tailscale up --login-server <YOUR_HEADSCALE_URL> --authkey <YOUR_AUTH_KEY>
+    tailscale up --login-server <YOUR_HEADSCALE_URL> --auth-key <YOUR_AUTH_KEY>
     ```
 
     Congrations, the registration of your personal node is complete and it should be listed as "online" in the output of
@@ -163,7 +163,7 @@ Its best suited for automation.
     any other tag is rejected:
 
     ```console
-    tailscale up --login-server <YOUR_HEADSCALE_URL> --authkey <YOUR_AUTH_KEY>
+    tailscale up --login-server <YOUR_HEADSCALE_URL> --auth-key <YOUR_AUTH_KEY>
     ```
 
     The registration of a tagged node is complete and it should be listed as "online" in the output of
