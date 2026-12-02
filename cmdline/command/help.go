@@ -50,7 +50,9 @@ func (t *Tree) rootHelp(w io.Writer, root *cmdline.Info) {
 // commands, or the debug commands.
 type helpSection struct {
 	heading string
-	cmds    []*cmdline.Info
+	// note says what the heading leaves out; only the pages print it.
+	note string
+	cmds []*cmdline.Info
 }
 
 // sections splits the commands below root as the root help lists them;
@@ -74,9 +76,9 @@ func (t *Tree) sections(root *cmdline.Info) []helpSection {
 	var out []helpSection
 
 	for _, s := range []helpSection{
-		{"Local commands (no server needed)", local},
-		{"Server commands (talk to " + t.prog.Server + ")", server},
-		{"Debug", debug},
+		{"Local commands", "These need no server.", local},
+		{"Server commands", "These talk to " + t.prog.Server + ".", server},
+		{"Debug", "", debug},
 	} {
 		if len(s.cmds) > 0 {
 			out = append(out, s)

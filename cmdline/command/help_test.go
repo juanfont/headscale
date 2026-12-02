@@ -161,6 +161,6 @@ func TestRootHelpSections(t *testing.T) {
 	require.Contains(
 		t,
 		b.String(),
-		"Local commands (no server needed):\n\n  local            S local\n  when-flipped     S when-flipped\n\nServer commands (talk to a running headscale):\n\n  unless-flipped   S unless-flipped\n",
+		"Local commands:\n\n  local            S local\n  when-flipped     S when-flipped\n\nServer commands:\n\n  unless-flipped   S unless-flipped\n",
 	)
 }
