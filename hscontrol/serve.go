@@ -225,20 +225,20 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	// router.
 	legacyAPI, tailscaleAPI, headscaleAPI := h.apiHandlers() //nolint:contextcheck // builds handlers; each request brings its context
 
+	// Servers: each stop shuts down within drain, then closes what is left.
 	socket, err := h.listenSocket(ctx, legacyAPI, tailscaleAPI, headscaleAPI)
 	if err != nil {
 		return err
 	}
 
-	defer socket.close()
+	stopSocket := socket.start(errorGroup, drain) //nolint:contextcheck // its stop runs after ctx ended; drain carries the deadline
+	defer stopSocket()
 
-	errorGroup.Go(socket.serve)
-
-	tlsBundle, err := h.getTLSSettings(ctx)
+	tlsBundle, stopTLS, err := h.startTLS(ctx)
 	if err != nil {
-		return fmt.Errorf("configuring TLS settings: %w", err)
+		return err
 	}
-	defer stopTLS(tlsBundle)
+	defer stopTLS()
 
 	router := h.createRouter(legacyAPI, tailscaleAPI, headscaleAPI)
 
@@ -247,44 +247,19 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		return err
 	}
 
-	defer mainHTTP.close()
-
-	errorGroup.Go(mainHTTP.serve)
+	stopMain := mainHTTP.start(errorGroup, drain) //nolint:contextcheck // as stopSocket
+	defer stopMain()
 
 	insecureTLS, err := listenInsecureTLS(router)
 	if err != nil {
 		return err
 	}
 
-	defer insecureTLS.close()
+	stopInsecureTLS := insecureTLS.start(errorGroup, drain) //nolint:contextcheck // as stopSocket
+	defer stopInsecureTLS()
 
-	if insecureTLS != nil {
-		errorGroup.Go(insecureTLS.serve)
-	}
-
-	var acme *httpListener
-
-	if tlsBundle.ACMEServer != nil {
-		acme = &httpListener{
-			name: "ACME HTTP-01 challenge server",
-			srv:  tlsBundle.ACMEServer,
-			ln:   tlsBundle.ACMEListener,
-		}
-
-		defer acme.close()
-
-		log.Info().Msgf(
-			"listening and serving ACME HTTP-01 challenge on: %s",
-			tlsBundle.ACMEListener.Addr())
-		errorGroup.Go(func() error {
-			err := acme.serve()
-			if err != nil {
-				return fmt.Errorf("ACME HTTP-01 challenge listener: %w", err)
-			}
-
-			return nil
-		})
-	}
+	stopACME := tlsBundle.acmeListener().start(errorGroup, drain) //nolint:contextcheck // as stopSocket
+	defer stopACME()
 
 	// After the challenge listeners bind, or certmagic binds the port
 	// itself.
@@ -300,11 +275,8 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		return err
 	}
 
-	defer debug.close()
-
-	if debug != nil {
-		errorGroup.Go(debug.serve)
-	}
+	stopDebug := debug.start(errorGroup, drain) //nolint:contextcheck // as stopSocket
+	defer stopDebug()
 
 	stopTailSQL, err := h.startTailSQL(ctx, errorGroup, mainHTTP.srv)
 	if err != nil {
@@ -343,15 +315,12 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				log.Info().Msg("waiting for scheduled tasks")
 				tasks.Wait()
 
-				shutdownCtx, cancelShutdown := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-				defer cancelShutdown()
-
 				// No new request after this; long polls keep their sessions.
-				debug.shutdown(shutdownCtx)
-				mainHTTP.shutdown(shutdownCtx)
-				insecureTLS.shutdown(shutdownCtx)
-				acme.shutdown(shutdownCtx)
-				socket.shutdown(shutdownCtx)
+				stopDebug()
+				stopMain()
+				stopInsecureTLS()
+				stopACME()
+				stopSocket()
 
 				stopMapSessions()
 
@@ -382,7 +351,23 @@ func (l *httpListener) serve() error {
 		return nil
 	}
 
-	return err
+	return fmt.Errorf("%s: %w", l.name, err)
+}
+
+// start serves l in eg. The returned stop shuts it down within drain, then
+// closes what is left. A nil l, a listener the config turned off, starts
+// nothing.
+func (l *httpListener) start(eg *errgroup.Group, drain func() context.Context) func() {
+	if l == nil {
+		return func() {}
+	}
+
+	eg.Go(l.serve)
+
+	return sync.OnceFunc(func() {
+		l.shutdown(drain())
+		l.close()
+	})
 }
 
 // close stops serving at once. It follows shutdown on a graceful stop,
@@ -614,11 +599,20 @@ func (h *Headscale) reload(tlsBundle *tlsBundle) {
 	}
 }
 
-// stopTLS ends certificate maintenance.
-func stopTLS(tlsBundle *tlsBundle) {
-	if tlsBundle.Stop != nil {
-		tlsBundle.Stop()
+// startTLS loads headscale's own certificate, or starts its ACME client.
+// The returned stop ends certificate maintenance; certmagic's cache must
+// stop only once.
+func (h *Headscale) startTLS(ctx context.Context) (*tlsBundle, func(), error) {
+	bundle, err := h.getTLSSettings(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("configuring TLS settings: %w", err)
 	}
+
+	return bundle, sync.OnceFunc(func() {
+		if bundle.Stop != nil {
+			bundle.Stop()
+		}
+	}), nil
 }
 
 // closeChallenges removes the ACME challenge records still pending, for at

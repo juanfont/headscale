@@ -51,6 +51,18 @@ type tlsBundle struct {
 	Reload func() error
 }
 
+// acmeListener is the HTTP-01 challenge listener, nil unless that challenge
+// is configured.
+func (b *tlsBundle) acmeListener() *httpListener {
+	if b.ACMEServer == nil {
+		return nil
+	}
+
+	log.Info().Msgf("listening and serving ACME HTTP-01 challenge on: %s", b.ACMEListener.Addr())
+
+	return &httpListener{name: "ACME HTTP-01 challenge server", srv: b.ACMEServer, ln: b.ACMEListener}
+}
+
 // acmeTrustedRoots verifies the ACME directory; nil means the system roots.
 // Tests point it at their CA.
 var acmeTrustedRoots *x509.CertPool
