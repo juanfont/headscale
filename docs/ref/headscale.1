@@ -10,7 +10,8 @@ headscale \- an open source implementation of the Tailscale control server
 This page holds every command of headscale: the tree, the flags that more than
 one command takes, and the help of each command.
 .SH COMMANDS
-.SS "Local commands (no server needed)"
+.SS "Local commands"
+These need no server.
 .nf
 headscale
 |\-\- serve                      Run the control server
@@ -29,7 +30,8 @@ headscale
 |   \(ga\-\- man                    Print the man page
 \(ga\-\- completion <shell>         Print the completion script of a shell
 .fi
-.SS "Server commands (talk to a running headscale)"
+.SS "Server commands"
+These talk to a running headscale.
 .nf
 headscale
 |\-\- nodes                           Manage nodes

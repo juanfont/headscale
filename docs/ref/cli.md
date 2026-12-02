@@ -9,7 +9,9 @@
 
 ## Command tree
 
-### Local commands (no server needed)
+### Local commands
+
+These need no server.
 
 ```text
 headscale
@@ -30,7 +32,9 @@ headscale
 └── completion <shell>         Print the completion script of a shell
 ```
 
-### Server commands (talk to a running headscale)
+### Server commands
+
+These talk to a running headscale.
 
 ```text
 headscale
