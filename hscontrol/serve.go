@@ -212,14 +212,8 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	// The scheduled tasks log, feed the batcher and touch the state: they end
 	// before the batcher closes and before Serve returns, on every path, and
 	// before the extra records they read.
-	var tasks sync.WaitGroup
-
-	defer func() {
-		cancel()
-		tasks.Wait()
-	}()
-
-	tasks.Go(func() { h.scheduledTasks(ctx) })
+	stopTasks := h.startTasks(ctx)
+	defer stopTasks()
 
 	// One instance of each API serves both the unix socket and the remote
 	// router.
@@ -288,46 +282,35 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	sdNotify("READY=1")
 	h.ready.Store(true)
 
-	// Stop signals belong to the caller, which cancels ctx; SIGHUP reloads.
-	sighup := make(chan os.Signal, 1)
-
-	signal.Notify(sighup, syscall.SIGHUP)
-	defer signal.Stop(sighup)
+	// Stop signals belong to the caller, which cancels ctx.
+	stopReload := h.startReload(tlsBundle) //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+	defer stopReload()
 
 	errorGroup.Go(func() error {
-		for {
-			select {
-			case sig := <-sighup:
-				log.Info().
-					Str("signal", sig.String()).
-					Msg("Received SIGHUP")
+		<-ctx.Done()
 
-				h.reload(tlsBundle) //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+		log.Info().Str("reason", context.Cause(ctx).Error()).Msg("shutting down gracefully")
+		h.ready.Store(false)
+		sdNotify("STOPPING=1")
 
-			case <-ctx.Done():
-				log.Info().Str("reason", context.Cause(ctx).Error()).Msg("shutting down gracefully")
-				h.ready.Store(false)
-				sdNotify("STOPPING=1")
+		// The GC and the scheduled tasks call Change and write state;
+		// they stop first, before the servers' grace period starts.
+		stopReload()
+		stopGC()
+		log.Info().Msg("waiting for scheduled tasks")
+		stopTasks()
 
-				// The GC and the scheduled tasks call Change and write state;
-				// they stop first, before the servers' grace period starts.
-				stopGC()
-				log.Info().Msg("waiting for scheduled tasks")
-				tasks.Wait()
+		// No new request after this; long polls keep their sessions.
+		stopDebug()
+		stopMain()
+		stopInsecureTLS()
+		stopACME()
+		stopSocket()
 
-				// No new request after this; long polls keep their sessions.
-				stopDebug()
-				stopMain()
-				stopInsecureTLS()
-				stopACME()
-				stopSocket()
+		stopMapSessions()
 
-				stopMapSessions()
-
-				// The deferred stops above release the rest, state last.
-				return nil
-			}
-		}
+		// The deferred stops above release the rest, state last.
+		return nil
 	})
 
 	return errorGroup.Wait()
@@ -777,5 +760,50 @@ func (h *Headscale) startMapSessions(drain func() context.Context) func() {
 		h.clientStreams.wait(drain())
 		log.Info().Msg("closing Noise tunnels")
 		h.noiseTunnels.closeAll(drain())
+	})
+}
+
+// startTasks runs the scheduled tasks until the returned stop, which waits
+// for them.
+func (h *Headscale) startTasks(ctx context.Context) func() {
+	ctx, cancel := context.WithCancel(ctx)
+
+	var tasks sync.WaitGroup
+
+	tasks.Go(func() { h.scheduledTasks(ctx) })
+
+	return sync.OnceFunc(func() {
+		cancel()
+		tasks.Wait()
+	})
+}
+
+// startReload reloads the TLS certificate and the policy on SIGHUP until the
+// returned stop, which waits for a reload in progress.
+func (h *Headscale) startReload(tlsBundle *tlsBundle) func() {
+	sighup := make(chan os.Signal, 1)
+	done := make(chan struct{})
+
+	signal.Notify(sighup, syscall.SIGHUP)
+
+	var loop sync.WaitGroup
+
+	loop.Go(func() {
+		for {
+			select {
+			case <-done:
+				return
+			case sig := <-sighup:
+				log.Info().Str("signal", sig.String()).Msg("Received SIGHUP")
+
+				h.reload(tlsBundle) //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+			}
+		}
+	})
+
+	return sync.OnceFunc(func() {
+		signal.Stop(sighup)
+		close(done)
+		loop.Wait()
 	})
 }
