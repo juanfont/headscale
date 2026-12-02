@@ -79,8 +79,8 @@ type Program[S any] struct {
 	ConfigEnv string
 	// MaxFile is the most a command reads of a file (Ctx.ReadFile).
 	MaxFile int64
-	// Server is what the root help says a server command talks to: "a
-	// running headscale".
+	// Server is what the reference pages say a server command talks to:
+	// "a running headscale".
 	Server string
 	// Doc says where the generated pages come from and lead to.
 	Doc Doc

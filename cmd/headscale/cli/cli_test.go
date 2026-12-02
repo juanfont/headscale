@@ -1092,7 +1092,7 @@ func TestRootHelp(t *testing.T) {
 
 const rootHelp = `headscale is an open source implementation of the Tailscale control server
 
-Local commands (no server needed):
+Local commands:
 
   serve   Run the control server
   version   Print the version
@@ -1108,7 +1108,7 @@ Local commands (no server needed):
   generate man   Print the man page
   completion <shell>   Print the completion script of a shell
 
-Server commands (talk to a running headscale):
+Server commands:
 
   nodes list   List the nodes (alias: ls)
   nodes get <node>   Show one node
