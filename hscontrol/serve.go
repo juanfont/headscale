@@ -123,11 +123,7 @@ func (h *Headscale) ensureUnixSocketIsAbsent(ctx context.Context) error {
 // Serve launches the HTTP servers that run Headscale and its API. It shuts
 // down gracefully when ctx is cancelled or any of its components fails, and
 // returns that component's error.
-//
-//nolint:gocyclo // complex server startup function
-func (h *Headscale) Serve(ctx context.Context) error {
-	var err error
-
+func (h *Headscale) Serve(ctx context.Context) (err error) {
 	// Every start below is followed by its deferred stop, so any return
 	// stops what started, in reverse. State closes last.
 	defer h.closeState(ctx)
@@ -167,10 +163,15 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	errorGroup, ctx := errgroup.WithContext(ctx)
 
+	// After every stop below: a server's Serve returns only once stopped. A
+	// component that failed is Serve's error.
 	defer func() {
 		cancel()
 
-		_ = errorGroup.Wait()
+		werr := errorGroup.Wait()
+		if err == nil {
+			err = werr
+		}
 	}()
 
 	drain, releaseDrain := drainDeadline(ctx)
@@ -192,9 +193,6 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		return err
 	}
 
-	stopGC := h.startEphemeralGC()
-	defer stopGC()
-
 	stopExtraRecords, err := h.startExtraRecords()
 	if err != nil {
 		return err
@@ -203,17 +201,6 @@ func (h *Headscale) Serve(ctx context.Context) error {
 
 	// Covers the records from the config too.
 	h.state.WarnNodesHoldingExtraRecords()
-
-	err = h.watchPolicyFile(ctx)
-	if err != nil {
-		return err
-	}
-
-	// The scheduled tasks log, feed the batcher and touch the state: they end
-	// before the batcher closes and before Serve returns, on every path, and
-	// before the extra records they read.
-	stopTasks := h.startTasks(ctx)
-	defer stopTasks()
 
 	// One instance of each API serves both the unix socket and the remote
 	// router.
@@ -278,42 +265,35 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	}
 	defer stopTailSQL()
 
+	// Last, so they stop first: they call Change and write state, and end
+	// before the servers' grace period starts. A node that reconnects
+	// before its collection is armed is spared: the GC skips live nodes.
+	stopGC := h.startEphemeralGC()
+	defer stopGC()
+
+	err = h.watchPolicyFile(ctx)
+	if err != nil {
+		return err
+	}
+
+	stopTasks := h.startTasks(ctx)
+	defer stopTasks()
+
+	stopReload := h.startReload(tlsBundle) //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+	defer stopReload()
+
 	// Dependents start once every listener is bound.
 	sdNotify("READY=1")
 	h.ready.Store(true)
 
-	// Stop signals belong to the caller, which cancels ctx.
-	stopReload := h.startReload(tlsBundle) //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
-	defer stopReload()
+	// The caller stopped Serve, or a component failed.
+	<-ctx.Done()
 
-	errorGroup.Go(func() error {
-		<-ctx.Done()
+	log.Info().Str("reason", context.Cause(ctx).Error()).Msg("shutting down gracefully")
+	h.ready.Store(false)
+	sdNotify("STOPPING=1")
 
-		log.Info().Str("reason", context.Cause(ctx).Error()).Msg("shutting down gracefully")
-		h.ready.Store(false)
-		sdNotify("STOPPING=1")
-
-		// The GC and the scheduled tasks call Change and write state;
-		// they stop first, before the servers' grace period starts.
-		stopReload()
-		stopGC()
-		log.Info().Msg("waiting for scheduled tasks")
-		stopTasks()
-
-		// No new request after this; long polls keep their sessions.
-		stopDebug()
-		stopMain()
-		stopInsecureTLS()
-		stopACME()
-		stopSocket()
-
-		stopMapSessions()
-
-		// The deferred stops above release the rest, state last.
-		return nil
-	})
-
-	return errorGroup.Wait()
+	return nil
 }
 
 // shutdownTimeout bounds the whole drain; tests shorten it.

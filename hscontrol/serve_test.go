@@ -189,6 +189,8 @@ func TestServeReturnsSTUNBindError(t *testing.T) {
 // TestServeReturnsMainBindError: a taken listen_addr comes back from Serve
 // as a ListenerBindError, as STUN does.
 func TestServeReturnsMainBindError(t *testing.T) {
+	taskStopped := logged(t, "scheduled task worker is shutting down")
+
 	taken, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 
@@ -209,6 +211,15 @@ func TestServeReturnsMainBindError(t *testing.T) {
 
 	// The socket bound before listen_addr failed; it is gone with the rest.
 	assert.NoFileExists(t, cfg.UnixSocket)
+
+	// The scheduled tasks start after every listener: a failed start
+	// changes nothing.
+	select {
+	case <-taskStopped:
+		t.Error("a scheduled task ran although the server never started")
+	default:
+	}
+
 	assert.Zero(t, openFiles(t, cfg.Database.Sqlite.Path), "database still open")
 }
 
