@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 	"time"
-
-	"github.com/juanfont/headscale/hscontrol/mapper"
 )
 
 // SetServerURLForTest updates the server URL in the configuration.
@@ -34,12 +32,7 @@ func (h *Headscale) SetConnectedSeenForTest(tb testing.TB, now func() time.Time)
 func (h *Headscale) StartBatcherForTest(tb testing.TB) {
 	tb.Helper()
 
-	h.mapBatcher = mapper.NewBatcherAndMapper(h.cfg, h.state)
-	h.mapBatcher.Start()
-	tb.Cleanup(func() {
-		h.mapBatcher.Close()
-		h.clientStreams.closeAndWait(context.WithoutCancel(tb.Context()))
-	})
+	tb.Cleanup(h.startMapSessions(func() context.Context { return context.WithoutCancel(tb.Context()) }))
 }
 
 // StartEphemeralGCForTest starts the ephemeral node garbage collector as
