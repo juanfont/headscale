@@ -34,6 +34,7 @@ import (
 	"tailscale.com/derp/derphttp"
 	"tailscale.com/net/netmon"
 	"tailscale.com/net/tsdial"
+	"tailscale.com/tstest"
 	"tailscale.com/types/key"
 )
 
@@ -167,6 +168,8 @@ func serveTestConfig(t *testing.T, stunAddr string) *types.Config {
 // deferred shutdown runs; log.Fatal used to exit the process and skip it.
 // https://github.com/juanfont/headscale/issues/3499
 func TestServeReturnsSTUNBindError(t *testing.T) {
+	checkResources(t)
+
 	taken, err := new(net.ListenConfig).ListenPacket(t.Context(), "udp", "127.0.0.1:0")
 	require.NoError(t, err)
 
@@ -189,6 +192,8 @@ func TestServeReturnsSTUNBindError(t *testing.T) {
 // TestServeReturnsMainBindError: a taken listen_addr comes back from Serve
 // as a ListenerBindError, as STUN does.
 func TestServeReturnsMainBindError(t *testing.T) {
+	checkResources(t)
+
 	taskStopped := logged(t, "scheduled task worker is shutting down")
 
 	taken, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -226,6 +231,8 @@ func TestServeReturnsMainBindError(t *testing.T) {
 // Cancelling the context must run the graceful shutdown and return nil, so
 // an embedder can stop Serve without sending the process a signal.
 func TestServeStopsOnContextCancel(t *testing.T) {
+	checkResources(t)
+
 	cfg := serveTestConfig(t, "127.0.0.1:0")
 	cfg.Addr = types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t))))
 
@@ -564,6 +571,8 @@ func startServe(t *testing.T, cfg *types.Config) (*Headscale, func() error) {
 // TestServeStopsWithTailSQL: a graceful stop with tailsql on returns nil, so
 // `headscale serve` exits 0 and systemd does not mark the unit failed.
 func TestServeStopsWithTailSQL(t *testing.T) {
+	checkResources(t)
+
 	ready := logged(t, "tailsql ready")
 
 	cfg := serveTestConfig(t, "127.0.0.1:0")
@@ -806,6 +815,8 @@ func TestServeDoesNotWaitForeverOnASession(t *testing.T) {
 // TestServeDisconnectsDERPClients: the embedded DERP server's connections
 // are hijacked, so Shutdown does not reach them; Serve closes the server.
 func TestServeDisconnectsDERPClients(t *testing.T) {
+	checkResources(t)
+
 	cfg := serveTestConfig(t, "127.0.0.1:0")
 	cfg.Addr = types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t))))
 
@@ -842,6 +853,8 @@ func TestServeDisconnectsDERPClients(t *testing.T) {
 // HTTP/2 server, which Shutdown does not reach; after Serve returns no
 // request gets through on a tunnel opened before.
 func TestServeClosesNoiseTunnels(t *testing.T) {
+	checkResources(t)
+
 	cfg := serveTestConfig(t, "127.0.0.1:0")
 	cfg.Addr = types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t))))
 
@@ -952,4 +965,17 @@ func TestServeNotifiesSystemd(t *testing.T) {
 	require.NoError(t, stop())
 	assert.Equal(t, "STOPPING=1", next())
 	assert.False(t, app.ready.Load(), "/ready fails from the stop on")
+}
+
+// checkResources fails t if a goroutine it started outlives it. os/signal's
+// loop starts with the first Notify, which Serve makes, and runs for the
+// process, so it starts here first.
+func checkResources(t *testing.T) {
+	t.Helper()
+
+	c := make(chan os.Signal, 1)
+	signal.Notify(c, syscall.SIGWINCH)
+	signal.Stop(c)
+
+	tstest.ResourceCheck(t)
 }
