@@ -189,21 +189,11 @@ func (h *Headscale) Serve(ctx context.Context) error {
 	}()
 	defer h.mapBatcher.Close()
 
-	if h.cfg.DERP.Server.Enabled {
-		defer h.closeDERP()
-
-		// When embedded DERP is enabled we always need a STUN server
-		if h.cfg.DERP.Server.STUNAddr == "" {
-			return errSTUNAddressNotSet
-		}
-
-		stunServer, err := h.DERPServer.ListenSTUN(ctx)
-		if err != nil {
-			return err
-		}
-
-		errorGroup.Go(stunServer.Serve)
+	stopDERP, err := h.startDERP(ctx, errorGroup)
+	if err != nil {
+		return err
 	}
+	defer stopDERP()
 
 	// Nodes need a DERP map before any listener takes them.
 	err = h.loadInitialDERPMap(ctx)
@@ -721,8 +711,45 @@ func serveSignals(parent context.Context) (context.Context, context.CancelFunc) 
 	return ctx, func() { cancel(context.Canceled) }
 }
 
-// closeDERP disconnects the embedded DERP server's clients.
-func (h *Headscale) closeDERP() {
+// startDERP starts the embedded DERP server's STUN listener. The returned
+// stop ends STUN, waits for it, and disconnects the DERP clients, whose
+// connections are hijacked and out of the HTTP servers' reach.
+func (h *Headscale) startDERP(ctx context.Context, eg *errgroup.Group) (func(), error) {
+	if !h.cfg.DERP.Server.Enabled {
+		return func() {}, nil
+	}
+
+	if h.cfg.DERP.Server.STUNAddr == "" {
+		return nil, errSTUNAddressNotSet
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+
+	stunServer, err := h.DERPServer.ListenSTUN(ctx)
+	if err != nil {
+		cancel()
+		h.closeDERPServer()
+
+		return nil, err
+	}
+
+	done := make(chan struct{})
+
+	eg.Go(func() error {
+		defer close(done)
+
+		return stunServer.Serve()
+	})
+
+	return sync.OnceFunc(func() {
+		cancel()
+		<-done
+		h.closeDERPServer()
+	}), nil
+}
+
+// closeDERPServer disconnects the embedded DERP server's clients.
+func (h *Headscale) closeDERPServer() {
 	log.Info().Msg("closing embedded DERP server")
 
 	err := h.DERPServer.Close()
