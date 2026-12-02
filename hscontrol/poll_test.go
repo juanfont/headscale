@@ -412,18 +412,18 @@ func TestServeLongPollWritesErrorWhenInitialMapFails(t *testing.T) {
 	}()
 
 	t.Cleanup(func() {
-		// Break the post-disconnect reconnect wait so the goroutine exits.
-		dummyCh := make(chan *tailcfg.MapResponse, 1)
-		_ = app.mapBatcher.AddNode(node.ID, dummyCh, tailcfg.CapabilityVersion(100), nil)
-
 		cancel()
+		// Ends the reconnect wait; a stand-in session could not connect, as
+		// this node's map cannot be built.
+		app.mapBatcher.Close()
 
+		// A goroutine that outlives its test races the next test's writes
+		// to globals such as log.Logger.
 		select {
 		case <-serveDone:
-		case <-time.After(2 * time.Second):
+		case <-time.After(30 * time.Second):
+			t.Error("serveLongPoll did not return")
 		}
-
-		_ = app.mapBatcher.RemoveNode(node.ID, dummyCh)
 	})
 
 	assert.Eventually(t, func() bool {
@@ -911,7 +911,8 @@ func TestGitHubIssue3129_BlockedWriteSessionLifecycle(t *testing.T) {
 
 				select {
 				case <-serveDone:
-				case <-time.After(2 * time.Second):
+				case <-time.After(30 * time.Second):
+					t.Error("serveLongPoll did not return")
 				}
 			})
 
