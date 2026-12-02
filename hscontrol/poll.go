@@ -492,13 +492,6 @@ func (s *sessions) close() {
 	s.mu.Unlock()
 }
 
-// closeAndWait refuses new sessions and waits for the open ones until ctx
-// ends.
-func (s *sessions) closeAndWait(ctx context.Context) {
-	s.close()
-	s.wait(ctx)
-}
-
 // wait waits for the open sessions until ctx ends, and logs when it ends
 // first: a session past the deadline may fail to save its last state.
 func (s *sessions) wait(ctx context.Context) {

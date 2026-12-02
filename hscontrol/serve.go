@@ -173,21 +173,12 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		_ = errorGroup.Wait()
 	}()
 
-	// Before anything can call Change. Closing it ends the map sessions;
-	// state stays open until they have saved their last state.
-	h.mapBatcher = mapper.NewBatcherAndMapper(h.cfg, h.state)
-	h.mapBatcher.Start()
+	drain, releaseDrain := drainDeadline(ctx)
+	defer releaseDrain()
 
-	defer func() {
-		drainCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-		defer cancel()
-
-		h.clientStreams.closeAndWait(drainCtx)
-
-		// After the sessions: a tunnel carries them until they end.
-		h.noiseTunnels.closeAll(drainCtx)
-	}()
-	defer h.mapBatcher.Close()
+	// Before anything can call Change.
+	stopMapSessions := h.startMapSessions(drain) //nolint:contextcheck // its stop runs after ctx ended; drain carries the deadline
+	defer stopMapSessions()
 
 	stopDERP, err := h.startDERP(ctx, errorGroup)
 	if err != nil {
@@ -352,8 +343,8 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				log.Info().Msg("waiting for scheduled tasks")
 				tasks.Wait()
 
-				shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-				defer cancel()
+				shutdownCtx, cancelShutdown := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+				defer cancelShutdown()
 
 				// No new request after this; long polls keep their sessions.
 				debug.shutdown(shutdownCtx)
@@ -362,16 +353,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 				acme.shutdown(shutdownCtx)
 				socket.shutdown(shutdownCtx)
 
-				// No new map session after this. Closing the batcher ends the
-				// open ones; each saves its state on the way out, so state
-				// stays open until they end.
-				h.clientStreams.close()
-				log.Info().Msg("closing batcher")
-				h.mapBatcher.Close()
-				log.Info().Msg("waiting for netmap stream to close")
-				h.clientStreams.wait(shutdownCtx)
-				log.Info().Msg("closing Noise tunnels")
-				h.noiseTunnels.closeAll(shutdownCtx)
+				stopMapSessions()
 
 				// The deferred stops above release the rest, state last.
 				return nil
@@ -765,4 +747,41 @@ func sdNotify(state string) {
 	if err != nil {
 		log.Warn().Err(err).Str("state", state).Msg("notifying systemd")
 	}
+}
+
+// drainDeadline returns the one deadline the waiting stops share. Its clock
+// starts at the first stop that asks, so the time Serve ran does not count.
+// The second func frees it.
+func drainDeadline(ctx context.Context) (func() context.Context, func()) {
+	get := sync.OnceValues(func() (context.Context, context.CancelFunc) {
+		return context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	})
+
+	return func() context.Context {
+			ctx, _ := get()
+
+			return ctx
+		}, func() {
+			_, cancel := get()
+			cancel()
+		}
+}
+
+// startMapSessions starts the batcher, which every Change feeds. The
+// returned stop refuses new map sessions, closes the batcher, which ends the
+// open ones, waits until drain for them to save their last state, and then
+// closes the Noise tunnels that carried them.
+func (h *Headscale) startMapSessions(drain func() context.Context) func() {
+	h.mapBatcher = mapper.NewBatcherAndMapper(h.cfg, h.state)
+	h.mapBatcher.Start()
+
+	return sync.OnceFunc(func() {
+		h.clientStreams.close()
+		log.Info().Msg("closing batcher")
+		h.mapBatcher.Close()
+		log.Info().Msg("waiting for netmap stream to close")
+		h.clientStreams.wait(drain())
+		log.Info().Msg("closing Noise tunnels")
+		h.noiseTunnels.closeAll(drain())
+	})
 }
