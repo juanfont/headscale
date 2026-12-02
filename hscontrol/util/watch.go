@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
@@ -41,24 +42,25 @@ const watchLatest = 3 * time.Second
 // file and each symlink on the way are watched, or while one is gone its
 // nearest ancestor, and an event counts when it names one of those names or
 // a directory above one. changed runs on one goroutine, never twice at once.
-func WatchFile(ctx context.Context, path string, last []byte, changed func()) error {
+// The returned wait returns once that goroutine has ended, after ctx.
+func WatchFile(ctx context.Context, path string, last []byte, changed func()) (func(), error) {
 	return watchFile(ctx, path, last, changed, time.After, func() {})
 }
 
 // watchFile is [WatchFile] with its timers from after: the settle time,
 // which every event that counts arms anew, and the latest time, armed by the
 // first event of a burst. read runs after each read of the file.
-func watchFile(ctx context.Context, path string, last []byte, changed func(), after func(time.Duration) <-chan time.Time, read func()) error {
+func watchFile(ctx context.Context, path string, last []byte, changed func(), after func(time.Duration) <-chan time.Time, read func()) (func(), error) {
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
-		return fmt.Errorf("creating watcher: %w", err)
+		return nil, fmt.Errorf("creating watcher: %w", err)
 	}
 
 	path, err = filepath.Abs(path)
 	if err != nil {
 		_ = w.Close()
 
-		return fmt.Errorf("resolving %s: %w", path, err)
+		return nil, fmt.Errorf("resolving %s: %w", path, err)
 	}
 
 	var names []string
@@ -85,7 +87,7 @@ func watchFile(ctx context.Context, path string, last []byte, changed func(), af
 	if !rewatch() {
 		_ = w.Close()
 
-		return fmt.Errorf("watching %s: %w", filepath.Dir(path), os.ErrNotExist)
+		return nil, fmt.Errorf("watching %s: %w", filepath.Dir(path), os.ErrNotExist)
 	}
 
 	counts := func(name string) bool {
@@ -107,7 +109,9 @@ func watchFile(ctx context.Context, path string, last []byte, changed func(), af
 
 	seen := sha256.Sum256(last)
 
-	go func() {
+	var loop sync.WaitGroup
+
+	loop.Go(func() {
 		defer w.Close()
 
 		// Armed at the start, so the file is read once then.
@@ -162,9 +166,9 @@ func watchFile(ctx context.Context, path string, last []byte, changed func(), af
 				log.Error().Err(err).Str("path", path).Msg("watching a file")
 			}
 		}
-	}()
+	})
 
-	return nil
+	return loop.Wait, nil
 }
 
 // holdDir watches dir, or while dir is gone its nearest ancestor, and

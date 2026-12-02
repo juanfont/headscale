@@ -49,8 +49,10 @@ func (h *Headscale) StartEphemeralGCForTest(tb testing.TB) {
 func (h *Headscale) StartPolicyWatchForTest(tb testing.TB) {
 	tb.Helper()
 
-	err := h.watchPolicyFile(tb.Context())
+	stop, err := h.startPolicyWatch(tb.Context())
 	if err != nil {
 		tb.Fatalf("watching the policy file: %v", err)
 	}
+
+	tb.Cleanup(stop)
 }

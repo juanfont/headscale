@@ -18,22 +18,29 @@ import (
 	"tailscale.com/tailcfg"
 )
 
-// watchPolicyFile reloads a policy file when it is saved, so it is in force
-// without a signal; one the server refuses leaves the last valid policy,
-// and GET /health says so.
-func (h *Headscale) watchPolicyFile(ctx context.Context) error {
+// startPolicyWatch reloads a policy file when it is saved, so it is in
+// force without a signal; one the server refuses leaves the last valid
+// policy, and GET /health says so. The returned stop ends the watch and
+// waits for it: a reload calls Change and writes state.
+func (h *Headscale) startPolicyWatch(ctx context.Context) (func(), error) {
 	if h.cfg.Policy.Mode != types.PolicyModeFile || h.cfg.Policy.Path == "" {
-		return nil
+		return func() {}, nil
 	}
 
-	err := util.WatchFile(ctx, h.cfg.AbsPath(h.cfg.Policy.Path), []byte(h.state.Policy().Data), h.reloadPolicyFile)
+	ctx, cancel := context.WithCancel(ctx)
+
+	waitWatch, err := util.WatchFile(ctx, h.cfg.AbsPath(h.cfg.Policy.Path), []byte(h.state.Policy().Data), h.reloadPolicyFile)
 	if err != nil {
-		return fmt.Errorf("watching the policy file: %w", err)
+		cancel()
+
+		return nil, fmt.Errorf("watching the policy file: %w", err)
 	}
+
+	var retry sync.WaitGroup
 
 	// A refused file may have been refused because of the users: read it
 	// again when they change.
-	go func() {
+	retry.Go(func() {
 		for {
 			select {
 			case <-ctx.Done():
@@ -42,9 +49,13 @@ func (h *Headscale) watchPolicyFile(ctx context.Context) error {
 				h.reloadPolicyFile() //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
 			}
 		}
-	}()
+	})
 
-	return nil
+	return sync.OnceFunc(func() {
+		cancel()
+		waitWatch()
+		retry.Wait()
+	}), nil
 }
 
 // reloadPolicyFile installs the policy file after it changed.
