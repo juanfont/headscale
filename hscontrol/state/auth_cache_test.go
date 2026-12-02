@@ -106,7 +106,7 @@ func TestAuthCacheTTLExpiry(t *testing.T) {
 func TestAuthCacheAdmissionPreservesPending(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 	cfg.Tuning.RegisterCacheMaxEntries = 1
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 
@@ -133,7 +133,7 @@ func TestAuthCacheAdmissionPreservesPending(t *testing.T) {
 
 func TestAuthCacheAdmissionPreservesIdentity(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 
@@ -151,7 +151,7 @@ func TestAuthCacheAdmissionPreservesIdentity(t *testing.T) {
 func TestAuthCacheAdmissionConcurrent(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 	cfg.Tuning.RegisterCacheMaxEntries = 2
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 
@@ -193,7 +193,7 @@ func TestAuthCacheAdmissionConcurrent(t *testing.T) {
 func TestAuthCacheAdmissionReservesSSHCapacity(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 	cfg.Tuning.RegisterCacheMaxEntries = 1
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 
@@ -212,7 +212,7 @@ func TestAuthCacheAdmissionReservesSSHCapacity(t *testing.T) {
 
 func TestAuthCacheAdmissionBoundsRegistrationPayload(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 
@@ -230,7 +230,7 @@ func TestAuthCacheAdmissionBoundsRegistrationPayload(t *testing.T) {
 func TestAuthCacheAdmissionDoesNotReuseExpiredRequest(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 	cfg.Tuning.RegisterCacheExpiration = 50 * time.Millisecond
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 
@@ -247,7 +247,7 @@ func TestAuthCacheAdmissionReleasesCapacity(t *testing.T) {
 			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 			cfg.Tuning.RegisterCacheMaxEntries = 1
 			cfg.Tuning.RegisterCacheExpiration = 50 * time.Millisecond
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, s.Close()) })
 
@@ -304,7 +304,7 @@ func authCacheSweepers(t *testing.T, gid string) int {
 func TestStateCloseStopsAuthCacheSweeper(t *testing.T) {
 	gid := goroutineID()
 
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	require.Equal(t, 1, authCacheSweepers(t, gid), "NewState must start a sweeper")
 
@@ -341,7 +341,7 @@ func registrationsAt(s *State, machineKey key.MachinePublic) int {
 // login that both found it pending before either decided it: the test holds
 // the registration lock until both have looked the login up.
 func TestConcurrentApprovalsOfOneLoginRegisterOnce(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -419,7 +419,7 @@ func approveUnderLock(t *testing.T, s *State, authID types.AuthID, machineKey ke
 // TestApprovalDecidesALoginThatExpiresUnderIt drives the sweeper's expiry
 // of a login whose approval has looked it up and not yet stored the node.
 func TestApprovalDecidesALoginThatExpiresUnderIt(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -453,7 +453,7 @@ func TestApprovalDecidesALoginThatExpiresUnderIt(t *testing.T) {
 // passed it by leaves the login expired, not waiting forever; one that
 // fails without expiry leaves it pending.
 func TestFailedApprovalHandsOnExpiry(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

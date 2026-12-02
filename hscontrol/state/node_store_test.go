@@ -1744,14 +1744,14 @@ func TestListPeersExcludesSelf(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("peer-user")
 	nodes := database.CreateRegisteredNodesForTest(user, 3, "peer-node")
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -2221,14 +2221,14 @@ func newPeerBuildTestState(t *testing.T) (*State, []types.NodeID, *atomic.Int64)
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("pb-user")
 	nodes := database.CreateRegisteredNodesForTest(user, 3, "pb-node")
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -2443,7 +2443,7 @@ func TestBackfillNodeIPsReportsPolicyChange(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("bf-user")
@@ -2453,7 +2453,7 @@ func TestBackfillNodeIPsReportsPolicyChange(t *testing.T) {
 	require.NoError(t, database.DB.Model(&types.Node{}).Where("1 = 1").Update("host_info", "{}").Error)
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

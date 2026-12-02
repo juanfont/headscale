@@ -3492,7 +3492,7 @@ func TestCreateTestAppStops(t *testing.T) {
 			// One state per database: the first lets go before the reopen.
 			require.NoError(t, app.state.Close())
 
-			st, err := state.NewState(app.cfg)
+			st, err := state.NewState(t.Context(), app.cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = st.Close() })
 

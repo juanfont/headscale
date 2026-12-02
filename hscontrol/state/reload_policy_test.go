@@ -22,7 +22,7 @@ func TestReloadPolicyRebuildsPeerMapOnChangeOnly(t *testing.T) {
 
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	// Two users: a user's own devices stay peers under any policy.
@@ -32,7 +32,7 @@ func TestReloadPolicyRebuildsPeerMapOnChangeOnly(t *testing.T) {
 	)
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

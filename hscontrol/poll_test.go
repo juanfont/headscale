@@ -371,7 +371,7 @@ func TestServeLongPollWritesErrorWhenInitialMapFails(t *testing.T) {
 	app.mapBatcher.Close()
 	require.NoError(t, app.state.Close())
 
-	database, err := db.NewHeadscaleDatabase(app.cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), app.cfg)
 	require.NoError(t, err)
 	require.NoError(t, database.DB.
 		Model(&types.Node{}).
@@ -379,7 +379,7 @@ func TestServeLongPollWritesErrorWhenInitialMapFails(t *testing.T) {
 		Update("given_name", "").Error)
 	require.NoError(t, database.Close())
 
-	reopened, err := state.NewState(app.cfg)
+	reopened, err := state.NewState(t.Context(), app.cfg)
 	require.NoError(t, err)
 
 	app.state = reopened
@@ -872,7 +872,7 @@ func TestGitHubIssue3129_BlockedWriteSessionLifecycle(t *testing.T) {
 			app.mapBatcher.Close()
 			require.NoError(t, app.state.Close())
 
-			reloadedState, err := state.NewState(app.cfg)
+			reloadedState, err := state.NewState(t.Context(), app.cfg)
 			require.NoError(t, err)
 
 			app.state = reloadedState
@@ -1006,7 +1006,7 @@ func TestDeletedNodeEndsLongPoll(t *testing.T) {
 	app.mapBatcher.Close()
 	require.NoError(t, app.state.Close())
 
-	reloadedState, err := state.NewState(app.cfg)
+	reloadedState, err := state.NewState(t.Context(), app.cfg)
 	require.NoError(t, err)
 
 	app.state = reloadedState
@@ -1199,7 +1199,7 @@ func TestLongPollShutdownWaitsForCleanup(t *testing.T) {
 			app.mapBatcher.Close()
 			require.NoError(t, app.state.Close())
 
-			reopened, err := state.NewState(app.cfg)
+			reopened, err := state.NewState(t.Context(), app.cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = reopened.Close() })
 
@@ -1295,7 +1295,7 @@ func TestDeletedNodeInterruptsBlockedWrite(t *testing.T) {
 	app.mapBatcher.Close()
 	require.NoError(t, app.state.Close())
 
-	reloadedState, err := state.NewState(app.cfg)
+	reloadedState, err := state.NewState(t.Context(), app.cfg)
 	require.NoError(t, err)
 
 	app.state = reloadedState

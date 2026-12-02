@@ -20,7 +20,7 @@ func TestPreAuthKeyReauthRejectsVictimNodeKey(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	// Attacker owns N_a under U_a with machine key M_a.
@@ -40,7 +40,7 @@ func TestPreAuthKeyReauthRejectsVictimNodeKey(t *testing.T) {
 
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

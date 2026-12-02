@@ -57,7 +57,7 @@ func created(t *testing.T, dir string) {
 	l, err := config.Load(filepath.Join(dir, "config.yaml"), true, env(dir))
 	require.NoError(t, err)
 
-	d, err := hsdb.NewHeadscaleDatabase(l.Config)
+	d, err := hsdb.NewHeadscaleDatabase(t.Context(), l.Config)
 	require.NoError(t, err)
 	require.NoError(t, d.Close())
 }

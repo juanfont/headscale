@@ -50,7 +50,7 @@ func persistTestSetup(t *testing.T) (string, *State, types.NodeID) {
 	cfg := persistTestConfig(dbPath)
 
 	// Each close is registered as its part is made; both are safe to repeat.
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = database.Close() })
 
@@ -59,7 +59,7 @@ func persistTestSetup(t *testing.T) (string, *State, types.NodeID) {
 
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -73,7 +73,7 @@ func persistTestSetup(t *testing.T) (string, *State, types.NodeID) {
 func persistTestReopen(t *testing.T, dbPath string) *State {
 	t.Helper()
 
-	s, err := NewState(persistTestConfig(dbPath))
+	s, err := NewState(t.Context(), persistTestConfig(dbPath))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -111,7 +111,7 @@ func TestLoadedDuplicateNamesAreResolvedInMemory(t *testing.T) {
 	cfg.DNSConfig.ExtraRecords = []tailcfg.DNSRecord{
 		{Name: "grafana." + cfg.DNSConfig.BaseDomain, Type: "A", Value: "100.64.0.100"},
 	}
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("loaded-name-user")
@@ -130,7 +130,7 @@ func TestLoadedDuplicateNamesAreResolvedInMemory(t *testing.T) {
 	require.NoError(t, database.Close())
 
 	for range 2 {
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 
 		for i, id := range ids {
@@ -152,7 +152,7 @@ func TestLoadedDuplicateNamesAreResolvedInMemory(t *testing.T) {
 // wait for the database connection: with SQLite's one connection held, it
 // returns at once.
 func TestUserReadsTakeTheirContext(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -191,7 +191,7 @@ func TestUserReadsTakeTheirContext(t *testing.T) {
 
 func TestRegistrationPersistsResolvedGivenName(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
-	s, err := NewState(persistTestConfig(dbPath))
+	s, err := NewState(t.Context(), persistTestConfig(dbPath))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -434,13 +434,13 @@ func TestRegistrationRejectsNodeKeyClaimedByAnotherMachine(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("nk-user")
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -476,13 +476,13 @@ func TestRegistrationKeepsRequestTagsIntact(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("tagger")
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -515,14 +515,14 @@ func TestReauthRejectsNodeKeyClaimedByAnotherMachine(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	attacker := database.CreateUserForTest("attacker")
 	victim := database.CreateUserForTest("victim")
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -578,13 +578,13 @@ func TestReauthPreservesEndpointsWhenClientOmitsThem(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("user")
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -719,7 +719,7 @@ func TestPreAuthKeyReauthRejectsNodeKeyClaimedByAnotherMachine(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -787,7 +787,7 @@ func TestDeleteNodeTwiceReleasesAddressOnce(t *testing.T) {
 	cfg.Prefixes.V6 = nil
 	cfg.Prefixes.Allocation = types.IPAllocationStrategyRandom
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -925,7 +925,7 @@ func TestDeleteNodeKeepsStoreOnDBFailure(t *testing.T) {
 func TestDeleteNodeReturnsRemovalOnPolicyFailure(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("persist-user")
@@ -934,7 +934,7 @@ func TestDeleteNodeReturnsRemovalOnPolicyFailure(t *testing.T) {
 
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -985,7 +985,7 @@ func TestConcurrentDeleteNodesShareNodeStoreBatch(t *testing.T) {
 	cfg.Tuning.NodeStoreBatchSize = 2
 	cfg.Tuning.NodeStoreBatchTimeout = time.Hour
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("delete-batch-user")
@@ -993,7 +993,7 @@ func TestConcurrentDeleteNodesShareNodeStoreBatch(t *testing.T) {
 
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1032,7 +1032,7 @@ func TestPreAuthKeyReauthRevertsNodeStoreOnDBFailure(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1090,7 +1090,7 @@ func TestConcurrentPreAuthKeyRegistrationSameMachineKey(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1143,7 +1143,7 @@ func TestConcurrentPreAuthKeyRegistrationSameMachineKey(t *testing.T) {
 // checked, so a client without a credential reaches it with as many machine
 // keys as it likes.
 func TestRejectedRegistrationLeavesNoRegisterLock(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1161,7 +1161,7 @@ func TestRejectedRegistrationLeavesNoRegisterLock(t *testing.T) {
 // TestLockRegistrationSerialisesSameMachineKey pins that dropping unused
 // locks never lets two registrations of one machine key run at once.
 func TestLockRegistrationSerialisesSameMachineKey(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1219,7 +1219,7 @@ func TestUpdatePolicyManagerUsersUnchangedKeepsSnapshot(t *testing.T) {
 func TestSingleUsePreAuthKeyUsedInNodeStore(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 
-	s, err := NewState(persistTestConfig(dbPath))
+	s, err := NewState(t.Context(), persistTestConfig(dbPath))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1593,7 +1593,7 @@ func TestUpdatePolicyStoreFailure(t *testing.T) {
 func newPostgresStateForTest(t *testing.T) *State {
 	t.Helper()
 
-	s, err := NewState(postgresTestConfig(t))
+	s, err := NewState(t.Context(), postgresTestConfig(t))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1757,7 +1757,7 @@ func TestNewStateEmptyPolicyFile(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(cfg.Policy.Path, nil, 0o600))
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	require.NoError(t, s.Close())
 }
@@ -1787,13 +1787,13 @@ func TestNewStateRefusesStoredRefusedPolicy(t *testing.T) {
 			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 
 			// As an upgrade leaves it: stored without validation.
-			d, err := db.NewHeadscaleDatabase(cfg)
+			d, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 			require.NoError(t, err)
 			_, err = d.SetPolicy(pol)
 			require.NoError(t, err)
 			require.NoError(t, d.Close())
 
-			_, err = NewState(cfg)
+			_, err = NewState(t.Context(), cfg)
 			require.Error(t, err, "a refused document must stop startup")
 		})
 
@@ -1806,7 +1806,7 @@ func TestNewStateRefusesStoredRefusedPolicy(t *testing.T) {
 
 			require.NoError(t, os.WriteFile(cfg.Policy.Path, []byte(pol), 0o600))
 
-			_, err := NewState(cfg)
+			_, err := NewState(t.Context(), cfg)
 			require.Error(t, err, "a refused document must stop startup")
 		})
 	}
@@ -1927,7 +1927,7 @@ func TestBackfillNodeIPsSurvivesConcurrentPersist(t *testing.T) {
 	cfg := persistTestConfig(dbPath)
 	cfg.Prefixes.V6 = nil
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -2006,7 +2006,7 @@ func TestNodeNameReplayCompat(t *testing.T) {
 	c, err := testcapture.Read(filepath.Join("..", "servertest", "testdata", "steps", "names.hujson"))
 	require.NoError(t, err)
 
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -2240,7 +2240,7 @@ func reopenLabels(t *testing.T, s *State) map[types.NodeID]string {
 	path := filepath.Join(t.TempDir(), "copy.db")
 	require.NoError(t, s.db.DB.Exec("VACUUM INTO ?", path).Error)
 
-	reopened, err := NewState(persistTestConfig(path))
+	reopened, err := NewState(t.Context(), persistTestConfig(path))
 	require.NoError(t, err)
 
 	defer reopened.Close()
@@ -2648,7 +2648,7 @@ func TestLoadedExpiryIsUTC(t *testing.T) {
 
 	expiry := time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
 
-	database, err := db.NewHeadscaleDatabase(persistTestConfig(dbPath))
+	database, err := db.NewHeadscaleDatabase(t.Context(), persistTestConfig(dbPath))
 	require.NoError(t, err)
 	require.NoError(t, database.DB.Model(&types.Node{}).Where("id = ?", nodeID).
 		Update("expiry", expiry.In(time.FixedZone("", 60*60))).Error)
@@ -2716,7 +2716,7 @@ func TestNewStateBoundsStoredClientReport(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dbPath := t.TempDir() + "/headscale.db"
 			cfg := persistTestConfig(dbPath)
-			database, err := db.NewHeadscaleDatabase(cfg)
+			database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 			require.NoError(t, err)
 
 			user := database.CreateUserForTest("bound-user")
@@ -2733,7 +2733,7 @@ func TestNewStateBoundsStoredClientReport(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, database.Close())
 
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 
@@ -2829,7 +2829,7 @@ func TestNewStateChecksNodeAddresses(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dbPath := t.TempDir() + "/headscale.db"
 			cfg := persistTestConfig(dbPath)
-			database, err := db.NewHeadscaleDatabase(cfg)
+			database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 			require.NoError(t, err)
 
 			user := database.CreateUserForTest("address-user")
@@ -2842,7 +2842,7 @@ func TestNewStateChecksNodeAddresses(t *testing.T) {
 
 			require.NoError(t, database.Close())
 
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			if tt.wantErr == nil {
 				require.NoError(t, err)
 				require.NoError(t, s.Close())
@@ -3090,7 +3090,7 @@ func TestUpdateUserRefreshesEmailDomainPolicy(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
-			database, err := db.NewHeadscaleDatabase(cfg)
+			database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 			require.NoError(t, err)
 
 			alice := database.CreateUserForTest("alice")
@@ -3107,7 +3107,7 @@ func TestUpdateUserRefreshesEmailDomainPolicy(t *testing.T) {
 			target := database.CreateRegisteredNodeForTest(targetUser, "target")
 			require.NoError(t, database.Close())
 
-			s, err := NewState(cfg)
+			s, err := NewState(t.Context(), cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 
@@ -3484,7 +3484,7 @@ func TestUpdateUserRefreshesNodeCopiesWhenPolicyUpdateFails(t *testing.T) {
 func TestUserNameCollisionDoesNotBlockCreationOrRestart(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("dup")
@@ -3496,7 +3496,7 @@ func TestUserNameCollisionDoesNotBlockCreationOrRestart(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		if s != nil {
@@ -3706,7 +3706,7 @@ func TestLocalUserCannotMovePolicyRules(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	alice, err := database.CreateUser(types.User{
@@ -3727,7 +3727,7 @@ func TestLocalUserCannotMovePolicyRules(t *testing.T) {
 
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -4004,7 +4004,7 @@ func TestRevisionSurvivesRestart(t *testing.T) {
 
 			require.NoError(t, s.Close())
 
-			s, err = NewState(s.cfg)
+			s, err = NewState(t.Context(), s.cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 
@@ -4118,7 +4118,7 @@ func deleteRaceSetup(t *testing.T) (*State, types.NodeView) {
 	cfg.Prefixes.V6 = nil
 	cfg.Prefixes.Allocation = types.IPAllocationStrategyRandom
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -4228,7 +4228,7 @@ func TestRegistrationRefusesAKeyEndedAfterItsCheck(t *testing.T) {
 		cfg.Prefixes.V6 = nil
 		cfg.Prefixes.Allocation = types.IPAllocationStrategyRandom
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -4346,7 +4346,7 @@ func loginOnBothDatabases(t *testing.T, test func(t *testing.T, s *State)) {
 	t.Helper()
 
 	t.Run("sqlite", func(t *testing.T) {
-		s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+		s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -4665,7 +4665,7 @@ func TestLoginSurvivesAPersistBeforeItsPublish(t *testing.T) {
 // TestUsersByIDsTakesItsContext: GetUsersByIDs, whose request ended, does
 // not wait for the database connection, as TestUserReadsTakeTheirContext.
 func TestUsersByIDsTakesItsContext(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -4703,7 +4703,7 @@ func TestUsersByIDsTakesItsContext(t *testing.T) {
 // save is held after its read, as a slow one would be.
 func TestOrdinarySaveKeepsDeletedCreatorCleared(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("creator")
@@ -4714,7 +4714,7 @@ func TestOrdinarySaveKeepsDeletedCreatorCleared(t *testing.T) {
 	require.NoError(t, database.DB.Model(node).Select("UserID", "Tags", "CreatedByUserID").Updates(node).Error)
 	require.NoError(t, database.Close())
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 

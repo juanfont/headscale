@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"hash/crc32"
@@ -611,7 +612,7 @@ func openStopped(tb testing.TB, f *fixture) *hsdb.HSDatabase {
 	require.NoError(tb, err)
 
 	// Shared: a case may still hold the database, as a running server does.
-	d, err := hsdb.NewHeadscaleDatabaseShared(l.Config)
+	d, err := hsdb.NewHeadscaleDatabaseShared(tb.Context(), l.Config)
 	require.NoError(tb, err)
 
 	return d
@@ -862,7 +863,7 @@ func hold() int {
 		panic(err)
 	}
 
-	d, err := hsdb.NewHeadscaleDatabase(l.Config)
+	d, err := hsdb.NewHeadscaleDatabase(context.Background(), l.Config)
 	if err != nil {
 		panic(err)
 	}

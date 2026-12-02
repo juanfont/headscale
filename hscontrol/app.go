@@ -108,8 +108,8 @@ var (
 
 // NewHeadscale logs cfg's advisories, validates it and builds the server.
 // An invalid cfg is returned as Validate's error before anything is read
-// or written. Cancelling ctx stops it after the database migrations, which
-// always run to the end, and ends a pending OIDC discovery.
+// or written. Cancelling ctx ends a wait for the database lock or for OIDC
+// discovery, and stops startup after the migrations, which run to the end.
 func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err error) {
 	// First: an advisory can explain the error.
 	for _, w := range config.Warnings(cfg) {
@@ -163,7 +163,7 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 
 	cfg.StartDNS(provider)
 
-	s, err := state.NewState(cfg) //nolint:contextcheck // migrations always run to the end; ctx is checked after
+	s, err := state.NewState(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("init state: %w", err)
 	}

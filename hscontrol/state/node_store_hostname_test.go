@@ -45,7 +45,7 @@ func TestPutNodeBumpsPastReservedLabel(t *testing.T) {
 		{Name: "laptop." + cfg.DNSConfig.BaseDomain},
 		{Name: "laptop-1." + cfg.DNSConfig.BaseDomain},
 	}
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -58,7 +58,7 @@ func TestSetGivenNameRejectsReservedLabel(t *testing.T) {
 	cfg.DNSConfig.ExtraRecords = []tailcfg.DNSRecord{
 		{Name: "laptop." + cfg.DNSConfig.BaseDomain},
 	}
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	s.nodeStore.PutNode(createTestNode(1, 1, "alice", "phone"))

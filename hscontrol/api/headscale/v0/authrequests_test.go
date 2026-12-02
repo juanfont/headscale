@@ -998,7 +998,7 @@ func TestCreateDebugNodeFull(t *testing.T) {
 	cfg.Database.Sqlite.Path = t.TempDir() + "/headscale.db"
 	cfg.Tuning.RegisterCacheMaxEntries = 1
 
-	st, err := state.NewState(&cfg)
+	st, err := state.NewState(t.Context(), &cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = st.Close() })
 

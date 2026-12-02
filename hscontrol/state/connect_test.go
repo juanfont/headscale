@@ -379,7 +379,7 @@ func TestBackfillNodeIPsKeepsLiveSessions(t *testing.T) {
 	cfg := persistTestConfig(dbPath)
 	cfg.Prefixes.V6 = nil
 
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

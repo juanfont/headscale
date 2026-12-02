@@ -46,7 +46,7 @@ func newBackend(tb testing.TB, opts ...func(*types.Config)) Backend {
 		o(&cfg)
 	}
 
-	st, err := state.NewState(&cfg)
+	st, err := state.NewState(tb.Context(), &cfg)
 	require.NoError(tb, err)
 	tb.Cleanup(func() { _ = st.Close() })
 
