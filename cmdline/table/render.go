@@ -89,13 +89,47 @@ func (s shownCell) floor() int {
 }
 
 // The colours of a screen: the header bold, a cell that holds nothing dim,
-// and a time ahead that has passed, such as an expiry, red.
+// and the tones of a column (colour).
 const (
 	bold  = "\x1b[1m"
 	dim   = "\x1b[2m"
 	red   = "\x1b[31m"
+	green = "\x1b[32m"
 	reset = "\x1b[0m"
 )
+
+// colour is the tone of the cell of row: what Tone says when the column
+// declares it; for a time ahead, such as an expiry, green until it passes
+// and red after.
+func (c Column[R]) colour(row R, now time.Time) string {
+	if c.Tone != nil {
+		switch c.Tone(row) {
+		case Green:
+			return green
+		case Red:
+			return red
+		case Plain:
+		}
+
+		return ""
+	}
+
+	v, ok := field(reflect.ValueOf(row), c.Field)
+	if !ok || !c.Ahead {
+		return ""
+	}
+
+	t, _ := reflect.TypeAssert[time.Time](v)
+
+	switch {
+	case t.IsZero():
+		return ""
+	case t.Before(now):
+		return red
+	}
+
+	return green
+}
 
 func onScreen[R any](
 	w io.Writer,
@@ -415,10 +449,8 @@ func (c Column[R]) onScreen(row R, now time.Time) shownCell {
 		return shownCell{entries: entries, cut: true}
 	case text == "-":
 		cell.tone = dim
-	case ok && c.Ahead:
-		if t, _ := reflect.TypeAssert[time.Time](v); !t.IsZero() && t.Before(now) {
-			cell.tone = red
-		}
+	default:
+		cell.tone = c.colour(row, now)
 	}
 
 	return cell

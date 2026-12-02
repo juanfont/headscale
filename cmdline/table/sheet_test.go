@@ -49,7 +49,7 @@ Hint:       -
 			t.Parallel()
 
 			var b bytes.Buffer
-			require.NoError(t, Sheet(&b, tt.row, cols, nil, now))
+			require.NoError(t, Sheet(&b, tt.row, cols, nil, now, false))
 
 			if diff := cmp.Diff(tt.want, b.String()); diff != "" {
 				t.Errorf("sheet (-want +got):\n%s", diff)
@@ -113,6 +113,7 @@ func TestSheetBlock(t *testing.T) {
 			cols[:1],
 			blocks,
 			now,
+			false,
 		),
 	)
 	require.Equal(
@@ -122,6 +123,6 @@ func TestSheetBlock(t *testing.T) {
 	)
 
 	b.Reset()
-	require.NoError(t, Sheet(&b, row{ID: "1"}, cols[:1], blocks, now))
+	require.NoError(t, Sheet(&b, row{ID: "1"}, cols[:1], blocks, now, false))
 	require.Equal(t, "ID:  1\n", b.String())
 }

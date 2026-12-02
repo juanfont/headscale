@@ -57,6 +57,9 @@ type Column[R any] struct {
 	// Fold shows the entries of a list that are all one value of the map as
 	// its key, in a cell and in a filter: [Exit].
 	Fold map[string][]string
+	// Tone colours the cell of a row on a terminal; Plain leaves it as it
+	// is. Without it, a time Ahead is green until it passes, red after.
+	Tone func(row R) Tone
 	// Invalid, on a time column, is a row whose null time is not "never"
 	// but a stored time the API cannot send: the cell says "invalid", and
 	// no filter on the time finds the row.
@@ -64,6 +67,16 @@ type Column[R any] struct {
 	Default bool
 	Help    string
 }
+
+// Tone is the colour of a cell on a terminal. A pipe, -o json and
+// NO_COLOR show none.
+type Tone int
+
+const (
+	Plain Tone = iota
+	Green
+	Red
+)
 
 // Layout is how a terminal shows a list in a cell.
 type Layout int

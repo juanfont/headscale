@@ -11,13 +11,15 @@ import (
 )
 
 // Sheet writes one object, one "Label: value" line for every column, also
-// for a null field, then each block that holds keys.
+// for a null field, then each block that holds keys. colour draws each
+// value in the tone of its column, as a table on a terminal does.
 func Sheet[R any](
 	w io.Writer,
 	row R,
 	cols Columns[R],
 	blocks Blocks[R],
 	now time.Time,
+	colour bool,
 ) error {
 	width := 0
 	for _, c := range cols {
@@ -27,7 +29,12 @@ func Sheet[R any](
 	var b strings.Builder
 
 	for _, c := range cols {
-		fmt.Fprintf(&b, "%-*s%s\n", width+2, c.label()+":", c.cell(row, now, true))
+		text := c.cell(row, now, true)
+		if tone := c.colour(row, now); colour && tone != "" {
+			text = tone + text + reset
+		}
+
+		fmt.Fprintf(&b, "%-*s%s\n", width+2, c.label()+":", text)
 	}
 
 	for _, bl := range blocks {

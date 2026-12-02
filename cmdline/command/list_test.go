@@ -2,6 +2,7 @@ package command
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -619,4 +620,50 @@ func TestNoColumnLeft(t *testing.T) {
 		stdout.String(),
 		"Tab goes on after a list that has taken every column away",
 	)
+}
+
+// TestColour: a list is coloured only on a terminal, never in a pipe nor
+// as JSON, and NO_COLOR with a value turns it off; an empty one does not
+// (no-color.org).
+func TestColour(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name    string
+		line    string
+		screen  bool
+		environ []string
+		colour  bool
+	}{
+		{name: "a terminal", line: "items list", screen: true, colour: true},
+		{name: "a pipe", line: "items list"},
+		{name: "JSON on a terminal", line: "items list -o json", screen: true},
+		{name: "NO_COLOR", line: "items list", screen: true, environ: []string{"NO_COLOR=1"}},
+		{name: "an empty NO_COLOR", line: "items list", screen: true, environ: []string{"NO_COLOR="}, colour: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var stdout bytes.Buffer
+
+			code := Run(
+				testTree(t),
+				words(tt.line),
+				Env{
+					Stdout:         &stdout,
+					Stderr:         io.Discard,
+					StdoutTerminal: tt.screen,
+					Environ:        tt.environ,
+				},
+			)
+			require.Equal(t, 0, code)
+			require.NotEmpty(t, stdout.String())
+			require.Equal(
+				t,
+				tt.colour,
+				strings.Contains(stdout.String(), "\x1b["),
+				stdout.String(),
+			)
+		})
+	}
 }

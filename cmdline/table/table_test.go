@@ -176,7 +176,7 @@ func TestHeader(t *testing.T) {
 	require.Equal(t, "ADDRESS\nmynode\n", b.String())
 
 	b.Reset()
-	require.NoError(t, Sheet(&b, rows()[0], cs, nil, now))
+	require.NoError(t, Sheet(&b, rows()[0], cs, nil, now, false))
 	require.Equal(t, "Public IP:  mynode\n", b.String())
 }
 
@@ -270,7 +270,7 @@ func TestVisible(t *testing.T) {
 	require.Equal(t, "NAME\n"+`evil\x1b]0;owned\x07\u2066`+"\n", b.String())
 
 	b.Reset()
-	require.NoError(t, Sheet(&b, r, cols[1:2], nil, now))
+	require.NoError(t, Sheet(&b, r, cols[1:2], nil, now, false))
 	require.Equal(t, `Name:  evil\x1b]0;owned\x07\u2066`+"\n", b.String())
 }
 
@@ -390,7 +390,7 @@ func TestInvalid(t *testing.T) {
 	require.Equal(t, "ID  EXPIRY\n1   invalid\n2   never\n3   in 1h\n", b.String())
 
 	b.Reset()
-	require.NoError(t, Sheet(&b, rs[0], cs, nil, now))
+	require.NoError(t, Sheet(&b, rs[0], cs, nil, now, false))
 	require.Equal(t, "ID:      1\nExpiry:  invalid\n", b.String())
 
 	for text, want := range map[string][]bool{
@@ -448,7 +448,7 @@ func TestFarTime(t *testing.T) {
 	)
 
 	b.Reset()
-	require.NoError(t, Sheet(&b, rs[0], cs, nil, now))
+	require.NoError(t, Sheet(&b, rs[0], cs, nil, now, false))
 	require.Equal(
 		t,
 		"ID:         1\nExpiry:     in 355306d (2999-08-27 00:00 UTC)\nLast seen:  119382d ago (1700-01-01 00:00 UTC)\n",
