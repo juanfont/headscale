@@ -164,19 +164,23 @@ func startZoneServer(t *testing.T, provider *dnstest.Provider) string {
 func freePort(t *testing.T) int {
 	t.Helper()
 
+	ln, port := listenFree(t)
+	require.NoError(t, ln.Close())
+
+	return port
+}
+
+// listenFree binds a free port and hands over the listener, so nothing else
+// can take the port between choosing and binding it.
+func listenFree(t *testing.T) (net.Listener, int) {
+	t.Helper()
+
 	var lc net.ListenConfig
 
 	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 
-	_, port, err := net.SplitHostPort(ln.Addr().String())
-	require.NoError(t, err)
-	require.NoError(t, ln.Close())
-
-	p, err := strconv.Atoi(port)
-	require.NoError(t, err)
-
-	return p
+	return ln, ln.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert // a TCP listener
 }
 
 // TestDNS01SolverWait pins that headscale's own certificate waits for the
@@ -222,7 +226,9 @@ func TestACMETLSSettings(t *testing.T) {
 		types.TLSALPN01ChallengeType,
 	} {
 		t.Run(string(challenge), func(t *testing.T) {
-			httpPort, tlsPort := freePort(t), freePort(t)
+			// Others bind httpPort; tlsPort's listener is the test's own.
+			httpPort := freePort(t)
+			raw, tlsPort := listenFree(t)
 			acme := startTestACME(t, httpPort, tlsPort)
 
 			h := &Headscale{cfg: &types.Config{
@@ -246,8 +252,8 @@ func TestACMETLSSettings(t *testing.T) {
 			t.Cleanup(bundle.Stop)
 			assert.Nil(t, bundle.Reload, "certmagic renews the certificate itself")
 
-			ln, err := tls.Listen("tcp", string(h.cfg.Addr), bundle.Config)
-			require.NoError(t, err)
+			ln := tls.NewListener(raw, bundle.Config)
+
 			t.Cleanup(func() { _ = ln.Close() })
 
 			go func() {
