@@ -1023,8 +1023,8 @@ func (t *Tree) Commands() []Command {
 				out,
 				Command{
 					Path:     strings.Join(c.Path, " "),
-					Example:  l.example,
-					Aliases:  l.aliases,
+					Example:  slices.Clone(l.example),
+					Aliases:  slices.Clone(l.aliases),
 					Secret:   l.secret,
 					NoJSON:   l.noJSON,
 					Verbatim: l.verbatim,
