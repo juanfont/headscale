@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/juanfont/headscale/hscontrol/capver"
 	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/dns"
 	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
@@ -34,6 +35,7 @@ import (
 	"tailscale.com/tailcfg"
 	"tailscale.com/tailcfg/nodecap"
 	"tailscale.com/types/dnstype"
+	"tailscale.com/types/netmap"
 	"tailscale.com/types/views"
 )
 
@@ -2171,4 +2173,97 @@ func BenchmarkBuildTailPeersCapMaps(b *testing.B) {
 			})
 		}
 	}
+}
+
+// TestBuildFromChangeRepeatedPeerMutationsReachMagicsock covers clients v1.86
+// to v1.94: on a patch-only response they hand magicsock only the first
+// mutation per peer (tailscale/tailscale#16271, reverted in dc1d811d48), so an
+// endpoints patch followed by a DERP patch for the same peer, as
+// [change.CoalescePeerDeltas] folds them, left the peer without a home DERP.
+func TestBuildFromChangeRepeatedPeerMutationsReachMagicsock(t *testing.T) {
+	tmp := t.TempDir()
+
+	p4 := netip.MustParsePrefix("100.64.0.0/10")
+	p6 := netip.MustParsePrefix("fd7a:115c:a1e0::/48")
+
+	cfg := &types.Config{
+		Database: types.DatabaseConfig{
+			Type:   types.DatabaseSqlite,
+			Sqlite: types.SqliteConfig{Path: tmp + "/h.db", WriteAheadLog: true},
+		},
+		Prefixes:  types.PrefixesConfig{V4: &p4, V6: &p6, Allocation: types.IPAllocationStrategySequential},
+		DNSConfig: types.DNSConfig{BaseDomain: "headscale.test"},
+		Policy:    types.PolicyConfig{Mode: types.PolicyModeDB},
+		DERP: types.DERPConfig{
+			DERPMap: &tailcfg.DERPMap{
+				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{999: {RegionID: 999}},
+			},
+		},
+		Tuning: types.Tuning{
+			NodeStoreBatchSize:    state.TestBatchSize,
+			NodeStoreBatchTimeout: state.TestBatchTimeout,
+		},
+	}
+
+	database, err := db.NewHeadscaleDatabase(cfg)
+	require.NoError(t, err)
+
+	user := database.CreateUserForTest("u1")
+	observer := database.CreateRegisteredNodeForTest(user, "observer")
+	peer := database.CreateRegisteredNodeForTest(user, "peer")
+
+	endpoints := []netip.AddrPort{netip.MustParseAddrPort("172.18.0.10:41641")}
+	peer.Endpoints = endpoints
+	peer.Hostinfo = &tailcfg.Hostinfo{NetInfo: &tailcfg.NetInfo{PreferredDERP: 999}}
+	require.NoError(t, database.DB.Save(peer).Error)
+	require.NoError(t, database.Close())
+
+	s, err := state.NewState(cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	_, err = s.SetPolicy([]byte(`{"acls":[{"action":"accept","src":["*"],"dst":["*:*"]}]}`))
+	require.NoError(t, err)
+
+	m := &mapper{state: s, cfg: cfg}
+
+	c := change.EndpointOrDERPUpdate(&tailcfg.PeerChange{NodeID: peer.ID.NodeID(), Endpoints: endpoints}).
+		Merge(change.EndpointOrDERPUpdate(&tailcfg.PeerChange{NodeID: peer.ID.NodeID(), DERPRegion: 999}))
+
+	for _, ver := range []string{"v1.86", "v1.94"} {
+		t.Run(ver, func(t *testing.T) {
+			resp, err := m.buildFromChange(observer.ID, capver.CapabilityVersion(ver), &c)
+			require.NoError(t, err)
+			require.NotNil(t, resp)
+
+			muts, delta := netmap.MutationsFromMapResponse(resp, time.Now())
+			if !delta {
+				// A full netmap rebuild hands magicsock every peer whole.
+				i := slices.IndexFunc(resp.PeersChanged, func(n *tailcfg.Node) bool { return n.ID == peer.ID.NodeID() })
+				require.GreaterOrEqual(t, i, 0, "peer neither patched nor resent")
+				assert.Equal(t, 999, resp.PeersChanged[i].HomeDERP)
+				assert.Equal(t, endpoints, resp.PeersChanged[i].Endpoints)
+
+				return
+			}
+
+			seen := map[tailcfg.NodeID]bool{}
+
+			for _, mut := range muts {
+				switch mut.(type) {
+				case netmap.NodeMutationDERPHome, netmap.NodeMutationEndpoints:
+					assert.False(t, seen[mut.NodeIDBeingMutated()],
+						"%s drops %T for peer %d: magicsock sees only the first", ver, mut, mut.NodeIDBeingMutated())
+					seen[mut.NodeIDBeingMutated()] = true
+				}
+			}
+		})
+	}
+
+	t.Run("current", func(t *testing.T) {
+		resp, err := m.buildFromChange(observer.ID, tailcfg.CurrentCapabilityVersion, &c)
+		require.NoError(t, err)
+		assert.Empty(t, resp.PeersChanged, "unaffected clients keep the cheap patches")
+		assert.Len(t, resp.PeersChangedPatch, 2)
+	})
 }

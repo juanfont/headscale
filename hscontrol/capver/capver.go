@@ -20,6 +20,21 @@ const minVersionParts = 2
 // (tailscale/tailscale#15660); v1.104 is the first release at or above it.
 const fullNetmapRemovalsCapVer tailcfg.CapabilityVersion = 148
 
+// firstPeerMutationOnly bounds the clients, v1.86 to v1.94, that pass magicsock
+// only the first mutation per peer of a patch-only map response
+// (tailscale/tailscale#16271, reverted in tailscale/tailscale@dc1d811d48). The
+// bounds are the releases either side, as the dev builds between are unknown.
+const (
+	firstPeerMutationOnlyAfter  tailcfg.CapabilityVersion = 116 // v1.84
+	firstPeerMutationOnlyBefore tailcfg.CapabilityVersion = 133 // v1.96
+)
+
+// FirstPeerMutationOnly reports whether a client at v hands magicsock only the
+// first DERP or endpoints change per peer of a patch-only map response.
+func FirstPeerMutationOnly(v tailcfg.CapabilityVersion) bool {
+	return v > firstPeerMutationOnlyAfter && v < firstPeerMutationOnlyBefore
+}
+
 // CanOldCodeBeCleanedUp is called at server startup to panic when
 // [MinSupportedCapabilityVersion] has crossed a threshold at which a
 // backwards-compat emit path can be deleted. Each entry pairs a
@@ -30,6 +45,10 @@ const fullNetmapRemovalsCapVer tailcfg.CapabilityVersion = 148
 func CanOldCodeBeCleanedUp() {
 	if MinSupportedCapabilityVersion >= fullNetmapRemovalsCapVer {
 		panic("the tailscale/tailscale#15660 compat can be cleaned up: grep for it (hscontrol/mapper/batcher.go and its tests)")
+	}
+
+	if MinSupportedCapabilityVersion >= firstPeerMutationOnlyBefore {
+		panic("the tailscale/tailscale#16271 compat can be cleaned up: grep for FirstPeerMutationOnly")
 	}
 }
 
