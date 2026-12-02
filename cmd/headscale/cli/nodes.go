@@ -74,7 +74,14 @@ var nodeColumns = table.Columns[clientv0.Node]{
 		Name:    "online",
 		Field:   "connectedToControl",
 		Default: true,
-		Help:    "Whether the node is connected",
+		Tone: func(n clientv0.Node) table.Tone {
+			if n.ConnectedToControl {
+				return table.Green
+			}
+
+			return table.Red
+		},
+		Help: "Whether the node is connected",
 	},
 	{
 		Name:    "last-seen",

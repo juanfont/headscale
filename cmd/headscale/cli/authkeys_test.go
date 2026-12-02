@@ -197,6 +197,18 @@ var authKeysListCases = []cliCase{
 		stdout:   "No auth keys.\n",
 	},
 	{
+		name:     "a terminal colours a valid state green, any other red",
+		args:     "auth keys list --all --columns id,state,expiry",
+		terminal: true,
+		width:    80,
+		stdout: "\x1b[1mID\x1b[0m  \x1b[1mSTATE\x1b[0m    \x1b[1mEXPIRY\x1b[0m\n" +
+			"3   \x1b[31mrevoked\x1b[0m  \x1b[32min 5d\x1b[0m\n" +
+			"5   \x1b[31mexpired\x1b[0m  \x1b[31m3d ago\x1b[0m\n" +
+			"6   \x1b[31mused\x1b[0m     \x1b[32min 2d\x1b[0m\n" +
+			"7   \x1b[32mvalid\x1b[0m    \x1b[32min 23h\x1b[0m\n" +
+			"9   \x1b[32mvalid\x1b[0m    \x1b[32min 6d\x1b[0m\n",
+	},
+	{
 		name: "the columns",
 		args: "auth keys list --list-columns",
 		stdout: `COLUMN       FIELD        KIND   DEFAULT  DESCRIPTION
