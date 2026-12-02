@@ -167,23 +167,24 @@ func isPreReleaseVersion(version string) bool {
 	})
 }
 
-// filterPreReleasesIfStable returns a function that filters out
-// pre-release tags if the current version is stable.
-// If the current version is a pre-release, it does not filter anything.
+// filterPreReleasesIfStable returns a latest.TagFilterFunc that includes
+// stable tags and excludes pre-release tags when the current version is stable.
+// Note that go-latest's TagFilterFunc uses true to include a tag and false to
+// exclude it. When the current version is a pre-release, all tags are included.
 // versionFunc is a function that returns the current version string, it is
 // a func for testability.
 func filterPreReleasesIfStable(versionFunc func() string) func(string) bool {
 	return func(tag string) bool {
 		version := versionFunc()
 
-		// If we are on a pre-release version, then we do not filter anything
+		// If we are on a pre-release version, then we include all tags
 		// as we want to recommend the user the latest pre-release.
 		if isPreReleaseVersion(version) {
-			return false
+			return true
 		}
 
-		// If we are on a stable release, filter out pre-releases.
-		return isPreReleaseVersion(tag)
+		// If we are on a stable release, only include non-pre-release tags.
+		return !isPreReleaseVersion(tag)
 	}
 }
 

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +20,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/tcnksm/go-latest"
 	"gopkg.in/yaml.v3"
 )
 
@@ -36,210 +39,272 @@ const (
 
 func TestFilterPreReleasesIfStable(t *testing.T) {
 	tests := []struct {
-		name           string
-		currentVersion string
-		tag            string
-		expectedFilter bool
-		description    string
+		name            string
+		currentVersion  string
+		tag             string
+		expectedInclude bool
+		description     string
 	}{
 		{
-			name:           "stable version filters alpha tag",
-			currentVersion: v23,
-			tag:            v24Alpha1Tag,
-			expectedFilter: true,
-			description:    "When on stable release, alpha tags should be filtered",
+			name:            "stable version filters alpha tag",
+			currentVersion:  v23,
+			tag:             v24Alpha1Tag,
+			expectedInclude: false,
+			description:     "When on stable release, alpha tags should be excluded",
 		},
 		{
-			name:           "stable version filters beta tag",
-			currentVersion: v23,
-			tag:            "v0.24.0-beta.2",
-			expectedFilter: true,
-			description:    "When on stable release, beta tags should be filtered",
+			name:            "stable version filters beta tag",
+			currentVersion:  v23,
+			tag:             "v0.24.0-beta.2",
+			expectedInclude: false,
+			description:     "When on stable release, beta tags should be excluded",
 		},
 		{
-			name:           "stable version filters rc tag",
-			currentVersion: v23,
-			tag:            v24RCTag,
-			expectedFilter: true,
-			description:    "When on stable release, rc tags should be filtered",
+			name:            "stable version filters rc tag",
+			currentVersion:  v23,
+			tag:             v24RCTag,
+			expectedInclude: false,
+			description:     "When on stable release, rc tags should be excluded",
 		},
 		{
-			name:           "stable version allows stable tag",
-			currentVersion: v23,
-			tag:            v24Tag,
-			expectedFilter: false,
-			description:    "When on stable release, stable tags should not be filtered",
+			name:            "stable version allows stable tag",
+			currentVersion:  v23,
+			tag:             v24Tag,
+			expectedInclude: true,
+			description:     "When on stable release, stable tags should be included",
 		},
 		{
-			name:           "alpha version allows alpha tag",
-			currentVersion: v23Alpha1,
-			tag:            "v0.24.0-alpha.2",
-			expectedFilter: false,
-			description:    "When on alpha release, alpha tags should not be filtered",
+			name:            "alpha version allows alpha tag",
+			currentVersion:  v23Alpha1,
+			tag:             "v0.24.0-alpha.2",
+			expectedInclude: true,
+			description:     "When on alpha release, alpha tags should be included",
 		},
 		{
-			name:           "alpha version allows beta tag",
-			currentVersion: v23Alpha1,
-			tag:            "v0.24.0-beta.1",
-			expectedFilter: false,
-			description:    "When on alpha release, beta tags should not be filtered",
+			name:            "alpha version allows beta tag",
+			currentVersion:  v23Alpha1,
+			tag:             "v0.24.0-beta.1",
+			expectedInclude: true,
+			description:     "When on alpha release, beta tags should be included",
 		},
 		{
-			name:           "alpha version allows rc tag",
-			currentVersion: v23Alpha1,
-			tag:            v24RCTag,
-			expectedFilter: false,
-			description:    "When on alpha release, rc tags should not be filtered",
+			name:            "alpha version allows rc tag",
+			currentVersion:  v23Alpha1,
+			tag:             v24RCTag,
+			expectedInclude: true,
+			description:     "When on alpha release, rc tags should be included",
 		},
 		{
-			name:           "alpha version allows stable tag",
-			currentVersion: v23Alpha1,
-			tag:            v24Tag,
-			expectedFilter: false,
-			description:    "When on alpha release, stable tags should not be filtered",
+			name:            "alpha version allows stable tag",
+			currentVersion:  v23Alpha1,
+			tag:             v24Tag,
+			expectedInclude: true,
+			description:     "When on alpha release, stable tags should be included",
 		},
 		{
-			name:           "beta version allows alpha tag",
-			currentVersion: v23Beta1,
-			tag:            v24Alpha1Tag,
-			expectedFilter: false,
-			description:    "When on beta release, alpha tags should not be filtered",
+			name:            "beta version allows alpha tag",
+			currentVersion:  v23Beta1,
+			tag:             v24Alpha1Tag,
+			expectedInclude: true,
+			description:     "When on beta release, alpha tags should be included",
 		},
 		{
-			name:           "beta version allows beta tag",
-			currentVersion: "0.23.0-beta.2",
-			tag:            "v0.24.0-beta.3",
-			expectedFilter: false,
-			description:    "When on beta release, beta tags should not be filtered",
+			name:            "beta version allows beta tag",
+			currentVersion:  "0.23.0-beta.2",
+			tag:             "v0.24.0-beta.3",
+			expectedInclude: true,
+			description:     "When on beta release, beta tags should be included",
 		},
 		{
-			name:           "beta version allows rc tag",
-			currentVersion: v23Beta1,
-			tag:            v24RCTag,
-			expectedFilter: false,
-			description:    "When on beta release, rc tags should not be filtered",
+			name:            "beta version allows rc tag",
+			currentVersion:  v23Beta1,
+			tag:             v24RCTag,
+			expectedInclude: true,
+			description:     "When on beta release, rc tags should be included",
 		},
 		{
-			name:           "beta version allows stable tag",
-			currentVersion: v23Beta1,
-			tag:            v24Tag,
-			expectedFilter: false,
-			description:    "When on beta release, stable tags should not be filtered",
+			name:            "beta version allows stable tag",
+			currentVersion:  v23Beta1,
+			tag:             v24Tag,
+			expectedInclude: true,
+			description:     "When on beta release, stable tags should be included",
 		},
 		{
-			name:           "rc version allows alpha tag",
-			currentVersion: v23RC1,
-			tag:            v24Alpha1Tag,
-			expectedFilter: false,
-			description:    "When on rc release, alpha tags should not be filtered",
+			name:            "rc version allows alpha tag",
+			currentVersion:  v23RC1,
+			tag:             v24Alpha1Tag,
+			expectedInclude: true,
+			description:     "When on rc release, alpha tags should be included",
 		},
 		{
-			name:           "rc version allows beta tag",
-			currentVersion: v23RC1,
-			tag:            "v0.24.0-beta.1",
-			expectedFilter: false,
-			description:    "When on rc release, beta tags should not be filtered",
+			name:            "rc version allows beta tag",
+			currentVersion:  v23RC1,
+			tag:             "v0.24.0-beta.1",
+			expectedInclude: true,
+			description:     "When on rc release, beta tags should be included",
 		},
 		{
-			name:           "rc version allows rc tag",
-			currentVersion: "0.23.0-rc.2",
-			tag:            "v0.24.0-rc.3",
-			expectedFilter: false,
-			description:    "When on rc release, rc tags should not be filtered",
+			name:            "rc version allows rc tag",
+			currentVersion:  "0.23.0-rc.2",
+			tag:             "v0.24.0-rc.3",
+			expectedInclude: true,
+			description:     "When on rc release, rc tags should be included",
 		},
 		{
-			name:           "rc version allows stable tag",
-			currentVersion: v23RC1,
-			tag:            v24Tag,
-			expectedFilter: false,
-			description:    "When on rc release, stable tags should not be filtered",
+			name:            "rc version allows stable tag",
+			currentVersion:  v23RC1,
+			tag:             v24Tag,
+			expectedInclude: true,
+			description:     "When on rc release, stable tags should be included",
 		},
 		{
-			name:           "stable version with patch filters alpha",
-			currentVersion: v231,
-			tag:            v24Alpha1Tag,
-			expectedFilter: true,
-			description:    "Stable version with patch number should filter alpha tags",
+			name:            "stable version with patch filters alpha",
+			currentVersion:  v231,
+			tag:             v24Alpha1Tag,
+			expectedInclude: false,
+			description:     "Stable version with patch number should exclude alpha tags",
 		},
 		{
-			name:           "stable version with patch allows stable",
-			currentVersion: v231,
-			tag:            v24Tag,
-			expectedFilter: false,
-			description:    "Stable version with patch number should allow stable tags",
+			name:            "stable version with patch allows stable",
+			currentVersion:  v231,
+			tag:             v24Tag,
+			expectedInclude: true,
+			description:     "Stable version with patch number should include stable tags",
 		},
 		{
-			name:           "tag with alpha substring in version number",
-			currentVersion: v23,
-			tag:            "v1.0.0-alpha.1",
-			expectedFilter: true,
-			description:    "Tags with alpha in version string should be filtered on stable",
+			name:            "tag with alpha substring in version number",
+			currentVersion:  v23,
+			tag:             "v1.0.0-alpha.1",
+			expectedInclude: false,
+			description:     "Tags with alpha in version string should be excluded on stable",
 		},
 		{
-			name:           "tag with beta substring in version number",
-			currentVersion: v23,
-			tag:            "v1.0.0-beta.1",
-			expectedFilter: true,
-			description:    "Tags with beta in version string should be filtered on stable",
+			name:            "tag with beta substring in version number",
+			currentVersion:  v23,
+			tag:             "v1.0.0-beta.1",
+			expectedInclude: false,
+			description:     "Tags with beta in version string should be excluded on stable",
 		},
 		{
-			name:           "tag with rc substring in version number",
-			currentVersion: v23,
-			tag:            "v1.0.0-rc.1",
-			expectedFilter: true,
-			description:    "Tags with rc in version string should be filtered on stable",
+			name:            "tag with rc substring in version number",
+			currentVersion:  v23,
+			tag:             "v1.0.0-rc.1",
+			expectedInclude: false,
+			description:     "Tags with rc in version string should be excluded on stable",
 		},
 		{
-			name:           "empty tag on stable version",
-			currentVersion: v23,
-			tag:            "",
-			expectedFilter: false,
-			description:    "Empty tags should not be filtered",
+			name:            "empty tag on stable version",
+			currentVersion:  v23,
+			tag:             "",
+			expectedInclude: true,
+			description:     "Empty tags should not be excluded",
 		},
 		{
-			name:           "dev version allows all tags",
-			currentVersion: v23Dev,
-			tag:            v24Alpha1Tag,
-			expectedFilter: false,
-			description:    "Dev versions should not filter any tags (pre-release allows all)",
+			name:            "dev version allows all tags",
+			currentVersion:  v23Dev,
+			tag:             v24Alpha1Tag,
+			expectedInclude: true,
+			description:     "Dev versions should include all tags (pre-release allows all)",
 		},
 		{
-			name:           "stable version filters dev tag",
-			currentVersion: v23,
-			tag:            "v0.24.0-dev",
-			expectedFilter: true,
-			description:    "When on stable release, dev tags should be filtered",
+			name:            "stable version filters dev tag",
+			currentVersion:  v23,
+			tag:             "v0.24.0-dev",
+			expectedInclude: false,
+			description:     "When on stable release, dev tags should be excluded",
 		},
 		{
-			name:           "dev version allows dev tag",
-			currentVersion: v23Dev,
-			tag:            "v0.24.0-dev.1",
-			expectedFilter: false,
-			description:    "When on dev release, dev tags should not be filtered",
+			name:            "dev version allows dev tag",
+			currentVersion:  v23Dev,
+			tag:             "v0.24.0-dev.1",
+			expectedInclude: true,
+			description:     "When on dev release, dev tags should be included",
 		},
 		{
-			name:           "dev version allows stable tag",
-			currentVersion: v23Dev,
-			tag:            v24Tag,
-			expectedFilter: false,
-			description:    "When on dev release, stable tags should not be filtered",
+			name:            "dev version allows stable tag",
+			currentVersion:  v23Dev,
+			tag:             v24Tag,
+			expectedInclude: true,
+			description:     "When on dev release, stable tags should be included",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := filterPreReleasesIfStable(func() string { return tt.currentVersion })(tt.tag)
-			if result != tt.expectedFilter {
+			if result != tt.expectedInclude {
 				t.Errorf(
 					"%s: got %v, want %v\nDescription: %s\nCurrent version: %s, Tag: %s",
 					tt.name,
 					result,
-					tt.expectedFilter,
+					tt.expectedInclude,
 					tt.description,
 					tt.currentVersion,
 					tt.tag,
 				)
 			}
+		})
+	}
+}
+
+func TestFilterPreReleasesIfStableWithLatestCheck(t *testing.T) {
+	tests := []struct {
+		name            string
+		currentVersion  string
+		tags            []string
+		expectedOutdate bool
+		expectedCurrent string
+	}{
+		{
+			name:            "stable version ignores newer prerelease tag",
+			currentVersion:  "0.28.0",
+			tags:            []string{"v0.29.0-beta.4", "v0.28.0"},
+			expectedOutdate: false,
+			expectedCurrent: "0.28.0",
+		},
+		{
+			name:            "stable version picks latest stable release over prerelease",
+			currentVersion:  "0.28.0",
+			tags:            []string{"v0.30.0-alpha.1", "v0.29.8", "v0.28.0"},
+			expectedOutdate: true,
+			expectedCurrent: "0.29.8",
+		},
+		{
+			name:            "prerelease version includes newer prerelease tags",
+			currentVersion:  "0.29.0-beta.3",
+			tags:            []string{"v0.29.0-beta.4", "v0.28.0"},
+			expectedOutdate: true,
+			expectedCurrent: "0.29.0-beta.4",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				require.Equal(t, "/repos/juanfont/headscale/tags", r.URL.Path)
+				type ghTag struct {
+					Name string `json:"name"`
+				}
+				payload := make([]ghTag, 0, len(tt.tags))
+				for _, tag := range tt.tags {
+					payload = append(payload, ghTag{Name: tag})
+				}
+				w.Header().Set("Content-Type", "application/json")
+				require.NoError(t, json.NewEncoder(w).Encode(payload))
+			}))
+			defer srv.Close()
+
+			githubTag := &latest.GithubTag{
+				Owner:         "juanfont",
+				Repository:    "headscale",
+				URL:           srv.URL + "/",
+				TagFilterFunc: filterPreReleasesIfStable(func() string { return tt.currentVersion }),
+			}
+
+			res, err := latest.Check(githubTag, tt.currentVersion)
+			require.NoError(t, err)
+			assert.Equal(t, tt.expectedOutdate, res.Outdated)
+			assert.Equal(t, tt.expectedCurrent, res.Current)
 		})
 	}
 }
