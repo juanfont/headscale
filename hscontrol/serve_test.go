@@ -257,6 +257,7 @@ func TestServeStopsOnContextCancel(t *testing.T) {
 	}
 
 	assert.NoFileExists(t, cfg.UnixSocket)
+	assert.Empty(t, goroutinesIn("hscontrol/db.(*EphemeralGarbageCollector).Start"), "the GC loop outlived Serve")
 
 	// The main listener is closed: its address binds again.
 	ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", string(cfg.Addr))

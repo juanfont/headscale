@@ -48,9 +48,7 @@ func (h *Headscale) StartBatcherForTest(tb testing.TB) {
 func (h *Headscale) StartEphemeralGCForTest(tb testing.TB) {
 	tb.Helper()
 
-	h.startEphemeralGC()
-
-	tb.Cleanup(func() { h.ephemeralGC.Close() })
+	tb.Cleanup(h.startEphemeralGC())
 }
 
 // StartPolicyWatchForTest watches the policy file as [Headscale.Serve] does,

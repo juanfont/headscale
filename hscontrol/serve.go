@@ -211,8 +211,8 @@ func (h *Headscale) Serve(ctx context.Context) error {
 		return err
 	}
 
-	h.startEphemeralGC()
-	defer h.ephemeralGC.Close()
+	stopGC := h.startEphemeralGC()
+	defer stopGC()
 
 	stopExtraRecords, err := h.startExtraRecords()
 	if err != nil {
@@ -358,7 +358,7 @@ func (h *Headscale) Serve(ctx context.Context) error {
 
 				// The GC and the scheduled tasks call Change and write state;
 				// they stop first, before the servers' grace period starts.
-				h.ephemeralGC.Close()
+				stopGC()
 				log.Info().Msg("waiting for scheduled tasks")
 				tasks.Wait()
 
@@ -575,13 +575,21 @@ func (h *Headscale) listenMetrics(ctx context.Context) (*httpListener, error) {
 
 // startEphemeralGC starts the ephemeral node garbage collector and schedules
 // the ephemeral nodes already stored. Nodes still around after a restart
-// reconnect, which cancels their collection.
-func (h *Headscale) startEphemeralGC() {
-	go h.ephemeralGC.Start()
+// reconnect, which cancels their collection. The returned stop closes it and
+// waits for its loop and any deletion running.
+func (h *Headscale) startEphemeralGC() func() {
+	var loop sync.WaitGroup
+
+	loop.Go(h.ephemeralGC.Start)
 
 	for _, node := range h.state.ListEphemeralNodes().All() {
 		h.ephemeralGC.Schedule(node.ID(), h.cfg.Node.Ephemeral.InactivityTimeout)
 	}
+
+	return sync.OnceFunc(func() {
+		h.ephemeralGC.Close()
+		loop.Wait()
+	})
 }
 
 // startExtraRecords loads dns.extra_records_path and watches it. The
