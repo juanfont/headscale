@@ -4277,6 +4277,14 @@ tailsql:
   state_dir: ""
 `
 
+	const derpServer = `derp:
+  server:
+    enabled: true
+    region_id: 999
+    stun_listen_addr: 0.0.0.0:3478
+    private_key_path: /var/lib/headscale/derp.key
+`
+
 	tests := []struct {
 		name string
 		file string
@@ -4299,6 +4307,26 @@ tailsql:
 			file: strings.Replace(valid, "type: sqlite", "type: postgres", 1) + "tailsql:\n  enabled: true\n",
 			want: []string{"tailsql.enabled needs database.type sqlite"},
 		},
+		{
+			// Clients read a non-address as "skip this family, no DNS".
+			// https://github.com/juanfont/headscale/issues/3769
+			name: "embedded derp published by a hostname in ipv4",
+			file: valid + derpServer + "    ipv4: derp.example.com\n",
+			want: []string{"derp.server.ipv4 is not an IPv4 address"},
+		},
+		{
+			name: "embedded derp with the address families swapped",
+			file: valid + derpServer + "    ipv4: 2001:db8::1\n    ipv6: 198.51.100.1\n",
+			want: []string{
+				"derp.server.ipv4 is not an IPv4 address",
+				"derp.server.ipv6 is not an IPv6 address",
+			},
+		},
+		{
+			name: "embedded derp with both addresses",
+			file: valid + derpServer + "    ipv4: 198.51.100.1\n    ipv6: 2001:db8::1\n",
+		},
+		{name: "embedded derp left to DNS", file: valid + derpServer},
 		{
 			name: "every rule, in order",
 			file: everyRule,

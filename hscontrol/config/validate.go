@@ -592,6 +592,30 @@ func validateDERP(c *types.Config, v *configValidator) {
 		})
 	}
 
+	// Clients read anything but an address of the family as "skip this
+	// family", and do not fall back to resolving the hostname.
+	for _, a := range []struct {
+		key, value, family string
+		is                 func(netip.Addr) bool
+	}{
+		{"derp.server.ipv4", server.IPv4, "IPv4", netip.Addr.Is4},
+		{"derp.server.ipv6", server.IPv6, "IPv6", netip.Addr.Is6},
+	} {
+		if a.value == "" {
+			continue
+		}
+
+		addr, err := netip.ParseAddr(a.value)
+		if err != nil || !a.is(addr) {
+			v.Add(&types.ConfigError{
+				Reason:  a.key + " is not an " + a.family + " address",
+				Current: []types.KV{{Key: a.key, Value: a.value}},
+				Hint:    "set " + a.key + " to the server's public " + a.family + " address, or leave it empty: clients then resolve the server_url hostname",
+				See:     "https://headscale.net/stable/ref/derp/",
+			})
+		}
+	}
+
 	derpKey, noiseKey := server.PrivateKeyPath, c.Noise.PrivateKeyPath
 	switch {
 	case derpKey == "":
