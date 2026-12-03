@@ -67,6 +67,44 @@ func TestGenerateRegionInsecureTLS(t *testing.T) {
 	}
 }
 
+// TestGenerateRegionPublishesServerURLHost pins that the embedded node is
+// always published by the server_url hostname, and that an empty
+// derp.server.ipv4/ipv6 leaves the address empty: tailcfg.DERPNode reads
+// empty as "resolve HostName", so clients reach a DERP behind a DNS name.
+// https://github.com/juanfont/headscale/issues/3769
+func TestGenerateRegionPublishesServerURLHost(t *testing.T) {
+	tests := []struct {
+		name     string
+		ipv4     string
+		ipv6     string
+		wantPort int
+	}{
+		{name: "no addresses leaves clients to DNS", wantPort: 8443},
+		{name: "addresses are published beside the hostname", ipv4: "198.51.100.1", ipv6: "2001:db8::1", wantPort: 8443},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := &DERPServer{
+				serverURL: "https://derp.example.com:8443",
+				cfg: &types.DERPConfig{
+					Server: types.DERPServerConfig{RegionID: 999, STUNAddr: "[::]:3478", IPv4: tt.ipv4, IPv6: tt.ipv6},
+				},
+			}
+
+			region, err := d.GenerateRegion()
+			require.NoError(t, err)
+			require.Len(t, region.Nodes, 1)
+
+			node := region.Nodes[0]
+			assert.Equal(t, "derp.example.com", node.HostName)
+			assert.Equal(t, tt.wantPort, node.DERPPort)
+			assert.Equal(t, tt.ipv4, node.IPv4)
+			assert.Equal(t, tt.ipv6, node.IPv6)
+		})
+	}
+}
+
 // TestDERPBootstrapDNSHandlerFollowsDERPMapUpdates guards against the handler
 // resolving a DERP map captured at startup: hostnames that a later
 // auto-update adds must be served.
