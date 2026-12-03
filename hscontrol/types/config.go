@@ -833,12 +833,13 @@ type DERPServerConfig struct {
 	// key. It must differ from `noise.private_key_path`.
 	PrivateKeyPath string `example:"\"/var/lib/headscale/derp_server_private.key\"" koanf:"private_key_path" nix:"external"`
 
-	// IPv4 is the server's public IPv4 address, published in the DERP map
-	// so clients reach it without DNS. Empty publishes none.
+	// IPv4 is the server's public IPv4 address. Clients connect to it
+	// instead of resolving the `server_url` hostname. Empty leaves them to
+	// DNS.
 	IPv4 string `example:"\"198.51.100.1\"" koanf:"ipv4"`
 
-	// IPv6 is the server's public IPv6 address, published in the DERP map
-	// so clients reach it without DNS. Empty publishes none.
+	// IPv6 is the server's public IPv6 address, used like
+	// `derp.server.ipv4`.
 	IPv6 string `example:"\"2001:db8::1\"" koanf:"ipv6"`
 
 	// AutomaticallyAddEmbeddedDerpRegion adds the embedded server's region
