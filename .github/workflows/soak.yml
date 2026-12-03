@@ -62,14 +62,21 @@ jobs:
   properties:
     if: github.repository == 'juanfont/headscale'
     runs-on: ubuntu-latest
-    # The test step's own limit leaves time to collect and upload.
-    timeout-minutes: 165
+    # The steps' own limits leave time to collect and upload.
+    timeout-minutes: 195
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.0.0
       - uses: Mic92/hestia@v3.1.0
+
+      # A cold Nix cache or a slow build must not eat the test budget: the
+      # dev shell and the test binaries are made here, on their own clock.
+      # -run '^$' as in discover.
+      - name: Build the tests
+        timeout-minutes: 30
+        run: go test -run '^$' ./...
 
       # Rapid stops a property early, as passed, when the -timeout deadline
       # of its package nears, so the count is a ceiling and the timeout the
@@ -161,7 +168,7 @@ jobs:
   fuzz:
     needs: discover
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -173,8 +180,18 @@ jobs:
       - uses: NixOS/nix-installer-action@v1.0.0
       - uses: Mic92/hestia@v3.1.0
 
+      # A cold Nix cache or a slow build must not eat the fuzz budget: the
+      # dev shell and the instrumented binary are made here, on their own
+      # clock.
+      - name: Build the fuzz binary
+        timeout-minutes: 30
+        env:
+          PKG: ${{ matrix.pkg }}
+          TARGET: ${{ matrix.target }}
+        run: go test -c -o /dev/null -fuzz "^${TARGET}\$" "$PKG"
+
       - name: Fuzz
-        timeout-minutes: 25
+        timeout-minutes: 15
         env:
           PKG: ${{ matrix.pkg }}
           TARGET: ${{ matrix.target }}
