@@ -13,22 +13,25 @@ configuration options lists all of them.
 ### Enable embedded DERP
 
 Headscale ships with an embedded DERP server which allows to run your own self-hosted DERP server easily. The embedded
-DERP server is disabled by default and needs to be enabled. In addition, you should configure the public IPv4 and public
-IPv6 address of your Headscale server for improved connection stability:
+DERP server is disabled by default and needs to be enabled:
 
-```yaml title="config.yaml" hl_lines="3-8"
+```yaml title="config.yaml" hl_lines="3-6"
 derp:
   server:
     enabled: true
     region_id: 999
     stun_listen_addr: 0.0.0.0:3478
     private_key_path: /var/lib/headscale/derp_server_private.key
-    ipv4: 198.51.100.1
-    ipv6: 2001:db8::1
 ```
 
 `region_id`, `stun_listen_addr` and `private_key_path` are required. Tailscale keeps the region IDs 900-999 for your own
 regions.
+
+The embedded DERP server is always published by the hostname of `server_url`, which clients resolve via DNS. The public
+IPv4 and IPv6 address of your Headscale server may be published as well with `derp.server.ipv4` and `derp.server.ipv6`.
+This keeps DERP reachable when DNS is not working on a client, e.g. while using an exit node. Clients connect to a
+published address directly and no longer resolve the hostname. Leave both empty when the addresses are not reachable
+by every client, e.g. behind a reverse proxy, with split DNS or without NAT loopback.
 
 Keep in mind that [additional ports are needed to run a DERP server](../setup/requirements.md#ports-in-use). Besides
 relaying traffic, it also uses STUN (udp/3478) to help clients discover their public IP addresses and perform NAT
@@ -40,15 +43,13 @@ Once enabled, Headscale's embedded DERP is added to the list of free-to-use [DER
 servers](https://tailscale.com/docs/reference/derp-servers) offered by Tailscale Inc. To only use Headscale's embedded
 DERP server, disable the loading of the default DERP map:
 
-```yaml title="config.yaml" hl_lines="9"
+```yaml title="config.yaml" hl_lines="7"
 derp:
   server:
     enabled: true
     region_id: 999
     stun_listen_addr: 0.0.0.0:3478
     private_key_path: /var/lib/headscale/derp_server_private.key
-    ipv4: 198.51.100.1
-    ipv6: 2001:db8::1
   urls: []
 ```
 
