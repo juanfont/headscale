@@ -3,6 +3,53 @@
 Headscale supports [most DNS features](../about/features.md) from Tailscale. DNS related settings can be configured
 within the `dns` section of the [configuration file](configuration.md).
 
+## DNS-01 challenge provider
+
+Headscale uses `dns.challenge.provider` to publish ACME DNS-01 challenge records for
+[node certificates](configuration-options.md#dns.certificates.enabled). The provider settings are listed in the
+[configuration reference](configuration-options.md#dns.challenge.provider).
+
+### Google Cloud DNS
+
+The `googleclouddns` provider uses a public managed zone in the Google Cloud project named by `gcp_project`:
+
+```yaml
+server_url: https://headscale.example.com
+
+dns:
+  magic_dns: true
+  base_domain: rex.example.com
+  certificates:
+    enabled: true
+  challenge:
+    provider:
+      name: googleclouddns
+      gcp_project: dns-project
+```
+
+Delegate `rex.example.com` to the public managed zone's authoritative nameservers before requesting certificates.
+The zone must match `dns.certificates.zone`, which defaults to `dns.base_domain`.
+
+By default, the provider uses [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials).
+On Google Cloud, prefer an attached service account or workload identity instead of a downloaded service-account key.
+The identity needs permission to list managed zones in `gcp_project` and to read, create, update and delete record sets
+in the certificate zone. Limit write access to that zone; do not grant project-wide DNS administration merely for
+certificate challenges. See [Cloud DNS access control](https://cloud.google.com/dns/docs/access-control).
+
+If a credential file is necessary, `gcp_application_default` is the **path** to that file, not its JSON contents:
+
+```yaml
+dns:
+  challenge:
+    provider:
+      name: googleclouddns
+      gcp_project: dns-project
+      gcp_application_default: /run/credentials/google.json
+```
+
+Do not prefix the credential path with `file:`: Headscale resolves `file:` values to their contents, while this
+provider expects a filename. Keep credentials out of the configuration file and version control.
+
 ## Setting extra DNS records
 
 Headscale allows to set extra DNS records which are made available via
