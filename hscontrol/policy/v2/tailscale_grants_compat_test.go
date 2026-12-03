@@ -200,6 +200,69 @@ func TestGrantsCompat(t *testing.T) {
 	}
 }
 
+// TestGrantsCompatPeerCapMap validates the peer-view CapMap against SaaS
+// for grant scenarios, as [TestRoutesCompatPeerCapMap] does for routes:
+// whatever limits suggest-exit-node must keep the default these captures
+// show (issue #3733).
+func TestGrantsCompatPeerCapMap(t *testing.T) {
+	t.Parallel()
+
+	files, err := filepath.Glob(filepath.Join("testdata", "grant_results", "*-*.hujson"))
+	require.NoError(t, err, "failed to glob test files")
+	require.NotEmpty(t, files)
+
+	users := setupGrantsCompatUsers()
+
+	for _, file := range files {
+		tf := loadGrantTestFile(t, file)
+		if tf.Input.APIResponseCode == 400 || tf.Error {
+			continue
+		}
+
+		t.Run(tf.TestID, func(t *testing.T) {
+			t.Parallel()
+
+			nodes := buildGrantsNodesFromCapture(users, tf)
+
+			pm, err := NewPolicyManager(
+				convertPolicyUserEmails(tf.Input.FullPolicy), users, nodes.ViewSlice(),
+			)
+			require.NoError(t, err, "%s: failed to create policy manager", tf.TestID)
+
+			capMaps := pm.NodeCapMaps()
+
+			for viewerName, capture := range tf.Captures {
+				if capture.Netmap == nil {
+					continue
+				}
+
+				for _, nmPeer := range capture.Netmap.Peers {
+					peerName, _, _ := strings.Cut(nmPeer.Name(), ".")
+
+					peer := findGrantsNode(nodes, peerName)
+					if peer == nil {
+						continue
+					}
+
+					got := stripUnmodelledTailnetStateCaps(
+						PeerCapMap(peer.View(), capMaps[peer.ID]),
+					)
+					want := stripUnmodelledTailnetStateCaps(
+						capMapFromView(nmPeer.CapMap()),
+					)
+
+					if diff := cmp.Diff(want, got, cmpopts.EquateEmpty()); diff != "" {
+						t.Errorf(
+							"%s/%s/peer=%s: Peer.CapMap mismatch (-tailscale +headscale):\n%s",
+							tf.TestID, viewerName, peerName, diff,
+						)
+					}
+				}
+			}
+		})
+	}
+}
+
 // testGrantSuccess verifies that a valid policy produces the expected
 // packet filter rules for each node.
 func testGrantSuccess(
