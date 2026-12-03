@@ -134,8 +134,8 @@ oauth\-clients delete.
 set, on nodes routes set.
 .SH COMMAND HELP
 .SS "headscale serve"
-Run the headscale control server until it gets SIGINT, SIGTERM or SIGQUIT, and
-exit 0 then.
+Run the headscale control server until it gets SIGINT or SIGTERM, and exit 0
+then. A second one ends it at once; SIGQUIT exits with a stack dump.
 .PP
 The configuration is the file that \-\-config or HEADSCALE_CONFIG names, or the
 first file found in /etc/headscale, $XDG_CONFIG_HOME/headscale, headscale under
