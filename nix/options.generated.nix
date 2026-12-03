@@ -321,7 +321,7 @@ in
         type = lib.types.str;
         default = "";
         description = ''
-          The server's public IPv4 address, published in the DERP map so clients reach it without DNS. Empty publishes none.
+          The server's public IPv4 address. Clients connect to it instead of resolving the `server_url` hostname. Empty leaves them to DNS.
         '';
         example = "198.51.100.1";
       };
@@ -329,7 +329,7 @@ in
         type = lib.types.str;
         default = "";
         description = ''
-          The server's public IPv6 address, published in the DERP map so clients reach it without DNS. Empty publishes none.
+          The server's public IPv6 address, used like `derp.server.ipv4`.
         '';
         example = "2001:db8::1";
       };

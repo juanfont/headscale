@@ -1015,7 +1015,7 @@ The file holding the DERP server's private key, relative to the configuration fi
 - **Default:** `""`
 - **Env:** `HEADSCALE_DERP_SERVER_IPV4`
 
-The server's public IPv4 address, published in the DERP map so clients reach it without DNS. Empty publishes none.
+The server's public IPv4 address. Clients connect to it instead of resolving the [`server_url`](#server_url) hostname. Empty leaves them to DNS.
 
 === "YAML"
 
@@ -1043,7 +1043,7 @@ The server's public IPv4 address, published in the DERP map so clients reach it 
 - **Default:** `""`
 - **Env:** `HEADSCALE_DERP_SERVER_IPV6`
 
-The server's public IPv6 address, published in the DERP map so clients reach it without DNS. Empty publishes none.
+The server's public IPv6 address, used like [`derp.server.ipv4`](#derp.server.ipv4).
 
 === "YAML"
 

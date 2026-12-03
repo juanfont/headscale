@@ -149,11 +149,10 @@ derp:
     # file is created with a new key. It must differ from
     # `noise.private_key_path`.
     private_key_path: ""
-    # The server's public IPv4 address, published in the DERP map so clients
-    # reach it without DNS. Empty publishes none.
+    # The server's public IPv4 address. Clients connect to it instead of
+    # resolving the `server_url` hostname. Empty leaves them to DNS.
     ipv4: ""
-    # The server's public IPv6 address, published in the DERP map so clients
-    # reach it without DNS. Empty publishes none.
+    # The server's public IPv6 address, used like `derp.server.ipv4`.
     ipv6: ""
     # Adds the embedded server's region to the DERP map. When it is false and
     # `derp.server.enabled` is true, `derp.paths` is required: write the region
