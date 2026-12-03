@@ -328,6 +328,7 @@ jobs:
           - TestEphemeralInAlternateTimezone
           - TestEphemeral2006DeletedTooQuickly
           - TestPingAllByHostname
+          - TestCurlMixedCapVer
           - TestTaildrop
           - TestUpdateHostnameFromClient
           - TestHostinfoChangeReachesPeersOnlyWhenPeerVisible
