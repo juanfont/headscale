@@ -2,7 +2,17 @@ name: integration
 # To debug locally on a branch, and when needing secrets
 # change this to include `push` so the build is ran on
 # the main repository.
-on: [pull_request]
+on:
+  pull_request:
+  # A branch with no open pull request is otherwise never tested, and a
+  # Tailscale change can break it all the same. integration-nightly.yml
+  # dispatches this on main and on each supported release branch.
+  workflow_dispatch:
+    inputs:
+      report:
+        description: "Track the result in the branch's issue"
+        type: boolean
+        default: false
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
@@ -23,7 +33,8 @@ jobs:
         with:
           fetch-depth: 2
       - name: Get changed files
-        id: changed-files
+        id: filter
+        if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
         with:
           filters: |
@@ -36,6 +47,13 @@ jobs:
               - '.github/workflows/test-integration.yaml'
               - '.github/workflows/integration-test-template.yml'
               - 'Dockerfile.*'
+      # A dispatch has no diff to filter and exists to run everything.
+      - name: Decide whether to run
+        id: changed-files
+        shell: bash
+        env:
+          FILES: ${{ github.event_name != 'pull_request' || steps.filter.outputs.files }}
+        run: echo "files=$FILES" >> "$GITHUB_OUTPUT"
       - uses: nixbuild/nix-quick-install-action@2c9db80fb984ceb1bcaa77cdda3fdf8cfba92035 # v34
         if: steps.changed-files.outputs.files == 'true'
       - uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6.1.3
@@ -398,3 +416,60 @@ jobs:
       test: ${{ matrix.test }}
       postgres_flag: "--postgres=1"
       database_name: "postgres"
+  report:
+    needs: [build, build-postgres, build-tailscale-released, sqlite, postgres]
+    if: ${{ !cancelled() && inputs.report }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      # One issue per branch, ever: a failure opens it or reopens it and
+      # rewrites its body, a pass closes it. Only an issue this workflow's bot
+      # opened and marked is ever touched.
+      - name: Update the branch's tracking issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRANCH: ${{ github.ref_name }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+        run: |
+          export MARKER="<!-- headscale-nightly-integration $BRANCH -->"
+          title="Nightly integration is failing on $BRANCH"
+          found=$(gh issue list --state all --limit 100 \
+            --search "author:app/github-actions \"Nightly integration is failing\" in:title" \
+            --json number,state,body \
+            --jq '[.[] | select(.body | startswith(env.MARKER))][0] | select(. != null) | "\(.number) \(.state)"')
+          read -r number state <<<"$found" || true
+
+          if [ "$FAILED" != "true" ]; then
+            if [ "$state" = "OPEN" ]; then
+              gh issue close "$number" --comment "Passing again: $RUN_URL"
+            fi
+            exit 0
+          fi
+
+          howto=$(cat <<'EOF'
+          The integration suite runs nightly on main and on the latest stable
+          release branch, against Tailscale `head` and `unstable` as well as
+          the released clients, so a client change that breaks Headscale shows
+          up before it is released. If the failing jobs involve `head` or
+          `unstable`, check what changed in Tailscale. If main already has the
+          fix and this is a release branch, backport it. This issue closes
+          itself when the suite passes and reopens on the next failure.
+          EOF
+          )
+          body="$MARKER
+          The nightly integration run failed on \`$BRANCH\` on $(date -u +%F) at $GITHUB_SHA: $RUN_URL
+
+          $howto"
+          if [ -z "$number" ]; then
+            gh issue create --title "$title" --body "$body"
+            exit 0
+          fi
+          gh issue edit "$number" --body "$body"
+          if [ "$state" = "CLOSED" ]; then
+            gh issue reopen "$number"
+          fi
