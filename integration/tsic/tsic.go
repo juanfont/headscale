@@ -1384,6 +1384,7 @@ type (
 		timeout time.Duration
 		count   int
 		direct  bool
+		tsmp    bool
 	}
 )
 
@@ -1410,6 +1411,15 @@ func WithPingUntilDirect(direct bool) PingOption {
 	}
 }
 
+// WithPingTSMP pings through the WireGuard tunnel. A disco ping, the
+// default, is answered without a WireGuard session, so it cannot see a
+// handshake the two peers fail to complete.
+func WithPingTSMP() PingOption {
+	return func(args *pingArgs) {
+		args.tsmp = true
+	}
+}
+
 // Ping executes the Tailscale ping command and pings a hostname
 // or IP. It accepts a series of [PingOption].
 // TODO(kradalby): Make multiping, go routine magic.
@@ -1424,15 +1434,21 @@ func (t *TailscaleInContainer) Ping(hostnameOrIP string, opts ...PingOption) err
 		opt(&args)
 	}
 
-	command := make([]string, 0, 6)
+	command := make([]string, 0, 7)
 	command = append(
 		command,
 		tailscaleBin, "ping",
 		fmt.Sprintf("--timeout=%s", args.timeout),
 		fmt.Sprintf("--c=%d", args.count),
-		"--until-direct="+strconv.FormatBool(args.direct),
-		hostnameOrIP,
 	)
+
+	if args.tsmp {
+		command = append(command, "--tsmp")
+	} else {
+		command = append(command, "--until-direct="+strconv.FormatBool(args.direct))
+	}
+
+	command = append(command, hostnameOrIP)
 
 	result, _, err := t.Execute(
 		command,
@@ -1458,6 +1474,11 @@ func (t *TailscaleInContainer) Ping(hostnameOrIP string, opts ...PingOption) err
 
 	if !strings.Contains(result, "pong") {
 		return errTailscalePingFailed
+	}
+
+	// A TSMP pong names no path.
+	if args.tsmp {
+		return nil
 	}
 
 	if !args.direct {
