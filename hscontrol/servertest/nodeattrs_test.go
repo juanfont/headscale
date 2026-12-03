@@ -496,10 +496,11 @@ func TestSuggestExitNodeDefaultOnPeerCapMap(t *testing.T) {
 		10*time.Second, peerHasCap(false))
 }
 
-// TestSuggestExitNodeLimitedToNodeAttrsTargets covers the limit: when
-// the policy gives suggest-exit-node to some nodes, an approved exit
-// node that is not a target does not carry the cap on its peer view.
-func TestSuggestExitNodeLimitedToNodeAttrsTargets(t *testing.T) {
+// TestSuggestExitNodeNotLimitedByNodeAttrs pins the SaaS behaviour that
+// nodeAttrs cannot narrow the default: an approved exit node the policy
+// does not name stays suggested (issue #3733, capture
+// nodeattrs-attr-c15-suggest-exit-node-subset).
+func TestSuggestExitNodeNotLimitedByNodeAttrs(t *testing.T) {
 	t.Parallel()
 
 	srv := servertest.NewServer(t)
@@ -550,7 +551,6 @@ func TestSuggestExitNodeLimitedToNodeAttrsTargets(t *testing.T) {
 		srv.App.Change(ch)
 	}
 
-	// No grant in the policy: the default applies to the two exit nodes.
 	viewer.WaitForCondition(t, "default suggest on sel-wanted",
 		10*time.Second, peerHasCap("sel-wanted", true))
 	viewer.WaitForCondition(t, "default suggest on sel-other",
@@ -563,10 +563,17 @@ func TestSuggestExitNodeLimitedToNodeAttrsTargets(t *testing.T) {
 		}]
 	}`)
 
-	viewer.WaitForCondition(t, "non-target exit node loses suggest",
-		10*time.Second, peerHasCap("sel-other", false))
+	// The grant lands on the target's own view; wait for it so the
+	// peer views below are read after the new policy took effect.
+	wanted.WaitForCondition(t, "target holds the grant",
+		10*time.Second, func(nm *netmap.NetworkMap) bool {
+			return hasCap(nm, nodecap.SuggestExitNode)
+		})
+
 	viewer.WaitForCondition(t, "target exit node keeps suggest",
 		10*time.Second, peerHasCap("sel-wanted", true))
+	viewer.WaitForCondition(t, "non-target exit node keeps suggest",
+		10*time.Second, peerHasCap("sel-other", true))
 }
 
 // firstResolver returns the address of the first DNS resolver in nm.
