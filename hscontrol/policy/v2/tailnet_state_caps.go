@@ -128,6 +128,11 @@ var unmodelledTailnetStateCaps = []nodecap.Cap{
 	// [tailscale.com/control/controlknobs.Knobs.UpdateFromNodeAttributes].
 	nodecap.ProbeUDPLifetime,
 
+	// [tailcfg.NodeAttrNeverGSOEqualTail]: has the Linux UDP send path
+	// avoid GSO batches of equal-length fragments, which some kernels
+	// mangle. A mitigation SaaS switches on tailnet-wide; not policy.
+	nodecap.NeverGSOEqualTail,
+
 	// [tailcfg.NodeAttrSSHBehaviorV1]: picks the embedded SSH server's
 	// older path on a root-run Linux daemon: no su, in-process SFTP, no
 	// PAM session or login environment. SaaS stamps it on every node;
