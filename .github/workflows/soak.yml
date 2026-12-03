@@ -28,8 +28,7 @@ env:
 
 jobs:
   discover:
-    # Schedules do not fire in forks; a manual run there is refused too, so
-    # the issue below only ever exists upstream.
+    # Schedules do not fire in forks; a manual run there is refused too.
     if: github.repository == 'juanfont/headscale'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -198,52 +197,3 @@ jobs:
         with:
           name: fuzz-${{ strategy.job-index }}-${{ matrix.target }}
           path: soak/
-
-  report:
-    needs: [discover, properties, fuzz]
-    # Only the schedule reports: a manual run has a person watching it.
-    if: failure() && github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    defaults:
-      run:
-        shell: bash
-    steps:
-      # One open issue at a time: the first failure opens it, which notifies;
-      # later ones only rewrite its body, which does not. Closing it rearms.
-      # Only an issue this workflow's bot opened and marked is ever edited.
-      - name: Open or update the soak issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: Nightly soak is failing
-          MARKER: "<!-- headscale-nightly-soak -->"
-        run: |
-          howto=$(cat <<'EOF'
-          The run's artifacts hold the logs and, if the run produced them, each
-          Rapid fail file and each failing fuzz input. `properties.log` is the
-          readable output of the properties; anything go test printed outside
-          its JSON, such as a build error, is only in `properties.json`.
-          Replay a property with the command its log prints
-          (`-run=... -rapid.failfile=...` or `-rapid.seed=...`); put a fuzz input
-          under the package's `testdata/fuzz/<target>/` and run
-          `go test -run <target>`. Close this issue once the soak passes again;
-          the next failure opens a new one.
-          EOF
-          )
-          body="$MARKER
-          The nightly soak failed on $(date -u +%F) at $GITHUB_SHA: $RUN_URL
-
-          $howto"
-          # Every page: a list cut at N would miss the issue and open another.
-          number=$(gh api --paginate "repos/$GH_REPO/issues?state=open&per_page=100" \
-            --jq '.[] | select(.pull_request == null and .user.type == "Bot" and .user.login == "github-actions[bot]" and ((.body // "") | startswith(env.MARKER))) | .number' |
-            awk 'NR == 1')
-          if [ -n "$number" ]; then
-            gh issue edit "$number" --body "$body"
-          else
-            gh issue create --title "$TITLE" --body "$body"
-          fi
