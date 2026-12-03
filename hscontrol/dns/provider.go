@@ -18,6 +18,7 @@ import (
 	gigahost "github.com/kradalby/libdns-gigahost"
 	"github.com/libdns/acmedns"
 	"github.com/libdns/cloudflare"
+	"github.com/libdns/googleclouddns"
 	"github.com/libdns/hetzner/v2"
 	"github.com/libdns/libdns"
 	"github.com/libdns/powerdns"
@@ -63,8 +64,9 @@ var providers = map[string]struct {
 	// validate checks the accounts.
 	"acmedns": {build: func() Provider { return &acmeDNS{served: make(map[string][2]acmeDNSValue)} }},
 	// api_token authenticates writes; zone_token only zone lookups.
-	"cloudflare": {build: func() Provider { return new(cloudflare.Provider) }, required: []string{"api_token"}},
-	"gigahost":   {build: func() Provider { return new(gigahost.Provider) }, required: []string{"api_key"}},
+	"cloudflare":     {build: func() Provider { return new(cloudflare.Provider) }, required: []string{"api_token"}},
+	"gigahost":       {build: func() Provider { return new(gigahost.Provider) }, required: []string{"api_key"}},
+	"googleclouddns": {build: func() Provider { return new(googleclouddns.Provider) }, required: []string{"gcp_project"}},
 	"hetzner": {
 		build:    func() Provider { return new(hetzner.Provider) },
 		required: []string{"api_token"},

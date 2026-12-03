@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -18,12 +20,14 @@ import (
 	gigahost "github.com/kradalby/libdns-gigahost"
 	"github.com/libdns/acmedns"
 	"github.com/libdns/cloudflare"
+	"github.com/libdns/googleclouddns"
 	"github.com/libdns/hetzner/v2"
 	"github.com/libdns/libdns"
 	"github.com/libdns/powerdns"
 	"github.com/libdns/rfc2136"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"tailscale.com/tstest"
 )
 
 func noEnv(string) (any, bool) { return nil, false }
@@ -53,6 +57,7 @@ func TestIsProviderSetting(t *testing.T) {
 func TestSettingNames(t *testing.T) {
 	assert.Subset(t, SettingNames("cloudflare"), []string{"api_token", "zone_token"})
 	assert.Subset(t, SettingNames("CloudFlare"), []string{"api_token"}, "named as NewProvider names it")
+	assert.Equal(t, []string{"gcp_application_default", "gcp_project"}, SettingNames("googleclouddns"))
 	assert.Nil(t, SettingNames("route53"))
 	assert.Nil(t, SettingNames(""))
 }
@@ -140,6 +145,35 @@ func TestNewProvider(t *testing.T) {
 			provider: "CloudFlare",
 			settings: map[string]any{"api_token": "tok"},
 			want:     &cloudflare.Provider{APIToken: "tok"},
+		},
+		{
+			name:     "google cloud DNS with application default credentials",
+			provider: "googleclouddns",
+			settings: map[string]any{"gcp_project": "dns-project"},
+			want:     &googleclouddns.Provider{Project: "dns-project"},
+		},
+		{
+			name:     "google cloud DNS with a credential file path",
+			provider: "googleclouddns",
+			settings: map[string]any{"gcp_project": "dns-project", "gcp_application_default": "/run/credentials/google.json"},
+			want:     &googleclouddns.Provider{Project: "dns-project", ServiceAccountJSON: "/run/credentials/google.json"},
+		},
+		{
+			name:     "google cloud DNS without a project",
+			provider: "googleclouddns",
+			wantErr:  ErrProviderConfig,
+		},
+		{
+			name:     "google cloud DNS with an empty project",
+			provider: "googleclouddns",
+			settings: map[string]any{"gcp_project": ""},
+			wantErr:  ErrProviderConfig,
+		},
+		{
+			name:     "google cloud DNS rejects unknown settings",
+			provider: "googleclouddns",
+			settings: map[string]any{"gcp_project": "dns-project", "project": "other-project"},
+			wantErr:  ErrProviderConfig,
 		},
 		{
 			name:     "rfc2136",
@@ -350,6 +384,166 @@ func TestNewProvider(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+// TestGoogleCloudDNSRecords exercises the registered provider and Google client
+// against a local API, without reading real credentials or contacting Google.
+func TestGoogleCloudDNSRecords(t *testing.T) {
+	for _, explicitFile := range []bool{false, true} {
+		t.Run(fmt.Sprintf("explicit-credential-file=%t", explicitFile), func(t *testing.T) {
+			credentials := filepath.Join(t.TempDir(), "google.json")
+			require.NoError(t, os.WriteFile(credentials, []byte(`{"type":"authorized_user","client_id":"test-client","client_secret":"test-secret","refresh_token":"test-refresh"}`), 0o600))
+			t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", credentials)
+			t.Setenv("GOOGLE_API_USE_CLIENT_CERTIFICATE", "false")
+			t.Setenv("GOOGLE_API_USE_MTLS_ENDPOINT", "never")
+
+			const (
+				zone        = "rex.example.com."
+				zonesPath   = "/dns/v1/projects/dns-project/managedZones"
+				recordsPath = zonesPath + "/rex-zone/rrsets"
+				recordPath  = recordsPath + "/_acme-challenge.node.rex.example.com./TXT"
+			)
+
+			var (
+				mu     sync.Mutex
+				denied bool
+				record struct {
+					Name    string   `json:"name"`
+					Type    string   `json:"type"`
+					TTL     int64    `json:"ttl"`
+					RRDatas []string `json:"rrdatas"`
+				}
+			)
+
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				defer mu.Unlock()
+
+				w.Header().Set("Content-Type", "application/json")
+
+				if r.Method == http.MethodPost && r.URL.Path == "/token" {
+					assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+						"access_token": "test-access", "token_type": "Bearer", "expires_in": 3600,
+					}))
+
+					return
+				}
+
+				if !assert.Equal(t, "Bearer test-access", r.Header.Get("Authorization")) {
+					w.WriteHeader(http.StatusUnauthorized)
+
+					return
+				}
+
+				switch {
+				case r.Method == http.MethodGet && r.URL.Path == zonesPath:
+					assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+						"managedZones": []map[string]string{{"name": "rex-zone", "dnsName": zone, "visibility": "public"}},
+					}))
+				case r.Method == http.MethodGet && r.URL.Path == recordPath:
+					if len(record.RRDatas) == 0 {
+						w.WriteHeader(http.StatusNotFound)
+
+						return
+					}
+
+					assert.NoError(t, json.NewEncoder(w).Encode(record))
+				case r.Method == http.MethodPost && r.URL.Path == recordsPath,
+					r.Method == http.MethodPatch && r.URL.Path == recordPath:
+					if denied {
+						w.WriteHeader(http.StatusForbidden)
+
+						return
+					}
+
+					if r.Method == http.MethodPost && len(record.RRDatas) != 0 {
+						w.WriteHeader(http.StatusConflict)
+
+						return
+					}
+
+					if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&record)) {
+						w.WriteHeader(http.StatusBadRequest)
+
+						return
+					}
+
+					assert.Equal(t, "_acme-challenge.node."+zone, record.Name)
+					assert.Equal(t, "TXT", record.Type)
+					assert.NoError(t, json.NewEncoder(w).Encode(record))
+				case r.Method == http.MethodDelete && r.URL.Path == recordPath:
+					record.RRDatas = nil
+
+					w.WriteHeader(http.StatusNoContent)
+				default:
+					t.Errorf("unexpected Google API request: %s %s", r.Method, r.URL.Path)
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			t.Cleanup(server.Close)
+
+			baseTransport, ok := server.Client().Transport.(*http.Transport)
+			require.True(t, ok)
+
+			transport := baseTransport.Clone()
+			host, _, err := net.SplitHostPort(server.Listener.Addr().String())
+			require.NoError(t, err)
+
+			transport.TLSClientConfig.ServerName = host
+			transport.Proxy = nil
+			transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+				if addr != "dns.googleapis.com:443" && addr != "oauth2.googleapis.com:443" {
+					return nil, fmt.Errorf("%w: unexpected dial to %s", errors.ErrUnsupported, addr)
+				}
+
+				return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
+			}
+			t.Cleanup(transport.CloseIdleConnections)
+			tstest.Replace(t, &http.DefaultTransport, http.RoundTripper(transport))
+
+			settings := map[string]any{"gcp_project": "dns-project"}
+			if explicitFile {
+				settings["gcp_application_default"] = credentials
+			}
+
+			provider, err := NewProvider("googleclouddns", settings, noEnv, readSecret)
+			require.NoError(t, err)
+
+			first := libdns.TXT{Name: "_acme-challenge.node", Text: "challenge-one", TTL: time.Minute}
+			second := libdns.TXT{Name: first.Name, Text: "challenge-two", TTL: time.Minute}
+
+			for _, challenge := range []libdns.TXT{first, second} {
+				added, err := provider.AppendRecords(t.Context(), zone, []libdns.Record{challenge})
+				require.NoError(t, err)
+				assert.Equal(t, []libdns.Record{challenge}, added)
+			}
+
+			mu.Lock()
+			assert.Equal(t, []string{"challenge-one", "challenge-two"}, record.RRDatas)
+			mu.Unlock()
+
+			removed, err := provider.DeleteRecords(t.Context(), zone, []libdns.Record{first})
+			require.NoError(t, err)
+			assert.Equal(t, []libdns.Record{first}, removed)
+
+			mu.Lock()
+			assert.Equal(t, []string{"challenge-two"}, record.RRDatas, "cleanup must preserve another challenge")
+			mu.Unlock()
+
+			removed, err = provider.DeleteRecords(t.Context(), zone, []libdns.Record{second})
+			require.NoError(t, err)
+			assert.Equal(t, []libdns.Record{second}, removed)
+
+			mu.Lock()
+			assert.Empty(t, record.RRDatas)
+
+			denied = true
+			mu.Unlock()
+
+			_, err = provider.AppendRecords(t.Context(), zone, []libdns.Record{first})
+			require.ErrorContains(t, err, "403")
 		})
 	}
 }

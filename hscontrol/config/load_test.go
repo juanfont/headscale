@@ -2657,6 +2657,39 @@ dns:
 			wantResolvers: []string{"9.9.9.9:53", "[2620:fe::fe]:53", "127.0.0.1:5353"},
 		},
 		{
+			name: "google cloud DNS with application default credentials",
+			yaml: base + `  certificates:
+    enabled: true
+  challenge:
+    provider:
+      name: googleclouddns
+      gcp_project: dns-project
+`,
+			wantZone:     "ts.example.com",
+			wantProvider: "*googleclouddns.Provider",
+		},
+		{
+			name: "google cloud DNS settings from environment",
+			yaml: base,
+			env: map[string]string{
+				"HEADSCALE_DNS_CERTIFICATES_ENABLED":           "true",
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME":        "googleclouddns",
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_GCP_PROJECT": "dns-project",
+			},
+			wantZone:     "ts.example.com",
+			wantProvider: "*googleclouddns.Provider",
+		},
+		{
+			name: "google cloud DNS requires a project",
+			yaml: base + `  certificates:
+    enabled: true
+  challenge:
+    provider:
+      name: googleclouddns
+`,
+			wantErr: "googleclouddns: missing gcp_project",
+		},
+		{
 			name: "enabled with inline token",
 			yaml: base + `  certificates:
     enabled: true
