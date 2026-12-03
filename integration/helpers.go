@@ -645,7 +645,8 @@ func assertPingAll(t *testing.T, clients []TailscaleClient, addrs []string, opts
 
 	// Each ping can take up to ~2s on CI. Budget for 2 full sweeps
 	// (one that might have transient failures + one clean pass).
-	pingCount := len(clients) * len(addrs)
+	// Every pair is pinged twice: disco, then TSMP.
+	pingCount := len(clients) * len(addrs) * 2
 	perPingBudget := 2 * time.Second
 	timeout := max(
 		// Floor at 30s for small matrices.
@@ -668,6 +669,11 @@ func assertPingAllWithCollect(c *assert.CollectT, clients []TailscaleClient, add
 		for _, addr := range addrs {
 			err := client.Ping(addr, opts...)
 			assert.NoError(c, err, "ping from %s to %s", client.Hostname(), addr) //nolint:testifylint // CollectT requires assert
+
+			// The disco ping above proves the path; only this one proves
+			// the WireGuard session.
+			err = client.Ping(addr, append(opts, tsic.WithPingTSMP())...)
+			assert.NoError(c, err, "tsmp ping from %s to %s", client.Hostname(), addr) //nolint:testifylint // CollectT requires assert
 		}
 	}
 }
