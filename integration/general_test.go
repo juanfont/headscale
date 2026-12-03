@@ -364,26 +364,30 @@ func TestPingAllByHostname(t *testing.T) {
 	assertPingAll(t, allClients, allHostnames)
 }
 
-// TestPingAllMixedCapVer pairs a client at or above capability version 152,
-// which picks the WireGuard handshake from each peer's Cap, with a v1.104
-// client that cannot do the hybrid one. Each must see the other's own Cap.
+// TestCurlMixedCapVer moves TCP between every pair of versions in
+// [MustTestVersions]. A client picks per-peer features, such as the hybrid
+// WireGuard handshake, from the peer's capability version; a peer that is
+// handed the wrong one never completes a session.
 // Curl, not tailscale ping: disco pings succeed without a WireGuard session.
-// Released images lack curl, so only head curls; TCP covers both directions.
 func TestCurlMixedCapVer(t *testing.T) {
 	IntegrationSkip(t)
 
 	spec := ScenarioSpec{
-		NodesPerUser: 2,
+		NodesPerUser: len(MustTestVersions),
 		Users:        []string{"user1"},
-		Versions:     []string{"head", "1.104"},
 	}
 
 	scenario, err := NewScenario(spec)
 	require.NoError(t, err)
+
 	defer scenario.ShutdownAssertNoPanics(t)
 
 	err = scenario.CreateHeadscaleEnv(
-		[]tsic.Option{tsic.WithWebserver(80)},
+		[]tsic.Option{
+			// Released images ship without curl.
+			tsic.WithPackages("curl"),
+			tsic.WithWebserver(80),
+		},
 		hsic.WithTestName("curlmixedcapver"),
 	)
 	requireNoErrHeadscaleEnv(t, err)
@@ -395,10 +399,6 @@ func TestCurlMixedCapVer(t *testing.T) {
 	requireNoErrSync(t, err)
 
 	for _, client := range allClients {
-		if client.Version() != "head" {
-			continue
-		}
-
 		for _, peer := range allClients {
 			if client == peer {
 				continue
