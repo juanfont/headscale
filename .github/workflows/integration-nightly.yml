@@ -1,0 +1,49 @@
+name: Nightly Integration
+
+# test-integration.yaml only runs on pull requests, so a branch nobody is
+# working on is never tested, while Tailscale `head` and `unstable` keep
+# moving under it. This runs the suite on main and on the latest stable
+# release's branch; a failure there is the advance warning that an upcoming
+# client breaks a released Headscale.
+#
+# A schedule only fires from the default branch, so this dispatches each
+# branch's own copy of the workflow: the branch must carry
+# test-integration.yaml with workflow_dispatch. Each run reports for itself.
+on:
+  schedule:
+    # Off-peak (UTC), away from gc.yml, soak.yml and version-bump.yml.
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'juanfont/headscale'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      # The stable branch is found from the latest release, not listed: GitHub's
+      # latest excludes prereleases, so a new minor takes over when it ships
+      # and the previous one drops out, with nothing to edit here.
+      - name: Dispatch the integration suite
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # A manual run has a person watching it.
+          REPORT: ${{ github.event_name == 'schedule' }}
+        run: |
+          tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          minor=$(echo "$tag" | sed -nE 's/^v([0-9]+\.[0-9]+)\.[0-9]+$/\1/p')
+          if [ -z "$minor" ]; then
+            echo "::error::cannot read a minor version from latest release '$tag'"
+            exit 1
+          fi
+          status=0
+          for branch in main "release-branch/$minor"; do
+            gh workflow run test-integration.yaml --ref "$branch" -f "report=$REPORT" || status=1
+          done
+          exit "$status"
