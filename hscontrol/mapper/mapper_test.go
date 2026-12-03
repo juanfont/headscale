@@ -2205,7 +2205,7 @@ func TestBuildFromChangeRepeatedPeerMutationsReachMagicsock(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("u1")
@@ -2218,7 +2218,7 @@ func TestBuildFromChangeRepeatedPeerMutationsReachMagicsock(t *testing.T) {
 	require.NoError(t, database.DB.Save(peer).Error)
 	require.NoError(t, database.Close())
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
