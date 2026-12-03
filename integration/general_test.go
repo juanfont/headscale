@@ -367,6 +367,56 @@ func TestPingAllByHostname(t *testing.T) {
 	assertPingAll(t, allClients, allHostnames)
 }
 
+// TestCurlMixedCapVer moves TCP between every pair of versions in
+// [MustTestVersions]. A client picks per-peer features, such as the hybrid
+// WireGuard handshake, from the peer's capability version; a peer that is
+// handed the wrong one never completes a session.
+// Curl, not tailscale ping: disco pings succeed without a WireGuard session.
+func TestCurlMixedCapVer(t *testing.T) {
+	IntegrationSkip(t)
+
+	spec := ScenarioSpec{
+		NodesPerUser: len(MustTestVersions),
+		Users:        []string{"user1"},
+	}
+
+	scenario, err := NewScenario(spec)
+	require.NoError(t, err)
+
+	defer scenario.ShutdownAssertNoPanics(t)
+
+	err = scenario.CreateHeadscaleEnv(
+		[]tsic.Option{
+			// Released images ship without curl.
+			tsic.WithPackages("curl"),
+			tsic.WithWebserver(80),
+		},
+		hsic.WithTestName("curlmixedcapver"),
+	)
+	requireNoErrHeadscaleEnv(t, err)
+
+	allClients, err := scenario.ListTailscaleClients()
+	requireNoErrListClients(t, err)
+
+	err = scenario.WaitForTailscaleSync()
+	requireNoErrSync(t, err)
+
+	for _, client := range allClients {
+		for _, peer := range allClients {
+			if client == peer {
+				continue
+			}
+
+			url := fmt.Sprintf("http://%s/etc/hostname", peer.MustIPv4())
+			msg := fmt.Sprintf("%s (%s) -> %s (%s)", client.Hostname(), client.Version(), peer.Hostname(), peer.Version())
+
+			assert.EventuallyWithT(t, func(c *assert.CollectT) {
+				assertCurlSuccessWithCollect(c, client, url, msg)
+			}, integrationutil.ScaledTimeout(30*time.Second), time.Second, msg)
+		}
+	}
+}
+
 // If subtests are parallel, then they will start before setup is run.
 // This might mean we approach setup slightly wrong, but for now, ignore
 // the linter
