@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"io"
@@ -12,7 +13,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 
 	"github.com/juanfont/headscale/client/shape"
