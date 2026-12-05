@@ -2273,6 +2273,7 @@ The DNS provider that writes challenge records: `name` selects it, the other key
 | `gigahost`       | `api_key`                                                   |
 | `googleclouddns` | `gcp_application_default`, `gcp_project`                    |
 | `hetzner`        | `api_token`                                                 |
+| `porkbun`        | `api_key`, `api_secret_key`                                 |
 | `powerdns`       | `api_token`, `debug`, `server_id`, `server_url`             |
 | `rfc2136`        | `key`, `key_alg`, `key_name`, `server`                      |
 
