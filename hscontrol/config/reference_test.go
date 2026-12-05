@@ -210,6 +210,7 @@ func TestReferenceKeys(t *testing.T) {
 			"| Provider ",
 			"| `cloudflare` ",
 			"| `googleclouddns` ",
+			"| `porkbun` ",
 			"Each text setting can also be set on its own as `HEADSCALE_DNS_CHALLENGE_PROVIDER_<SETTING>`",
 			"An object setting, such as the `config` of `acmedns`, goes inside the JSON object of `HEADSCALE_DNS_CHALLENGE_PROVIDER`, " +
 				"or in a JSON file that its own variable names with `file:<path>`.",
