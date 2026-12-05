@@ -235,3 +235,23 @@ its own registration:
     - A node without a registration gets no certificate.
     - A single account (`username`, `password`, `subdomain` and `server_url` instead of `config`) only serves
       Headscale's own certificate. Headscale refuses to start if it is used together with `dns.certificates.enabled`.
+
+### Porkbun
+
+1. Create an API key in the Porkbun [API access](https://porkbun.com/account/api) settings. Note the API key and the
+   secret key.
+
+1. Turn on _API Access_ for the domain under _Domain Management_. Porkbun keeps it off for every domain by default.
+
+1. Add both keys to the provider:
+
+    ```yaml title="config.yaml"
+    dns:
+      challenge:
+        provider:
+          name: porkbun
+          api_key: "file:${CREDENTIALS_DIRECTORY}/porkbun-api-key"
+          api_secret_key: "file:${CREDENTIALS_DIRECTORY}/porkbun-api-secret-key"
+    ```
+
+The keys are valid for every domain in the account that has API access turned on.

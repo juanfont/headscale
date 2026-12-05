@@ -23,6 +23,7 @@ import (
 	"github.com/libdns/googleclouddns"
 	"github.com/libdns/hetzner/v2"
 	"github.com/libdns/libdns"
+	"github.com/libdns/porkbun"
 	"github.com/libdns/powerdns"
 	"github.com/libdns/rfc2136"
 	"github.com/stretchr/testify/assert"
@@ -58,6 +59,7 @@ func TestSettingNames(t *testing.T) {
 	assert.Subset(t, SettingNames("cloudflare"), []string{"api_token", "zone_token"})
 	assert.Subset(t, SettingNames("CloudFlare"), []string{"api_token"}, "named as NewProvider names it")
 	assert.Equal(t, []string{"gcp_application_default", "gcp_project"}, SettingNames("googleclouddns"))
+	assert.Equal(t, []string{"api_key", "api_secret_key"}, SettingNames("porkbun"))
 	assert.Nil(t, SettingNames("route53"))
 	assert.Nil(t, SettingNames(""))
 }
@@ -231,6 +233,18 @@ func TestNewProvider(t *testing.T) {
 			provider: "hetzner",
 			settings: map[string]any{"api_token": "file:" + secret},
 			want:     &hetzner.Provider{APIToken: "from-file"},
+		},
+		{
+			name:     "porkbun",
+			provider: "porkbun",
+			settings: map[string]any{"api_key": "key", "api_secret_key": "file:" + secret},
+			want:     &porkbun.Provider{APIKey: "key", APISecretKey: "from-file"},
+		},
+		{
+			name:     "porkbun without a secret key",
+			provider: "porkbun",
+			settings: map[string]any{"api_key": "key"},
+			wantErr:  ErrProviderConfig,
 		},
 		{
 			name:     "powerdns",

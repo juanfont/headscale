@@ -2963,6 +2963,26 @@ dns:
 			wantErr: "gigahost: missing api_key",
 		},
 		{
+			name: "porkbun without api_secret_key",
+			yaml: base + `  challenge:
+    provider:
+      name: porkbun
+      api_key: marker-key
+`,
+			wantErr: "porkbun: missing api_secret_key",
+		},
+		{
+			name: "porkbun secret from env",
+			yaml: base + `  challenge:
+    provider:
+      name: porkbun
+      api_key: marker-key
+`,
+			env:          map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_SECRET_KEY": "marker-secret"},
+			wantZone:     "ts.example.com",
+			wantProvider: "*porkbun.Provider",
+		},
+		{
 			name: "env overrides yaml",
 			yaml: base + `  challenge:
     provider:

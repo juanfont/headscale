@@ -21,6 +21,7 @@ import (
 	"github.com/libdns/googleclouddns"
 	"github.com/libdns/hetzner/v2"
 	"github.com/libdns/libdns"
+	"github.com/libdns/porkbun"
 	"github.com/libdns/powerdns"
 	"github.com/libdns/rfc2136"
 )
@@ -72,6 +73,8 @@ var providers = map[string]struct {
 		required: []string{"api_token"},
 		env:      map[string]string{"api_token": "LIBDNS_HETZNER_TOKEN"}, //nolint:gosec // a variable's name, not a credential
 	},
+	// The keys are account-wide; Porkbun enables API access per domain.
+	"porkbun":  {build: func() Provider { return new(porkbun.Provider) }, required: []string{"api_key", "api_secret_key"}},
 	"powerdns": {build: func() Provider { return new(powerdns.Provider) }, required: []string{"server_url", "api_token"}},
 	// Every request is TSIG-signed.
 	"rfc2136": {build: func() Provider { return new(rfc2136.Provider) }, required: []string{"server", "key_name", "key_alg", "key"}},
