@@ -20,6 +20,7 @@ import (
 	gigahost "github.com/kradalby/libdns-gigahost"
 	"github.com/libdns/acmedns"
 	"github.com/libdns/cloudflare"
+	"github.com/libdns/digitalocean"
 	"github.com/libdns/googleclouddns"
 	"github.com/libdns/hetzner/v2"
 	"github.com/libdns/libdns"
@@ -60,6 +61,7 @@ func TestSettingNames(t *testing.T) {
 	assert.Subset(t, SettingNames("cloudflare"), []string{"api_token", "zone_token"})
 	assert.Subset(t, SettingNames("CloudFlare"), []string{"api_token"}, "named as NewProvider names it")
 	assert.Equal(t, []string{"gcp_application_default", "gcp_project"}, SettingNames("googleclouddns"))
+	assert.Equal(t, []string{"auth_token"}, SettingNames("digitalocean"), "named by its json tag, not the APIToken field")
 	assert.Equal(t, []string{"api_key", "api_secret_key"}, SettingNames("porkbun"))
 	assert.Nil(t, SettingNames("route53"))
 	assert.Nil(t, SettingNames(""))
@@ -222,6 +224,18 @@ func TestNewProvider(t *testing.T) {
 			name:     "unknown provider",
 			provider: "route53",
 			wantErr:  ErrUnknownProvider,
+		},
+		{
+			name:     "digitalocean",
+			provider: "digitalocean",
+			settings: map[string]any{"auth_token": "file:" + secret},
+			want:     &digitalocean.Provider{APIToken: "from-file"},
+		},
+		{
+			name:     "digitalocean without auth_token",
+			provider: "digitalocean",
+			settings: map[string]any{"name": "digitalocean"},
+			wantErr:  ErrProviderConfig,
 		},
 		{
 			name:     "gigahost",
