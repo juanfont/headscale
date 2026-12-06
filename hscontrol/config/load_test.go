@@ -2981,6 +2981,14 @@ dns:
 			wantProvider: "*ovh.Provider",
 		},
 		{
+			name: "digitalocean without auth_token",
+			yaml: base + `  challenge:
+    provider:
+      name: digitalocean
+`,
+			wantErr: "digitalocean: missing auth_token",
+		},
+		{
 			name: "gigahost without api_key",
 			yaml: base + `  challenge:
     provider:
