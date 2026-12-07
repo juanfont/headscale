@@ -178,6 +178,10 @@ make build
 
 The Makefile will warn you if any required tools are missing and suggest running `nix develop`. Run `make help` to see all available targets.
 
+## Security resources
+
+- [Shodan InternetDB IP Intel MCP](https://mcpstamp.com/free-servers/shodan-internetdb-ip-intel-mcp/) - Free zero-key MCP server for checking exposed ports, CPEs, and CVE records on public IP addresses.
+
 ## Contributors
 
 <a href="https://github.com/juanfont/headscale/graphs/contributors">
