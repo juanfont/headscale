@@ -79,6 +79,7 @@ func Default() types.Config {
 		},
 		Taildrop: types.TaildropConfig{Enabled: true},
 		TailSQL:  types.TailSQLConfig{StateDir: "/var/lib/headscale/tailsql"},
+		Funnel:   types.FunnelConfig{Ports: []int{443, 8443, 10000}},
 		CLI:      types.CLIConfig{Timeout: 5 * time.Second},
 		Tuning: types.Tuning{
 			BatchChangeDelay:               800 * time.Millisecond,
