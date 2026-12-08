@@ -30,7 +30,7 @@ let
       derp.server.private_key_path = "/probe";
       database.sqlite.path = "/probe";
       unix_socket = "/probe";
-      disable_check_updates = false;
+      check_updates = true;
     }
   );
 
@@ -228,8 +228,8 @@ assert lib.assertMsg (
   sessionVariables.HEADSCALE_UNIX_SOCKET or null == "/run/headscale/moved.sock"
 ) "ok: HEADSCALE_UNIX_SOCKET is not settings.unix_socket";
 assert lib.assertMsg (
-  sessionVariables.HEADSCALE_DISABLE_CHECK_UPDATES or null == "true"
-) "ok: HEADSCALE_DISABLE_CHECK_UPDATES is not true";
+  sessionVariables.HEADSCALE_CHECK_UPDATES or null == "false"
+) "ok: HEADSCALE_CHECK_UPDATES is not false";
 assert lib.assertMsg (
   overridden.noise.private_key_path == "/opt/headscale/noise.key"
 ) "overrides: a user's mkDefault does not replace noise.private_key_path";
@@ -308,14 +308,14 @@ pkgs.runCommand "headscale-nixos-module"
     ok=${configFile ok}
     want $ok '.policy.path == "${policy}" and .derp.paths == ["${derpMap}"]'
     want $ok 'has("cli") | not'
-    want $ok '.listen_addr == "0.0.0.0:8080" and .disable_check_updates == true'
+    want $ok '.listen_addr == "0.0.0.0:8080" and .check_updates == false'
     want $ok '.database.type == "sqlite"'
     want $ok '.derp.urls[0] == "https://controlplane.tailscale.com/derpmap/default"'
     want $ok '.dns.challenge.provider.key == "file:''${CREDENTIALS_DIRECTORY}/tsig"'
     want ${configFile facts} '.noise.private_key_path == "/var/lib/headscale/noise_private.key"
       and .derp.server.private_key_path == "/var/lib/headscale/derp_server_private.key"
       and .database.sqlite.path == "/var/lib/headscale/db.sqlite"
-      and .unix_socket == "/run/headscale/headscale.sock" and .disable_check_updates == true'
+      and .unix_socket == "/run/headscale/headscale.sock" and .check_updates == false'
     headscale check config $ok
 
     bad=${configFile bad}

@@ -191,9 +191,9 @@ type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Confi
 	// source IP in logs and the `ip:publicAddress` posture attribute.
 	TrustedProxies []netip.Prefix `example:"[\"192.0.2.10/32\",\"2001:db8::10/128\"]" koanf:"trusted_proxies"`
 
-	// DisableUpdateCheck skips the check for a newer headscale release
-	// that commands make at start.
-	DisableUpdateCheck bool `koanf:"disable_check_updates"`
+	// CheckUpdates checks for a newer headscale release when `serve`
+	// and `version` start.
+	CheckUpdates bool `koanf:"check_updates"`
 
 	// Noise is the Noise protocol (TS2021) clients connect over.
 	Noise NoiseConfig `koanf:"noise"`
@@ -898,7 +898,7 @@ type AutoUpdateConfig struct {
 	// hours, for the `updateAvailable` of a node in the API. Set it to false
 	// for a server that must not call out, or that cannot reach the
 	// internet; `updateAvailable` is then always false.
-	// `disable_check_updates` is about Headscale's own version and does not
+	// `check_updates` is about Headscale's own version and does not
 	// change it.
 	CheckVersions bool `koanf:"check_versions"`
 }

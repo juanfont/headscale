@@ -111,7 +111,7 @@ database:
 derp:
   urls: []
   paths: [`+derp+`]
-disable_check_updates: true
+check_updates: false
 auto_update:
   check_versions: false
 cli:

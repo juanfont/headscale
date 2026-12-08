@@ -262,7 +262,7 @@ in
       derp.server.private_key_path = "${dataDir}/derp_server_private.key";
       database.sqlite.path = "${dataDir}/db.sqlite";
       unix_socket = "${runDir}/headscale.sock";
-      disable_check_updates = true;
+      check_updates = false;
     };
 
     environment = {
@@ -272,7 +272,7 @@ in
       # update-check setting. Through PAM, so sudo keeps them too.
       sessionVariables = {
         HEADSCALE_UNIX_SOCKET = cfg.settings.unix_socket;
-        HEADSCALE_DISABLE_CHECK_UPDATES = lib.boolToString cfg.settings.disable_check_updates;
+        HEADSCALE_CHECK_UPDATES = lib.boolToString cfg.settings.check_updates;
       };
     };
 
