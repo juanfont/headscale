@@ -527,7 +527,7 @@ func validateOIDCAllowedGroups(
 	return NewHTTPError(http.StatusUnauthorized, "unauthorised group", errOIDCAllowedGroups)
 }
 
-// validateOIDCAllowedUsers checks that if AllowedUsers is provided,
+// validateOIDCAllowedUsers checks that if AllowedEmails is provided,
 // that the authenticated principal is part of that list.
 func validateOIDCAllowedUsers(
 	allowedUsers []string,
@@ -567,7 +567,7 @@ func doOIDCAuthorization(
 
 	trustEmail := !cfg.RequireVerifiedEmail || bool(claims.EmailVerified)
 
-	hasEmailTests := len(cfg.AllowedDomains) > 0 || len(cfg.AllowedUsers) > 0
+	hasEmailTests := len(cfg.AllowedDomains) > 0 || len(cfg.AllowedEmails) > 0
 	if !trustEmail && hasEmailTests {
 		return NewHTTPError(http.StatusUnauthorized, "unverified email", errOIDCUnverifiedEmail)
 	}
@@ -579,8 +579,8 @@ func doOIDCAuthorization(
 		}
 	}
 
-	if len(cfg.AllowedUsers) > 0 {
-		err := validateOIDCAllowedUsers(cfg.AllowedUsers, claims)
+	if len(cfg.AllowedEmails) > 0 {
+		err := validateOIDCAllowedUsers(cfg.AllowedEmails, claims)
 		if err != nil {
 			return err
 		}

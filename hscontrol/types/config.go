@@ -752,9 +752,9 @@ type OIDCConfig struct {
 	// Empty admits any domain.
 	AllowedDomains []string `example:"[\"example.com\"]" koanf:"allowed_domains"`
 
-	// AllowedUsers admits only users whose email address is listed. Empty
+	// AllowedEmails admits only users whose email address is listed. Empty
 	// admits any user.
-	AllowedUsers []string `example:"[\"alice@example.com\"]" koanf:"allowed_users"`
+	AllowedEmails []string `example:"[\"alice@example.com\"]" koanf:"allowed_emails"`
 
 	// AllowedGroups admits only members of at least one listed group,
 	// from the provider's `groups` claim: UserInfo first, the ID token as
@@ -763,7 +763,7 @@ type OIDCConfig struct {
 
 	// RequireVerifiedEmail trusts an email only when the provider marks
 	// it verified: an unverified one fails `oidc.allowed_domains` and
-	// `oidc.allowed_users` and is not copied to the user. Turn it off for a
+	// `oidc.allowed_emails` and is not copied to the user. Turn it off for a
 	// provider that does not send `email_verified`.
 	RequireVerifiedEmail bool `koanf:"require_verified_email"`
 
