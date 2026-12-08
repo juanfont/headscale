@@ -2718,6 +2718,8 @@ var beyondKit = []string{
 	"users set",
 	"nodes get",
 	"nodes expire",
+	"nodes approve",
+	"nodes unapprove",
 	"nodes update-client",
 	"nodes routes list",
 	"nodes routes clear",

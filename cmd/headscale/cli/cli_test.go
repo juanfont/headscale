@@ -1139,6 +1139,8 @@ Server commands:
   nodes get <node>   Show one node
   nodes set <node>   Change the name or expiry of a node
   nodes expire <node>   Log a node out
+  nodes approve <node>   Approve a device
+  nodes unapprove <node>   Take back the approval of a device
   nodes delete <node>   Delete a node (alias: rm)
   nodes update-client <node>   Ask a node to update its Tailscale client
   nodes routes list [node]   List routes (alias: ls)
