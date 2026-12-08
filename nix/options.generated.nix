@@ -876,7 +876,7 @@ in
         "example.com"
       ];
     };
-    allowed_users = lib.mkOption {
+    allowed_emails = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = ''
@@ -900,7 +900,7 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Trusts an email only when the provider marks it verified: an unverified one fails `oidc.allowed_domains` and `oidc.allowed_users` and is not copied to the user. Turn it off for a provider that does not send `email_verified`.
+        Trusts an email only when the provider marks it verified: an unverified one fails `oidc.allowed_domains` and `oidc.allowed_emails` and is not copied to the user. Turn it off for a provider that does not send `email_verified`.
       '';
       example = false;
     };
