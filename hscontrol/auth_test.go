@@ -5222,3 +5222,47 @@ func TestFollowupRefreshKeepsAuthMetadata(t *testing.T) {
 		})
 	}
 }
+
+// TestDelayedLogoutKeepsReregisteredNode holds that a logout read before the
+// machine registered again under a new node key neither expires nor deletes
+// the node it registered.
+func TestDelayedLogoutKeepsReregisteredNode(t *testing.T) {
+	for _, ephemeral := range []bool{false, true} {
+		t.Run(fmt.Sprintf("ephemeral=%t", ephemeral), func(t *testing.T) {
+			app := createTestApp(t)
+			user := app.state.CreateUserForTest("logout-owner")
+			machine := key.NewMachine().Public()
+
+			oldKey, err := app.state.CreatePreAuthKey(user.TypedID(), true, ephemeral, nil, nil)
+			require.NoError(t, err)
+
+			req := tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: oldKey.Key},
+				NodeKey:  key.NewNode().Public(),
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "logout-node"},
+			}
+			stale, _, err := app.state.HandleNodeFromPreAuthKey(req, machine)
+			require.NoError(t, err)
+
+			logout := tailcfg.RegisterRequest{NodeKey: req.NodeKey, Expiry: time.Unix(123, 0)}
+
+			freshKey, err := app.state.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+			require.NoError(t, err)
+
+			req.Auth = &tailcfg.RegisterResponseAuth{AuthKey: freshKey.Key}
+			req.NodeKey = key.NewNode().Public()
+			fresh, _, err := app.state.HandleNodeFromPreAuthKey(req, machine)
+			require.NoError(t, err)
+			require.Equal(t, stale.ID(), fresh.ID())
+
+			resp, err := app.handleLogout(stale, logout, machine)
+			require.NoError(t, err)
+			require.True(t, resp.NodeKeyExpired, "the logged-out key is not current")
+
+			live, ok := app.state.GetNodeByID(fresh.ID())
+			require.True(t, ok, "re-registered node deleted by a stale logout")
+			require.Equal(t, fresh.NodeKey(), live.NodeKey())
+			require.False(t, live.IsExpired(), "re-registered node expired by a stale logout")
+		})
+	}
+}

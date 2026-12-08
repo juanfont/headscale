@@ -1867,8 +1867,8 @@ func (s *State) SetNodeExpiry(nodeID types.NodeID, expiry *time.Time) (types.Nod
 }
 
 // ExpireNodeAt sets the node's expiry and turns key expiry on, so the node
-// logs out at expiry whatever the switch held. A client logout and
-// `headscale nodes expire` do this.
+// logs out at expiry whatever the switch held. `headscale nodes expire`
+// does this; a client logout is [State.LogoutNode].
 func (s *State) ExpireNodeAt(nodeID types.NodeID, expiry time.Time) (types.NodeView, change.Change, error) {
 	expiry, err := types.ValidateExpiry(expiry)
 	if err != nil {
@@ -1916,6 +1916,52 @@ func (s *State) BringNodeExpiryForward(
 
 		return nil
 	})
+}
+
+// LogoutNode logs out the node while it still holds the node key of the
+// view the logout was read from: an ephemeral node is deleted, any other
+// expired at expiry. The NodeStore writer checks the key, so a machine that
+// registered again meanwhile keeps its new registration; the logout is then
+// [ErrNodeKeyNotCurrent]. The returned view is invalid after a delete.
+func (s *State) LogoutNode(
+	node types.NodeView,
+	expiry time.Time,
+) (types.NodeView, []change.Change, error) {
+	expiry, err := types.ValidateExpiry(expiry)
+	if err != nil {
+		return types.NodeView{}, nil, err
+	}
+
+	nodeKey := node.NodeKey()
+	holdsKey := func(n *types.Node) error {
+		if n.NodeKey != nodeKey {
+			return ErrNodeKeyNotCurrent
+		}
+
+		return nil
+	}
+
+	if node.IsEphemeral() {
+		changes, err := s.deleteClaimed(node.ID(), func() (types.NodeView, error) {
+			return s.nodeStore.BeginDeleteWhen(node.ID(), holdsKey)
+		})
+
+		return types.NodeView{}, changes, err
+	}
+
+	updated, c, err := s.updateNodeExpiry(node.ID(), "", false, func(n *types.Node) error {
+		err := holdsKey(n)
+		if err != nil {
+			return err
+		}
+
+		n.Expiry = &expiry
+		n.KeyExpiryDisabled = false
+
+		return nil
+	})
+
+	return updated, []change.Change{c}, err
 }
 
 func canBringExpiryForward(node *types.Node, nodeKey key.NodePublic, expiry time.Time) bool {
@@ -2134,12 +2180,23 @@ func (s *State) ExpireNodeIf(nodeID types.NodeID, revision string) (types.NodeVi
 // the row first, that delete frees the addresses and this one answers that
 // the node is gone.
 func (s *State) DeleteNodeIf(nodeID types.NodeID, revision string) ([]change.Change, error) {
+	return s.deleteClaimed(nodeID, func() (types.NodeView, error) {
+		return s.nodeStore.BeginDeleteIf(nodeID, revision)
+	})
+}
+
+// deleteClaimed deletes the node that claim claims in the NodeStore, as
+// [State.DeleteNodeIf] describes.
+func (s *State) deleteClaimed(
+	nodeID types.NodeID,
+	claim func() (types.NodeView, error),
+) ([]change.Change, error) {
 	s.ownersMu.RLock()
 	defer s.ownersMu.RUnlock()
 
 	genBefore := s.polMan.NodesGeneration()
 
-	node, err := s.nodeStore.BeginDeleteIf(nodeID, revision)
+	node, err := claim()
 	if err != nil {
 		return nil, nodeWriteRefused(nodeID, err)
 	}
