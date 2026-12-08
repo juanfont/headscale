@@ -2299,7 +2299,7 @@ Headscale's own HTTPS certificate on [`listen_addr`](#listen_addr): from the fil
       acme:
         hostname: ""
         challenge_type: HTTP-01
-        http_listen: :http
+        http_listen_addr: :http
         url: ""
         email: ""
         cache_dir: /var/lib/headscale/cache
@@ -2374,7 +2374,7 @@ Gets the certificate from an ACME CA such as Let's Encrypt, and renews it. Setti
       acme:
         hostname: ""
         challenge_type: HTTP-01
-        http_listen: :http
+        http_listen_addr: :http
         url: ""
         email: ""
         cache_dir: /var/lib/headscale/cache
@@ -2418,11 +2418,11 @@ Replaces `tls_letsencrypt_hostname` ([removed](#tls_letsencrypt_hostname)).
 
 How the CA verifies that headscale controls [`tls.acme.hostname`](#tls.acme.hostname).
 
-| Value         | Meaning                                                                                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HTTP-01`     | Has the CA fetch a token over HTTP on port 80, answered on [`tls.acme.http_listen`](#tls.acme.http_listen). TLS-ALPN-01 on [`listen_addr`](#listen_addr) stays enabled too. |
-| `TLS-ALPN-01` | Has the CA check a special certificate on port 443, answered on [`listen_addr`](#listen_addr), which must be reachable there.                                               |
-| `DNS-01`      | Has the CA look up a TXT record, which headscale writes through [`dns.challenge.provider`](#dns.challenge.provider). It needs no open port.                                 |
+| Value         | Meaning                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HTTP-01`     | Has the CA fetch a token over HTTP on port 80, answered on [`tls.acme.http_listen_addr`](#tls.acme.http_listen_addr). TLS-ALPN-01 on [`listen_addr`](#listen_addr) stays enabled too. |
+| `TLS-ALPN-01` | Has the CA check a special certificate on port 443, answered on [`listen_addr`](#listen_addr), which must be reachable there.                                                         |
+| `DNS-01`      | Has the CA look up a TXT record, which headscale writes through [`dns.challenge.provider`](#dns.challenge.provider). It needs no open port.                                           |
 
 === "YAML"
 
@@ -2446,11 +2446,11 @@ How the CA verifies that headscale controls [`tls.acme.hostname`](#tls.acme.host
 
 Replaces `tls_letsencrypt_challenge_type` ([removed](#tls_letsencrypt_challenge_type)).
 
-#### `tls.acme.http_listen` { #tls.acme.http_listen data-toc-label="http_listen" }
+#### `tls.acme.http_listen_addr` { #tls.acme.http_listen_addr data-toc-label="http_listen_addr" }
 
 - **Type:** [listen address](#type-listen-address)
 - **Default:** `:http`
-- **Env:** `HEADSCALE_TLS_ACME_HTTP_LISTEN`
+- **Env:** `HEADSCALE_TLS_ACME_HTTP_LISTEN_ADDR`
 
 The host:port serving HTTP-01 challenges; the port may be a name, as in `:http` for port 80. Other requests to it are redirected to [`server_url`](#server_url).
 
@@ -2459,19 +2459,19 @@ The host:port serving HTTP-01 challenges; the port may be a name, as in `:http` 
     ```yaml
     tls:
       acme:
-        http_listen: 0.0.0.0:80
+        http_listen_addr: 0.0.0.0:80
     ```
 
 === "Environment"
 
     ```shell
-    export HEADSCALE_TLS_ACME_HTTP_LISTEN=0.0.0.0:80
+    export HEADSCALE_TLS_ACME_HTTP_LISTEN_ADDR=0.0.0.0:80
     ```
 
 === "NixOS"
 
     ```nix
-    services.headscale.settings.tls.acme.http_listen = "0.0.0.0:80";
+    services.headscale.settings.tls.acme.http_listen_addr = "0.0.0.0:80";
     ```
 
 Replaces `tls_letsencrypt_listen` ([removed](#tls_letsencrypt_listen)).
@@ -3632,5 +3632,5 @@ one logs a warning, each saying what to do instead, as the table does.
 | <span id="tls_letsencrypt_cache_dir"></span>`tls_letsencrypt_cache_dir`                                                   | 0.30       | use [`tls.acme.cache_dir`](#tls.acme.cache_dir)                                                                                                                                                                                                |
 | <span id="tls_letsencrypt_challenge_type"></span>`tls_letsencrypt_challenge_type`                                         | 0.30       | use [`tls.acme.challenge_type`](#tls.acme.challenge_type)                                                                                                                                                                                      |
 | <span id="tls_letsencrypt_hostname"></span>`tls_letsencrypt_hostname`                                                     | 0.30       | use [`tls.acme.hostname`](#tls.acme.hostname)                                                                                                                                                                                                  |
-| <span id="tls_letsencrypt_listen"></span>`tls_letsencrypt_listen`                                                         | 0.30       | use [`tls.acme.http_listen`](#tls.acme.http_listen)                                                                                                                                                                                            |
+| <span id="tls_letsencrypt_listen"></span>`tls_letsencrypt_listen`                                                         | 0.30       | use [`tls.acme.http_listen_addr`](#tls.acme.http_listen_addr)                                                                                                                                                                                  |
 | <span id="tuning.notifier_send_timeout"></span>`tuning.notifier_send_timeout`                                             | 0.30       | remove it: it had no effect                                                                                                                                                                                                                    |
