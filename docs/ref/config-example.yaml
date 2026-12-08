@@ -157,7 +157,7 @@ derp:
     # Adds the embedded server's region to the DERP map. When it is false and
     # `derp.server.enabled` is true, `derp.paths` is required: write the region
     # there yourself.
-    automatically_add_embedded_derp_region: true
+    add_region_to_map: true
   # DERP maps in JSON to fetch. One that fails to load is logged and skipped;
   # startup fails only when no region remains. The default is Tailscale's map:
   # headscale fetches it from Tailscale and clients relay through Tailscale's
