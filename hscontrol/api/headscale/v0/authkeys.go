@@ -28,6 +28,7 @@ type AuthKey struct {
 	Used        bool           `doc:"A node has joined with the key. It does not go back to false, except for a key whose only use was before the server recorded firstUsed while no node refers to it any more." json:"used"`
 	FirstUsed   *time.Time     `doc:"When a node first joined with the key; null for a key no node has joined with since the server recorded it."                                                                 json:"firstUsed"`
 	Reusable    bool           `json:"reusable"`
+	Preapproved bool           `doc:"A device that joins with the key is approved without review."                                                                                                                json:"preapproved"`
 	Ephemeral   bool           `doc:"A node that joins with the key is removed some time after it disconnects."                                                                                                   json:"ephemeral"`
 	Expiry      *time.Time     `doc:"When the key stops working; null for a key that never expires."                                                                                                              json:"expiry"`
 	Created     *time.Time     `doc:"null for a key that does not record it."                                                                                                                                     json:"created"`
@@ -80,6 +81,7 @@ type CreateAuthKeyBody struct {
 	Tags        Optional[[]string]  `doc:"The tags of the nodes that join with the key, each in tagOwners of the policy. Exactly one of userId and tags." json:"tags,omitzero"        maxItems:"256" nullable:"false"`
 	Expiry      Optional[time.Time] `doc:"When the key stops working, in the future. Required; there is no upper limit."                                  json:"expiry,omitzero"      null:"absent"`
 	Reusable    Optional[bool]      `doc:"More than one node may join with the key."                                                                      json:"reusable,omitzero"`
+	Preapproved Optional[bool]      `doc:"A device that joins with the key is approved without review."                                                   json:"preapproved,omitzero"`
 	Ephemeral   Optional[bool]      `doc:"A node that joins with the key is removed some time after it disconnects."                                      json:"ephemeral,omitzero"`
 	Description Optional[string]    `doc:"Free text for people, such as what the key is for."                                                             json:"description,omitzero" maxLength:"50"`
 }
@@ -320,6 +322,7 @@ func (b Backend) createAuthKey(
 		Tags:        want,
 		Reusable:    body.Reusable.Value,
 		Ephemeral:   body.Ephemeral.Value,
+		Preapproved: body.Preapproved.Value,
 		Expiration:  new(micro(body.Expiry.Value)),
 		Description: body.Description.Value,
 		ByToken:     token,
@@ -475,6 +478,7 @@ func authKeyFromView(
 		FirstUsed:   utcOrNil(k.FirstUsed()),
 		Reusable:    k.Reusable(),
 		Ephemeral:   k.Ephemeral(),
+		Preapproved: k.Preapproved(),
 		Expiry:      utcOrNil(k.Expiration()),
 		Created:     utcOrNil(k.CreatedAt()),
 		Revoked:     utcOrNil(k.Revoked()),
