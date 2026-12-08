@@ -804,11 +804,11 @@ in
     };
   };
   oidc = {
-    only_start_if_oidc_is_available = lib.mkOption {
+    require_provider_at_startup = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
-        Stops startup when the provider cannot be reached. False starts without OIDC, with CLI-based registration.
+        Stops startup when the provider cannot be reached. False starts without OIDC, with CLI-based registration, until the next restart.
       '';
       example = false;
     };
