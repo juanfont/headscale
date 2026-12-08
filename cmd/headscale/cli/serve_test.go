@@ -59,7 +59,7 @@ database:
 derp:
   urls: []
   paths: [{data}/derp.yaml]
-disable_check_updates: true
+check_updates: false
 log:
   level: error
 `)
@@ -162,7 +162,7 @@ var serveCases = []cliCase{
 				os.WriteFile(
 					"unwritable.yaml",
 					[]byte(
-						validConfig+"disable_check_updates: true\nnoise:\n  private_key_path: config.yaml/noise.key\n",
+						validConfig+"check_updates: false\nnoise:\n  private_key_path: config.yaml/noise.key\n",
 					),
 					0o600,
 				),

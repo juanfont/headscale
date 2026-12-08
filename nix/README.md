@@ -60,7 +60,7 @@ assignment:
 - `derp.server.private_key_path = "/var/lib/headscale/derp_server_private.key"`
 - `database.sqlite.path = "/var/lib/headscale/db.sqlite"`
 - `unix_socket = "/run/headscale/headscale.sock"`
-- `disable_check_updates = true`
+- `check_updates = false`
 
 ### Secrets
 
@@ -258,7 +258,7 @@ dns:
   base_domain: ""
   override_local_dns: false
 unix_socket: /tmp/hs/headscale.sock
-disable_check_updates: true
+check_updates: false
 derp:
   urls: []
   server:

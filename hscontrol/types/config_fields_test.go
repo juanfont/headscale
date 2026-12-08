@@ -52,7 +52,7 @@ func TestConfigFields(t *testing.T) {
 		"unix_socket",
 		"unix_socket_permission",
 		"trusted_proxies",
-		"disable_check_updates",
+		"check_updates",
 		"noise.private_key_path",
 		"prefixes.v4",
 		"prefixes.v6",

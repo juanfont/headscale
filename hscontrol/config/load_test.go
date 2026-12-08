@@ -3469,9 +3469,9 @@ dns:
 	}
 }
 
-// TestServerConfigDisableUpdateCheck: the server config carries the setting
+// TestServerConfigCheckUpdates: the server config carries the setting
 // as the CLI config does, for Marshal and embedders.
-func TestServerConfigDisableUpdateCheck(t *testing.T) {
+func TestServerConfigCheckUpdates(t *testing.T) {
 	for _, want := range []bool{true, false} {
 		path := writeConfig(t, fmt.Sprintf(`server_url: https://headscale.example.com
 noise:
@@ -3483,16 +3483,16 @@ database:
 dns:
   magic_dns: false
   override_local_dns: false
-disable_check_updates: %t
+check_updates: %t
 `, want))
 		cfg, err := loadServer(path, true)
 		require.NoError(t, err)
-		assert.Equal(t, want, cfg.DisableUpdateCheck)
+		assert.Equal(t, want, cfg.CheckUpdates)
 	}
 }
 
 func TestLoadRejectsNonBoolean(t *testing.T) {
-	for _, key := range []string{"cli.insecure", "disable_check_updates"} {
+	for _, key := range []string{"cli.insecure", "check_updates"} {
 		t.Run(key, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.yaml")
 			require.NoError(t, os.WriteFile(path, nil, 0o600))
@@ -3886,7 +3886,7 @@ func compatView(cfg *types.Config) compatConfig {
 			Format: string(cfg.Log.Format),
 			Level:  cfg.Log.Level.Zerolog(),
 		},
-		DisableUpdateCheck: cfg.DisableUpdateCheck,
+		DisableUpdateCheck: !cfg.CheckUpdates,
 		Database: compatDatabaseConfig{
 			Type:  string(dbType),
 			Debug: cfg.Database.Debug,

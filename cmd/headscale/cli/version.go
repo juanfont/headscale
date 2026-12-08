@@ -30,7 +30,7 @@ var versionCmd = command.New(command.Spec[command.NoInput, versionOut]{
 
 The hint about a newer release goes to stderr. The check has a short
 timeout; when it fails, no hint is printed and the command still succeeds.
-The config key disable_check_updates turns the check off. A build that is
+The config key check_updates turns the check off. A build that is
 not a release does not check.
 
 With -o json the command prints the version with the keys Version, Commit,
@@ -66,7 +66,7 @@ BuildTime, Go and Dirty.`,
 	Done: func(_ command.NoInput, v versionOut, _ time.Time) string { return v.text },
 })
 
-// checkUpdates reads disable_check_updates from the config. A config
+// checkUpdates reads check_updates from the config. A config
 // that cannot be read is no reason to stop `version`, nor to ask GitHub
 // against an opt-out it may hold. A build that is not a release has no
 // number to compare.
@@ -80,7 +80,7 @@ func checkUpdates(c command.Ctx) bool {
 		return false
 	}
 
-	return !l.Config.DisableUpdateCheck
+	return l.Config.CheckUpdates
 }
 
 // releases are the release tags, within a short time; none when they

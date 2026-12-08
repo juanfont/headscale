@@ -15,6 +15,7 @@ func Default() types.Config {
 		Addr:                 "0.0.0.0:8080",
 		UnixSocket:           "/var/run/headscale/headscale.sock",
 		UnixSocketPermission: 0o770,
+		CheckUpdates:         true,
 		Noise:                types.NoiseConfig{PrivateKeyPath: "/var/lib/headscale/noise_private.key"},
 		Prefixes: types.PrefixesConfig{
 			V4:         new(netip.MustParsePrefix("100.64.0.0/10")),

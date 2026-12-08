@@ -84,10 +84,10 @@ var versionCases = []cliCase{
 		stdout:  versionJSON,
 	},
 	{
-		name:    "disable_check_updates turns the check off",
+		name:    "check_updates turns the check off",
 		args:    "version",
 		release: "0.30.0",
-		env:     []string{"HEADSCALE_DISABLE_CHECK_UPDATES=true"},
+		env:     []string{"HEADSCALE_CHECK_UPDATES=false"},
 		stdout:  "{releasetext}",
 	},
 	{
@@ -95,7 +95,7 @@ var versionCases = []cliCase{
 		args:    "version -c {badconfig}",
 		release: "0.30.0",
 		setup:   badConfig,
-		env:     []string{"HEADSCALE_DISABLE_CHECK_UPDATES=true"},
+		env:     []string{"HEADSCALE_CHECK_UPDATES=false"},
 		stdout:  "{releasetext}",
 	},
 	{
