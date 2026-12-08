@@ -1407,6 +1407,7 @@ Every option below is under `services.headscale`.
 - A late or repeated follow-up of a login gets the verdict the login already reached, instead of starting over. A follow-up whose node is gone starts the login over. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - The IP allocators never hand out an address in `fd7a:115c:a1e0:b1a::/64`. The Tailscale client reads that range as IPv4 routes mapped into IPv6 (4via6). The random strategy could draw one, and a node with that address did not work. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - Peers drop a node's old disco key when the node reports none. The cleared key went out as a patch, which the wire leaves out, so peers kept the old key. [#3757](https://github.com/juanfont/headscale/pull/3757)
+- `GET /api/v1/node` and the v2 user list read all items from one state. A route failover during the request could list a prefix under two routers, or under none. [#3829](https://github.com/juanfont/headscale/pull/3829)
 
 - The configuration search path now also includes `$XDG_CONFIG_HOME/headscale` and `$XDG_CONFIG_DIRS`, and the files `config.json` and `config.hujson`. [#3674](https://github.com/juanfont/headscale/pull/3674)
 - `HEADSCALE_DEBUG_DUMP_CONFIG` prints the configuration as YAML, with secrets redacted. [#3677](https://github.com/juanfont/headscale/pull/3677)
