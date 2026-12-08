@@ -61,3 +61,22 @@ func TestDatabaseRefusesASecondServer(t *testing.T) {
 		})
 	})
 }
+
+func TestPrivateSQLiteDatabasesOpenTogether(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	cfg := sqliteTestConfig(":memory:")
+	first, err := NewHeadscaleDatabase(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, first.Close()) })
+	first.CreateUserForTest("first")
+
+	second, err := NewHeadscaleDatabase(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, second.Close()) })
+
+	users, err := second.ListUsers(nil)
+	require.NoError(t, err)
+	require.Empty(t, users)
+	require.NoFileExists(t, ":memory:.lock")
+}
