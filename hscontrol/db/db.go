@@ -72,7 +72,8 @@ func newHeadscaleDatabase(ctx context.Context, cfg *types.Config, exclusive bool
 	var lock io.Closer
 
 	// SQLite: before opening, so a second server never touches the file.
-	if exclusive && cfg.Database.IsSQLite() {
+	// A :memory: database is private to its connection: nothing to share.
+	if exclusive && cfg.Database.IsSQLite() && cfg.SQLitePath() != ":memory:" {
 		lock, err = lockSQLite(cfg.SQLitePath())
 		if err != nil {
 			return nil, err
