@@ -28,7 +28,7 @@
       "Format": "text",
       "Level": "info"
     },
-    "DisableUpdateCheck": true,
+    "DisableUpdateCheck": false,
     "Database": {
       "Type": "",
       "Debug": false,
@@ -150,5 +150,8 @@
       "NodeStoreBatchSize": 0,
       "NodeStoreBatchTimeout": 0
     }
-  }
+  },
+  "warnings": [
+    "configuration variable HEADSCALE_DISABLE_CHECK_UPDATES was removed in 0.30; use check_updates, with the opposite value"
+  ]
 }

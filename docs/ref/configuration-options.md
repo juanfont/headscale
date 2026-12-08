@@ -232,31 +232,33 @@ The CIDRs of reverse proxies whose `True-Client-IP`, `X-Real-IP` and `X-Forwarde
     ];
     ```
 
-## `disable_check_updates` { #disable_check_updates data-toc-label="disable_check_updates" }
+## `check_updates` { #check_updates data-toc-label="check_updates" }
 
 - **Type:** [boolean](#type-boolean)
-- **Default:** `false`
-- **Env:** `HEADSCALE_DISABLE_CHECK_UPDATES`
+- **Default:** `true`
+- **Env:** `HEADSCALE_CHECK_UPDATES`
 
-Skips the check for a newer headscale release that commands make at start.
+Checks for a newer headscale release when `serve` and `version` start.
 
 === "YAML"
 
     ```yaml
-    disable_check_updates: true
+    check_updates: false
     ```
 
 === "Environment"
 
     ```shell
-    export HEADSCALE_DISABLE_CHECK_UPDATES=true
+    export HEADSCALE_CHECK_UPDATES=false
     ```
 
 === "NixOS"
 
     ```nix
-    services.headscale.settings.disable_check_updates = true;
+    services.headscale.settings.check_updates = false;
     ```
+
+Replaces `disable_check_updates` ([removed](#disable_check_updates)).
 
 ## `noise` { #noise data-toc-label="noise" }
 
@@ -3132,7 +3134,7 @@ Makes auto-update the default for clients that have not chosen locally. Clients 
 - **Default:** `true`
 - **Env:** `HEADSCALE_AUTO_UPDATE_CHECK_VERSIONS`
 
-Reads the newest stable Tailscale client from https://pkgs.tailscale.com/stable/?mode=json at start and every six hours, for the `updateAvailable` of a node in the API. Set it to false for a server that must not call out, or that cannot reach the internet; `updateAvailable` is then always false. [`disable_check_updates`](#disable_check_updates) is about Headscale's own version and does not change it.
+Reads the newest stable Tailscale client from https://pkgs.tailscale.com/stable/?mode=json at start and every six hours, for the `updateAvailable` of a node in the API. Set it to false for a server that must not call out, or that cannot reach the internet; `updateAvailable` is then always false. [`check_updates`](#check_updates) is about Headscale's own version and does not change it.
 
 === "YAML"
 
@@ -3602,6 +3604,7 @@ one logs a warning, each saying what to do instead, as the table does.
 | <span id="db_user"></span>`db_user`                                                           | 0.30       | use [`database.postgres.user`](#database.postgres.user)                                                                                                                                                                                        |
 | <span id="derp.server.stun.enabled"></span>`derp.server.stun.enabled`                         | 0.30       | remove it: headscale never read it; the embedded DERP server always serves STUN on [`derp.server.stun_listen_addr`](#derp.server.stun_listen_addr)                                                                                             |
 | <span id="derp_map_path"></span>`derp_map_path`                                               | 0.30       | use [`derp.paths`](#derp.paths)                                                                                                                                                                                                                |
+| <span id="disable_check_updates"></span>`disable_check_updates`                               | 0.30       | use check_updates, with the opposite value                                                                                                                                                                                                     |
 | <span id="dns.challenge.provider.setting_path"></span>`dns.challenge.provider.<setting>_path` | 0.30       | use [`dns.challenge.provider.<setting>`](#dns.challenge.provider): `file:<path>`                                                                                                                                                               |
 | <span id="dns.split"></span>`dns.split`                                                       | 0.30       | use [`dns.nameservers.split`](#dns.nameservers.split)                                                                                                                                                                                          |
 | <span id="dns.use_username_in_magic_dns"></span>`dns.use_username_in_magic_dns`               | 0.24       | remove `dns.use_username_in_magic_dns`; see the CHANGELOG for context                                                                                                                                                                          |
