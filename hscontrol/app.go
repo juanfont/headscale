@@ -127,7 +127,7 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 
 	// Unreadable is a config error, not an unavailable provider: it stops
 	// startup, before anything is written, whatever
-	// only_start_if_oidc_is_available says.
+	// require_provider_at_startup says.
 	var oidcClientSecret string
 	if cfg.OIDC.Issuer != "" {
 		oidcClientSecret, err = types.ResolveSecret("oidc.client_secret", string(cfg.OIDC.ClientSecret))
@@ -382,7 +382,7 @@ func registerDERPVerify(handle func(*http.Request, io.Writer) error) {
 
 // newAuthProvider is OIDC when oidc.issuer is set and the provider answers,
 // web login otherwise. A stop during discovery, or an unavailable provider
-// with oidc.only_start_if_oidc_is_available, is an error.
+// with oidc.require_provider_at_startup, is an error.
 func (h *Headscale) newAuthProvider(ctx context.Context, oidcClientSecret string) (AuthProvider, error) {
 	cfg := h.cfg
 
@@ -406,7 +406,7 @@ func (h *Headscale) newAuthProvider(ctx context.Context, oidcClientSecret string
 				return nil, fmt.Errorf("discovering OIDC provider: %w", ctx.Err())
 			}
 
-			if cfg.OIDC.OnlyStartIfOIDCIsAvailable {
+			if cfg.OIDC.RequireProviderAtStartup {
 				return nil, err
 			} else {
 				log.Warn().Err(err).Msg("failed to set up OIDC provider, falling back to CLI based authentication")

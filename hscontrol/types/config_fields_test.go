@@ -117,7 +117,7 @@ func TestConfigFields(t *testing.T) {
 		"tls.acme.url",
 		"tls.acme.email",
 		"tls.acme.cache_dir",
-		"oidc.only_start_if_oidc_is_available",
+		"oidc.require_provider_at_startup",
 		"oidc.issuer",
 		"oidc.client_id",
 		"oidc.client_secret",

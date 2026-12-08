@@ -3963,7 +3963,7 @@ func compatView(cfg *types.Config) compatConfig {
 		UnixSocket:           cfg.UnixSocket,
 		UnixSocketPermission: fs.FileMode(cfg.UnixSocketPermission),
 		OIDC: compatOIDCConfig{
-			OnlyStartIfOIDCIsAvailable: oidc.OnlyStartIfOIDCIsAvailable,
+			OnlyStartIfOIDCIsAvailable: oidc.RequireProviderAtStartup,
 			Issuer:                     string(oidc.Issuer),
 			ClientID:                   oidc.ClientID,
 			Scope:                      oidc.Scope,

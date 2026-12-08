@@ -723,9 +723,10 @@ type PKCEConfig struct {
 
 // OIDCConfig configures login through an OpenID Connect provider.
 type OIDCConfig struct {
-	// OnlyStartIfOIDCIsAvailable stops startup when the provider cannot be
-	// reached. False starts without OIDC, with CLI-based registration.
-	OnlyStartIfOIDCIsAvailable bool `koanf:"only_start_if_oidc_is_available"`
+	// RequireProviderAtStartup stops startup when the provider cannot be
+	// reached. False starts without OIDC, with CLI-based registration,
+	// until the next restart.
+	RequireProviderAtStartup bool `koanf:"require_provider_at_startup"`
 
 	// Issuer is the provider's issuer URL. Setting it turns OIDC on.
 	Issuer HTTPURL `example:"\"https://idp.example.com/realms/headscale\"" koanf:"issuer"`

@@ -209,6 +209,7 @@ var removedKeys = []removedKey{
 	{Old: "preauth_keys", New: "credentials", Since: "0.30", Hint: "move preauth_keys.revoked_retention to credentials.revoked_retention"},
 	{Old: "derp.auto_update_enabled", New: "derp.refresh_interval", Since: "0.30", Hint: "remove it: derp.refresh_interval reloads the DERP map, and 0 turns that off"},
 	{Old: "derp.update_frequency", New: "derp.refresh_interval", Since: "0.30"},
+	{Old: "oidc.only_start_if_oidc_is_available", New: "oidc.require_provider_at_startup", Since: "0.30"},
 	{Old: "disable_check_updates", New: "check_updates", Since: "0.30", Hint: "use check_updates, with the opposite value"},
 	{Old: "preauth_keys.revoked_retention", New: "credentials.revoked_retention", Since: "0.30"},
 }
