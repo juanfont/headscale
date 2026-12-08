@@ -213,11 +213,10 @@ func (h *Headscale) handleLogout(
 			Bool("unexpected", true).
 			Msg("Node key expired, forcing re-authentication")
 
-		// The machine stays authorised, as on Tailscale SaaS; only its node
-		// key needs replacing.
+		// Expiry does not change the machine's approval.
 		return &tailcfg.RegisterResponse{
 			NodeKeyExpired:    true,
-			MachineAuthorized: true,
+			MachineAuthorized: node.Approved(),
 			AuthURL:           "", // Client will need to re-authenticate
 		}, nil
 	}
@@ -299,7 +298,7 @@ func (h *Headscale) handleLogout(
 	if !updatedNode.Valid() {
 		return &tailcfg.RegisterResponse{
 			NodeKeyExpired:    true,
-			MachineAuthorized: true,
+			MachineAuthorized: node.Approved(),
 		}, nil
 	}
 
@@ -316,10 +315,7 @@ func nodeToRegisterResponse(node types.NodeView) *tailcfg.RegisterResponse {
 	resp := &tailcfg.RegisterResponse{
 		NodeKeyExpired: node.IsExpired(),
 
-		// Headscale does not implement the concept of machine authorization
-		// so we always return true here.
-		// Revisit this if #2176 gets implemented.
-		MachineAuthorized: true,
+		MachineAuthorized: node.Approved(),
 	}
 
 	// For tagged nodes, use the [types.TaggedDevices] special user
@@ -519,7 +515,13 @@ func (h *Headscale) handleRegisterWithAuthKey(
 		h.Change(changed)
 
 		if errors.Is(err, state.ErrNodeKeyExpired) {
-			return &tailcfg.RegisterResponse{NodeKeyExpired: true, MachineAuthorized: true}, nil
+			existing, ok := h.state.GetNodeByNodeKey(req.NodeKey)
+			approved := ok && existing.MachineKey() == machineKey && existing.Approved()
+
+			return &tailcfg.RegisterResponse{
+				NodeKeyExpired:    true,
+				MachineAuthorized: approved,
+			}, nil
 		}
 
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -547,7 +549,7 @@ func (h *Headscale) handleRegisterWithAuthKey(
 	h.Change(changed)
 
 	resp := &tailcfg.RegisterResponse{
-		MachineAuthorized: true,
+		MachineAuthorized: node.Approved(),
 		NodeKeyExpired:    node.IsExpired(),
 		User:              node.Owner().TailscaleUser(),
 		Login:             node.Owner().TailscaleLogin(),

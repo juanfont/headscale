@@ -605,3 +605,21 @@ func TestUndecidedHANodes(t *testing.T) {
 		})
 	}
 }
+
+func TestPrimaries_DeviceApprovalFailover(t *testing.T) {
+	f := newPrimariesFixture(t, 1, 2)
+	route := mp("192.0.2.0/24")
+	f.advertise(1, route)
+	f.advertise(2, route)
+	f.requirePrimary(route, 1)
+
+	revoked, _ := f.ns.UpdateNode(1, func(n *types.Node) { n.Approved = false })
+	f.requirePrimary(route, 2)
+	require.Equal(t, []netip.Prefix{route}, revoked.ApprovedRoutes().AsSlice())
+	require.Empty(t, f.ns.HANodes())
+
+	f.disconnect(2)
+	f.requirePrimary(route, 2)
+	f.ns.UpdateNode(1, func(n *types.Node) { n.Approved = true })
+	f.requirePrimary(route, 1)
+}

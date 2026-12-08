@@ -180,6 +180,7 @@ func createTestNode(nodeID types.NodeID, userID uint, username, hostname string)
 	ipv6 := netip.MustParseAddr("fd7a:115c:a1e0::1")
 
 	return types.Node{
+		Approved:   true,
 		ID:         nodeID,
 		MachineKey: machineKey.Public(),
 		NodeKey:    nodeKey.Public(),
@@ -1832,7 +1833,8 @@ func checkAdjacencyMatchesFullBuild(t fatalfer, store *NodeStore, pol string, us
 		t.Fatalf("fresh policy: %v", err)
 	}
 
-	want := fresh.BuildPeerMap(nodes)
+	approved := slices.DeleteFunc(slices.Clone(snap.allNodes), func(n types.NodeView) bool { return !n.Approved() })
+	want := fresh.BuildPeerMap(views.SliceOf(approved))
 
 	for id := range snap.nodesByID {
 		got := slices.Sorted(slices.Values(snap.peersByNode[id]))
@@ -1906,7 +1908,7 @@ func TestRapidNodeStoreAdjacencyMatchesFullBuild(t *testing.T) {
 				steps := rapid.IntRange(1, 20).Draw(rt, "steps")
 				for range steps {
 					id := types.NodeID(rapid.IntRange(1, 6).Draw(rt, "id")) //nolint:gosec // safe conversion in test
-					switch rapid.IntRange(0, 5).Draw(rt, "op") {
+					switch rapid.IntRange(0, 6).Draw(rt, "op") {
 					case 0: // payload only
 						store.UpdateNode(id, func(n *types.Node) { n.LastSeen = new(time.Now()) })
 					case 1: // tag
@@ -1929,6 +1931,8 @@ func TestRapidNodeStoreAdjacencyMatchesFullBuild(t *testing.T) {
 						store.UpdateNode(id, func(n *types.Node) {
 							n.Endpoints = []netip.AddrPort{netip.MustParseAddrPort("192.0.2.1:41641")}
 						})
+					case 6:
+						store.UpdateNode(id, func(n *types.Node) { n.Approved = !n.Approved })
 					}
 
 					// Check before syncPolicy: the write's own snapshot must
@@ -1962,7 +1966,7 @@ func TestRapidNodeStoreAdjacencyMatchesFullBuild(t *testing.T) {
 var nodeFieldImpact = map[string]string{
 	"ID": "relation", "IPv4": "relation", "IPv6": "relation",
 	"UserID": "relation", "User": "relation", "Tags": "relation",
-	"ApprovedRoutes": "relation", "Hostinfo": "relation",
+	"ApprovedRoutes": "relation", "Hostinfo": "relation", "Approved": "relation",
 	"AutoApprovedRoutes": "payload",
 	"IsOnline":           "election", "Unhealthy": "election",
 	"MachineKey": "payload", "NodeKey": "payload", "DiscoKey": "payload",

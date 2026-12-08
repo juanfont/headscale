@@ -1186,6 +1186,11 @@ func renderRegistrationSuccessTemplate(
 		result.Verb = "Registered"
 	}
 
+	if !node.Approved() {
+		result.Heading = "Device approval required"
+		result.Message = fmt.Sprintf("Node %s (%s) is registered. Contact your administrator to approve this device.", node.StringID(), node.GivenName())
+	}
+
 	return bytes.NewBufferString(templates.AuthSuccess(result).Render())
 }
 

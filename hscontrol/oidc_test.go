@@ -1260,6 +1260,36 @@ func TestOIDCLoginCompletesAfterReload(t *testing.T) {
 	}), "the pending node must be persisted after confirmation")
 }
 
+// TestOIDCRegistrationWaitsForApproval: an OIDC login approves nothing. With
+// device approval on, the node it registers waits for an administrator and
+// the page says so.
+func TestOIDCRegistrationWaitsForApproval(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		t.Run(strconv.FormatBool(on), func(t *testing.T) {
+			b := newOIDCBrowser(t)
+			b.app.state.SetDeviceApprovalForTesting(on)
+
+			_, link := b.pendingNode(t)
+			landed, form := b.confirmForm(t, link, "approval")
+
+			//nolint:noctx // test client
+			resp, err := b.client.PostForm(landed.String(), form)
+			require.NoError(t, err)
+
+			defer resp.Body.Close()
+
+			body, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, resp.StatusCode, "%s", body)
+			assert.Equal(t, on, strings.Contains(string(body), "Device approval required"))
+
+			nodes := b.app.state.ListNodes()
+			require.Equal(t, 1, nodes.Len())
+			assert.Equal(t, !on, nodes.At(0).Approved())
+		})
+	}
+}
+
 // TestRegisterConfirmGETIsNotADeadEnd covers the second, independent way
 // a registration is lost, reported with no ad blocker involved: the
 // confirmation endpoint used to be POST-only in the route table, so a

@@ -370,6 +370,7 @@ func nodeForRapid(id types.NodeID) types.Node {
 	nk := key.NewNode()
 
 	return types.Node{
+		Approved:   true,
 		ID:         id,
 		Hostname:   fmt.Sprintf("rapid-%d", id),
 		MachineKey: mk.Public(),

@@ -49,6 +49,7 @@ func TestListNodesOnePrimaryPerPrefix(t *testing.T) {
 			UserID:         new(user.ID),
 			User:           user,
 			IsOnline:       new(true),
+			Approved:       true,
 			Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{prefix}},
 			ApprovedRoutes: []netip.Prefix{prefix},
 		})
