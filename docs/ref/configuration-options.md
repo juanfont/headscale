@@ -2581,7 +2581,7 @@ Login through an OpenID Connect provider. Setting [`oidc.issuer`](#oidc.issuer) 
         - email
       extra_params: {}
       allowed_domains: []
-      allowed_users: []
+      allowed_emails: []
       allowed_groups: []
       require_verified_email: true
       use_expiry_from_token: false
@@ -2801,11 +2801,11 @@ Admits only users whose email domain is listed. Empty admits any domain.
     ];
     ```
 
-### `oidc.allowed_users` { #oidc.allowed_users data-toc-label="allowed_users" }
+### `oidc.allowed_emails` { #oidc.allowed_emails data-toc-label="allowed_emails" }
 
 - **Type:** [list of strings](#type-list)
 - **Default:** `[]`
-- **Env:** `HEADSCALE_OIDC_ALLOWED_USERS` ([space-separated or JSON array](#env))
+- **Env:** `HEADSCALE_OIDC_ALLOWED_EMAILS` ([space-separated or JSON array](#env))
 
 Admits only users whose email address is listed. Empty admits any user.
 
@@ -2813,23 +2813,25 @@ Admits only users whose email address is listed. Empty admits any user.
 
     ```yaml
     oidc:
-      allowed_users:
+      allowed_emails:
         - alice@example.com
     ```
 
 === "Environment"
 
     ```shell
-    export HEADSCALE_OIDC_ALLOWED_USERS='["alice@example.com"]'
+    export HEADSCALE_OIDC_ALLOWED_EMAILS='["alice@example.com"]'
     ```
 
 === "NixOS"
 
     ```nix
-    services.headscale.settings.oidc.allowed_users = [
+    services.headscale.settings.oidc.allowed_emails = [
       "alice@example.com"
     ];
     ```
+
+Replaces `oidc.allowed_users` ([removed](#oidc.allowed_users)).
 
 ### `oidc.allowed_groups` { #oidc.allowed_groups data-toc-label="allowed_groups" }
 
@@ -2867,7 +2869,7 @@ Admits only members of at least one listed group, from the provider's `groups` c
 - **Default:** `true`
 - **Env:** `HEADSCALE_OIDC_REQUIRE_VERIFIED_EMAIL`
 
-Trusts an email only when the provider marks it verified: an unverified one fails [`oidc.allowed_domains`](#oidc.allowed_domains) and [`oidc.allowed_users`](#oidc.allowed_users) and is not copied to the user. Turn it off for a provider that does not send `email_verified`.
+Trusts an email only when the provider marks it verified: an unverified one fails [`oidc.allowed_domains`](#oidc.allowed_domains) and [`oidc.allowed_emails`](#oidc.allowed_emails) and is not copied to the user. Turn it off for a provider that does not send `email_verified`.
 
 === "YAML"
 
@@ -3606,6 +3608,7 @@ one logs a warning, each saying what to do instead, as the table does.
 | <span id="metrics_enabled"></span>`metrics_enabled`                                           | 0.30       | remove `metrics_enabled`; see the CHANGELOG for context                                                                                                                                                                                        |
 | <span id="node_update_check_interval"></span>`node_update_check_interval`                     | 0.30       | remove `node_update_check_interval`; see the CHANGELOG for context                                                                                                                                                                             |
 | <span id="noise_private_key_path"></span>`noise_private_key_path`                             | 0.30       | use [`noise.private_key_path`](#noise.private_key_path)                                                                                                                                                                                        |
+| <span id="oidc.allowed_users"></span>`oidc.allowed_users`                                     | 0.30       | use [`oidc.allowed_emails`](#oidc.allowed_emails)                                                                                                                                                                                              |
 | <span id="oidc.client_secret_path"></span>`oidc.client_secret_path`                           | 0.30       | use [`oidc.client_secret`](#oidc.client_secret): `file:<path>`                                                                                                                                                                                 |
 | <span id="oidc.domain_map"></span>`oidc.domain_map`                                           | 0.13       | remove `oidc.domain_map`; see the CHANGELOG for context                                                                                                                                                                                        |
 | <span id="oidc.email_verified_required"></span>`oidc.email_verified_required`                 | 0.30       | use [`oidc.require_verified_email`](#oidc.require_verified_email)                                                                                                                                                                              |
