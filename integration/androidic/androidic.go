@@ -679,6 +679,7 @@ func (a *AndroidInContainer) Version() (string, error) {
 // uiNode is a node in a uiautomator hierarchy dump.
 type uiNode struct {
 	Text    string   `xml:"text,attr"`
+	ID      string   `xml:"resource-id,attr"`
 	Desc    string   `xml:"content-desc,attr"`
 	Class   string   `xml:"class,attr"`
 	Pkg     string   `xml:"package,attr"`
@@ -818,12 +819,22 @@ func (a *AndroidInContainer) HasText(label string) (bool, error) {
 
 func (a *AndroidInContainer) waitFor(what string, match func(uiNode) bool) (uiNode, error) {
 	n, err := poll(uiPollTimeout, func() (uiNode, error) {
-		n, ok, err := a.findNode(match)
-		if err == nil && !ok {
-			err = errNoUINode
+		root, err := a.dumpTree()
+		if err != nil {
+			return uiNode{}, err
 		}
 
-		return n, err
+		if n, ok := root.find(match); ok {
+			return n, nil
+		}
+
+		// A settling emulator raises "isn't responding" dialogs for system
+		// apps; one covers the screen until answered.
+		if wait, ok := anrWait(root); ok {
+			_ = a.tapNode(wait)
+		}
+
+		return uiNode{}, errNoUINode
 	})
 	if err != nil {
 		a.saveScreen("missing-" + sanitize(what))
@@ -832,6 +843,12 @@ func (a *AndroidInContainer) waitFor(what string, match func(uiNode) bool) (uiNo
 	}
 
 	return n, nil
+}
+
+// anrWait returns the Wait button of a system "isn't responding" dialog on
+// screen. Wait, not Close, so the app under test is never killed.
+func anrWait(root uiNode) (uiNode, bool) {
+	return root.find(func(n uiNode) bool { return n.ID == "android:id/aerr_wait" })
 }
 
 func (a *AndroidInContainer) tapNode(n uiNode) error {
