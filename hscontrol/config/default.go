@@ -23,7 +23,7 @@ func Default() types.Config {
 			Allocation: types.IPAllocationStrategySequential,
 		},
 		Policy:     types.PolicyConfig{Mode: types.PolicyModeFile},
-		AutoUpdate: types.AutoUpdateConfig{CheckVersions: true},
+		AutoUpdate: types.AutoUpdateConfig{CheckClientVersions: true},
 		Log:        types.LogConfig{Level: "info", Format: types.TextLogFormat},
 		Node: types.NodeConfig{
 			Ephemeral: types.EphemeralConfig{InactivityTimeout: 30 * time.Minute},

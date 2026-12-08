@@ -113,7 +113,7 @@ derp:
   paths: [`+derp+`]
 check_updates: false
 auto_update:
-  check_versions: false
+  check_client_versions: false
 cli:
   api_key: file:/run/secrets/headscale_api_key
 `), 0o600))

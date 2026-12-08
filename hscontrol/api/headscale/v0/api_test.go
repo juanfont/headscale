@@ -38,7 +38,7 @@ func newBackend(tb testing.TB, opts ...func(*types.Config)) Backend {
 	cfg.Database.Type = types.DatabaseSqlite
 	cfg.Database.Sqlite.Path = tb.TempDir() + "/headscale.db"
 	cfg.Policy.Mode = types.PolicyModeDB
-	cfg.AutoUpdate.CheckVersions = false
+	cfg.AutoUpdate.CheckClientVersions = false
 	// A node write waits for the NodeStore batch; tests write one at a time.
 	cfg.Tuning.NodeStoreBatchTimeout = time.Millisecond
 

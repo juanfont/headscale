@@ -87,7 +87,7 @@ func (h *Headscale) scheduledTasks(ctx context.Context) {
 		refreshes.Go(func() { h.refreshDERPMap(ctx) })
 	}
 
-	if h.cfg.AutoUpdate.CheckVersions {
+	if h.cfg.AutoUpdate.CheckClientVersions {
 		refreshes.Go(func() { h.refreshClientVersions(ctx) })
 	}
 

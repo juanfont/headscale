@@ -27,7 +27,7 @@ func DefaultConfigEnv() map[string]string {
 		"HEADSCALE_NOISE_PRIVATE_KEY_PATH":            "/tmp/noise_private.key",
 		"HEADSCALE_METRICS_LISTEN_ADDR":               "0.0.0.0:9090",
 		// Tests never reach pkgs.tailscale.com.
-		"HEADSCALE_AUTO_UPDATE_CHECK_VERSIONS": "false",
+		"HEADSCALE_AUTO_UPDATE_CHECK_CLIENT_VERSIONS": "false",
 
 		// Embedded DERP is the default for test isolation.
 		// Tests should not depend on external DERP infrastructure.
