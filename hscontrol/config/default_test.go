@@ -79,7 +79,7 @@ func TestValidateHintsNameDefaults(t *testing.T) {
 	cfg.Addr = ""
 	cfg.UnixSocket = ""
 	cfg.TLS.ACME.Hostname = "headscale.example.com"
-	cfg.TLS.ACME.HTTPListen = ""
+	cfg.TLS.ACME.HTTPListenAddr = ""
 	cfg.TLS.ACME.CacheDir = ""
 
 	err := Validate(&cfg)
@@ -87,7 +87,7 @@ func TestValidateHintsNameDefaults(t *testing.T) {
 	require.ErrorContains(t, err, fmt.Sprintf("(default: %d)", d.Tuning.NodeStoreBatchSize))
 	require.ErrorContains(t, err, fmt.Sprintf("(default: %s)", d.Tuning.NodeStoreBatchTimeout))
 
-	for _, def := range []string{string(d.Addr), d.UnixSocket, string(d.TLS.ACME.HTTPListen), d.TLS.ACME.CacheDir} {
+	for _, def := range []string{string(d.Addr), d.UnixSocket, string(d.TLS.ACME.HTTPListenAddr), d.TLS.ACME.CacheDir} {
 		require.ErrorContains(t, err, fmt.Sprintf("%q, or remove it for that default", def))
 	}
 }
@@ -194,16 +194,16 @@ func TestValidateGoData(t *testing.T) {
 			name: "acme http-01 without listener",
 			set: func(c *types.Config) {
 				c.TLS.ACME.Hostname = "headscale.example.com"
-				c.TLS.ACME.HTTPListen = ""
+				c.TLS.ACME.HTTPListenAddr = ""
 			},
-			wantErr: "tls.acme.http_listen is required when tls.acme.challenge_type is HTTP-01",
+			wantErr: "tls.acme.http_listen_addr is required when tls.acme.challenge_type is HTTP-01",
 		},
 		{
 			name: "acme tls-alpn-01 without http listener",
 			set: func(c *types.Config) {
 				c.TLS.ACME.Hostname = "headscale.example.com"
 				c.TLS.ACME.ChallengeType = types.TLSALPN01ChallengeType
-				c.TLS.ACME.HTTPListen = ""
+				c.TLS.ACME.HTTPListenAddr = ""
 			},
 		},
 		{
@@ -217,7 +217,7 @@ func TestValidateGoData(t *testing.T) {
 		{
 			name: "acme off without its settings",
 			set: func(c *types.Config) {
-				c.TLS.ACME.HTTPListen = ""
+				c.TLS.ACME.HTTPListenAddr = ""
 				c.TLS.ACME.CacheDir = ""
 			},
 		},

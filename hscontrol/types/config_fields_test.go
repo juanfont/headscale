@@ -113,7 +113,7 @@ func TestConfigFields(t *testing.T) {
 		"tls.key_path",
 		"tls.acme.hostname",
 		"tls.acme.challenge_type",
-		"tls.acme.http_listen",
+		"tls.acme.http_listen_addr",
 		"tls.acme.url",
 		"tls.acme.email",
 		"tls.acme.cache_dir",

@@ -115,7 +115,7 @@ func TestExplainBindError(t *testing.T) {
 			name: "eaddrinuse-named-port",
 			err: &ListenerBindError{
 				Listener: "ACME HTTP-01 challenge",
-				YAMLKey:  "tls.acme.http_listen",
+				YAMLKey:  "tls.acme.http_listen_addr",
 				Addr:     ":http",
 				Err:      &net.OpError{Op: "listen", Net: "tcp", Err: syscall.EADDRINUSE},
 			},

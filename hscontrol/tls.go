@@ -115,11 +115,11 @@ func (h *Headscale) acmeTLSSettings(ctx context.Context) (*tlsBundle, error) {
 			return nil, fmt.Errorf("parsing listen_addr: %w", err)
 		}
 
-		issuer.ListenHost, _, _ = net.SplitHostPort(string(acmeCfg.HTTPListen))
+		issuer.ListenHost, _, _ = net.SplitHostPort(string(acmeCfg.HTTPListenAddr))
 
-		issuer.AltHTTPPort, err = types.PortFromAddr(string(acmeCfg.HTTPListen))
+		issuer.AltHTTPPort, err = types.PortFromAddr(string(acmeCfg.HTTPListenAddr))
 		if err != nil {
-			return nil, fmt.Errorf("parsing tls.acme.http_listen: %w", err)
+			return nil, fmt.Errorf("parsing tls.acme.http_listen_addr: %w", err)
 		}
 
 	default:
@@ -154,19 +154,19 @@ func (h *Headscale) acmeTLSSettings(ctx context.Context) (*tlsBundle, error) {
 
 	if acmeCfg.ChallengeType == types.HTTP01ChallengeType {
 		bundle.ACMEServer = &http.Server{
-			Addr:        string(acmeCfg.HTTPListen),
+			Addr:        string(acmeCfg.HTTPListenAddr),
 			Handler:     acmeIssuer.HTTPChallengeHandler(http.HandlerFunc(h.redirect)),
 			ReadTimeout: types.HTTPTimeout,
 		}
 
-		bundle.ACMEListener, err = (&net.ListenConfig{}).Listen(ctx, "tcp", string(acmeCfg.HTTPListen))
+		bundle.ACMEListener, err = (&net.ListenConfig{}).Listen(ctx, "tcp", string(acmeCfg.HTTPListenAddr))
 		if err != nil {
 			cache.Stop()
 
 			return nil, &types.ListenerBindError{
 				Listener: "ACME HTTP-01 challenge",
-				YAMLKey:  "tls.acme.http_listen",
-				Addr:     string(acmeCfg.HTTPListen),
+				YAMLKey:  "tls.acme.http_listen_addr",
+				Addr:     string(acmeCfg.HTTPListenAddr),
 				Err:      err,
 			}
 		}
