@@ -385,7 +385,7 @@ oidc:
   # Trusts an email only when the provider marks it verified: an unverified one
   # fails `oidc.allowed_domains` and `oidc.allowed_users` and is not copied to
   # the user. Turn it off for a provider that does not send `email_verified`.
-  email_verified_required: true
+  require_verified_email: true
   # Expires an OIDC-registered node with its token, instead of `node.expiry`.
   # Tokens are often short-lived, forcing frequent logins.
   use_expiry_from_token: false
