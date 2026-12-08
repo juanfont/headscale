@@ -969,7 +969,7 @@ in
       '';
       example = true;
     };
-    check_versions = lib.mkOption {
+    check_client_versions = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''

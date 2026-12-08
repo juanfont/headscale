@@ -10,7 +10,7 @@ var configFieldDocs = map[string]string{
 	"ACMEConfig.Hostname":                   "The domain to request a certificate for. Setting it turns ACME on.",
 	"ACMEConfig.URL":                        "The CA's ACME directory. Empty uses Let's Encrypt.",
 	"APIConfig.CORS":                        "Which web pages in a browser may call the API.",
-	"AutoUpdateConfig.CheckVersions":        "Reads the newest stable Tailscale client from https://pkgs.tailscale.com/stable/?mode=json at start and every six hours, for the `updateAvailable` of a node in the API. Set it to false for a server that must not call out, or that cannot reach the internet; `updateAvailable` is then always false. `check_updates` is about Headscale's own version and does not change it.",
+	"AutoUpdateConfig.CheckClientVersions":  "Reads the newest stable Tailscale client from https://pkgs.tailscale.com/stable/?mode=json at start and every six hours, for the `updateAvailable` of a node in the API. Set it to false for a server that must not call out, or that cannot reach the internet; `updateAvailable` is then always false. `check_updates` is about Headscale's own version and does not change it.",
 	"AutoUpdateConfig.Enabled":              "Makes auto-update the default for clients that have not chosen locally. Clients store the default they first see, so a later change reaches only new clients.",
 	"CLIConfig.APIKey":                      "The API key the CLI sends to `cli.address`, or `file:<path>` to read it from a file. Read only by the CLI.",
 	"CLIConfig.Address":                     "The remote server's host:port or URL; `https://` is assumed without a scheme. Empty uses `unix_socket`.",
