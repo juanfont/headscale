@@ -133,7 +133,7 @@ Run the headscale control server until it gets SIGINT or SIGTERM, and exit 0 the
 
 The configuration is the file that `--config` or `HEADSCALE_CONFIG` names, or the first file found in /etc/headscale, `$XDG_CONFIG_HOME/headscale`, headscale under each `$XDG_CONFIG_DIRS` entry, ~/.headscale and the working directory, with the `HEADSCALE_*` variables of the environment. Each directory is searched for config.json, config.toml, config.yaml, config.yml, config.hujson, config.dotenv and config.env, in that order; a .toml, .dotenv or .env file, a format of old releases, is an error, and the search does not go past it. Without a file, the defaults and the environment are the configuration, and the log says so.
 
-The log goes to stderr, or to stdout as JSON with log.format: json. At startup, serve checks GitHub for a newer release in the background and logs one line when there is one; `disable_check_updates` turns this off.
+The log goes to stderr, or to stdout as JSON with log.format: json. At startup, serve checks GitHub for a newer release in the background and logs one line when there is one; `check_updates`: false turns this off.
 
 serve exits 78 (`EX_CONFIG`) when the configuration file it loaded is wrong, which a restart cannot fix, and 1 for every other failure. The systemd units of headscale do not restart it on 78.
 
@@ -160,7 +160,7 @@ headscale serve -c config.yaml
 
 Print the version of headscale, and check GitHub for a newer release.
 
-The hint about a newer release goes to stderr. The check has a short timeout; when it fails, no hint is printed and the command still succeeds. The config key `disable_check_updates` turns the check off. A build that is not a release does not check.
+The hint about a newer release goes to stderr. The check has a short timeout; when it fails, no hint is printed and the command still succeeds. The config key `check_updates` turns the check off. A build that is not a release does not check.
 
 With `-o` json the command prints the version with the keys Version, Commit, BuildTime, Go and Dirty.
 

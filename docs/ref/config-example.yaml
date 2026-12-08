@@ -32,8 +32,8 @@ unix_socket_permission: "0770"
 # `ip:publicAddress` posture attribute.
 trusted_proxies: []
 
-# Skips the check for a newer headscale release that commands make at start.
-disable_check_updates: false
+# Checks for a newer headscale release when `serve` and `version` start.
+check_updates: true
 
 # The Noise protocol (TS2021) clients connect over.
 noise:
@@ -424,8 +424,8 @@ auto_update:
   # https://pkgs.tailscale.com/stable/?mode=json at start and every six hours,
   # for the `updateAvailable` of a node in the API. Set it to false for a server
   # that must not call out, or that cannot reach the internet; `updateAvailable`
-  # is then always false. `disable_check_updates` is about Headscale's own
-  # version and does not change it.
+  # is then always false. `check_updates` is about Headscale's own version and
+  # does not change it.
   check_versions: true
 
 # [tailsql](https://github.com/tailscale/tailsql), a read-only SQL web UI over

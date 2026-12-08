@@ -75,13 +75,13 @@ in
       "2001:db8::10/128"
     ];
   };
-  disable_check_updates = lib.mkOption {
+  check_updates = lib.mkOption {
     type = lib.types.bool;
-    default = false;
+    default = true;
     description = ''
-      Skips the check for a newer headscale release that commands make at start.
+      Checks for a newer headscale release when `serve` and `version` start.
     '';
-    example = true;
+    example = false;
   };
   noise = {
     private_key_path = lib.mkOption {
@@ -981,7 +981,7 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Reads the newest stable Tailscale client from https://pkgs.tailscale.com/stable/?mode=json at start and every six hours, for the `updateAvailable` of a node in the API. Set it to false for a server that must not call out, or that cannot reach the internet; `updateAvailable` is then always false. `disable_check_updates` is about Headscale's own version and does not change it.
+        Reads the newest stable Tailscale client from https://pkgs.tailscale.com/stable/?mode=json at start and every six hours, for the `updateAvailable` of a node in the API. Set it to false for a server that must not call out, or that cannot reach the internet; `updateAvailable` is then always false. `check_updates` is about Headscale's own version and does not change it.
       '';
       example = false;
     };
