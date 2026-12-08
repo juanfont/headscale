@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -50,7 +51,7 @@ type (
 	}
 	patchSettingsInput struct {
 		Tailnet string `path:"tailnet"`
-		// Accepted and ignored; updating settings is not supported.
+		// Accepted when it changes nothing; updating settings is not supported.
 		Body json.RawMessage
 	}
 )
@@ -72,17 +73,7 @@ func registerSettings(api huma.API, b Backend) {
 			return nil, err
 		}
 
-		cfg := b.Cfg
-
-		return &settingsOutput{Body: TailnetSettings{
-			// File-mode policy is genuinely externally managed (read-only via API).
-			ACLsExternallyManagedOn: cfg.Policy.Mode == types.PolicyModeFile,
-			DevicesKeyDurationDays:  int(cfg.Node.Expiry / (24 * time.Hour)),
-			// Tailscale's toggle for node certificates, not headscale's own TLS.
-			HTTPSEnabled:                           cfg.DNSConfig.Certificates.Enabled,
-			UsersRoleAllowedToJoinExternalTailnets: "none",
-			RouteSelection:                         routeSelectionFailover,
-		}}, nil
+		return &settingsOutput{Body: currentSettings(b)}, nil
 	})
 
 	huma.Register(api, requireScope(huma.Operation{
@@ -92,7 +83,7 @@ func registerSettings(api huma.API, b Backend) {
 		Summary:     "Update tailnet settings",
 		Tags:        settingsTags,
 		Security:    security,
-		// The body is accepted but ignored; skip validation.
+		// Only a body that changes nothing is accepted; skip validation.
 		SkipValidateBody: true,
 		Errors:           []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusNotImplemented},
 	}, scope.FeatureSettings), func(ctx context.Context, in *patchSettingsInput) (*settingsOutput, error) {
@@ -101,8 +92,59 @@ func registerSettings(api huma.API, b Backend) {
 			return nil, err
 		}
 
-		return nil, huma.Error501NotImplemented(
-			"updating tailnet settings is not supported by Headscale",
-		)
+		current := currentSettings(b)
+		if !settingsUnchanged(in.Body, current) {
+			return nil, huma.Error501NotImplemented(
+				"updating tailnet settings is not supported by Headscale",
+			)
+		}
+
+		return &settingsOutput{Body: current}, nil
 	})
+}
+
+func currentSettings(b Backend) TailnetSettings {
+	cfg := b.Cfg
+
+	return TailnetSettings{
+		// File-mode policy is genuinely externally managed (read-only via API).
+		ACLsExternallyManagedOn: cfg.Policy.Mode == types.PolicyModeFile,
+		DevicesApprovalOn:       b.State.DeviceApproval(),
+		DevicesKeyDurationDays:  int(cfg.Node.Expiry / (24 * time.Hour)),
+		// Tailscale's toggle for node certificates, not headscale's own TLS.
+		HTTPSEnabled:                           cfg.DNSConfig.Certificates.Enabled,
+		UsersRoleAllowedToJoinExternalTailnets: "none",
+		RouteSelection:                         routeSelectionFailover,
+	}
+}
+
+// settingsUnchanged reports whether patch asks for nothing but what current
+// already holds. Terraform sends every field it is configured with, so a
+// configuration that mirrors the server must apply.
+func settingsUnchanged(patch json.RawMessage, current TailnetSettings) bool {
+	var want, have map[string]any
+
+	err := json.Unmarshal(patch, &want)
+	if err != nil {
+		return false
+	}
+
+	held, err := json.Marshal(current)
+	if err != nil {
+		return false
+	}
+
+	err = json.Unmarshal(held, &have)
+	if err != nil {
+		return false
+	}
+
+	for field, value := range want {
+		// The clients send a field they do not set as null.
+		if value != nil && !reflect.DeepEqual(value, have[field]) {
+			return false
+		}
+	}
+
+	return true
 }

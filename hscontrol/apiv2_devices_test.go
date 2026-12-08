@@ -428,11 +428,25 @@ func TestAPIv2Device_SetAuthorized(t *testing.T) {
 		e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", map[string]any{"authorized": true}).Code)
 	assert.True(t, getDevice(t, e.api, e.deviceID).Authorized)
 
-	// De-authorize is rejected; the node stays present and authorized.
-	bad := e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", map[string]any{"authorized": false})
-	assert.Equal(t, http.StatusBadRequest, bad.Code)
-	assert.Contains(t, bad.Body.String(), `"message"`)
-	assert.True(t, getDevice(t, e.api, e.deviceID).Authorized)
+	for body, want := range map[string]int{
+		`{"authorized":`:         http.StatusBadRequest,
+		`{}`:                     http.StatusUnprocessableEntity,
+		`null`:                   http.StatusUnprocessableEntity,
+		`{"authorized":null}`:    http.StatusUnprocessableEntity,
+		`{"authorized":"false"}`: http.StatusUnprocessableEntity,
+	} {
+		resp := e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", "Content-Type: application/json", strings.NewReader(body))
+		assert.Equal(t, want, resp.Code, body)
+		require.True(t, getDevice(t, e.api, e.deviceID).Authorized, body)
+	}
+
+	for _, approved := range []bool{false, false, true, true} {
+		resp := e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", map[string]any{"authorized": approved})
+		require.Equal(t, http.StatusOK, resp.Code)
+		assert.Equal(t, "null", strings.TrimSpace(resp.Body.String()))
+		assert.Equal(t, "application/json", resp.Header().Get("Content-Type"))
+		assert.Equal(t, approved, getDevice(t, e.api, e.deviceID).Authorized)
+	}
 }
 
 func TestAPIv2Device_Delete(t *testing.T) {
@@ -446,6 +460,12 @@ func TestAPIv2Device_Delete(t *testing.T) {
 
 	// Delete again is 404.
 	assert.Equal(t, http.StatusNotFound, e.api.Delete("/api/v2/device/"+e.deviceID).Code)
+
+	// So is an approval decision for it.
+	for _, authorized := range []bool{true, false} {
+		assert.Equal(t, http.StatusNotFound,
+			e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", map[string]any{"authorized": authorized}).Code)
+	}
 }
 
 func containsDeviceID(devs []apiv2.Device, id string) bool {

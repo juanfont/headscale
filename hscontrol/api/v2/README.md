@@ -103,8 +103,14 @@ reason and the recording (`hscontrol/testdata/tailscale_api/probe-*`).
 - `POST /device/{id}/tags` with `[]` or `null` is 200 and changes nothing;
   Tailscale answers 400. Terraform's destroy sends it.
   `TestAPIv2DeviceTagsEmptyIsNoChange`.
-- `POST /device/{id}/authorized` with `false` is 400: Headscale has no device
-  approval (#2176). `TestAPIv2DeviceDeauthorizeRefused`.
+- `PATCH /tailnet/-/settings` is 501 for every change, `devicesApprovalOn`
+  too: device approval is set in the configuration (`node.device_approval`)
+  and `GET` reports it. A body that changes nothing is 200, so a Terraform
+  configuration that mirrors the server applies.
+  `TestAPIv2SettingsPatchUnsupported`.
+- A forced reauthentication with a pre-approved key publishes the peer update
+  immediately. In the SaaS credential capture, the observer picked up the
+  peers only after reconnecting.
 - `POST /device/{id}/routes` with one exit prefix approves and reports both.
   `TestAPIv2DeviceOneExitPrefix`.
 - A key description over 50 characters is refused (422); Tailscale truncates it to 50. Tailscale refuses characters such as `.` `:` `@`; Headscale accepts all.
@@ -129,8 +135,7 @@ pre-auth keys.
    test._
 
 3. **Map to Headscale.** Write the field ↔ field ↔ `state` call mapping. Record
-   gaps and the decision for each (e.g. Tailscale `preauthorized` has no
-   Headscale equivalent: accepted, ignored, echoed back). _Acceptance: every
+   gaps and the decision for each. _Acceptance: every
    request field is consumed or deliberately ignored; every response field has a
    source._
 

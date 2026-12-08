@@ -213,22 +213,15 @@ func TestAPIv2DeviceTagsEmptyIsNoChange(t *testing.T) {
 	}
 }
 
-// TestAPIv2DeviceDeauthorizeRefused documents an intentional difference from Tailscale.
-//
-// Tailscale: POST /device/{id}/authorized with false answers 200 and the
-// device reads back authorized=false (probe-J J17); it is cut off until
-// approved again.
-//
-// Headscale: 400, and the device stays authorized. Headscale has no device
-// approval, so there is no state to put it in; answering 200 would let a
-// caller believe the device is fenced off when it is not. Device approval is
-// juanfont/headscale#2176; when it lands this should follow Tailscale.
-func TestAPIv2DeviceDeauthorizeRefused(t *testing.T) {
+// Device approval can be off and an administrator can still deauthorize an
+// existing device (probe-V J17, juanfont/headscale#2176).
+func TestAPIv2DeviceDeauthorize(t *testing.T) {
 	e := newDeviceTestEnv(t)
+	require.True(t, getDevice(t, e.api, e.deviceID).Authorized)
 
 	resp := e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", map[string]any{"authorized": false})
-	assert.Equal(t, http.StatusBadRequest, resp.Code)
-	assert.True(t, getDevice(t, e.api, e.deviceID).Authorized)
+	assert.Equalf(t, http.StatusOK, resp.Code, "body: %s", resp.Body)
+	assert.False(t, getDevice(t, e.api, e.deviceID).Authorized, "GET must reflect the administrator's decision")
 }
 
 // TestAPIv2DeviceOneExitPrefix documents an intentional difference from Tailscale.

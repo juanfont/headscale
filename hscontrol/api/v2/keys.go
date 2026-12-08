@@ -51,7 +51,7 @@ type KeyDeviceCreateCapabilities struct {
 
 	Reusable      bool `json:"reusable"`
 	Ephemeral     bool `json:"ephemeral"`
-	Preauthorized bool `json:"preauthorized"`
+	Preauthorized bool `json:"preauthorized" required:"false"`
 	// Tags is not nullable:"false" nor required: the Tailscale clients send
 	// "tags":null for an untagged key and SaaS takes it left out. The response
 	// always emits [] via emptyIfNil.
@@ -475,6 +475,7 @@ func createAuthKey(ctx context.Context, b Backend, body CreateKeyRequest) (*keyO
 		Tags:        create.Tags,
 		Reusable:    create.Reusable,
 		Ephemeral:   create.Ephemeral,
+		Preapproved: create.Preauthorized,
 		Expiration:  &expiration,
 		Description: body.Description,
 		ByToken:     isOAuth,
@@ -597,9 +598,7 @@ func findKeyByID(b Backend, rawID string) (*types.PreAuthKey, error) {
 }
 
 // keyFromNew builds the create response from the freshly created key. The
-// plaintext secret is returned only here. preauthorized is reported true to
-// match keyFromStored: Headscale always authorizes pre-auth-key nodes, so the
-// create and read paths must agree or the Terraform provider sees a diff.
+// plaintext secret is returned only here.
 func keyFromNew(pak *types.PreAuthKeyNew, req CreateKeyRequest) Key {
 	var create KeyDeviceCreateCapabilities
 	if req.Capabilities != nil {
@@ -615,7 +614,7 @@ func keyFromNew(pak *types.PreAuthKeyNew, req CreateKeyRequest) Key {
 		Capabilities: capabilities(
 			create.Reusable,
 			create.Ephemeral,
-			true,
+			pak.Preapproved,
 			pak.Tags,
 		),
 		Tags: pak.Tags,
@@ -635,9 +634,7 @@ func keyFromNew(pak *types.PreAuthKeyNew, req CreateKeyRequest) Key {
 }
 
 // keyFromStored builds the get/list response from a stored key. The secret is
-// never returned here. preauthorized is reported true: Headscale has no separate
-// device-approval step, so every pre-auth key authorizes its nodes. Reporting it
-// stably keeps the Terraform provider from seeing a forced-replacement diff.
+// never returned here.
 func keyFromStored(pak *types.PreAuthKey) Key {
 	key := Key{
 		ID:           pak.StringID(),
@@ -645,7 +642,7 @@ func keyFromStored(pak *types.PreAuthKey) Key {
 		Description:  pak.Description,
 		Created:      timeOrZero(pak.CreatedAt),
 		Invalid:      pak.Validate() != nil,
-		Capabilities: capabilities(pak.Reusable, pak.Ephemeral, true, pak.Tags),
+		Capabilities: capabilities(pak.Reusable, pak.Ephemeral, pak.Preapproved, pak.Tags),
 		Tags:         pak.Tags,
 	}
 
