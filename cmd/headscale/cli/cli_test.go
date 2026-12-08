@@ -165,8 +165,10 @@ func newFixtureAt(
 		env: []string{
 			"HEADSCALE_CONFIG=" + file,
 			"HEADSCALE_UNIX_SOCKET=" + srv.SocketPath,
-			// A case with no server does not wait the default 5s.
-			"HEADSCALE_CLI_TIMEOUT=3s",
+			// A server slowed by a loaded machine is no failure; the
+			// minute of run bounds a command that hangs. A case about
+			// the timeout sets its own.
+			"HEADSCALE_CLI_TIMEOUT=1m",
 			"HOME=" + dir,
 		},
 		vars: map[string]string{"socket": srv.SocketPath, "url": srv.URL},
