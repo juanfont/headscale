@@ -1,5 +1,7 @@
 {
   "warnings": [
+    "configuration variable HEADSCALE_DERP_AUTO_UPDATE_ENABLED was removed in 0.30; remove it: derp.refresh_interval reloads the DERP map, and 0 turns that off",
+    "configuration variable HEADSCALE_DERP_UPDATE_FREQUENCY was removed in 0.30; use HEADSCALE_DERP_REFRESH_INTERVAL",
     "configuration variable HEADSCALE_EPHEMERAL_NODE_INACTIVITY_TIMEOUT was removed in 0.30; use HEADSCALE_NODE_EPHEMERAL_INACTIVITY_TIMEOUT",
     "configuration variable HEADSCALE_PRIVATE_KEY_PATH was removed in 0.23; use HEADSCALE_NOISE_PRIVATE_KEY_PATH"
   ],

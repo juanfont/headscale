@@ -97,7 +97,7 @@
       "Paths": null,
       "DERPMap": null,
       "AutoUpdate": true,
-      "UpdateFrequency": 30000000000,
+      "UpdateFrequency": 10800000000000,
       "IPv4": "",
       "IPv6": ""
     },
@@ -221,5 +221,8 @@
       "NodeStoreBatchSize": 100,
       "NodeStoreBatchTimeout": 500000000
     }
-  }
+  },
+  "warnings": [
+    "configuration variable HEADSCALE_DERP_UPDATE_FREQUENCY was removed in 0.30; use HEADSCALE_DERP_REFRESH_INTERVAL"
+  ]
 }

@@ -168,11 +168,9 @@ derp:
   # Tailscale JSON as `.json` or `.hujson`, both accepting comments and trailing
   # commas.
   paths: []
-  # Reloads `derp.urls` and `derp.paths` every `derp.update_frequency`.
-  auto_update_enabled: true
-  # How often `derp.auto_update_enabled` reloads the DERP map. Zero disables
+  # How often `derp.urls` and `derp.paths` are reloaded. Zero disables
   # reloading.
-  update_frequency: 3h
+  refresh_interval: 3h
 
 # Where headscale stores nodes, users and keys. SQLite is recommended;
 # PostgreSQL is supported for legacy deployments only. `database.sqlite` is read
