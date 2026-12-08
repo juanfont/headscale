@@ -43,6 +43,8 @@ headscale
 │   ├── get <node>                  Show one node
 │   ├── set <node>                  Change the name or expiry of a node
 │   ├── expire <node>               Log a node out
+│   ├── approve <node>              Approve a device
+│   ├── unapprove <node>            Take back the approval of a device
 │   ├── delete <node>               Delete a node (alias: rm)
 │   ├── update-client <node>        Ask a node to update its Tailscale client
 │   ├── routes                      Manage the routes of a node
@@ -455,7 +457,7 @@ headscale completion powershell
 
 List every node, with its owner, addresses, client and times.
 
-OWNER is the user that owns the node, or its tags: a node is owned by one or the other. `--filter` owner=alice finds the nodes of a user, named as users get names one; `--filter` owner=tag:ci the nodes with that tag. PROBLEMS names the health checks a node fails, which debug health counts.
+OWNER is the user that owns the node, or its tags: a node is owned by one or the other. `--filter` owner=alice finds the nodes of a user, named as users get names one; `--filter` owner=tag:ci the nodes with that tag. `--filter` approved=false finds the nodes that wait for approval. PROBLEMS names the health checks a node fails, which debug health counts.
 
 With `-o` json the command prints an array of the nodes as the API gives them; `--filter` and `--sort` apply to it as to the table.
 
@@ -499,6 +501,7 @@ headscale nodes list --filter problems=node_expiry_invalid
 | `ip`                | `addresses`                      | list    | yes     | Tailnet IP addresses                                               |
 | `version`           | `clientVersion`                  | version | yes     | Tailscale client version                                           |
 | `online`            | `connectedToControl`             | bool    | yes     | Whether the node is connected                                      |
+| `approved`          | `approved`                       | bool    | yes     | Whether the device may join the tailnet                            |
 | `last-seen`         | `lastSeen`                       | time    | yes     | Time of last contact                                               |
 | `expiry`            | `expiry`                         | time    | yes     | When the node key expires                                          |
 | `hostname`          | `hostname`                       | text    | no      | Hostname the node reports                                          |
@@ -613,6 +616,62 @@ headscale nodes expire mynode
 | `--output` | `-o`  | string |         | Output format: json (the API object) |
 | `--config` | `-c`  | string |         | Config file                          |
 
+### headscale nodes approve
+
+Let the device of a node join the tailnet. A device that waits for approval is registered but reaches no peer. Every node registered from the same device, one for each user that logged in on it, is approved with it. nodes list `--filter` approved=false shows the nodes that wait.
+
+With `-o` json the command prints the node after the change.
+
+#### Usage { #headscale-nodes-approve-usage }
+
+```text
+headscale nodes approve <node> [flags]
+```
+
+`<node>` is an ID, a tailnet IP, a name or a hostname.
+
+#### Examples { #headscale-nodes-approve-examples }
+
+```shell
+headscale nodes approve 12
+```
+
+#### Flags { #headscale-nodes-approve-flags }
+
+| Flag       | Short | Value  | Default | Description                          |
+| ---------- | ----- | ------ | ------- | ------------------------------------ |
+| `--output` | `-o`  | string |         | Output format: json (the API object) |
+| `--config` | `-c`  | string |         | Config file                          |
+
+### headscale nodes unapprove
+
+Take the device of a node off the tailnet until it is approved again. The node keeps its record and its key, but reaches no peer. Every node registered from the same device loses its approval with it. The command asks first; `--force` does not ask.
+
+With `-o` json the command prints the node after the change.
+
+#### Usage { #headscale-nodes-unapprove-usage }
+
+```text
+headscale nodes unapprove <node> [flags]
+```
+
+`<node>` is an ID, a tailnet IP, a name or a hostname.
+
+#### Examples { #headscale-nodes-unapprove-examples }
+
+```shell
+headscale nodes unapprove 12
+headscale nodes unapprove mynode --force
+```
+
+#### Flags { #headscale-nodes-unapprove-flags }
+
+| Flag       | Short | Value  | Default | Description                          |
+| ---------- | ----- | ------ | ------- | ------------------------------------ |
+| `--output` | `-o`  | string |         | Output format: json (the API object) |
+| `--config` | `-c`  | string |         | Config file                          |
+| `--force`  |       |        |         | Do not ask                           |
+
 ### headscale nodes delete
 
 Delete a node and its record. It cannot be undone: the node must be registered again. The command asks first; `--force` does not ask.
@@ -720,6 +779,7 @@ headscale nodes routes ls --filter enabled-routes=exit
 | `ip`                | `addresses`                      | list    | no      | Tailnet IP addresses                                               |
 | `version`           | `clientVersion`                  | version | no      | Tailscale client version                                           |
 | `online`            | `connectedToControl`             | bool    | no      | Whether the node is connected                                      |
+| `approved`          | `approved`                       | bool    | no      | Whether the device may join the tailnet                            |
 | `last-seen`         | `lastSeen`                       | time    | no      | Time of last contact                                               |
 | `expiry`            | `expiry`                         | time    | no      | When the node key expires                                          |
 | `hostname`          | `hostname`                       | text    | no      | Hostname the node reports                                          |
@@ -1224,6 +1284,7 @@ headscale auth keys ls --filter 'expiry<7d' -o json
 | `state`       | `state`       | text  | no      | valid, used, expired or revoked; the list shows only state=valid, `--all` every row and this column |
 | `reusable`    | `reusable`    | bool  | yes     | Whether more than one node may join with the key                                                    |
 | `ephemeral`   | `ephemeral`   | bool  | yes     | Whether a node that joins is removed some time after it disconnects                                 |
+| `preapproved` | `preapproved` | bool  | yes     | Whether a device that joins is approved without review                                              |
 | `expiry`      | `expiry`      | time  | yes     | When the key stops working                                                                          |
 | `created`     | `created`     | time  | yes     | When the key was made                                                                               |
 | `description` | `description` | text  | no      | What the key is for                                                                                 |
@@ -1264,6 +1325,8 @@ Create a key that lets a node join the tailnet. A node that joins with it is own
 
 `--expiry` says when the key expires, its default under Flags: a time (2999-08-27T10:00:00Z), a date (midnight in your time zone) or a duration from now (90d). A key must expire; there is no upper limit. A time in the past is an error.
 
+`--preapproved` makes a key whose devices need no approval: a device that joins with it is approved at once. While device approval (`node.device_approval`) is off, a new device is approved with any key.
+
 The key is printed on stdout, alone, so a script can capture it:
 
 ```text
@@ -1296,6 +1359,7 @@ headscale auth keys create tag:ci -o json | jq -r .key
 
 | Flag            | Short | Value  | Default | Description                                                           |
 | --------------- | ----- | ------ | ------- | --------------------------------------------------------------------- |
+| `--preapproved` |       |        |         | Let a device that joins with the key skip device approval             |
 | `--reusable`    |       |        |         | Let more than one node join with the key                              |
 | `--ephemeral`   |       |        |         | Remove a node that joined with the key some time after it disconnects |
 | `--expiry`      | `-e`  | string | `1h`    | When the key stops working: a time, a date or a duration from now     |
