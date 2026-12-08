@@ -3,6 +3,7 @@ package apiv2
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/netip"
@@ -163,9 +164,12 @@ type (
 		DeviceID string `doc:"Device id (the decimal node id)." path:"id"`
 	}
 	listDevicesInput struct {
-		Tailnet string `doc:"Tailnet; must be \"-\"." path:"tailnet"`
-		Fields  string `query:"fields"`
+		Tailnet    string `doc:"Tailnet; must be \"-\"." path:"tailnet"`
+		Fields     string `query:"fields"`
+		Authorized string `enum:"true,false"             query:"authorized"`
 	}
+	// nullOutput is the JSON null Tailscale answers a write with.
+	nullOutput         struct{ Body json.RawMessage }
 	setAuthorizedInput struct {
 		DeviceID string `path:"id"`
 		Body     setAuthorizedRequest
@@ -202,6 +206,12 @@ type (
 
 	deviceUpdateStatusOutput struct{ Body DeviceUpdateStatus }
 )
+
+// matchesAuthorized applies the authorized filter of a device list; ""
+// matches every device.
+func matchesAuthorized(filter string, node types.NodeView) bool {
+	return filter == "" || filter == strconv.FormatBool(node.Approved())
+}
 
 func registerDevices(api huma.API, b Backend) {
 	deviceTags := []string{"Devices", "Tailscale compat"}
@@ -261,6 +271,10 @@ func registerDevices(api huma.API, b Backend) {
 		out.Body.Devices = make([]Device, 0, nodes.Len())
 
 		for _, node := range nodes.All() {
+			if !matchesAuthorized(in.Authorized, node) {
+				continue
+			}
+
 			out.Body.Devices = append(out.Body.Devices, deviceFromView(node, allFields, b.Cfg.DNSConfig.BaseDomain))
 		}
 
@@ -307,22 +321,20 @@ func registerDevices(api huma.API, b Backend) {
 		DefaultStatus: http.StatusOK,
 		MaxBodyBytes:  maxBodyBytes,
 		Errors:        []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesCore), func(ctx context.Context, in *setAuthorizedInput) (*emptyOutput, error) {
-		_, err := lookupNode(b, in.DeviceID)
+	}, scope.DevicesCore), func(_ context.Context, in *setAuthorizedInput) (*nullOutput, error) {
+		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
 		}
 
-		// Headscale nodes are authorized the moment they register; there is no
-		// de-authorize state. Accept authorized=true as a no-op; reject false so
-		// callers are not misled into thinking the device is fenced off.
-		if !in.Body.Authorized {
-			return nil, huma.Error400BadRequest(
-				"Headscale does not support de-authorizing a device; delete or expire it instead",
-			)
+		_, c, err := b.State.SetNodeApproval(node.ID(), "", in.Body.Authorized)
+		b.Change(c)
+
+		if err != nil {
+			return nil, mapError("setting device authorization", err)
 		}
 
-		return &emptyOutput{}, nil
+		return &nullOutput{Body: json.RawMessage("null")}, nil
 	})
 
 	huma.Register(api, requireScope(huma.Operation{
@@ -681,7 +693,7 @@ func deviceFromView(view types.NodeView, allFields bool, baseDomain string) Devi
 		Name:               name,
 		ID:                 id,
 		NodeID:             id,
-		Authorized:         true, // Headscale has no post-registration de-auth state.
+		Authorized:         view.Approved(),
 		User:               deviceUser(view),
 		Tags:               emptyIfNil(view.Tags().AsSlice()),
 		KeyExpiryDisabled:  view.KeyExpiryDisabled(),
