@@ -276,7 +276,8 @@ type work struct {
 	// "" guards nothing.
 	revision string
 	// For updateIf: refuses the write when it returns an error, else its
-	// changes to the copy it is given are stored.
+	// changes to the copy it is given are stored. For beginDelIf, when set,
+	// refuses the claim.
 	check func(*types.Node) error
 	// For updateIf: a name the check sets is bumped when taken, as a
 	// registration's is, rather than refused.
@@ -587,6 +588,13 @@ func (s *NodeStore) UpdateNodeIf(
 // delete later in the same batch removed it.
 func (s *NodeStore) BeginDeleteIf(id types.NodeID, revision string) (types.NodeView, error) {
 	return s.writeIf(work{op: beginDelIf, nodeID: id, revision: revision})
+}
+
+// BeginDeleteWhen is [NodeStore.BeginDeleteIf] guarded by check, which reads
+// the node as the writer holds it: an error it returns claims nothing and is
+// returned.
+func (s *NodeStore) BeginDeleteWhen(id types.NodeID, check func(*types.Node) error) (types.NodeView, error) {
+	return s.writeIf(work{op: beginDelIf, nodeID: id, check: check})
 }
 
 // CancelDelete gives back a node that [NodeStore.BeginDeleteIf] claimed,
@@ -934,6 +942,13 @@ func (s *NodeStore) applyGuarded(w *work, nodes map[types.NodeID]types.Node, rel
 	}
 
 	if w.op == beginDelIf {
+		if w.check != nil {
+			err = w.check(&n)
+			if err != nil {
+				return err
+			}
+		}
+
 		s.deleting[w.nodeID] = struct{}{}
 
 		return nil
