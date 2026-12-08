@@ -178,8 +178,8 @@ func TestWatchFileDirectoryBack(t *testing.T) {
 // directory, swapped by renaming a new link over the old one. NixOS swaps
 // /etc/static, a link to a directory above the file's own link.
 func TestWatchFileSymlinkSwap(t *testing.T) {
-	t.Run("config map", func(t *testing.T) {
-		dir := t.TempDir()
+	configMap := func(t *testing.T, dir string) {
+		t.Helper()
 
 		for name, text := range map[string]string{"..v1": "one", "..v2": "two"} {
 			require.NoError(t, os.Mkdir(filepath.Join(dir, name), 0o700))
@@ -198,6 +198,20 @@ func TestWatchFileSymlinkSwap(t *testing.T) {
 		}, 1, "the swap of ..data")
 
 		fw.after(t, write(t, filepath.Join(dir, "..v2", "policy.hujson"), "three"), 2, "a write in the new target is watched")
+	}
+
+	t.Run("config map", func(t *testing.T) {
+		configMap(t, t.TempDir())
+	})
+
+	t.Run("config map below a symlink", func(t *testing.T) {
+		root := t.TempDir()
+		target := filepath.Join(root, "real")
+		alias := filepath.Join(root, "alias")
+		require.NoError(t, os.MkdirAll(filepath.Join(target, "mount"), 0o700))
+		require.NoError(t, os.Symlink(target, alias))
+
+		configMap(t, filepath.Join(alias, "mount"))
 	})
 
 	t.Run("a link to a directory above the file", func(t *testing.T) {
