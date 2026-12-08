@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
@@ -510,4 +511,34 @@ func TestConfigDocsStyle(t *testing.T) {
 		assert.Empty(t, undocumentedValues(tree))
 		assert.NotEmpty(t, ConfigValueDoc(reflect.TypeFor[PolicyMode](), "database"))
 	})
+}
+
+// TestConfigKeyNaming holds the naming rules in the comment of [Config]. It
+// rejects the shapes they ban; that a name reads as a verb phrase is left to
+// review.
+func TestConfigKeyNaming(t *testing.T) {
+	// Each exception with its reason.
+	except := map[string]string{
+		"database.gorm.skip_err_record_not_found": "debug-only; goes with a rework of query logging",
+	}
+
+	badBool := regexp.MustCompile(`^(enable|disable|no|skip|ignore)_|_enabled$`)
+	badDuration := regexp.MustCompile(`_(secs|seconds|ms|frequency)$`)
+
+	for _, f := range ConfigFields(&Config{}) {
+		if except[f.Path] != "" {
+			continue
+		}
+
+		name := f.Path[strings.LastIndex(f.Path, ".")+1:]
+
+		switch f.Field.Type {
+		case reflect.TypeFor[bool]():
+			assert.NotRegexp(t, badBool, name, "%s: boolean", f.Path)
+		case reflect.TypeFor[time.Duration]():
+			assert.NotRegexp(t, badDuration, name, "%s: duration", f.Path)
+		case reflect.TypeFor[ListenAddr]():
+			assert.Truef(t, strings.HasSuffix(name, "listen_addr"), "%s: listen address", f.Path)
+		}
+	}
 }
