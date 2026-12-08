@@ -1903,7 +1903,7 @@ tls:
   acme:
     hostname: %q
     challenge_type: %q
-    http_listen: %q
+    http_listen_addr: %q
 noise:
   private_key_path: noise_private.key
 prefixes:
@@ -3314,9 +3314,9 @@ dns:
 			name: "defaults",
 			yaml: base,
 			want: types.TLSConfig{ACME: types.ACMEConfig{
-				ChallengeType: types.HTTP01ChallengeType,
-				HTTPListen:    ":http",
-				CacheDir:      "/var/lib/headscale/cache",
+				ChallengeType:  types.HTTP01ChallengeType,
+				HTTPListenAddr: ":http",
+				CacheDir:       "/var/lib/headscale/cache",
 			}},
 		},
 		{
@@ -3365,9 +3365,9 @@ tls_letsencrypt_cache_dir: /var/lib/headscale/.cache
 				CertPath: "/env/cert.pem",
 				KeyPath:  "/env/key.pem",
 				ACME: types.ACMEConfig{
-					ChallengeType: types.HTTP01ChallengeType,
-					HTTPListen:    ":http",
-					CacheDir:      "/var/lib/headscale/cache",
+					ChallengeType:  types.HTTP01ChallengeType,
+					HTTPListenAddr: ":http",
+					CacheDir:       "/var/lib/headscale/cache",
 				},
 			},
 		},
@@ -3935,7 +3935,7 @@ func compatView(cfg *types.Config) compatConfig {
 			ACME: compatACMEConfig{
 				Hostname:      acme.Hostname,
 				ChallengeType: string(acme.ChallengeType),
-				HTTPListen:    string(acme.HTTPListen),
+				HTTPListen:    string(acme.HTTPListenAddr),
 				URL:           string(acme.URL),
 				Email:         acme.Email,
 				CacheDir:      cfg.AbsPath(acme.CacheDir),

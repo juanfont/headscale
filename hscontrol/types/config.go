@@ -694,10 +694,10 @@ type ACMEConfig struct {
 	// `tls.acme.hostname`.
 	ChallengeType ACMEChallenge `example:"\"TLS-ALPN-01\"" koanf:"challenge_type"`
 
-	// HTTPListen is the host:port serving HTTP-01 challenges; the port
+	// HTTPListenAddr is the host:port serving HTTP-01 challenges; the port
 	// may be a name, as in `:http` for port 80. Other requests to it are
 	// redirected to `server_url`.
-	HTTPListen ListenAddr `example:"\"0.0.0.0:80\"" koanf:"http_listen"`
+	HTTPListenAddr ListenAddr `example:"\"0.0.0.0:80\"" koanf:"http_listen_addr"`
 
 	// URL is the CA's ACME directory. Empty uses Let's Encrypt.
 	URL HTTPURL `example:"\"https://acme-staging-v02.api.letsencrypt.org/directory\"" koanf:"url"`

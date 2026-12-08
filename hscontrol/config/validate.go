@@ -686,11 +686,11 @@ func validateTLS(c *types.Config, v *configValidator) {
 		return
 	}
 
-	if acme.ChallengeType == types.HTTP01ChallengeType && acme.HTTPListen == "" {
+	if acme.ChallengeType == types.HTTP01ChallengeType && acme.HTTPListenAddr == "" {
 		v.Add(&types.ConfigError{
-			Reason:  "tls.acme.http_listen is required when tls.acme.challenge_type is HTTP-01",
-			Current: []types.KV{{Key: "tls.acme.challenge_type", Value: string(acme.ChallengeType)}, {Key: "tls.acme.http_listen", Value: ""}},
-			Hint:    `set tls.acme.http_listen, e.g. ":http", or remove it for that default`,
+			Reason:  "tls.acme.http_listen_addr is required when tls.acme.challenge_type is HTTP-01",
+			Current: []types.KV{{Key: "tls.acme.challenge_type", Value: string(acme.ChallengeType)}, {Key: "tls.acme.http_listen_addr", Value: ""}},
+			Hint:    `set tls.acme.http_listen_addr, e.g. ":http", or remove it for that default`,
 			See:     see,
 		})
 	}
@@ -1094,13 +1094,13 @@ func validateListenerCollisions(c *types.Config, v *configValidator) {
 
 	listenAddr := string(c.Addr)
 	metricsAddr := string(c.MetricsAddr)
-	acmeAddr := string(c.TLS.ACME.HTTPListen)
+	acmeAddr := string(c.TLS.ACME.HTTPListenAddr)
 
 	listeners := []spec{
 		{key: "listen_addr", addr: listenAddr, active: listenAddr != ""},
 		{key: "metrics_listen_addr", addr: metricsAddr, active: metricsAddr != ""},
 		{
-			key:  "tls.acme.http_listen",
+			key:  "tls.acme.http_listen_addr",
 			addr: acmeAddr,
 			active: acmeAddr != "" &&
 				c.TLS.ACME.Hostname != "" &&

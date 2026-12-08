@@ -67,9 +67,9 @@ func Default() types.Config {
 			},
 		},
 		TLS: types.TLSConfig{ACME: types.ACMEConfig{
-			ChallengeType: types.HTTP01ChallengeType,
-			HTTPListen:    ":http",
-			CacheDir:      "/var/lib/headscale/cache",
+			ChallengeType:  types.HTTP01ChallengeType,
+			HTTPListenAddr: ":http",
+			CacheDir:       "/var/lib/headscale/cache",
 		}},
 		OIDC: types.OIDCConfig{
 			RequireProviderAtStartup: true,

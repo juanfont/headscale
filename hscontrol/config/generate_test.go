@@ -235,7 +235,7 @@ func TestGenerateExampleValues(t *testing.T) {
 	t.Run("typed", func(t *testing.T) {
 		cfg := Default()
 		cfg.UnixSocketPermission = 0o770
-		cfg.TLS.ACME.HTTPListen = ":http"
+		cfg.TLS.ACME.HTTPListenAddr = ":http"
 		cfg.DNSConfig.Nameservers.Split = map[string][]string{
 			"corp.example.com": {"192.0.2.53"},
 			"a.example.net":    {"198.51.100.53", "2001:db8::53"},

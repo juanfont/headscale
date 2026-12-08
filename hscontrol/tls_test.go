@@ -235,11 +235,11 @@ func TestACMETLSSettings(t *testing.T) {
 				ServerURL: "https://" + acmeTestHost,
 				Addr:      types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(tlsPort))),
 				TLS: types.TLSConfig{ACME: types.ACMEConfig{
-					Hostname:      acmeTestHost,
-					ChallengeType: challenge,
-					HTTPListen:    types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(httpPort))),
-					URL:           types.HTTPURL(acme.directory),
-					CacheDir:      t.TempDir(),
+					Hostname:       acmeTestHost,
+					ChallengeType:  challenge,
+					HTTPListenAddr: types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(httpPort))),
+					URL:            types.HTTPURL(acme.directory),
+					CacheDir:       t.TempDir(),
 				}},
 				DNSConfig: types.DNSConfig{Challenge: types.DNSChallengeConfig{
 					Provider:  acme.provider,

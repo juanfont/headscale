@@ -174,7 +174,7 @@ var removedKeys = []removedKey{
 	{Old: "tls_key_path", New: "tls.key_path", Since: "0.30"},
 	{Old: "tls_letsencrypt_hostname", New: "tls.acme.hostname", Since: "0.30"},
 	{Old: "tls_letsencrypt_challenge_type", New: "tls.acme.challenge_type", Since: "0.30"},
-	{Old: "tls_letsencrypt_listen", New: "tls.acme.http_listen", Since: "0.30"},
+	{Old: "tls_letsencrypt_listen", New: "tls.acme.http_listen_addr", Since: "0.30"},
 	{Old: "tls_letsencrypt_cache_dir", New: "tls.acme.cache_dir", Since: "0.30"},
 	{Old: "acme_url", New: "tls.acme.url", Since: "0.30"},
 	{Old: "acme_email", New: "tls.acme.email", Since: "0.30"},
