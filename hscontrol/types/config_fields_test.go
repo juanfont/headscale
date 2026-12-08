@@ -75,7 +75,7 @@ func TestConfigFields(t *testing.T) {
 		"derp.server.private_key_path",
 		"derp.server.ipv4",
 		"derp.server.ipv6",
-		"derp.server.automatically_add_embedded_derp_region",
+		"derp.server.add_region_to_map",
 		"derp.urls",
 		"derp.paths",
 		"derp.refresh_interval",
