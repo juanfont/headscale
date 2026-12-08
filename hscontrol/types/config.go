@@ -149,6 +149,15 @@ type NodeConfig struct {
 // Config is the Headscale configuration, nested like the configuration
 // file; koanf tags name the keys. A duration needs a unit (30s, 3h, 90d),
 // except 0.
+//
+// Naming, held by TestConfigKeyNaming:
+//   - A feature switch is `<section>.enabled`.
+//   - Any other boolean is a positive verb phrase: require_x, use_x,
+//     check_x, add_x. No enable_, disable_, no_, skip_ or ignore_
+//     prefix, no _enabled suffix.
+//   - A name Tailscale or a wrapped library uses stays as it is.
+//   - A repeating timer is a duration named *_interval; 0 turns it off.
+//   - A listen address ends in listen_addr.
 type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Config value is redacted too
 	// ServerURL is the URL clients connect to, with its `http://` or
 	// `https://` scheme, e.g. `https://headscale.example.com:443`. A trailing
