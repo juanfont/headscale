@@ -790,8 +790,7 @@ The DERP map: the relay servers clients use when they cannot connect directly, f
       urls:
         - https://controlplane.tailscale.com/derpmap/default
       paths: []
-      auto_update_enabled: true
-      update_frequency: 3h
+      refresh_interval: 3h
     ```
 
 ### `derp.server` { #derp.server data-toc-label="server" }
@@ -1157,59 +1156,35 @@ DERP map files. The extension picks the format: `.yaml` or `.yml`, or Tailscale 
 
 Replaces `derp_map_path` ([removed](#derp_map_path)).
 
-### `derp.auto_update_enabled` { #derp.auto_update_enabled data-toc-label="auto_update_enabled" }
-
-- **Type:** [boolean](#type-boolean)
-- **Default:** `true`
-- **Env:** `HEADSCALE_DERP_AUTO_UPDATE_ENABLED`
-
-Reloads [`derp.urls`](#derp.urls) and [`derp.paths`](#derp.paths) every [`derp.update_frequency`](#derp.update_frequency).
-
-=== "YAML"
-
-    ```yaml
-    derp:
-      auto_update_enabled: false
-    ```
-
-=== "Environment"
-
-    ```shell
-    export HEADSCALE_DERP_AUTO_UPDATE_ENABLED=false
-    ```
-
-=== "NixOS"
-
-    ```nix
-    services.headscale.settings.derp.auto_update_enabled = false;
-    ```
-
-### `derp.update_frequency` { #derp.update_frequency data-toc-label="update_frequency" }
+### `derp.refresh_interval` { #derp.refresh_interval data-toc-label="refresh_interval" }
 
 - **Type:** [duration](#type-duration)
 - **Default:** `3h`
-- **Env:** `HEADSCALE_DERP_UPDATE_FREQUENCY`
+- **Env:** `HEADSCALE_DERP_REFRESH_INTERVAL`
 
-How often [`derp.auto_update_enabled`](#derp.auto_update_enabled) reloads the DERP map. Zero disables reloading.
+How often [`derp.urls`](#derp.urls) and [`derp.paths`](#derp.paths) are reloaded. Zero disables reloading.
 
 === "YAML"
 
     ```yaml
     derp:
-      update_frequency: 24h
+      refresh_interval: 24h
     ```
 
 === "Environment"
 
     ```shell
-    export HEADSCALE_DERP_UPDATE_FREQUENCY=24h
+    export HEADSCALE_DERP_REFRESH_INTERVAL=24h
     ```
 
 === "NixOS"
 
     ```nix
-    services.headscale.settings.derp.update_frequency = "24h";
+    services.headscale.settings.derp.refresh_interval = "24h";
     ```
+
+Replaces `derp.auto_update_enabled` ([removed](#derp.auto_update_enabled)).
+Replaces `derp.update_frequency` ([removed](#derp.update_frequency)).
 
 ## `database` { #database data-toc-label="database" }
 
@@ -3601,7 +3576,9 @@ one logs a warning, each saying what to do instead, as the table does.
 | <span id="db_ssl"></span>`db_ssl`                                                             | 0.30       | use [`database.postgres.ssl`](#database.postgres.ssl)                                                                                                                                                                                          |
 | <span id="db_type"></span>`db_type`                                                           | 0.30       | use [`database.type`](#database.type)                                                                                                                                                                                                          |
 | <span id="db_user"></span>`db_user`                                                           | 0.30       | use [`database.postgres.user`](#database.postgres.user)                                                                                                                                                                                        |
+| <span id="derp.auto_update_enabled"></span>`derp.auto_update_enabled`                         | 0.30       | remove it: [`derp.refresh_interval`](#derp.refresh_interval) reloads the DERP map, and 0 turns that off                                                                                                                                        |
 | <span id="derp.server.stun.enabled"></span>`derp.server.stun.enabled`                         | 0.30       | remove it: headscale never read it; the embedded DERP server always serves STUN on [`derp.server.stun_listen_addr`](#derp.server.stun_listen_addr)                                                                                             |
+| <span id="derp.update_frequency"></span>`derp.update_frequency`                               | 0.30       | use [`derp.refresh_interval`](#derp.refresh_interval)                                                                                                                                                                                          |
 | <span id="derp_map_path"></span>`derp_map_path`                                               | 0.30       | use [`derp.paths`](#derp.paths)                                                                                                                                                                                                                |
 | <span id="disable_check_updates"></span>`disable_check_updates`                               | 0.30       | use check_updates, with the opposite value                                                                                                                                                                                                     |
 | <span id="dns.challenge.provider.setting_path"></span>`dns.challenge.provider.<setting>_path` | 0.30       | use [`dns.challenge.provider.<setting>`](#dns.challenge.provider): `file:<path>`                                                                                                                                                               |

@@ -366,19 +366,11 @@ in
         "/etc/headscale/derp.yaml"
       ];
     };
-    auto_update_enabled = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Reloads `derp.urls` and `derp.paths` every `derp.update_frequency`.
-      '';
-      example = false;
-    };
-    update_frequency = lib.mkOption {
+    refresh_interval = lib.mkOption {
       type = t.duration;
       default = "3h";
       description = ''
-        How often `derp.auto_update_enabled` reloads the DERP map. Zero disables reloading.
+        How often `derp.urls` and `derp.paths` are reloaded. Zero disables reloading.
       '';
       example = "24h";
     };
