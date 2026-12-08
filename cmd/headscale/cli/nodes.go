@@ -23,6 +23,8 @@ var nodesGroup = command.Group{
 		nodesGet,
 		nodesSet,
 		nodesExpire,
+		nodesApprove,
+		nodesUnapprove,
 		nodesDelete,
 		nodesUpdateClient,
 		command.Group{
@@ -82,6 +84,12 @@ var nodeColumns = table.Columns[clientv0.Node]{
 			return table.Red
 		},
 		Help: "Whether the node is connected",
+	},
+	{
+		Name:    "approved",
+		Field:   "approved",
+		Default: true,
+		Help:    "Whether the device may join the tailnet",
 	},
 	{
 		Name:    "last-seen",
@@ -235,6 +243,7 @@ var nodesList = command.NewList(command.ListSpec[command.NoInput, clientv0.Node]
 OWNER is the user that owns the node, or its tags: a node is owned by one
 or the other. --filter owner=alice finds the nodes of a user, named as
 users get names one; --filter owner=tag:ci the nodes with that tag.
+--filter approved=false finds the nodes that wait for approval.
 PROBLEMS names the health checks a node fails, which debug health counts.
 
 With -o json the command prints an array of the nodes as the API gives
@@ -403,6 +412,65 @@ With -o json the command prints the node after the change.`,
 		return node(out) + " is now expired. It must log in again."
 	},
 })
+
+var nodesApprove = command.New(command.Spec[nodeIn, clientv0.Node]{
+	Name:  "approve",
+	Short: "Approve a device",
+	Long: `Let the device of a node join the tailnet. A device that waits for
+approval is registered but reaches no peer. Every node registered from the
+same device, one for each user that logged in on it, is approved with it.
+nodes list --filter approved=false shows the nodes that wait.
+
+With -o json the command prints the node after the change.`,
+	Example: []string{"headscale nodes approve 12"},
+	Run: func(c command.Ctx, in nodeIn) (clientv0.Node, error) {
+		return setNodeApproval(c, in.Node, true)
+	},
+	Done: func(_ nodeIn, out clientv0.Node, _ time.Time) string {
+		return node(out) + " approved."
+	},
+})
+
+var nodesUnapprove = command.New(command.Spec[nodeIn, clientv0.Node]{
+	Name:  "unapprove",
+	Short: "Take back the approval of a device",
+	Long: `Take the device of a node off the tailnet until it is approved again.
+The node keeps its record and its key, but reaches no peer. Every node
+registered from the same device loses its approval with it. The command
+asks first; --force does not ask.
+
+With -o json the command prints the node after the change.`,
+	Example: []string{
+		"headscale nodes unapprove 12",
+		"headscale nodes unapprove mynode --force",
+	},
+	Confirm: func(_ command.Ctx, in nodeIn) (command.Prompt, error) {
+		return command.Prompt{
+			Question: "Unapprove " + node(in.Node) +
+				"? Every node on its device loses access to the tailnet.",
+			Action: "unapprove " + node(in.Node),
+		}, nil
+	},
+	Run: func(c command.Ctx, in nodeIn) (clientv0.Node, error) {
+		return setNodeApproval(c, in.Node, false)
+	},
+	Done: func(_ nodeIn, out clientv0.Node, _ time.Time) string {
+		return node(out) + " is no longer approved."
+	},
+})
+
+func setNodeApproval(
+	c command.Ctx,
+	n clientv0.Node,
+	approved bool,
+) (clientv0.Node, error) {
+	return clientv0.Got(c.API.SetNodeApprovalWithResponse(
+		c,
+		n.Id,
+		&clientv0.SetNodeApprovalParams{IfMatch: c.IfMatch(n.Id)},
+		clientv0.SetNodeApprovalBody{Approved: approved},
+	))
+}
 
 var nodesDelete = command.New(command.Spec[nodeIn, command.NoOutput]{
 	Name:  "delete",

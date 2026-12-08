@@ -79,12 +79,12 @@ const authKeysPath = "/api/headscale/v0/auth-keys"
 
 var authKeys = listAt{authKeysPath, "authKeys"}
 
-const allKeysTable = `ID  PREFIX        OWNER   STATE    REUSABLE  EPHEMERAL  EXPIRY  CREATED
-3   zz91aa        alice   revoked  no        no         in 5d   2d ago
-5   kk20bb        bob     expired  yes       no         3d ago  33d ago
-6   mm77cc        bob     used     no        no         in 2d   5d ago
-7   ab12cd345678  alice   valid    yes       no         in 23h  1h ago
-9   ef34gh        tag:ci  valid    no        yes        in 6d   2d ago
+const allKeysTable = `ID  PREFIX        OWNER   STATE    REUSABLE  EPHEMERAL  PREAPPROVED  EXPIRY  CREATED
+3   zz91aa        alice   revoked  no        no         no           in 5d   2d ago
+5   kk20bb        bob     expired  yes       no         no           3d ago  33d ago
+6   mm77cc        bob     used     no        no         no           in 2d   5d ago
+7   ab12cd345678  alice   valid    yes       no         no           in 23h  1h ago
+9   ef34gh        tag:ci  valid    no        yes        no           in 6d   2d ago
 `
 
 const ab12cdSheet = `ID:           7
@@ -93,6 +93,7 @@ Owner:        User 3 (alice)
 State:        valid
 Reusable:     yes
 Ephemeral:    no
+Preapproved:  no
 Expiry:       in 23h ({in23h})
 Created:      1h ago ({ago1h})
 Description:  -
@@ -113,7 +114,7 @@ var authKeysListCases = []cliCase{
 	{
 		name:   "only the valid keys, walked over three pages",
 		args:   "auth keys list",
-		stdout: "ID  PREFIX        OWNER   REUSABLE  EPHEMERAL  EXPIRY  CREATED\n7   ab12cd345678  alice   yes       no         in 23h  1h ago\n9   ef34gh        tag:ci  no        yes        in 6d   2d ago\n",
+		stdout: "ID  PREFIX        OWNER   REUSABLE  EPHEMERAL  PREAPPROVED  EXPIRY  CREATED\n7   ab12cd345678  alice   yes       no         no           in 23h  1h ago\n9   ef34gh        tag:ci  no        yes        no           in 6d   2d ago\n",
 		check: func(tb testing.TB, _ *fixture, r result) {
 			tb.Helper()
 			require.Len(tb, r.asked, 3, "three pages of two")
@@ -137,7 +138,7 @@ var authKeysListCases = []cliCase{
 	{
 		name:   "a tag",
 		args:   "auth keys list --filter owner=tag:ci",
-		stdout: "ID  PREFIX  OWNER   REUSABLE  EPHEMERAL  EXPIRY  CREATED\n9   ef34gh  tag:ci  no        yes        in 6d   2d ago\n",
+		stdout: "ID  PREFIX  OWNER   REUSABLE  EPHEMERAL  PREAPPROVED  EXPIRY  CREATED\n9   ef34gh  tag:ci  no        yes        no           in 6d   2d ago\n",
 	},
 	{
 		name:   "a user",
@@ -147,7 +148,7 @@ var authKeysListCases = []cliCase{
 	{
 		name:   "a filter on state shows that state, without STATE",
 		args:   "auth keys list --filter state=expired",
-		stdout: "ID  PREFIX  OWNER  REUSABLE  EPHEMERAL  EXPIRY  CREATED\n5   kk20bb  bob    yes       no         3d ago  33d ago\n",
+		stdout: "ID  PREFIX  OWNER  REUSABLE  EPHEMERAL  PREAPPROVED  EXPIRY  CREATED\n5   kk20bb  bob    yes       no         no           3d ago  33d ago\n",
 	},
 	{
 		name: "a filter on state as JSON",
@@ -167,7 +168,7 @@ var authKeysListCases = []cliCase{
 	{
 		name:   "a column added to --all",
 		args:   "auth keys list --all --columns +description,-created --filter id>5",
-		stdout: "ID  PREFIX        OWNER   STATE  REUSABLE  EPHEMERAL  EXPIRY  DESCRIPTION\n6   mm77cc        bob     used   no        no         in 2d   -\n7   ab12cd345678  alice   valid  yes       no         in 23h  -\n9   ef34gh        tag:ci  valid  no        yes        in 6d   CI runners\n",
+		stdout: "ID  PREFIX        OWNER   STATE  REUSABLE  EPHEMERAL  PREAPPROVED  EXPIRY  DESCRIPTION\n6   mm77cc        bob     used   no        no         no           in 2d   -\n7   ab12cd345678  alice   valid  yes       no         no           in 23h  -\n9   ef34gh        tag:ci  valid  no        yes        no           in 6d   CI runners\n",
 	},
 	{
 		name:   "the next expiry first",
@@ -218,6 +219,7 @@ owner        owner        owner  yes      The user, or the tags, that a node joi
 state        state        text   no       valid, used, expired or revoked; the list shows only state=valid, --all every row and this column
 reusable     reusable     bool   yes      Whether more than one node may join with the key
 ephemeral    ephemeral    bool   yes      Whether a node that joins is removed some time after it disconnects
+preapproved  preapproved  bool   yes      Whether a device that joins is approved without review
 expiry       expiry       time   yes      When the key stops working
 created      created      time   yes      When the key was made
 description  description  text   no       What the key is for
@@ -264,7 +266,7 @@ var authKeysGetCases = []cliCase{
 	{
 		name:   "a revoked key",
 		args:   "auth keys get zz91aa",
-		stdout: "ID:           3\nPrefix:       zz91aa\nOwner:        User 3 (alice)\nState:        revoked\nReusable:     no\nEphemeral:    no\nExpiry:       in 5d ({in5d})\nCreated:      2d ago ({ago2d})\nDescription:  -\n",
+		stdout: "ID:           3\nPrefix:       zz91aa\nOwner:        User 3 (alice)\nState:        revoked\nReusable:     no\nEphemeral:    no\nPreapproved:  no\nExpiry:       in 5d ({in5d})\nCreated:      2d ago ({ago2d})\nDescription:  -\n",
 	},
 	{
 		name:   "a key nobody has",
@@ -339,6 +341,17 @@ func stored(
 const shownOnce = "This is the only time the key is shown.\n"
 
 var authKeysCreateCases = []cliCase{
+	{
+		// Approval is off in the fixture: the key is taken either way.
+		name:   "preapproved key",
+		args:   "auth keys create alice --preapproved",
+		want:   created,
+		stderr: "Auth key {id} ({prefix}) for User 3 (alice); expires {when1h}.\n" + shownOnce,
+		check: stored(func(tb testing.TB, k *types.PreAuthKey) {
+			tb.Helper()
+			require.True(tb, k.Preapproved)
+		}),
+	},
 	{
 		name:   "for a user, an hour",
 		args:   "auth keys create alice",

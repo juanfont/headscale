@@ -37,6 +37,7 @@ func TestRapidNodeColumnProjection(t *testing.T) {
 		"ip",
 		"version",
 		"online",
+		"approved",
 		"last-seen",
 		"expiry",
 	}
@@ -256,6 +257,7 @@ func nodeProjectionValues(t *testing.T, node map[string]any) map[string]string {
 		"os":               "os",
 		"version":          "clientVersion",
 		"online":           "connectedToControl",
+		"approved":         "approved",
 		"ephemeral":        "ephemeral",
 		"update-available": "updateAvailable",
 		"register-method":  "registerMethod",

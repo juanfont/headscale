@@ -157,6 +157,7 @@ LINE: headscale --version |
 LINE: headscale no|
   nodes	Manage nodes
 LINE: headscale nodes |
+  approve	Approve a device
   delete	Delete a node
   expire	Log a node out
   get	Show one node
@@ -164,6 +165,7 @@ LINE: headscale nodes |
   routes	Manage the routes of a node
   set	Change the name or expiry of a node
   tags	Manage the tags of a node
+  unapprove	Take back the approval of a device
   update-client	Ask a node to update its Tailscale client
 LINE: headscale nodes routes ap|
   approve	Replace the enabled routes of a node
@@ -181,6 +183,7 @@ LINE: headscale nodes list -o |
   json
 LINE: headscale nodes list --columns |
   advertised-routes
+  approved
   auth-key
   created
   disco-key
@@ -211,6 +214,7 @@ LINE: headscale nodes list --columns=id,na|
   --columns=id,name.
 LINE: headscale nodes list --columns id,|
   id,advertised-routes
+  id,approved
   id,auth-key
   id,created
   id,disco-key

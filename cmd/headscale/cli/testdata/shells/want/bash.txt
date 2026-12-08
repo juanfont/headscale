@@ -151,7 +151,7 @@ LISTED: [headscale nodes ]
 FINAL: [headscale nodes ]
 
 LINE: headscale nodes |
-LISTED: [headscale nodes  / delete         (Delete a node)                              list           (List the nodes)                             tags           (Manage the tags of a node) / expire         (Log a node out)                             routes         (Manage the routes of a node)                update-client  (Ask a node to update its Tailscale client) / get            (Show one node)                              set            (Change the name or expiry of a node)         / $ headscale nodes ]
+LISTED: [headscale nodes  / approve        (Approve a device)                           list           (List the nodes)                             unapprove      (Take back the approval of a device) / delete         (Delete a node)                              routes         (Manage the routes of a node)                update-client  (Ask a node to update its Tailscale client) / expire         (Log a node out)                             set            (Change the name or expiry of a node)         / get            (Show one node)                              tags           (Manage the tags of a node)                   / $ headscale nodes ]
 FINAL: [headscale nodes ]
 
 LINE: headscale nodes routes ap|
@@ -171,7 +171,7 @@ LISTED: [headscale nodes list -o json ]
 FINAL: [headscale nodes list -o json ]
 
 LINE: headscale nodes list --columns |
-LISTED: [headscale nodes list --columns  / advertised-routes  disco-key          expiry             ip                 name               os                 public-ip          update-available    / auth-key           enabled-routes     hostname           last-seen          node-key           owner              register-method    version             / created            ephemeral          id                 machine-key        online             problems           serving-routes      / $ headscale nodes list --columns ]
+LISTED: [headscale nodes list --columns  / advertised-routes  created            ephemeral          id                 machine-key        online             problems           serving-routes      / approved           disco-key          expiry             ip                 name               os                 public-ip          update-available    / auth-key           enabled-routes     hostname           last-seen          node-key           owner              register-method    version             / $ headscale nodes list --columns ]
 FINAL: [headscale nodes list --columns ]
 
 LINE: headscale nodes list --columns id,na|
@@ -183,7 +183,7 @@ LISTED: [headscale nodes list --columns=id,na\,name]
 FINAL: [headscale nodes list --columns=id\,name]
 
 LINE: headscale nodes list --columns id,|
-LISTED: [headscale nodes list --columns id, / id,advertised-routes  id,disco-key          id,expiry             id,last-seen          id,node-key           id,owner              id,register-method    id,version             / id,auth-key           id,enabled-routes     id,hostname           id,machine-key        id,online             id,problems           id,serving-routes      / id,created            id,ephemeral          id,ip                 id,name               id,os                 id,public-ip          id,update-available    / $ headscale nodes list --columns id,]
+LISTED: [headscale nodes list --columns id, / id,advertised-routes  id,created            id,ephemeral          id,ip                 id,name               id,os                 id,public-ip          id,update-available    / id,approved           id,disco-key          id,expiry             id,last-seen          id,node-key           id,owner              id,register-method    id,version             / id,auth-key           id,enabled-routes     id,hostname           id,machine-key        id,online             id,problems           id,serving-routes      / $ headscale nodes list --columns id,]
 FINAL: [headscale nodes list --columns id,]
 
 LINE: headscale nodes list --sort la|

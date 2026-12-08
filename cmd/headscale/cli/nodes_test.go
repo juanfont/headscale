@@ -148,6 +148,7 @@ func fleet(tb testing.TB, f *fixture) {
 		v6 := netip.MustParseAddr("fd7a:115c:a1e0::" + strconv.FormatUint(n.id, 16))
 
 		node := types.Node{
+			Approved:       n.id != 21,
 			ID:             types.NodeID(n.id),
 			MachineKey:     key.NewMachine().Public(),
 			NodeKey:        key.NewNode().Public(),
@@ -221,12 +222,12 @@ const nodesPath = "/api/headscale/v0/nodes"
 
 var nodes = listAt{nodesPath, "nodes"}
 
-const nodesTable = `ID  NAME     OWNER               IP                               VERSION  ONLINE  LAST SEEN  EXPIRY
-12  mynode   alice               100.64.0.12, fd7a:115c:a1e0::c   1.82.0   yes     now        in 89d
-13  builder  tag:ci, tag:build   100.64.0.13, fd7a:115c:a1e0::d   1.80.2   no      3d ago     never
-14  gateway  tag:infra           100.64.0.14, fd7a:115c:a1e0::e   1.84.0   no      1h ago     never
-21  web      tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      40d ago    invalid
-27  web-1    carol@example.com   100.64.0.27, fd7a:115c:a1e0::1b  1.82.1   no      2d ago     2d ago
+const nodesTable = `ID  NAME     OWNER               IP                               VERSION  ONLINE  APPROVED  LAST SEEN  EXPIRY
+12  mynode   alice               100.64.0.12, fd7a:115c:a1e0::c   1.82.0   yes     yes       now        in 89d
+13  builder  tag:ci, tag:build   100.64.0.13, fd7a:115c:a1e0::d   1.80.2   no      yes       3d ago     never
+14  gateway  tag:infra           100.64.0.14, fd7a:115c:a1e0::e   1.84.0   no      yes       1h ago     never
+21  web      tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      no        40d ago    invalid
+27  web-1    carol@example.com   100.64.0.27, fd7a:115c:a1e0::1b  1.82.1   no      yes       2d ago     2d ago
 `
 
 const mynodeSheet = `ID:                 12
@@ -235,6 +236,7 @@ Owner:              User 3 (alice)
 IP:                 100.64.0.12, fd7a:115c:a1e0::c
 Version:            1.82.0
 Online:             yes
+Approved:           yes
 Last seen:          now ({now})
 Expiry:             in 89d ({in89d})
 Hostname:           ubuntu-vm
@@ -301,18 +303,23 @@ var nodesListCases = []cliCase{
 	{
 		name: "columns added and a reverse sort",
 		args: "nodes list --columns +os,+hostname --sort -last-seen",
-		stdout: `ID  NAME     OWNER               IP                               VERSION  ONLINE  LAST SEEN  EXPIRY   OS     HOSTNAME
-12  mynode   alice               100.64.0.12, fd7a:115c:a1e0::c   1.82.0   yes     now        in 89d   linux  ubuntu-vm
-14  gateway  tag:infra           100.64.0.14, fd7a:115c:a1e0::e   1.84.0   no      1h ago     never    linux  gateway
-27  web-1    carol@example.com   100.64.0.27, fd7a:115c:a1e0::1b  1.82.1   no      2d ago     2d ago   macOS  web
-13  builder  tag:ci, tag:build   100.64.0.13, fd7a:115c:a1e0::d   1.80.2   no      3d ago     never    linux  builder
-21  web      tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      40d ago    invalid  linux  ubuntu
+		stdout: `ID  NAME     OWNER               IP                               VERSION  ONLINE  APPROVED  LAST SEEN  EXPIRY   OS     HOSTNAME
+12  mynode   alice               100.64.0.12, fd7a:115c:a1e0::c   1.82.0   yes     yes       now        in 89d   linux  ubuntu-vm
+14  gateway  tag:infra           100.64.0.14, fd7a:115c:a1e0::e   1.84.0   no      yes       1h ago     never    linux  gateway
+27  web-1    carol@example.com   100.64.0.27, fd7a:115c:a1e0::1b  1.82.1   no      yes       2d ago     2d ago   macOS  web
+13  builder  tag:ci, tag:build   100.64.0.13, fd7a:115c:a1e0::d   1.80.2   no      yes       3d ago     never    linux  builder
+21  web      tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      no        40d ago    invalid  linux  ubuntu
 `,
 	},
 	{
 		name: "the nodes of a user as JSON",
 		args: "nodes list --filter owner=alice -o json",
 		want: nodes.rows(onlyID("12")),
+	},
+	{
+		name:   "filter on device approval",
+		args:   "nodes list --filter approved=false --columns id,approved",
+		stdout: "ID  APPROVED\n21  no\n",
 	},
 	{
 		name:   "a user by ID finds the same rows",
@@ -349,7 +356,7 @@ var nodesListCases = []cliCase{
 	{
 		name:   "not seen for 30 days",
 		args:   "nodes ls --filter 'last-seen>30d'",
-		stdout: "ID  NAME  OWNER               IP                               VERSION  ONLINE  LAST SEEN  EXPIRY\n21  web   tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      40d ago    invalid\n",
+		stdout: "ID  NAME  OWNER               IP                               VERSION  ONLINE  APPROVED  LAST SEEN  EXPIRY\n21  web   tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      no        40d ago    invalid\n",
 	},
 	{
 		name:   "expires within a week, or has",
@@ -369,7 +376,7 @@ var nodesListCases = []cliCase{
 	{
 		name:   "a client older than 1.80",
 		args:   "nodes list --filter 'version<1.80'",
-		stdout: "ID  NAME  OWNER               IP                               VERSION  ONLINE  LAST SEEN  EXPIRY\n21  web   tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      40d ago    invalid\n",
+		stdout: "ID  NAME  OWNER               IP                               VERSION  ONLINE  APPROVED  LAST SEEN  EXPIRY\n21  web   tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      no        40d ago    invalid\n",
 	},
 	{
 		name:   "version sorts by its numbers",
@@ -400,7 +407,7 @@ var nodesListCases = []cliCase{
 	{
 		name:   "a node with a problem",
 		args:   "nodes list --filter problems=node_expiry_invalid",
-		stdout: "ID  NAME  OWNER               IP                               VERSION  ONLINE  LAST SEEN  EXPIRY\n21  web   tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      40d ago    invalid\n",
+		stdout: "ID  NAME  OWNER               IP                               VERSION  ONLINE  APPROVED  LAST SEEN  EXPIRY\n21  web   tag:infra, tag:old  100.64.0.21, fd7a:115c:a1e0::15  1.78.1   no      no        40d ago    invalid\n",
 	},
 	{
 		name:   "a contains filter on problems",
@@ -445,12 +452,12 @@ var nodesListCases = []cliCase{
 		terminal: true,
 		width:    95,
 		env:      []string{"NO_COLOR=1"},
-		stdout: `ID  NAME     OWNER               IP                  VERSION  ONLINE  LAST SEEN  EXPIRY
-12  mynode   alice               100.64.0.12 … (+1)  1.82.0   yes     now        in 89d
-13  builder  tag:ci, tag:build   100.64.0.13 … (+1)  1.80.2   no      3d ago     never
-14  gateway  tag:infra           100.64.0.14 … (+1)  1.84.0   no      1h ago     never
-21  web      tag:infra, tag:old  100.64.0.21 … (+1)  1.78.1   no      40d ago    invalid
-27  web-1    carol@example.com   100.64.0.27 … (+1)  1.82.1   no      2d ago     2d ago
+		stdout: `ID  NAME    OWNER             IP                  VERSION  ONLINE  APPROVED  LAST SEEN  EXPIRY
+12  mynode  alice             100.64.0.12 … (+1)  1.82.0   yes     yes       now        in 89d
+13  build…  tag:ci … (+1)     100.64.0.13 … (+1)  1.80.2   no      yes       3d ago     never
+14  gatew…  tag:infra         100.64.0.14 … (+1)  1.84.0   no      yes       1h ago     never
+21  web     tag:infra … (+1)  100.64.0.21 … (+1)  1.78.1   no      no        40d ago    invalid
+27  web-1   carol@example.c…  100.64.0.27 … (+1)  1.82.1   no      yes       2d ago     2d ago
 `,
 	},
 	{
@@ -569,6 +576,7 @@ Owner:              tag:infra, tag:old
 IP:                 100.64.0.21, fd7a:115c:a1e0::15
 Version:            1.78.1
 Online:             no
+Approved:           no
 Last seen:          40d ago ({ago40d})
 Expiry:             invalid
 Hostname:           ubuntu
@@ -1009,6 +1017,59 @@ func TestNodesExpireDelete(t *testing.T) {
 	t.Parallel()
 
 	runCases(t, fleet, nodesExpireDeleteCases)
+}
+
+func TestNodesApproval(t *testing.T) {
+	t.Parallel()
+
+	runCases(t, fleet, []cliCase{
+		{
+			name:   "approve a device that waits",
+			args:   "nodes approve 12",
+			stdout: "Node 12 (mynode) approved.\n",
+			setup: func(tb testing.TB, f *fixture) {
+				tb.Helper()
+
+				_, _, err := f.srv.State().SetNodeApproval(12, "", false)
+				require.NoError(tb, err)
+			},
+			check: func(tb testing.TB, f *fixture, _ result) {
+				tb.Helper()
+				require.True(tb, nodeOf(tb, f, 12).Approved())
+			},
+		},
+		{
+			name:   "unapprove with --force asks nothing",
+			args:   "nodes unapprove mynode --force",
+			stdout: "Node 12 (mynode) is no longer approved.\n",
+			check: func(tb testing.TB, f *fixture, _ result) {
+				tb.Helper()
+				require.False(tb, nodeOf(tb, f, 12).Approved())
+			},
+		},
+		{
+			name:     "unapprove asks",
+			args:     "nodes unapprove 12",
+			terminal: true,
+			stdin:    "y\n",
+			stderr: "Unapprove Node 12 (mynode)? " +
+				"Every node on its device loses access to the tailnet. [y/N] ",
+			stdout: "Node 12 (mynode) is no longer approved.\n",
+		},
+		{
+			name:     "no is not done",
+			args:     "nodes unapprove 12",
+			terminal: true,
+			stdin:    "n\n",
+			stderr: "Unapprove Node 12 (mynode)? " +
+				"Every node on its device loses access to the tailnet. [y/N] Aborted.\n",
+			code: 1,
+			check: func(tb testing.TB, f *fixture, _ result) {
+				tb.Helper()
+				require.True(tb, nodeOf(tb, f, 12).Approved())
+			},
+		},
+	})
 }
 
 // behind is a minute and a second before the start of wall's minute: the
