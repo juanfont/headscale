@@ -335,7 +335,7 @@ func TestTailNodeBaselineGates(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			node := &types.Node{GivenName: "baseline-node", Hostinfo: &tailcfg.Hostinfo{}}
+			node := &types.Node{Approved: true, GivenName: "baseline-node", Hostinfo: &tailcfg.Hostinfo{}}
 
 			got, err := node.View().TailNode(
 				0,

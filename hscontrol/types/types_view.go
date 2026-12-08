@@ -257,6 +257,7 @@ func (v NodeView) AuthKey() CredentialView { return v.ж.AuthKey.View() }
 // again with another key keeps it, as Tailscale does; a user claiming a
 // tagged node clears it.
 func (v NodeView) Ephemeral() bool                       { return v.ж.Ephemeral }
+func (v NodeView) Approved() bool                        { return v.ж.Approved }
 func (v NodeView) Expiry() views.ValuePointer[time.Time] { return views.ValuePointerOf(v.ж.Expiry) }
 
 // KeyExpiryDisabled keeps the node from expiring while it is set; Expiry
@@ -350,6 +351,7 @@ var _NodeViewNeedsRegeneration = Node(struct {
 	AuthKeyID          *uint64
 	AuthKey            *Credential
 	Ephemeral          bool
+	Approved           bool
 	Expiry             *time.Time
 	KeyExpiryDisabled  bool
 	LastSeen           *time.Time
@@ -451,6 +453,7 @@ func (v PreAuthKeyView) User() UserView { return v.ж.User.View() }
 func (v PreAuthKeyView) Description() string { return v.ж.Description }
 func (v PreAuthKeyView) Reusable() bool      { return v.ж.Reusable }
 func (v PreAuthKeyView) Ephemeral() bool     { return v.ж.Ephemeral }
+func (v PreAuthKeyView) Preapproved() bool   { return v.ж.Preapproved }
 func (v PreAuthKeyView) Used() bool          { return v.ж.Used }
 
 // Tags to assign to nodes registered with this key.
@@ -498,6 +501,7 @@ var _PreAuthKeyViewNeedsRegeneration = PreAuthKey(struct {
 	Description     string
 	Reusable        bool
 	Ephemeral       bool
+	Preapproved     bool
 	Used            bool
 	Tags            []string
 	CreatedByToken  bool
@@ -590,6 +594,7 @@ func (v CredentialView) Scopes() views.Slice[string] { return views.SliceOf(v.ж
 func (v CredentialView) Tags() views.Slice[string]   { return views.SliceOf(v.ж.Tags) }
 func (v CredentialView) Reusable() bool              { return v.ж.Reusable }
 func (v CredentialView) Ephemeral() bool             { return v.ж.Ephemeral }
+func (v CredentialView) Preapproved() bool           { return v.ж.Preapproved }
 func (v CredentialView) Used() bool                  { return v.ж.Used }
 func (v CredentialView) LastSeen() views.ValuePointer[time.Time] {
 	return views.ValuePointerOf(v.ж.LastSeen)
@@ -641,6 +646,7 @@ var _CredentialViewNeedsRegeneration = Credential(struct {
 	Tags            []string
 	Reusable        bool
 	Ephemeral       bool
+	Preapproved     bool
 	Used            bool
 	LastSeen        *time.Time
 	ClientID        string

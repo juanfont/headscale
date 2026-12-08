@@ -108,6 +108,7 @@ var _NodeCloneNeedsRegeneration = Node(struct {
 	AuthKeyID          *uint64
 	AuthKey            *Credential
 	Ephemeral          bool
+	Approved           bool
 	Expiry             *time.Time
 	KeyExpiryDisabled  bool
 	LastSeen           *time.Time
@@ -168,6 +169,7 @@ var _PreAuthKeyCloneNeedsRegeneration = PreAuthKey(struct {
 	Description     string
 	Reusable        bool
 	Ephemeral       bool
+	Preapproved     bool
 	Used            bool
 	Tags            []string
 	CreatedByToken  bool
@@ -229,6 +231,7 @@ var _CredentialCloneNeedsRegeneration = Credential(struct {
 	Tags            []string
 	Reusable        bool
 	Ephemeral       bool
+	Preapproved     bool
 	Used            bool
 	LastSeen        *time.Time
 	ClientID        string

@@ -151,6 +151,7 @@ func credentialToPreAuthKey(c *types.Credential) *types.PreAuthKey {
 		Description:     c.Description,
 		Reusable:        c.Reusable,
 		Ephemeral:       c.Ephemeral,
+		Preapproved:     c.Preapproved,
 		Used:            c.Used,
 		Tags:            c.Tags,
 		CreatedByToken:  c.CreatedByToken,

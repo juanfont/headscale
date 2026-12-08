@@ -1371,7 +1371,7 @@ func TestCertDomains(t *testing.T) {
 	}{
 		{
 			name:     "own acme-dns registration",
-			node:     &types.Node{GivenName: "laptop"},
+			node:     &types.Node{Approved: true, GivenName: "laptop"},
 			dns:      enabled,
 			provider: acmeDNS,
 			want:     []string{"laptop.ts.example.com"},
@@ -1380,43 +1380,48 @@ func TestCertDomains(t *testing.T) {
 			// Without a registration of its own, the node's challenge would
 			// be answered from a record another name's challenge shares.
 			name:     "no acme-dns registration of its own",
-			node:     &types.Node{GivenName: "desktop"},
+			node:     &types.Node{Approved: true, GivenName: "desktop"},
 			dns:      enabled,
 			provider: acmeDNS,
 		},
 		{
 			name: "user owned",
-			node: &types.Node{GivenName: "laptop", UserID: new(uint(1))},
+			node: &types.Node{Approved: true, GivenName: "laptop", UserID: new(uint(1))},
 			dns:  enabled,
 			want: []string{"laptop.ts.example.com"},
 		},
 		{
 			name: "tagged",
-			node: &types.Node{GivenName: "server", Tags: []string{"tag:server"}},
+			node: &types.Node{Approved: true, GivenName: "server", Tags: []string{"tag:server"}},
 			dns:  enabled,
 			want: []string{"server.ts.example.com"},
 		},
 		{
-			name: "disabled",
+			name: "waits for approval",
 			node: &types.Node{GivenName: "laptop"},
+			dns:  enabled,
+		},
+		{
+			name: "disabled",
+			node: &types.Node{Approved: true, GivenName: "laptop"},
 		},
 		{
 			// The operator gave this name, in another case, to a service; a
 			// node naming itself grafana must not get a certificate for it.
 			name: "extra record name",
-			node: &types.Node{GivenName: "grafana"},
+			node: &types.Node{Approved: true, GivenName: "grafana"},
 			dns:  enabled,
 		},
 		{
 			// A wildcard order for *.svc shares its challenge record with
 			// svc, so svc must not get one covering grafana.svc.
 			name: "extra record below name",
-			node: &types.Node{GivenName: "svc"},
+			node: &types.Node{Approved: true, GivenName: "svc"},
 			dns:  enabled,
 		},
 		{
 			name: "label suffix of extra record",
-			node: &types.Node{GivenName: "fana"},
+			node: &types.Node{Approved: true, GivenName: "fana"},
 			dns:  enabled,
 			want: []string{"fana.ts.example.com"},
 		},
@@ -1424,12 +1429,12 @@ func TestCertDomains(t *testing.T) {
 			// Renames are lowercased now; an older mixed-case name could
 			// share its challenge record with another node's name.
 			name: "mixed case name",
-			node: &types.Node{GivenName: "Laptop"},
+			node: &types.Node{Approved: true, GivenName: "Laptop"},
 			dns:  enabled,
 		},
 		{
 			name:       "challenge name too long",
-			node:       &types.Node{GivenName: strings.Repeat("a", 63)},
+			node:       &types.Node{Approved: true, GivenName: strings.Repeat("a", 63)},
 			dns:        enabled,
 			baseDomain: strings.Repeat("b.", 87) + "example.com",
 		},

@@ -20,6 +20,8 @@ const (
 	NodeOnline         = "node.online"
 	NodeExpired        = "node.expired"
 	NodeHostname       = "node.hostname"
+	NodeApproved       = "node.approved"
+	NodeProfiles       = "node.profiles"
 	ExistingNodeName   = "existing.node.name"
 	ExistingNodeID     = "existing.node.id"
 	CurrentHostname    = "current_hostname"
