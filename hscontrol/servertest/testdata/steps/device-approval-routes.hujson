@@ -1,0 +1,3534 @@
+// device-approval-routes
+//
+// Device approval versus route approval and access policy on a combined subnet and exit router.
+//
+// Steps: 6
+// Captured at:    2026-12-04T11:11:15Z
+// tool version:   saasprobe 80c7d0410b95cb32f49c5eafd5056011852abcb9
+// schema version: 1
+{
+	"schema_version": 1,
+	"test_id":        "device-approval-routes",
+	"description":    "Device approval versus route approval and access policy on a combined subnet and exit router.",
+	"captured_at":    "2026-12-04T11:11:15.724758446Z",
+	"tool_version":   "saasprobe 80c7d0410b95cb32f49c5eafd5056011852abcb9",
+	"client_version": "1.105.0-ERR-BuildInfo capver 149",
+	"tailnet":        "odin@example.com",
+	"input": {"api_response_code": 0, "tailnet": {
+		"dns":      {"magic_dns": false, "nameservers": [], "search_paths": [], "split_dns": {}},
+		"settings": {"devices_approval_on": false}
+	}, "scenario_hujson": "", "full_policy": {"grants": [{
+		"src": ["*"],
+		"dst": ["*", "192.0.2.0/24", "autogroup:internet"],
+		"ip":  ["*"]
+	}]}},
+	"topology": {"users": [
+		{"id": 1, "name": "odin", "email": "odin@example.com"},
+		{"id": 2, "name": "thor", "email": "thor@example.org"},
+		{"id": 3, "name": "freya", "email": "freya@example.com"}
+	], "nodes": {"approval-router": {
+		"hostname":        "approval-router",
+		"tags":            [],
+		"ipv4":            "100.100.121.103",
+		"ipv6":            "fd7a:115c:a1e0::d28:7968",
+		"user":            "odin",
+		"routable_ips":    ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+		"approved_routes": []
+	}, "existing-observer": {
+		"hostname":        "existing-observer",
+		"tags":            [],
+		"ipv4":            "100.104.113.19",
+		"ipv6":            "fd7a:115c:a1e0::928:7114",
+		"user":            "odin",
+		"routable_ips":    [],
+		"approved_routes": []
+	}}},
+	"captures": null,
+	"node_ids": {"approval-router": 2825449506349863, "existing-observer": 1915612912210951},
+	"steps": [{
+		"name":   "router-pending",
+		"at":     "2026-12-04T11:11:15.724761874Z",
+		"note":   "existing-observer state=Running authURL=false; approval-router state=NeedsMachineAuth authURL=false; existing-observer to approval-router ICMP exit=1; approval-router to existing-observer ICMP exit=1; read advertised and enabled routes: HTTP 200; observer lists router=false ExitNodeOption=false",
+		"result": "observed",
+		"actions": [{
+			"kind":      "api",
+			"principal": "admin",
+			"method":    "POST",
+			"path":      "/tailnet/-/acl",
+			"header":    {"Content-Type": "application/hujson"},
+			"body": {"grants": [{
+				"dst": ["*", "192.0.2.0/24", "autogroup:internet"],
+				"ip":  ["*"],
+				"src": ["*"]
+			}]},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/hujson", "ETag": "{etag:1}"},
+			"response": {"grants": [{
+				"dst": ["*", "192.0.2.0/24", "autogroup:internet"],
+				"ip":  ["*"],
+				"src": ["*"]
+			}]},
+			"offset_ms": 1963
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "PATCH",
+			"path":        "/tailnet/-/settings",
+			"header":      {"Content-Type": "application/json"},
+			"body":        {"devicesApprovalOn": true},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    null,
+			"offset_ms":   3983
+		}, {
+			"kind":      "api",
+			"key":       "observer-preapproved",
+			"principal": "admin",
+			"method":    "POST",
+			"path":      "/tailnet/-/keys",
+			"header":    {"Content-Type": "application/json"},
+			"body": {
+				"capabilities": {
+					"devices": {"create": {"ephemeral": false, "preauthorized": true, "reusable": false}}
+				},
+				"description":   "tscap-saasprobe observer-preapproved",
+				"expirySeconds": 3600
+			},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"capabilities": {
+					"devices": {"create": {"ephemeral": false, "preauthorized": true, "reusable": false}}
+				},
+				"created":       "2026-12-04T11:11:22Z",
+				"description":   "tscap-saasprobe observer-preapproved",
+				"expires":       "2026-12-04T12:11:22Z",
+				"expirySeconds": 3600,
+				"id":            "{key:observer-preapproved}",
+				"keyType":       "auth",
+				"userId":        "{user:odin}"
+			},
+			"offset_ms": 6004
+		}, {
+			"kind":      "join",
+			"node":      "existing-observer",
+			"key":       "observer-preapproved",
+			"hostname":  "existing-observer",
+			"offset_ms": 6154
+		}, {
+			"kind":      "api",
+			"key":       "ordinary-router",
+			"principal": "admin",
+			"method":    "POST",
+			"path":      "/tailnet/-/keys",
+			"header":    {"Content-Type": "application/json"},
+			"body": {"capabilities": {
+				"devices": {"create": {"ephemeral": false, "preauthorized": false, "reusable": false}}
+			}, "description": "tscap-saasprobe ordinary-router", "expirySeconds": 3600},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"capabilities": {
+					"devices": {"create": {"ephemeral": false, "preauthorized": false, "reusable": false}}
+				},
+				"created":       "2026-12-04T11:11:24Z",
+				"description":   "tscap-saasprobe ordinary-router",
+				"expires":       "2026-12-04T12:11:24Z",
+				"expirySeconds": 3600,
+				"id":            "{key:ordinary-router}",
+				"keyType":       "auth",
+				"userId":        "{user:odin}"
+			},
+			"offset_ms": 8027
+		}, {
+			"kind":      "join",
+			"node":      "approval-router",
+			"key":       "ordinary-router",
+			"routes":    ["192.0.2.0/24", "0.0.0.0/0", "::/0"],
+			"hostname":  "approval-router",
+			"offset_ms": 8172
+		}, {"kind": "wait", "args": ["5s"], "offset_ms": 9204}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/settings",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"aclsExternallyManagedOn":                false,
+				"devicesApprovalOn":                      true,
+				"devicesAutoUpdatesOn":                   false,
+				"devicesKeyDurationDays":                 180,
+				"httpsEnabled":                           false,
+				"networkFlowLoggingOn":                   false,
+				"postureIdentityCollectionOn":            false,
+				"regionalRoutingOn":                      false,
+				"routeSelection":                         "active-passive-failover",
+				"usersApprovalOn":                        false,
+				"usersRoleAllowedToJoinExternalTailnets": "admin"
+			},
+			"offset_ms": 14204
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.100.121.103", "fd7a:115c:a1e0::d28:7968"],
+				"authorized":                false,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:25Z",
+				"expires":                   "2027-06-02T11:11:25Z",
+				"hostname":                  "approval-router",
+				"id":                        "{device:approval-router}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:30Z",
+				"machineKey":                "{machine:approval-router}",
+				"name":                      "approval-router.tail78f774.ts.net",
+				"nodeId":                    "{device:approval-router}",
+				"nodeKey":                   "{nodekey:2}",
+				"oauthClientId":             "{key:ordinary-router}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:f9fa6fa158ba41548ba58ee7eadb0906b48a2c6a07ea6a6349f1509db130f638",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}, {
+				"addresses":                 ["100.104.113.19", "fd7a:115c:a1e0::928:7114"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:23Z",
+				"expires":                   "2027-06-02T11:11:23Z",
+				"hostname":                  "existing-observer",
+				"id":                        "{device:existing-observer}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:30Z",
+				"machineKey":                "{machine:existing-observer}",
+				"name":                      "existing-observer.tail78f774.ts.net",
+				"nodeId":                    "{device:existing-observer}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:observer-preapproved}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:82dd975cdbdcd3b423a650d6e7812a5fb13e54e2b089be0cf71685a5abc49d04",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 14225
+		}, {
+			"kind":      "cli",
+			"node":      "existing-observer",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.100.121.103"],
+			"exit":      1,
+			"output":    "no matching peer",
+			"offset_ms": 14251
+		}, {
+			"kind":      "cli",
+			"node":      "approval-router",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.104.113.19"],
+			"exit":      1,
+			"output":    "Machine is not yet approved by tailnet admin.",
+			"offset_ms": 14268
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/device/{device:approval-router}/routes",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"advertisedRoutes": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+				"enabledRoutes":    []
+			},
+			"offset_ms": 14280
+		}],
+		"captures": {"approval-router": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":         2825449506349863,
+					"StableID":   "nYFaaWme4P11CNTRL",
+					"Name":       "approval-router.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry":  "2027-06-02T11:11:24Z",
+					"DiscoKey":   "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses":  ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"Endpoints": [
+						"192.0.2.1:59543",
+						"198.51.100.1:59543",
+						"198.51.100.2:59543",
+						"198.51.100.3:59543"
+					],
+					"Hostinfo": {
+						"Hostname":    "approval-router",
+						"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+						"Services": [
+							{"Proto": "peerapi4", "Port": 36010},
+							{"Proto": "peerapi6", "Port": 36010},
+							{"Proto": "peerapi-dns-proxy", "Port": 1}
+						]
+					},
+					"Created": "2026-12-04T11:11:24.660953495Z",
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "approval-router",
+					"ComputedNameWithHost": "approval-router",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"MachineKey": "mkey:2d81ec8c6977b045166a683a01484c5ef0081dd3075523575eebaacb27da9c66",
+				"Peers":      [],
+				"DNS":        {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "NeedsMachineAuth"
+		}, "existing-observer": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":         1915612912210951,
+					"StableID":   "nJgwLNuaxF11CNTRL",
+					"Name":       "existing-observer.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+					"KeyExpiry":  "2027-06-02T11:11:22Z",
+					"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+					"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"Endpoints": [
+						"192.0.2.1:58069",
+						"198.51.100.1:58069",
+						"198.51.100.2:58069",
+						"198.51.100.3:58069"
+					],
+					"Hostinfo": {"Hostname": "existing-observer", "Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					]},
+					"Created":           "2026-12-04T11:11:22.630061932Z",
+					"MachineAuthorized": true,
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "existing-observer",
+					"ComputedNameWithHost": "existing-observer",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"MachineKey": "mkey:4d6ab5650bacc6726e33366b0579527c7cfd4a445a3197df59cbae80099ce31d",
+				"Peers":      [],
+				"DNS":        {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "Running"
+		}},
+		"register": {"approval-router": [{
+			"node_key":           "{nodekey:2}",
+			"node_key_expired":   false,
+			"machine_authorized": false,
+			"offset_ms":          8275
+		}], "existing-observer": [{
+			"node_key":           "{nodekey:1}",
+			"node_key_expired":   false,
+			"machine_authorized": true,
+			"offset_ms":          6275
+		}]},
+		"frames": {"approval-router": [
+			{"offset_ms": 8275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "approval-router",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"RoutableIPs":     ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+					"Services":        [{"Proto": "peerapi-dns-proxy", "Port": 1}],
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"OmitPeers":  true,
+				"DebugFlags": ["netstack"]
+			}},
+			{"offset_ms": 8275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Stream":    true,
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "approval-router",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"RoutableIPs":     ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+					"Services":        [{"Proto": "peerapi-dns-proxy", "Port": 1}],
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"DebugFlags": ["netstack"]
+			}},
+			{"offset_ms": 8275, "response": {
+				"Node": {
+					"ID":         2825449506349863,
+					"StableID":   "nYFaaWme4P11CNTRL",
+					"Name":       "approval-router.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry":  "2027-06-02T11:11:24Z",
+					"DiscoKey":   "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses":  ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"Hostinfo": {
+						"Hostname":    "approval-router",
+						"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+						"Services":    [{"Proto": "peerapi-dns-proxy", "Port": 1}]
+					},
+					"Created": "2026-12-04T11:11:24.660953495Z",
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"StableTailnetID": "Tchqs7FhqA11CNTRL"
+				},
+				"DNSConfig": {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"Domain":    "odin@example.com",
+				"PacketFilter": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"UserProfiles": [{
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}],
+				"SSHPolicy":   {"rules": []},
+				"ControlTime": "2026-12-04T11:11:24.707092924Z"
+			}, "dropped": ["DERPMap", "ControlDialPlan"]},
+			{"offset_ms": 8275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "approval-router",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"RoutableIPs":     ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+					"Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					],
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"OmitPeers":  true,
+				"DebugFlags": ["netstack"]
+			}},
+			{"offset_ms": 8275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "approval-router",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"RoutableIPs":     ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+					"Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					],
+					"NetInfo": {
+						"MappingVariesByDestIP": false,
+						"WorkingIPv6":           false,
+						"OSHasIPv6":             true,
+						"WorkingUDP":            true,
+						"WorkingICMPv4":         false,
+						"UPnP":                  false,
+						"PMP":                   false,
+						"PCP":                   false,
+						"PreferredDERP":         14,
+						"DERPLatency": {
+							"1-v4":  0,
+							"10-v4": 0,
+							"12-v4": 0,
+							"13-v4": 0,
+							"14-v4": 0,
+							"15-v4": 0,
+							"16-v4": 0,
+							"17-v4": 0,
+							"18-v4": 0,
+							"19-v4": 0,
+							"2-v4":  0,
+							"20-v4": 0,
+							"21-v4": 0,
+							"22-v4": 0,
+							"23-v4": 0,
+							"25-v4": 0,
+							"26-v4": 0,
+							"27-v4": 0,
+							"28-v4": 0,
+							"4-v4":  0,
+							"6-v4":  0,
+							"7-v4":  0,
+							"8-v4":  0,
+							"9-v4":  0
+						}
+					},
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"OmitPeers":  true,
+				"DebugFlags": ["netstack"]
+			}},
+			{"offset_ms": 9275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "approval-router",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"RoutableIPs":     ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+					"Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					],
+					"NetInfo": {
+						"MappingVariesByDestIP": false,
+						"WorkingIPv6":           false,
+						"OSHasIPv6":             true,
+						"WorkingUDP":            true,
+						"WorkingICMPv4":         false,
+						"UPnP":                  false,
+						"PMP":                   false,
+						"PCP":                   false,
+						"PreferredDERP":         14,
+						"DERPLatency": {
+							"1-v4":  0,
+							"10-v4": 0,
+							"12-v4": 0,
+							"13-v4": 0,
+							"14-v4": 0,
+							"15-v4": 0,
+							"16-v4": 0,
+							"17-v4": 0,
+							"18-v4": 0,
+							"19-v4": 0,
+							"2-v4":  0,
+							"20-v4": 0,
+							"21-v4": 0,
+							"22-v4": 0,
+							"23-v4": 0,
+							"25-v4": 0,
+							"26-v4": 0,
+							"27-v4": 0,
+							"28-v4": 0,
+							"4-v4":  0,
+							"6-v4":  0,
+							"7-v4":  0,
+							"8-v4":  0,
+							"9-v4":  0
+						}
+					},
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"Endpoints": [
+					"192.0.2.1:59543",
+					"198.51.100.1:59543",
+					"198.51.100.2:59543",
+					"198.51.100.3:59543"
+				],
+				"EndpointTypes": [2, 1, 1, 1],
+				"OmitPeers":     true,
+				"DebugFlags":    ["netstack"]
+			}},
+			{"offset_ms": 9275, "response": {"Node": {
+				"ID":         2825449506349863,
+				"StableID":   "nYFaaWme4P11CNTRL",
+				"Name":       "approval-router.tail78f774.ts.net.",
+				"User":       4156223528223174,
+				"Key":        "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"KeyExpiry":  "2027-06-02T11:11:24Z",
+				"DiscoKey":   "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Addresses":  ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+				"AllowedIPs": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+				"Endpoints": [
+					"192.0.2.1:59543",
+					"198.51.100.1:59543",
+					"198.51.100.2:59543",
+					"198.51.100.3:59543"
+				],
+				"Hostinfo": {
+					"Hostname":    "approval-router",
+					"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+					"Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					]
+				},
+				"Created": "2026-12-04T11:11:24.660953495Z",
+				"CapMap": {
+					"default-auto-update":                    [false],
+					"https://tailscale.com/cap/file-sharing": null,
+					"https://tailscale.com/cap/is-admin":     null,
+					"https://tailscale.com/cap/is-owner":     null,
+					"https://tailscale.com/cap/ssh":          null,
+					"https://tailscale.com/cap/tailnet-lock": null,
+					"probe-udp-lifetime":                     null,
+					"ssh-behavior-v1":                        null,
+					"ssh-env-vars":                           null,
+					"store-appc-routes":                      null,
+					"tailnet-display-name":                   ["odin@example.com"],
+					"tailnet.maxKeyDuration":                 [15552000]
+				},
+				"StableTailnetID": "Tchqs7FhqA11CNTRL"
+			}, "ControlTime": "2026-12-04T11:11:25.45227004Z"}}
+		], "existing-observer": [
+			{"offset_ms": 6275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"DiscoKey":  "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+				"Stream":    true,
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "existing-observer",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"Services":        [{"Proto": "peerapi-dns-proxy", "Port": 1}],
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"DebugFlags": ["netstack"]
+			}},
+			{"offset_ms": 6275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"DiscoKey":  "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "existing-observer",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"Services":        [{"Proto": "peerapi-dns-proxy", "Port": 1}],
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"OmitPeers":  true,
+				"DebugFlags": ["netstack"]
+			}},
+			{"offset_ms": 6275, "response": {
+				"Node": {
+					"ID":         1915612912210951,
+					"StableID":   "nJgwLNuaxF11CNTRL",
+					"Name":       "existing-observer.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+					"KeyExpiry":  "2027-06-02T11:11:22Z",
+					"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+					"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"Hostinfo": {
+						"Hostname": "existing-observer",
+						"Services": [{"Proto": "peerapi-dns-proxy", "Port": 1}]
+					},
+					"Created":           "2026-12-04T11:11:22.630061932Z",
+					"MachineAuthorized": true,
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"StableTailnetID": "Tchqs7FhqA11CNTRL"
+				},
+				"DNSConfig": {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"Domain":    "odin@example.com",
+				"PacketFilter": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"UserProfiles": [{
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}],
+				"SSHPolicy":   {"rules": []},
+				"ControlTime": "2026-12-04T11:11:22.677542348Z"
+			}, "dropped": ["DERPMap", "ControlDialPlan"]},
+			{"offset_ms": 6275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"DiscoKey":  "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "existing-observer",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					],
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"OmitPeers":  true,
+				"DebugFlags": ["netstack"]
+			}},
+			{"offset_ms": 6275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"DiscoKey":  "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "existing-observer",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					],
+					"NetInfo": {
+						"MappingVariesByDestIP": false,
+						"WorkingIPv6":           false,
+						"OSHasIPv6":             true,
+						"WorkingUDP":            true,
+						"WorkingICMPv4":         false,
+						"UPnP":                  false,
+						"PMP":                   false,
+						"PCP":                   false,
+						"PreferredDERP":         14,
+						"DERPLatency": {
+							"1-v4":  0,
+							"10-v4": 0,
+							"12-v4": 0,
+							"13-v4": 0,
+							"14-v4": 0,
+							"15-v4": 0,
+							"16-v4": 0,
+							"17-v4": 0,
+							"18-v4": 0,
+							"19-v4": 0,
+							"2-v4":  0,
+							"20-v4": 0,
+							"21-v4": 0,
+							"22-v4": 0,
+							"23-v4": 0,
+							"25-v4": 0,
+							"26-v4": 0,
+							"27-v4": 0,
+							"28-v4": 0,
+							"4-v4":  0,
+							"6-v4":  0,
+							"7-v4":  0,
+							"8-v4":  0,
+							"9-v4":  0
+						}
+					},
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"OmitPeers":  true,
+				"DebugFlags": ["netstack"]
+			}},
+			{"offset_ms": 6275, "request": {
+				"Version":   149,
+				"Compress":  "zstd",
+				"KeepAlive": true,
+				"NodeKey":   "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"DiscoKey":  "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+				"Hostinfo": {
+					"IPNVersion":      "1.105.0-ERR-BuildInfo",
+					"BackendLogID":    "anonymized",
+					"OS":              "linux",
+					"OSVersion":       "anonymized",
+					"Container":       false,
+					"Distro":          "anonymized",
+					"DistroVersion":   "anonymized",
+					"DistroCodeName":  "anonymized",
+					"Desktop":         false,
+					"Hostname":        "existing-observer",
+					"NoLogsNoSupport": true,
+					"Machine":         "anonymized",
+					"GoArch":          "amd64",
+					"GoArchVar":       "v1",
+					"GoVersion":       "go1.27.3",
+					"Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					],
+					"NetInfo": {
+						"MappingVariesByDestIP": false,
+						"WorkingIPv6":           false,
+						"OSHasIPv6":             true,
+						"WorkingUDP":            true,
+						"WorkingICMPv4":         false,
+						"UPnP":                  false,
+						"PMP":                   false,
+						"PCP":                   false,
+						"PreferredDERP":         14,
+						"DERPLatency": {
+							"1-v4":  0,
+							"10-v4": 0,
+							"12-v4": 0,
+							"13-v4": 0,
+							"14-v4": 0,
+							"15-v4": 0,
+							"16-v4": 0,
+							"17-v4": 0,
+							"18-v4": 0,
+							"19-v4": 0,
+							"2-v4":  0,
+							"20-v4": 0,
+							"21-v4": 0,
+							"22-v4": 0,
+							"23-v4": 0,
+							"25-v4": 0,
+							"26-v4": 0,
+							"27-v4": 0,
+							"28-v4": 0,
+							"4-v4":  0,
+							"6-v4":  0,
+							"7-v4":  0,
+							"8-v4":  0,
+							"9-v4":  0
+						}
+					},
+					"Userspace":       true,
+					"UserspaceRouter": true,
+					"AppConnector":    false,
+					"StateEncrypted":  false
+				},
+				"Endpoints": [
+					"192.0.2.1:58069",
+					"198.51.100.1:58069",
+					"198.51.100.2:58069",
+					"198.51.100.3:58069"
+				],
+				"EndpointTypes": [2, 1, 1, 1],
+				"OmitPeers":     true,
+				"DebugFlags":    ["netstack"]
+			}},
+			{"offset_ms": 8275, "response": {"Node": {
+				"ID":         1915612912210951,
+				"StableID":   "nJgwLNuaxF11CNTRL",
+				"Name":       "existing-observer.tail78f774.ts.net.",
+				"User":       4156223528223174,
+				"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"KeyExpiry":  "2027-06-02T11:11:22Z",
+				"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+				"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+				"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+				"Endpoints": [
+					"192.0.2.1:58069",
+					"198.51.100.1:58069",
+					"198.51.100.2:58069",
+					"198.51.100.3:58069"
+				],
+				"Hostinfo": {"Hostname": "existing-observer", "Services": [
+					{"Proto": "peerapi4", "Port": 51939},
+					{"Proto": "peerapi6", "Port": 51939},
+					{"Proto": "peerapi-dns-proxy", "Port": 1}
+				]},
+				"Created":           "2026-12-04T11:11:22.630061932Z",
+				"MachineAuthorized": true,
+				"CapMap": {
+					"default-auto-update":                    [false],
+					"https://tailscale.com/cap/file-sharing": null,
+					"https://tailscale.com/cap/is-admin":     null,
+					"https://tailscale.com/cap/is-owner":     null,
+					"https://tailscale.com/cap/ssh":          null,
+					"https://tailscale.com/cap/tailnet-lock": null,
+					"probe-udp-lifetime":                     null,
+					"ssh-behavior-v1":                        null,
+					"ssh-env-vars":                           null,
+					"store-appc-routes":                      null,
+					"tailnet-display-name":                   ["odin@example.com"],
+					"tailnet.maxKeyDuration":                 [15552000]
+				},
+				"StableTailnetID": "Tchqs7FhqA11CNTRL"
+			}, "ControlTime": "2026-12-04T11:11:24.663865109Z"}}
+		]}
+	}, {
+		"name":   "enable-routes-pending",
+		"at":     "2026-12-04T11:11:30.03923998Z",
+		"note":   "enable advertised subnet and exit routes: HTTP 200; existing-observer to approval-router ICMP exit=1; approval-router to existing-observer ICMP exit=1; read advertised and enabled routes: HTTP 200; observer lists router=false ExitNodeOption=false",
+		"result": "observed",
+		"actions": [{
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "POST",
+			"path":        "/device/{device:approval-router}/routes",
+			"header":      {"Content-Type": "application/json"},
+			"body":        {"routes": ["192.0.2.0/24", "0.0.0.0/0", "::/0"]},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"advertisedRoutes": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+				"enabledRoutes":    ["0.0.0.0/0", "192.0.2.0/24", "::/0"]
+			}
+		}, {"kind": "wait", "args": ["5s"], "offset_ms": 20}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/settings",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"aclsExternallyManagedOn":                false,
+				"devicesApprovalOn":                      true,
+				"devicesAutoUpdatesOn":                   false,
+				"devicesKeyDurationDays":                 180,
+				"httpsEnabled":                           false,
+				"networkFlowLoggingOn":                   false,
+				"postureIdentityCollectionOn":            false,
+				"regionalRoutingOn":                      false,
+				"routeSelection":                         "active-passive-failover",
+				"usersApprovalOn":                        false,
+				"usersRoleAllowedToJoinExternalTailnets": "admin"
+			},
+			"offset_ms": 5024
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.100.121.103", "fd7a:115c:a1e0::d28:7968"],
+				"authorized":                false,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:25Z",
+				"expires":                   "2027-06-02T11:11:25Z",
+				"hostname":                  "approval-router",
+				"id":                        "{device:approval-router}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:35Z",
+				"machineKey":                "{machine:approval-router}",
+				"name":                      "approval-router.tail78f774.ts.net",
+				"nodeId":                    "{device:approval-router}",
+				"nodeKey":                   "{nodekey:2}",
+				"oauthClientId":             "{key:ordinary-router}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:f9fa6fa158ba41548ba58ee7eadb0906b48a2c6a07ea6a6349f1509db130f638",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}, {
+				"addresses":                 ["100.104.113.19", "fd7a:115c:a1e0::928:7114"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:23Z",
+				"expires":                   "2027-06-02T11:11:23Z",
+				"hostname":                  "existing-observer",
+				"id":                        "{device:existing-observer}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:35Z",
+				"machineKey":                "{machine:existing-observer}",
+				"name":                      "existing-observer.tail78f774.ts.net",
+				"nodeId":                    "{device:existing-observer}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:observer-preapproved}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:82dd975cdbdcd3b423a650d6e7812a5fb13e54e2b089be0cf71685a5abc49d04",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 5064
+		}, {
+			"kind":      "cli",
+			"node":      "existing-observer",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.100.121.103"],
+			"exit":      1,
+			"output":    "no matching peer",
+			"offset_ms": 5093
+		}, {
+			"kind":      "cli",
+			"node":      "approval-router",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.104.113.19"],
+			"exit":      1,
+			"output":    "Machine is not yet approved by tailnet admin.",
+			"offset_ms": 5108
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/device/{device:approval-router}/routes",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"advertisedRoutes": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+				"enabledRoutes":    ["0.0.0.0/0", "192.0.2.0/24", "::/0"]
+			},
+			"offset_ms": 5149
+		}],
+		"captures": {"approval-router": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":        2825449506349863,
+					"StableID":  "nYFaaWme4P11CNTRL",
+					"Name":      "approval-router.tail78f774.ts.net.",
+					"User":      4156223528223174,
+					"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry": "2027-06-02T11:11:24Z",
+					"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": [
+						"100.100.121.103/32",
+						"fd7a:115c:a1e0::d28:7968/128",
+						"192.0.2.0/24",
+						"0.0.0.0/0",
+						"::/0"
+					],
+					"Endpoints": [
+						"192.0.2.1:59543",
+						"198.51.100.1:59543",
+						"198.51.100.2:59543",
+						"198.51.100.3:59543"
+					],
+					"Hostinfo": {
+						"Hostname":    "approval-router",
+						"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+						"Services": [
+							{"Proto": "peerapi4", "Port": 36010},
+							{"Proto": "peerapi6", "Port": 36010},
+							{"Proto": "peerapi-dns-proxy", "Port": 1}
+						]
+					},
+					"Created":       "2026-12-04T11:11:24.660953495Z",
+					"PrimaryRoutes": ["192.0.2.0/24"],
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "approval-router",
+					"ComputedNameWithHost": "approval-router",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"MachineKey": "mkey:2d81ec8c6977b045166a683a01484c5ef0081dd3075523575eebaacb27da9c66",
+				"Peers":      [],
+				"DNS":        {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "NeedsMachineAuth"
+		}, "existing-observer": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":         1915612912210951,
+					"StableID":   "nJgwLNuaxF11CNTRL",
+					"Name":       "existing-observer.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+					"KeyExpiry":  "2027-06-02T11:11:22Z",
+					"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+					"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"Endpoints": [
+						"192.0.2.1:58069",
+						"198.51.100.1:58069",
+						"198.51.100.2:58069",
+						"198.51.100.3:58069"
+					],
+					"Hostinfo": {"Hostname": "existing-observer", "Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					]},
+					"Created":           "2026-12-04T11:11:22.630061932Z",
+					"MachineAuthorized": true,
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "existing-observer",
+					"ComputedNameWithHost": "existing-observer",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"MachineKey": "mkey:4d6ab5650bacc6726e33366b0579527c7cfd4a445a3197df59cbae80099ce31d",
+				"Peers":      [],
+				"DNS":        {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "Running"
+		}},
+		"frames": {"approval-router": [{"offset_ms": 0, "response": {
+			"Node": {
+				"ID":        2825449506349863,
+				"StableID":  "nYFaaWme4P11CNTRL",
+				"Name":      "approval-router.tail78f774.ts.net.",
+				"User":      4156223528223174,
+				"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"KeyExpiry": "2027-06-02T11:11:24Z",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+				"AllowedIPs": [
+					"100.100.121.103/32",
+					"fd7a:115c:a1e0::d28:7968/128",
+					"192.0.2.0/24",
+					"0.0.0.0/0",
+					"::/0"
+				],
+				"Endpoints": [
+					"192.0.2.1:59543",
+					"198.51.100.1:59543",
+					"198.51.100.2:59543",
+					"198.51.100.3:59543"
+				],
+				"Hostinfo": {
+					"Hostname":    "approval-router",
+					"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+					"Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					]
+				},
+				"Created":       "2026-12-04T11:11:24.660953495Z",
+				"PrimaryRoutes": ["192.0.2.0/24"],
+				"CapMap": {
+					"default-auto-update":                    [false],
+					"https://tailscale.com/cap/file-sharing": null,
+					"https://tailscale.com/cap/is-admin":     null,
+					"https://tailscale.com/cap/is-owner":     null,
+					"https://tailscale.com/cap/ssh":          null,
+					"https://tailscale.com/cap/tailnet-lock": null,
+					"probe-udp-lifetime":                     null,
+					"ssh-behavior-v1":                        null,
+					"ssh-env-vars":                           null,
+					"store-appc-routes":                      null,
+					"tailnet-display-name":                   ["odin@example.com"],
+					"tailnet.maxKeyDuration":                 [15552000]
+				},
+				"StableTailnetID": "Tchqs7FhqA11CNTRL"
+			},
+			"PacketFilter": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"ControlTime": "2026-12-04T11:11:30.050254637Z"
+		}}]}
+	}, {
+		"name":   "approve-router",
+		"at":     "2026-12-04T11:11:35.20892333Z",
+		"note":   "existing-observer to approval-router ICMP exit=0; approval-router to existing-observer ICMP exit=0; read advertised and enabled routes: HTTP 200; observer lists router=true ExitNodeOption=true",
+		"result": "observed",
+		"actions": [{
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "POST",
+			"path":        "/device/{device:approval-router}/authorized",
+			"header":      {"Content-Type": "application/json"},
+			"body":        {"authorized": true},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    null
+		}, {"kind": "wait", "args": ["5s"], "offset_ms": 19}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/settings",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"aclsExternallyManagedOn":                false,
+				"devicesApprovalOn":                      true,
+				"devicesAutoUpdatesOn":                   false,
+				"devicesKeyDurationDays":                 180,
+				"httpsEnabled":                           false,
+				"networkFlowLoggingOn":                   false,
+				"postureIdentityCollectionOn":            false,
+				"regionalRoutingOn":                      false,
+				"routeSelection":                         "active-passive-failover",
+				"usersApprovalOn":                        false,
+				"usersRoleAllowedToJoinExternalTailnets": "admin"
+			},
+			"offset_ms": 5024
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.100.121.103", "fd7a:115c:a1e0::d28:7968"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:25Z",
+				"expires":                   "2027-06-02T11:11:25Z",
+				"hostname":                  "approval-router",
+				"id":                        "{device:approval-router}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:40Z",
+				"machineKey":                "{machine:approval-router}",
+				"name":                      "approval-router.tail78f774.ts.net",
+				"nodeId":                    "{device:approval-router}",
+				"nodeKey":                   "{nodekey:2}",
+				"oauthClientId":             "{key:ordinary-router}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:f9fa6fa158ba41548ba58ee7eadb0906b48a2c6a07ea6a6349f1509db130f638",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}, {
+				"addresses":                 ["100.104.113.19", "fd7a:115c:a1e0::928:7114"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:23Z",
+				"expires":                   "2027-06-02T11:11:23Z",
+				"hostname":                  "existing-observer",
+				"id":                        "{device:existing-observer}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:40Z",
+				"machineKey":                "{machine:existing-observer}",
+				"name":                      "existing-observer.tail78f774.ts.net",
+				"nodeId":                    "{device:existing-observer}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:observer-preapproved}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:82dd975cdbdcd3b423a650d6e7812a5fb13e54e2b089be0cf71685a5abc49d04",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 5044
+		}, {
+			"kind":      "cli",
+			"node":      "existing-observer",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.100.121.103"],
+			"exit":      0,
+			"output":    "pong from approval-router (100.100.121.103) via ICMP in 15ms",
+			"offset_ms": 5066
+		}, {
+			"kind":      "cli",
+			"node":      "approval-router",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.104.113.19"],
+			"exit":      0,
+			"output":    "pong from existing-observer (100.104.113.19) via ICMP in 0s",
+			"offset_ms": 5090
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/device/{device:approval-router}/routes",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"advertisedRoutes": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+				"enabledRoutes":    ["0.0.0.0/0", "192.0.2.0/24", "::/0"]
+			},
+			"offset_ms": 5098
+		}],
+		"captures": {"approval-router": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":        2825449506349863,
+					"StableID":  "nYFaaWme4P11CNTRL",
+					"Name":      "approval-router.tail78f774.ts.net.",
+					"User":      4156223528223174,
+					"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry": "2027-06-02T11:11:24Z",
+					"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": [
+						"100.100.121.103/32",
+						"fd7a:115c:a1e0::d28:7968/128",
+						"192.0.2.0/24",
+						"0.0.0.0/0",
+						"::/0"
+					],
+					"Endpoints": [
+						"192.0.2.1:59543",
+						"198.51.100.1:59543",
+						"198.51.100.2:59543",
+						"198.51.100.3:59543"
+					],
+					"Hostinfo": {
+						"Hostname":    "approval-router",
+						"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+						"Services": [
+							{"Proto": "peerapi4", "Port": 36010},
+							{"Proto": "peerapi6", "Port": 36010},
+							{"Proto": "peerapi-dns-proxy", "Port": 1}
+						]
+					},
+					"Created":           "2026-12-04T11:11:24.660953495Z",
+					"PrimaryRoutes":     ["192.0.2.0/24"],
+					"MachineAuthorized": true,
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "approval-router",
+					"ComputedNameWithHost": "approval-router",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"MachineKey": "mkey:2d81ec8c6977b045166a683a01484c5ef0081dd3075523575eebaacb27da9c66",
+				"Peers": [{
+					"ID":         1915612912210951,
+					"StableID":   "nJgwLNuaxF11CNTRL",
+					"Name":       "existing-observer.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+					"KeyExpiry":  "2027-06-02T11:11:22Z",
+					"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+					"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"Endpoints": [
+						"192.0.2.1:58069",
+						"198.51.100.1:58069",
+						"198.51.100.2:58069",
+						"198.51.100.3:58069"
+					],
+					"HomeDERP": 14,
+					"Hostinfo": {"OS": "linux", "Hostname": "existing-observer", "Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939}
+					]},
+					"Created":              "2026-12-04T11:11:22.630061932Z",
+					"Cap":                  149,
+					"Online":               true,
+					"ComputedName":         "existing-observer",
+					"ComputedNameWithHost": "existing-observer"
+				}],
+				"DNS": {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "Running"
+		}, "existing-observer": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":         1915612912210951,
+					"StableID":   "nJgwLNuaxF11CNTRL",
+					"Name":       "existing-observer.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+					"KeyExpiry":  "2027-06-02T11:11:22Z",
+					"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+					"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"Endpoints": [
+						"192.0.2.1:58069",
+						"198.51.100.1:58069",
+						"198.51.100.2:58069",
+						"198.51.100.3:58069"
+					],
+					"Hostinfo": {"Hostname": "existing-observer", "Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					]},
+					"Created":           "2026-12-04T11:11:22.630061932Z",
+					"MachineAuthorized": true,
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "existing-observer",
+					"ComputedNameWithHost": "existing-observer",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"MachineKey": "mkey:4d6ab5650bacc6726e33366b0579527c7cfd4a445a3197df59cbae80099ce31d",
+				"Peers": [{
+					"ID":        2825449506349863,
+					"StableID":  "nYFaaWme4P11CNTRL",
+					"Name":      "approval-router.tail78f774.ts.net.",
+					"User":      4156223528223174,
+					"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry": "2027-06-02T11:11:24Z",
+					"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": [
+						"100.100.121.103/32",
+						"fd7a:115c:a1e0::d28:7968/128",
+						"192.0.2.0/24",
+						"0.0.0.0/0",
+						"::/0"
+					],
+					"Endpoints": [
+						"192.0.2.1:59543",
+						"198.51.100.1:59543",
+						"198.51.100.2:59543",
+						"198.51.100.3:59543"
+					],
+					"HomeDERP": 14,
+					"Hostinfo": {"OS": "linux", "Hostname": "approval-router", "Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010}
+					]},
+					"Created":              "2026-12-04T11:11:24.660953495Z",
+					"Cap":                  149,
+					"PrimaryRoutes":        ["192.0.2.0/24"],
+					"Online":               true,
+					"CapMap":               {"suggest-exit-node": null},
+					"ComputedName":         "approval-router",
+					"ComputedNameWithHost": "approval-router"
+				}],
+				"DNS": {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "Running"
+		}},
+		"frames": {
+			"approval-router": [{"offset_ms": 0, "response": {"Node": {
+				"ID":        2825449506349863,
+				"StableID":  "nYFaaWme4P11CNTRL",
+				"Name":      "approval-router.tail78f774.ts.net.",
+				"User":      4156223528223174,
+				"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"KeyExpiry": "2027-06-02T11:11:24Z",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+				"AllowedIPs": [
+					"100.100.121.103/32",
+					"fd7a:115c:a1e0::d28:7968/128",
+					"192.0.2.0/24",
+					"0.0.0.0/0",
+					"::/0"
+				],
+				"Endpoints": [
+					"192.0.2.1:59543",
+					"198.51.100.1:59543",
+					"198.51.100.2:59543",
+					"198.51.100.3:59543"
+				],
+				"Hostinfo": {
+					"Hostname":    "approval-router",
+					"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+					"Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					]
+				},
+				"Created":           "2026-12-04T11:11:24.660953495Z",
+				"PrimaryRoutes":     ["192.0.2.0/24"],
+				"MachineAuthorized": true,
+				"CapMap": {
+					"default-auto-update":                    [false],
+					"https://tailscale.com/cap/file-sharing": null,
+					"https://tailscale.com/cap/is-admin":     null,
+					"https://tailscale.com/cap/is-owner":     null,
+					"https://tailscale.com/cap/ssh":          null,
+					"https://tailscale.com/cap/tailnet-lock": null,
+					"probe-udp-lifetime":                     null,
+					"ssh-behavior-v1":                        null,
+					"ssh-env-vars":                           null,
+					"store-appc-routes":                      null,
+					"tailnet-display-name":                   ["odin@example.com"],
+					"tailnet.maxKeyDuration":                 [15552000]
+				},
+				"StableTailnetID": "Tchqs7FhqA11CNTRL"
+			}, "PeersChanged": [{
+				"ID":        1915612912210951,
+				"StableID":  "nJgwLNuaxF11CNTRL",
+				"Name":      "existing-observer.tail78f774.ts.net.",
+				"User":      4156223528223174,
+				"Key":       "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"KeyExpiry": "2027-06-02T11:11:22Z",
+				"DiscoKey":  "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+				"Addresses": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+				"Endpoints": [
+					"192.0.2.1:58069",
+					"198.51.100.1:58069",
+					"198.51.100.2:58069",
+					"198.51.100.3:58069"
+				],
+				"DERP": "127.3.3.40:14",
+				"Hostinfo": {"OS": "linux", "Hostname": "existing-observer", "Services": [
+					{"Proto": "peerapi4", "Port": 51939},
+					{"Proto": "peerapi6", "Port": 51939}
+				]},
+				"Created": "2026-12-04T11:11:22.630061932Z",
+				"Cap":     149,
+				"Online":  true
+			}], "ControlTime": "2026-12-04T11:11:35.220030229Z"}}],
+			"existing-observer": [{"offset_ms": 0, "response": {
+				"PeersChanged": [{
+					"ID":        2825449506349863,
+					"StableID":  "nYFaaWme4P11CNTRL",
+					"Name":      "approval-router.tail78f774.ts.net.",
+					"User":      4156223528223174,
+					"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry": "2027-06-02T11:11:24Z",
+					"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": [
+						"100.100.121.103/32",
+						"fd7a:115c:a1e0::d28:7968/128",
+						"192.0.2.0/24",
+						"0.0.0.0/0",
+						"::/0"
+					],
+					"Endpoints": [
+						"192.0.2.1:59543",
+						"198.51.100.1:59543",
+						"198.51.100.2:59543",
+						"198.51.100.3:59543"
+					],
+					"DERP": "127.3.3.40:14",
+					"Hostinfo": {"OS": "linux", "Hostname": "approval-router", "Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010}
+					]},
+					"Created":       "2026-12-04T11:11:24.660953495Z",
+					"Cap":           149,
+					"PrimaryRoutes": ["192.0.2.0/24"],
+					"Online":        true,
+					"CapMap":        {"suggest-exit-node": null}
+				}],
+				"PacketFilter": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"ControlTime": "2026-12-04T11:11:35.219928501Z"
+			}}]
+		}
+	}, {
+		"name":   "enable-routes-approved",
+		"at":     "2026-12-04T11:11:40.329648481Z",
+		"note":   "enable advertised subnet and exit routes: HTTP 200; existing-observer to approval-router ICMP exit=0; approval-router to existing-observer ICMP exit=0; read advertised and enabled routes: HTTP 200; observer lists router=true ExitNodeOption=true",
+		"result": "observed",
+		"actions": [{
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "POST",
+			"path":        "/device/{device:approval-router}/routes",
+			"header":      {"Content-Type": "application/json"},
+			"body":        {"routes": ["192.0.2.0/24", "0.0.0.0/0", "::/0"]},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"advertisedRoutes": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+				"enabledRoutes":    ["0.0.0.0/0", "192.0.2.0/24", "::/0"]
+			}
+		}, {"kind": "wait", "args": ["5s"], "offset_ms": 19}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/settings",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"aclsExternallyManagedOn":                false,
+				"devicesApprovalOn":                      true,
+				"devicesAutoUpdatesOn":                   false,
+				"devicesKeyDurationDays":                 180,
+				"httpsEnabled":                           false,
+				"networkFlowLoggingOn":                   false,
+				"postureIdentityCollectionOn":            false,
+				"regionalRoutingOn":                      false,
+				"routeSelection":                         "active-passive-failover",
+				"usersApprovalOn":                        false,
+				"usersRoleAllowedToJoinExternalTailnets": "admin"
+			},
+			"offset_ms": 5019
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.100.121.103", "fd7a:115c:a1e0::d28:7968"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:25Z",
+				"expires":                   "2027-06-02T11:11:25Z",
+				"hostname":                  "approval-router",
+				"id":                        "{device:approval-router}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:45Z",
+				"machineKey":                "{machine:approval-router}",
+				"name":                      "approval-router.tail78f774.ts.net",
+				"nodeId":                    "{device:approval-router}",
+				"nodeKey":                   "{nodekey:2}",
+				"oauthClientId":             "{key:ordinary-router}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:f9fa6fa158ba41548ba58ee7eadb0906b48a2c6a07ea6a6349f1509db130f638",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}, {
+				"addresses":                 ["100.104.113.19", "fd7a:115c:a1e0::928:7114"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:23Z",
+				"expires":                   "2027-06-02T11:11:23Z",
+				"hostname":                  "existing-observer",
+				"id":                        "{device:existing-observer}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:45Z",
+				"machineKey":                "{machine:existing-observer}",
+				"name":                      "existing-observer.tail78f774.ts.net",
+				"nodeId":                    "{device:existing-observer}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:observer-preapproved}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:82dd975cdbdcd3b423a650d6e7812a5fb13e54e2b089be0cf71685a5abc49d04",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 5039
+		}, {
+			"kind":      "cli",
+			"node":      "existing-observer",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.100.121.103"],
+			"exit":      0,
+			"output":    "pong from approval-router (100.100.121.103) via ICMP in 0s",
+			"offset_ms": 5062
+		}, {
+			"kind":      "cli",
+			"node":      "approval-router",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.104.113.19"],
+			"exit":      0,
+			"output":    "pong from existing-observer (100.104.113.19) via ICMP in 0s",
+			"offset_ms": 5070
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/device/{device:approval-router}/routes",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"advertisedRoutes": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+				"enabledRoutes":    ["0.0.0.0/0", "192.0.2.0/24", "::/0"]
+			},
+			"offset_ms": 5079
+		}],
+		"captures": {"approval-router": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":        2825449506349863,
+					"StableID":  "nYFaaWme4P11CNTRL",
+					"Name":      "approval-router.tail78f774.ts.net.",
+					"User":      4156223528223174,
+					"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry": "2027-06-02T11:11:24Z",
+					"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": [
+						"100.100.121.103/32",
+						"fd7a:115c:a1e0::d28:7968/128",
+						"192.0.2.0/24",
+						"0.0.0.0/0",
+						"::/0"
+					],
+					"Endpoints": [
+						"192.0.2.1:59543",
+						"198.51.100.1:59543",
+						"198.51.100.2:59543",
+						"198.51.100.3:59543"
+					],
+					"Hostinfo": {
+						"Hostname":    "approval-router",
+						"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+						"Services": [
+							{"Proto": "peerapi4", "Port": 36010},
+							{"Proto": "peerapi6", "Port": 36010},
+							{"Proto": "peerapi-dns-proxy", "Port": 1}
+						]
+					},
+					"Created":           "2026-12-04T11:11:24.660953495Z",
+					"PrimaryRoutes":     ["192.0.2.0/24"],
+					"MachineAuthorized": true,
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "approval-router",
+					"ComputedNameWithHost": "approval-router",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"MachineKey": "mkey:2d81ec8c6977b045166a683a01484c5ef0081dd3075523575eebaacb27da9c66",
+				"Peers": [{
+					"ID":         1915612912210951,
+					"StableID":   "nJgwLNuaxF11CNTRL",
+					"Name":       "existing-observer.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+					"KeyExpiry":  "2027-06-02T11:11:22Z",
+					"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+					"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"Endpoints": [
+						"192.0.2.1:58069",
+						"198.51.100.1:58069",
+						"198.51.100.2:58069",
+						"198.51.100.3:58069"
+					],
+					"HomeDERP": 14,
+					"Hostinfo": {"OS": "linux", "Hostname": "existing-observer", "Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939}
+					]},
+					"Created":              "2026-12-04T11:11:22.630061932Z",
+					"Cap":                  149,
+					"Online":               true,
+					"ComputedName":         "existing-observer",
+					"ComputedNameWithHost": "existing-observer"
+				}],
+				"DNS": {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "Running"
+		}, "existing-observer": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":         1915612912210951,
+					"StableID":   "nJgwLNuaxF11CNTRL",
+					"Name":       "existing-observer.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+					"KeyExpiry":  "2027-06-02T11:11:22Z",
+					"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+					"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"Endpoints": [
+						"192.0.2.1:58069",
+						"198.51.100.1:58069",
+						"198.51.100.2:58069",
+						"198.51.100.3:58069"
+					],
+					"Hostinfo": {"Hostname": "existing-observer", "Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					]},
+					"Created":           "2026-12-04T11:11:22.630061932Z",
+					"MachineAuthorized": true,
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "existing-observer",
+					"ComputedNameWithHost": "existing-observer",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"MachineKey": "mkey:4d6ab5650bacc6726e33366b0579527c7cfd4a445a3197df59cbae80099ce31d",
+				"Peers": [{
+					"ID":        2825449506349863,
+					"StableID":  "nYFaaWme4P11CNTRL",
+					"Name":      "approval-router.tail78f774.ts.net.",
+					"User":      4156223528223174,
+					"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry": "2027-06-02T11:11:24Z",
+					"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": [
+						"100.100.121.103/32",
+						"fd7a:115c:a1e0::d28:7968/128",
+						"192.0.2.0/24",
+						"0.0.0.0/0",
+						"::/0"
+					],
+					"Endpoints": [
+						"192.0.2.1:59543",
+						"198.51.100.1:59543",
+						"198.51.100.2:59543",
+						"198.51.100.3:59543"
+					],
+					"HomeDERP": 14,
+					"Hostinfo": {"OS": "linux", "Hostname": "approval-router", "Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010}
+					]},
+					"Created":              "2026-12-04T11:11:24.660953495Z",
+					"Cap":                  149,
+					"PrimaryRoutes":        ["192.0.2.0/24"],
+					"Online":               true,
+					"CapMap":               {"suggest-exit-node": null},
+					"ComputedName":         "approval-router",
+					"ComputedNameWithHost": "approval-router"
+				}],
+				"DNS": {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "Running"
+		}}
+	}, {
+		"name":   "deny-policy",
+		"at":     "2026-12-04T11:11:45.428826953Z",
+		"note":   "existing-observer to approval-router ICMP exit=1; approval-router to existing-observer ICMP exit=1; read advertised and enabled routes: HTTP 200; observer lists router=true ExitNodeOption=false",
+		"result": "observed",
+		"actions": [{
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "POST",
+			"path":        "/tailnet/-/acl",
+			"header":      {"Content-Type": "application/hujson"},
+			"body":        {"acls": []},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/hujson", "ETag": "{etag:2}"},
+			"response":    {"acls": []}
+		}, {"kind": "wait", "args": ["5s"], "offset_ms": 19}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/settings",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"aclsExternallyManagedOn":                false,
+				"devicesApprovalOn":                      true,
+				"devicesAutoUpdatesOn":                   false,
+				"devicesKeyDurationDays":                 180,
+				"httpsEnabled":                           false,
+				"networkFlowLoggingOn":                   false,
+				"postureIdentityCollectionOn":            false,
+				"regionalRoutingOn":                      false,
+				"routeSelection":                         "active-passive-failover",
+				"usersApprovalOn":                        false,
+				"usersRoleAllowedToJoinExternalTailnets": "admin"
+			},
+			"offset_ms": 5024
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.100.121.103", "fd7a:115c:a1e0::d28:7968"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:25Z",
+				"expires":                   "2027-06-02T11:11:25Z",
+				"hostname":                  "approval-router",
+				"id":                        "{device:approval-router}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:50Z",
+				"machineKey":                "{machine:approval-router}",
+				"name":                      "approval-router.tail78f774.ts.net",
+				"nodeId":                    "{device:approval-router}",
+				"nodeKey":                   "{nodekey:2}",
+				"oauthClientId":             "{key:ordinary-router}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:f9fa6fa158ba41548ba58ee7eadb0906b48a2c6a07ea6a6349f1509db130f638",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}, {
+				"addresses":                 ["100.104.113.19", "fd7a:115c:a1e0::928:7114"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:23Z",
+				"expires":                   "2027-06-02T11:11:23Z",
+				"hostname":                  "existing-observer",
+				"id":                        "{device:existing-observer}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:11:50Z",
+				"machineKey":                "{machine:existing-observer}",
+				"name":                      "existing-observer.tail78f774.ts.net",
+				"nodeId":                    "{device:existing-observer}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:observer-preapproved}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:82dd975cdbdcd3b423a650d6e7812a5fb13e54e2b089be0cf71685a5abc49d04",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 5055
+		}, {
+			"kind":      "cli",
+			"node":      "existing-observer",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.100.121.103"],
+			"exit":      1,
+			"output":    "ping \"100.100.121.103\" timed out\nping \"100.100.121.103\" timed out\nno reply",
+			"offset_ms": 5079
+		}, {
+			"kind":      "cli",
+			"node":      "approval-router",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.104.113.19"],
+			"exit":      1,
+			"output":    "ping \"100.104.113.19\" timed out\nping \"100.104.113.19\" timed out\nno reply",
+			"offset_ms": 11096
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/device/{device:approval-router}/routes",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"advertisedRoutes": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+				"enabledRoutes":    ["0.0.0.0/0", "192.0.2.0/24", "::/0"]
+			},
+			"offset_ms": 17121
+		}],
+		"captures": {"approval-router": {"netmap": {
+			"Cached": false,
+			"SelfNode": {
+				"ID":        2825449506349863,
+				"StableID":  "nYFaaWme4P11CNTRL",
+				"Name":      "approval-router.tail78f774.ts.net.",
+				"User":      4156223528223174,
+				"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"KeyExpiry": "2027-06-02T11:11:24Z",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+				"AllowedIPs": [
+					"100.100.121.103/32",
+					"fd7a:115c:a1e0::d28:7968/128",
+					"192.0.2.0/24",
+					"0.0.0.0/0",
+					"::/0"
+				],
+				"Endpoints": [
+					"192.0.2.1:59543",
+					"198.51.100.1:59543",
+					"198.51.100.2:59543",
+					"198.51.100.3:59543"
+				],
+				"Hostinfo": {
+					"Hostname":    "approval-router",
+					"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+					"Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					]
+				},
+				"Created":           "2026-12-04T11:11:24.660953495Z",
+				"PrimaryRoutes":     ["192.0.2.0/24"],
+				"MachineAuthorized": true,
+				"CapMap": {
+					"default-auto-update":                    [false],
+					"https://tailscale.com/cap/file-sharing": null,
+					"https://tailscale.com/cap/is-admin":     null,
+					"https://tailscale.com/cap/is-owner":     null,
+					"https://tailscale.com/cap/ssh":          null,
+					"https://tailscale.com/cap/tailnet-lock": null,
+					"probe-udp-lifetime":                     null,
+					"ssh-behavior-v1":                        null,
+					"ssh-env-vars":                           null,
+					"store-appc-routes":                      null,
+					"tailnet-display-name":                   ["odin@example.com"],
+					"tailnet.maxKeyDuration":                 [15552000]
+				},
+				"ComputedName":         "approval-router",
+				"ComputedNameWithHost": "approval-router",
+				"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+			},
+			"AllCaps": [
+				"default-auto-update",
+				"https://tailscale.com/cap/file-sharing",
+				"https://tailscale.com/cap/is-admin",
+				"https://tailscale.com/cap/is-owner",
+				"https://tailscale.com/cap/ssh",
+				"https://tailscale.com/cap/tailnet-lock",
+				"probe-udp-lifetime",
+				"ssh-behavior-v1",
+				"ssh-env-vars",
+				"store-appc-routes",
+				"tailnet-display-name",
+				"tailnet.maxKeyDuration"
+			],
+			"NodeKey":    "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+			"MachineKey": "mkey:2d81ec8c6977b045166a683a01484c5ef0081dd3075523575eebaacb27da9c66",
+			"Peers": [{
+				"ID":         1915612912210951,
+				"StableID":   "nJgwLNuaxF11CNTRL",
+				"Name":       "existing-observer.tail78f774.ts.net.",
+				"User":       4156223528223174,
+				"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"KeyExpiry":  "2027-06-02T11:11:22Z",
+				"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+				"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+				"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+				"Endpoints": [
+					"192.0.2.1:58069",
+					"198.51.100.1:58069",
+					"198.51.100.2:58069",
+					"198.51.100.3:58069"
+				],
+				"HomeDERP": 14,
+				"Hostinfo": {"OS": "linux", "Hostname": "existing-observer", "Services": [
+					{"Proto": "peerapi4", "Port": 51939},
+					{"Proto": "peerapi6", "Port": 51939}
+				]},
+				"Created":              "2026-12-04T11:11:22.630061932Z",
+				"Cap":                  149,
+				"Online":               true,
+				"ComputedName":         "existing-observer",
+				"ComputedNameWithHost": "existing-observer"
+			}],
+			"DNS":               {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+			"PacketFilter":      [],
+			"PacketFilterRules": null,
+			"SSHPolicy":         {"rules": []},
+			"CollectServices":   false,
+			"DERPMap":           null,
+			"DisplayMessages":   null,
+			"TKAEnabled":        false,
+			"TKAHead":           "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"Domain":            "odin@example.com",
+			"DomainAuditLogID":  "",
+			"UserProfiles": {"4156223528223174": {
+				"ID":          4156223528223174,
+				"LoginName":   "odin@example.com",
+				"DisplayName": "odin"
+			}}
+		}, "backend_state": "Running"}, "existing-observer": {"netmap": {
+			"Cached": false,
+			"SelfNode": {
+				"ID":         1915612912210951,
+				"StableID":   "nJgwLNuaxF11CNTRL",
+				"Name":       "existing-observer.tail78f774.ts.net.",
+				"User":       4156223528223174,
+				"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"KeyExpiry":  "2027-06-02T11:11:22Z",
+				"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+				"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+				"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+				"Endpoints": [
+					"192.0.2.1:58069",
+					"198.51.100.1:58069",
+					"198.51.100.2:58069",
+					"198.51.100.3:58069"
+				],
+				"Hostinfo": {"Hostname": "existing-observer", "Services": [
+					{"Proto": "peerapi4", "Port": 51939},
+					{"Proto": "peerapi6", "Port": 51939},
+					{"Proto": "peerapi-dns-proxy", "Port": 1}
+				]},
+				"Created":           "2026-12-04T11:11:22.630061932Z",
+				"MachineAuthorized": true,
+				"CapMap": {
+					"default-auto-update":                    [false],
+					"https://tailscale.com/cap/file-sharing": null,
+					"https://tailscale.com/cap/is-admin":     null,
+					"https://tailscale.com/cap/is-owner":     null,
+					"https://tailscale.com/cap/ssh":          null,
+					"https://tailscale.com/cap/tailnet-lock": null,
+					"probe-udp-lifetime":                     null,
+					"ssh-behavior-v1":                        null,
+					"ssh-env-vars":                           null,
+					"store-appc-routes":                      null,
+					"tailnet-display-name":                   ["odin@example.com"],
+					"tailnet.maxKeyDuration":                 [15552000]
+				},
+				"ComputedName":         "existing-observer",
+				"ComputedNameWithHost": "existing-observer",
+				"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+			},
+			"AllCaps": [
+				"default-auto-update",
+				"https://tailscale.com/cap/file-sharing",
+				"https://tailscale.com/cap/is-admin",
+				"https://tailscale.com/cap/is-owner",
+				"https://tailscale.com/cap/ssh",
+				"https://tailscale.com/cap/tailnet-lock",
+				"probe-udp-lifetime",
+				"ssh-behavior-v1",
+				"ssh-env-vars",
+				"store-appc-routes",
+				"tailnet-display-name",
+				"tailnet.maxKeyDuration"
+			],
+			"NodeKey":    "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+			"MachineKey": "mkey:4d6ab5650bacc6726e33366b0579527c7cfd4a445a3197df59cbae80099ce31d",
+			"Peers": [{
+				"ID":         2825449506349863,
+				"StableID":   "nYFaaWme4P11CNTRL",
+				"Name":       "approval-router.tail78f774.ts.net.",
+				"User":       4156223528223174,
+				"Key":        "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"KeyExpiry":  "2027-06-02T11:11:24Z",
+				"DiscoKey":   "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Addresses":  ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+				"AllowedIPs": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+				"Endpoints": [
+					"192.0.2.1:59543",
+					"198.51.100.1:59543",
+					"198.51.100.2:59543",
+					"198.51.100.3:59543"
+				],
+				"HomeDERP": 14,
+				"Hostinfo": {"OS": "linux", "Hostname": "approval-router", "Services": [
+					{"Proto": "peerapi4", "Port": 36010},
+					{"Proto": "peerapi6", "Port": 36010}
+				]},
+				"Created":              "2026-12-04T11:11:24.660953495Z",
+				"Cap":                  149,
+				"Online":               true,
+				"CapMap":               {"suggest-exit-node": null},
+				"ComputedName":         "approval-router",
+				"ComputedNameWithHost": "approval-router"
+			}],
+			"DNS":               {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+			"PacketFilter":      [],
+			"PacketFilterRules": null,
+			"SSHPolicy":         {"rules": []},
+			"CollectServices":   false,
+			"DERPMap":           null,
+			"DisplayMessages":   null,
+			"TKAEnabled":        false,
+			"TKAHead":           "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+			"Domain":            "odin@example.com",
+			"DomainAuditLogID":  "",
+			"UserProfiles": {"4156223528223174": {
+				"ID":          4156223528223174,
+				"LoginName":   "odin@example.com",
+				"DisplayName": "odin"
+			}}
+		}, "backend_state": "Running"}},
+		"frames": {"approval-router": [{
+			"offset_ms": 0,
+			"response":  {"ControlTime": "2026-12-04T11:11:45.439811248Z"},
+			"empty":     {"PacketFilter": "[]"}
+		}], "existing-observer": [{
+			"offset_ms": 0,
+			"response": {"PeersChanged": [{
+				"ID":        2825449506349863,
+				"StableID":  "nYFaaWme4P11CNTRL",
+				"Name":      "approval-router.tail78f774.ts.net.",
+				"User":      4156223528223174,
+				"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"KeyExpiry": "2027-06-02T11:11:24Z",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+				"Endpoints": [
+					"192.0.2.1:59543",
+					"198.51.100.1:59543",
+					"198.51.100.2:59543",
+					"198.51.100.3:59543"
+				],
+				"DERP": "127.3.3.40:14",
+				"Hostinfo": {"OS": "linux", "Hostname": "approval-router", "Services": [
+					{"Proto": "peerapi4", "Port": 36010},
+					{"Proto": "peerapi6", "Port": 36010}
+				]},
+				"Created": "2026-12-04T11:11:24.660953495Z",
+				"Cap":     149,
+				"Online":  true,
+				"CapMap":  {"suggest-exit-node": null}
+			}], "ControlTime": "2026-12-04T11:11:45.439595144Z"},
+			"empty": {"PacketFilter": "[]"}
+		}]}
+	}, {
+		"name":   "restore-allow",
+		"at":     "2026-12-04T11:12:02.572467598Z",
+		"note":   "existing-observer to approval-router ICMP exit=0; approval-router to existing-observer ICMP exit=0; read advertised and enabled routes: HTTP 200; observer lists router=true ExitNodeOption=true",
+		"result": "observed",
+		"actions": [{
+			"kind":      "api",
+			"principal": "admin",
+			"method":    "POST",
+			"path":      "/tailnet/-/acl",
+			"header":    {"Content-Type": "application/hujson"},
+			"body": {"grants": [{
+				"dst": ["*", "192.0.2.0/24", "autogroup:internet"],
+				"ip":  ["*"],
+				"src": ["*"]
+			}]},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/hujson", "ETag": "{etag:1}"},
+			"response": {"grants": [{
+				"dst": ["*", "192.0.2.0/24", "autogroup:internet"],
+				"ip":  ["*"],
+				"src": ["*"]
+			}]}
+		}, {"kind": "wait", "args": ["5s"], "offset_ms": 20}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/settings",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"aclsExternallyManagedOn":                false,
+				"devicesApprovalOn":                      true,
+				"devicesAutoUpdatesOn":                   false,
+				"devicesKeyDurationDays":                 180,
+				"httpsEnabled":                           false,
+				"networkFlowLoggingOn":                   false,
+				"postureIdentityCollectionOn":            false,
+				"regionalRoutingOn":                      false,
+				"routeSelection":                         "active-passive-failover",
+				"usersApprovalOn":                        false,
+				"usersRoleAllowedToJoinExternalTailnets": "admin"
+			},
+			"offset_ms": 5025
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.100.121.103", "fd7a:115c:a1e0::d28:7968"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:25Z",
+				"expires":                   "2027-06-02T11:11:25Z",
+				"hostname":                  "approval-router",
+				"id":                        "{device:approval-router}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:12:08Z",
+				"machineKey":                "{machine:approval-router}",
+				"name":                      "approval-router.tail78f774.ts.net",
+				"nodeId":                    "{device:approval-router}",
+				"nodeKey":                   "{nodekey:2}",
+				"oauthClientId":             "{key:ordinary-router}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:f9fa6fa158ba41548ba58ee7eadb0906b48a2c6a07ea6a6349f1509db130f638",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}, {
+				"addresses":                 ["100.104.113.19", "fd7a:115c:a1e0::928:7114"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:11:23Z",
+				"expires":                   "2027-06-02T11:11:23Z",
+				"hostname":                  "existing-observer",
+				"id":                        "{device:existing-observer}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:12:08Z",
+				"machineKey":                "{machine:existing-observer}",
+				"name":                      "existing-observer.tail78f774.ts.net",
+				"nodeId":                    "{device:existing-observer}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:observer-preapproved}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:82dd975cdbdcd3b423a650d6e7812a5fb13e54e2b089be0cf71685a5abc49d04",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 5046
+		}, {
+			"kind":      "cli",
+			"node":      "existing-observer",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.100.121.103"],
+			"exit":      0,
+			"output":    "pong from approval-router (100.100.121.103) via ICMP in 0s",
+			"offset_ms": 5072
+		}, {
+			"kind":      "cli",
+			"node":      "approval-router",
+			"args":      ["ping", "--icmp", "--c=2", "--timeout=3s", "100.104.113.19"],
+			"exit":      0,
+			"output":    "pong from existing-observer (100.104.113.19) via ICMP in 0s",
+			"offset_ms": 5090
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/device/{device:approval-router}/routes",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"advertisedRoutes": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+				"enabledRoutes":    ["0.0.0.0/0", "192.0.2.0/24", "::/0"]
+			},
+			"offset_ms": 5098
+		}],
+		"captures": {"approval-router": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":        2825449506349863,
+					"StableID":  "nYFaaWme4P11CNTRL",
+					"Name":      "approval-router.tail78f774.ts.net.",
+					"User":      4156223528223174,
+					"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry": "2027-06-02T11:11:24Z",
+					"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": [
+						"100.100.121.103/32",
+						"fd7a:115c:a1e0::d28:7968/128",
+						"192.0.2.0/24",
+						"0.0.0.0/0",
+						"::/0"
+					],
+					"Endpoints": [
+						"192.0.2.1:59543",
+						"198.51.100.1:59543",
+						"198.51.100.2:59543",
+						"198.51.100.3:59543"
+					],
+					"Hostinfo": {
+						"Hostname":    "approval-router",
+						"RoutableIPs": ["0.0.0.0/0", "192.0.2.0/24", "::/0"],
+						"Services": [
+							{"Proto": "peerapi4", "Port": 36010},
+							{"Proto": "peerapi6", "Port": 36010},
+							{"Proto": "peerapi-dns-proxy", "Port": 1}
+						]
+					},
+					"Created":           "2026-12-04T11:11:24.660953495Z",
+					"PrimaryRoutes":     ["192.0.2.0/24"],
+					"MachineAuthorized": true,
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "approval-router",
+					"ComputedNameWithHost": "approval-router",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"MachineKey": "mkey:2d81ec8c6977b045166a683a01484c5ef0081dd3075523575eebaacb27da9c66",
+				"Peers": [{
+					"ID":         1915612912210951,
+					"StableID":   "nJgwLNuaxF11CNTRL",
+					"Name":       "existing-observer.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+					"KeyExpiry":  "2027-06-02T11:11:22Z",
+					"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+					"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"Endpoints": [
+						"192.0.2.1:58069",
+						"198.51.100.1:58069",
+						"198.51.100.2:58069",
+						"198.51.100.3:58069"
+					],
+					"HomeDERP": 14,
+					"Hostinfo": {"OS": "linux", "Hostname": "existing-observer", "Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939}
+					]},
+					"Created":              "2026-12-04T11:11:22.630061932Z",
+					"Cap":                  149,
+					"Online":               true,
+					"ComputedName":         "existing-observer",
+					"ComputedNameWithHost": "existing-observer"
+				}],
+				"DNS": {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "Running"
+		}, "existing-observer": {
+			"packet_filter_rules": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"packet_filter_matches": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+				"100.115.94.0/23",
+				"100.115.96.0/19",
+				"100.115.128.0/17",
+				"100.116.0.0/14",
+				"100.120.0.0/13",
+				"100.64.0.0/11",
+				"100.96.0.0/12",
+				"100.112.0.0/15",
+				"100.114.0.0/16",
+				"100.115.0.0/18",
+				"100.115.64.0/20",
+				"100.115.80.0/21",
+				"100.115.88.0/22",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "SrcCaps": null, "Dsts": [
+				{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+				{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+			], "Caps": []}],
+			"netmap": {
+				"Cached": false,
+				"SelfNode": {
+					"ID":         1915612912210951,
+					"StableID":   "nJgwLNuaxF11CNTRL",
+					"Name":       "existing-observer.tail78f774.ts.net.",
+					"User":       4156223528223174,
+					"Key":        "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+					"KeyExpiry":  "2027-06-02T11:11:22Z",
+					"DiscoKey":   "discokey:febd3114bfe32fd7019055bc9ae479888c87aeccee7b8d411a24246b574f4435",
+					"Addresses":  ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"AllowedIPs": ["100.104.113.19/32", "fd7a:115c:a1e0::928:7114/128"],
+					"Endpoints": [
+						"192.0.2.1:58069",
+						"198.51.100.1:58069",
+						"198.51.100.2:58069",
+						"198.51.100.3:58069"
+					],
+					"Hostinfo": {"Hostname": "existing-observer", "Services": [
+						{"Proto": "peerapi4", "Port": 51939},
+						{"Proto": "peerapi6", "Port": 51939},
+						{"Proto": "peerapi-dns-proxy", "Port": 1}
+					]},
+					"Created":           "2026-12-04T11:11:22.630061932Z",
+					"MachineAuthorized": true,
+					"CapMap": {
+						"default-auto-update":                    [false],
+						"https://tailscale.com/cap/file-sharing": null,
+						"https://tailscale.com/cap/is-admin":     null,
+						"https://tailscale.com/cap/is-owner":     null,
+						"https://tailscale.com/cap/ssh":          null,
+						"https://tailscale.com/cap/tailnet-lock": null,
+						"probe-udp-lifetime":                     null,
+						"ssh-behavior-v1":                        null,
+						"ssh-env-vars":                           null,
+						"store-appc-routes":                      null,
+						"tailnet-display-name":                   ["odin@example.com"],
+						"tailnet.maxKeyDuration":                 [15552000]
+					},
+					"ComputedName":         "existing-observer",
+					"ComputedNameWithHost": "existing-observer",
+					"StableTailnetID":      "Tchqs7FhqA11CNTRL"
+				},
+				"AllCaps": [
+					"default-auto-update",
+					"https://tailscale.com/cap/file-sharing",
+					"https://tailscale.com/cap/is-admin",
+					"https://tailscale.com/cap/is-owner",
+					"https://tailscale.com/cap/ssh",
+					"https://tailscale.com/cap/tailnet-lock",
+					"probe-udp-lifetime",
+					"ssh-behavior-v1",
+					"ssh-env-vars",
+					"store-appc-routes",
+					"tailnet-display-name",
+					"tailnet.maxKeyDuration"
+				],
+				"NodeKey":    "nodekey:d5e022c04144c02bd9f1500f5fc2d639aa7dd8ac17a552d06a7524d009a87113",
+				"MachineKey": "mkey:4d6ab5650bacc6726e33366b0579527c7cfd4a445a3197df59cbae80099ce31d",
+				"Peers": [{
+					"ID":        2825449506349863,
+					"StableID":  "nYFaaWme4P11CNTRL",
+					"Name":      "approval-router.tail78f774.ts.net.",
+					"User":      4156223528223174,
+					"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+					"KeyExpiry": "2027-06-02T11:11:24Z",
+					"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+					"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+					"AllowedIPs": [
+						"100.100.121.103/32",
+						"fd7a:115c:a1e0::d28:7968/128",
+						"192.0.2.0/24",
+						"0.0.0.0/0",
+						"::/0"
+					],
+					"Endpoints": [
+						"192.0.2.1:59543",
+						"198.51.100.1:59543",
+						"198.51.100.2:59543",
+						"198.51.100.3:59543"
+					],
+					"HomeDERP": 14,
+					"Hostinfo": {"OS": "linux", "Hostname": "approval-router", "Services": [
+						{"Proto": "peerapi4", "Port": 36010},
+						{"Proto": "peerapi6", "Port": 36010}
+					]},
+					"Created":              "2026-12-04T11:11:24.660953495Z",
+					"Cap":                  149,
+					"PrimaryRoutes":        ["192.0.2.0/24"],
+					"Online":               true,
+					"CapMap":               {"suggest-exit-node": null},
+					"ComputedName":         "approval-router",
+					"ComputedNameWithHost": "approval-router"
+				}],
+				"DNS": {"ExitNodeFilteredSet": [".ts.net", ".tailscale.net"]},
+				"PacketFilter": [{"IPProto": [6, 17, 1, 58], "Srcs": [
+					"100.115.94.0/23",
+					"100.115.96.0/19",
+					"100.115.128.0/17",
+					"100.116.0.0/14",
+					"100.120.0.0/13",
+					"100.64.0.0/11",
+					"100.96.0.0/12",
+					"100.112.0.0/15",
+					"100.114.0.0/16",
+					"100.115.0.0/18",
+					"100.115.64.0/20",
+					"100.115.80.0/21",
+					"100.115.88.0/22",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "SrcCaps": null, "Dsts": [
+					{"Net": "0.0.0.0/0", "Ports": {"First": 0, "Last": 65535}},
+					{"Net": "::/0", "Ports": {"First": 0, "Last": 65535}}
+				], "Caps": []}],
+				"PacketFilterRules": [{"SrcIPs": [
+					"100.115.94.0-100.127.255.255",
+					"100.64.0.0-100.115.91.255",
+					"192.0.2.0/24",
+					"fd7a:115c:a1e0::/48"
+				], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+				"SSHPolicy":        {"rules": []},
+				"CollectServices":  false,
+				"DERPMap":          null,
+				"DisplayMessages":  null,
+				"TKAEnabled":       false,
+				"TKAHead":          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+				"Domain":           "odin@example.com",
+				"DomainAuditLogID": "",
+				"UserProfiles": {"4156223528223174": {
+					"ID":          4156223528223174,
+					"LoginName":   "odin@example.com",
+					"DisplayName": "odin"
+				}}
+			},
+			"backend_state": "Running"
+		}},
+		"frames": {"approval-router": [{"offset_ms": 0, "response": {
+			"PacketFilter": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"ControlTime": "2026-12-04T11:12:02.584132515Z"
+		}}], "existing-observer": [{"offset_ms": 0, "response": {
+			"PeersChanged": [{
+				"ID":        2825449506349863,
+				"StableID":  "nYFaaWme4P11CNTRL",
+				"Name":      "approval-router.tail78f774.ts.net.",
+				"User":      4156223528223174,
+				"Key":       "nodekey:c0e3c05692dc391d7e09e1d714c8d72baa23b27fc5f4029a1ec7c6250de47967",
+				"KeyExpiry": "2027-06-02T11:11:24Z",
+				"DiscoKey":  "discokey:bf5e2d8320ce4e30a7ca9e08b903ebafb785bbfafaeb67a804acbc47a564cd73",
+				"Addresses": ["100.100.121.103/32", "fd7a:115c:a1e0::d28:7968/128"],
+				"AllowedIPs": [
+					"100.100.121.103/32",
+					"fd7a:115c:a1e0::d28:7968/128",
+					"192.0.2.0/24",
+					"0.0.0.0/0",
+					"::/0"
+				],
+				"Endpoints": [
+					"192.0.2.1:59543",
+					"198.51.100.1:59543",
+					"198.51.100.2:59543",
+					"198.51.100.3:59543"
+				],
+				"DERP": "127.3.3.40:14",
+				"Hostinfo": {"OS": "linux", "Hostname": "approval-router", "Services": [
+					{"Proto": "peerapi4", "Port": 36010},
+					{"Proto": "peerapi6", "Port": 36010}
+				]},
+				"Created":       "2026-12-04T11:11:24.660953495Z",
+				"Cap":           149,
+				"PrimaryRoutes": ["192.0.2.0/24"],
+				"Online":        true,
+				"CapMap":        {"suggest-exit-node": null}
+			}],
+			"PacketFilter": [{"SrcIPs": [
+				"100.115.94.0-100.127.255.255",
+				"100.64.0.0-100.115.91.255",
+				"192.0.2.0/24",
+				"fd7a:115c:a1e0::/48"
+			], "DstPorts": [{"IP": "*", "Ports": {"First": 0, "Last": 65535}}]}],
+			"ControlTime": "2026-12-04T11:12:02.584055135Z"
+		}}]}
+	}]
+}

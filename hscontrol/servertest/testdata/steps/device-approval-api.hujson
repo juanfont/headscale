@@ -1,0 +1,579 @@
+// device-approval-api
+//
+// Approval automation request and response shapes for device inventory, auth keys, and tailnet settings.
+//
+// Steps: 6
+// Captured at:    2026-12-04T11:18:15Z
+// tool version:   saasprobe c2a5f58bd75ac98a0094ce33a61804d538e89e5d
+// schema version: 1
+{
+	"schema_version": 1,
+	"test_id":        "device-approval-api",
+	"description":    "Approval automation request and response shapes for device inventory, auth keys, and tailnet settings.",
+	"captured_at":    "2026-12-04T11:18:15.546481025Z",
+	"tool_version":   "saasprobe c2a5f58bd75ac98a0094ce33a61804d538e89e5d",
+	"client_version": "1.105.0-ERR-BuildInfo capver 149",
+	"tailnet":        "odin@example.com",
+	"input": {
+		"api_response_code": 0,
+		"tailnet": {"dns": {
+			"magic_dns":    false,
+			"nameservers":  null,
+			"search_paths": null,
+			"split_dns":    null
+		}, "settings": {"devices_approval_on": false}},
+		"scenario_hujson": "",
+		"full_policy":     null
+	},
+	"topology": {"users": [
+		{"id": 1, "name": "odin", "email": "odin@example.com"},
+		{"id": 2, "name": "thor", "email": "thor@example.org"},
+		{"id": 3, "name": "freya", "email": "freya@example.com"}
+	], "nodes": {"wire-subject": {
+		"hostname":        "wire-subject",
+		"tags":            [],
+		"ipv4":            "100.103.141.124",
+		"ipv6":            "fd7a:115c:a1e0::7828:8d7d",
+		"user":            "odin",
+		"routable_ips":    [],
+		"approved_routes": []
+	}}},
+	"captures": null,
+	"node_ids": {"wire-subject": 2407110246149216},
+	"steps": [{
+		"name":   "settings-enable",
+		"at":     "2026-12-04T11:18:15.546488816Z",
+		"result": "observed",
+		"actions": [{
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    {"devices": []}
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/settings",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"aclsExternallyManagedOn":                false,
+				"devicesApprovalOn":                      false,
+				"devicesAutoUpdatesOn":                   false,
+				"devicesKeyDurationDays":                 180,
+				"httpsEnabled":                           false,
+				"networkFlowLoggingOn":                   false,
+				"postureIdentityCollectionOn":            false,
+				"regionalRoutingOn":                      false,
+				"routeSelection":                         "active-passive-failover",
+				"usersApprovalOn":                        false,
+				"usersRoleAllowedToJoinExternalTailnets": "admin"
+			},
+			"offset_ms": 126
+		}, {
+			"kind":      "api",
+			"principal": "admin",
+			"method":    "PATCH",
+			"path":      "/tailnet/-/settings",
+			"header":    {"Content-Type": "application/json"},
+			"body": {
+				"aclsExternalLink":        null,
+				"aclsExternallyManagedOn": null,
+				"devicesApprovalOn":       true
+			},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    null,
+			"offset_ms":   166
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/settings",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"aclsExternallyManagedOn":                false,
+				"devicesApprovalOn":                      true,
+				"devicesAutoUpdatesOn":                   false,
+				"devicesKeyDurationDays":                 180,
+				"httpsEnabled":                           false,
+				"networkFlowLoggingOn":                   false,
+				"postureIdentityCollectionOn":            false,
+				"regionalRoutingOn":                      false,
+				"routeSelection":                         "active-passive-failover",
+				"usersApprovalOn":                        false,
+				"usersRoleAllowedToJoinExternalTailnets": "admin"
+			},
+			"offset_ms": 209
+		}]
+	}, {
+		"name":   "keys",
+		"at":     "2026-12-04T11:18:15.804171872Z",
+		"result": "observed",
+		"actions": [{
+			"kind":      "api",
+			"key":       "approval-omitted",
+			"principal": "admin",
+			"method":    "POST",
+			"path":      "/tailnet/-/keys",
+			"header":    {"Content-Type": "application/json"},
+			"body": {"capabilities": {
+				"devices": {"create": {"ephemeral": false, "reusable": true, "tags": null}}
+			}, "description": "tscap-saasprobe approval-omitted", "expirySeconds": 3600},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"capabilities": {
+					"devices": {"create": {"ephemeral": false, "preauthorized": false, "reusable": true}}
+				},
+				"created":       "2026-12-04T11:18:18Z",
+				"description":   "tscap-saasprobe approval-omitted",
+				"expires":       "2026-12-04T12:18:18Z",
+				"expirySeconds": 3600,
+				"id":            "{key:approval-omitted}",
+				"keyType":       "auth",
+				"userId":        "{user:odin}"
+			},
+			"offset_ms": 1952
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/keys/{key:approval-omitted}",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"capabilities": {
+					"devices": {"create": {"ephemeral": false, "preauthorized": false, "reusable": true}}
+				},
+				"created":       "2026-12-04T11:18:18Z",
+				"description":   "tscap-saasprobe approval-omitted",
+				"expires":       "2026-12-04T12:18:18Z",
+				"expirySeconds": 3600,
+				"id":            "{key:approval-omitted}",
+				"keyType":       "auth",
+				"userId":        "{user:odin}"
+			},
+			"offset_ms": 1973
+		}, {
+			"kind":      "api",
+			"key":       "approval-false",
+			"principal": "admin",
+			"method":    "POST",
+			"path":      "/tailnet/-/keys",
+			"header":    {"Content-Type": "application/json"},
+			"body": {"capabilities": {"devices": {
+				"create": {"ephemeral": false, "preauthorized": false, "reusable": true, "tags": null}
+			}}, "description": "tscap-saasprobe approval-false", "expirySeconds": 3600},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"capabilities": {
+					"devices": {"create": {"ephemeral": false, "preauthorized": false, "reusable": true}}
+				},
+				"created":       "2026-12-04T11:18:20Z",
+				"description":   "tscap-saasprobe approval-false",
+				"expires":       "2026-12-04T12:18:20Z",
+				"expirySeconds": 3600,
+				"id":            "{key:approval-false}",
+				"keyType":       "auth",
+				"userId":        "{user:odin}"
+			},
+			"offset_ms": 3974
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/keys/{key:approval-false}",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"capabilities": {
+					"devices": {"create": {"ephemeral": false, "preauthorized": false, "reusable": true}}
+				},
+				"created":       "2026-12-04T11:18:20Z",
+				"description":   "tscap-saasprobe approval-false",
+				"expires":       "2026-12-04T12:18:20Z",
+				"expirySeconds": 3600,
+				"id":            "{key:approval-false}",
+				"keyType":       "auth",
+				"userId":        "{user:odin}"
+			},
+			"offset_ms": 3995
+		}, {
+			"kind":      "api",
+			"key":       "approval-true",
+			"principal": "admin",
+			"method":    "POST",
+			"path":      "/tailnet/-/keys",
+			"header":    {"Content-Type": "application/json"},
+			"body": {"capabilities": {"devices": {
+				"create": {"ephemeral": false, "preauthorized": true, "reusable": true, "tags": null}
+			}}, "description": "tscap-saasprobe approval-true", "expirySeconds": 3600},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"capabilities": {
+					"devices": {"create": {"ephemeral": false, "preauthorized": true, "reusable": true}}
+				},
+				"created":       "2026-12-04T11:18:22Z",
+				"description":   "tscap-saasprobe approval-true",
+				"expires":       "2026-12-04T12:18:22Z",
+				"expirySeconds": 3600,
+				"id":            "{key:approval-true}",
+				"keyType":       "auth",
+				"userId":        "{user:odin}"
+			},
+			"offset_ms": 5997
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/keys/{key:approval-true}",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"capabilities": {
+					"devices": {"create": {"ephemeral": false, "preauthorized": true, "reusable": true}}
+				},
+				"created":       "2026-12-04T11:18:22Z",
+				"description":   "tscap-saasprobe approval-true",
+				"expires":       "2026-12-04T12:18:22Z",
+				"expirySeconds": 3600,
+				"id":            "{key:approval-true}",
+				"keyType":       "auth",
+				"userId":        "{user:odin}"
+			},
+			"offset_ms": 6018
+		}]
+	}, {
+		"name":   "inventory-pending",
+		"at":     "2026-12-04T11:18:21.842430699Z",
+		"note":   "wire-subject state=NeedsMachineAuth authURL=false",
+		"result": "observed",
+		"actions": [{
+			"kind":      "join",
+			"node":      "wire-subject",
+			"key":       "approval-omitted",
+			"hostname":  "wire-subject",
+			"offset_ms": 113
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.103.141.124", "fd7a:115c:a1e0::7828:8d7d"],
+				"authorized":                false,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:18:23Z",
+				"expires":                   "2027-06-02T11:18:23Z",
+				"hostname":                  "wire-subject",
+				"id":                        "{device:wire-subject}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:18:22Z",
+				"machineKey":                "{machine:wire-subject}",
+				"name":                      "wire-subject.tail78f774.ts.net",
+				"nodeId":                    "{device:wire-subject}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:approval-omitted}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:4b84470781778aa820b8961dbfe24d5d0d0f0169f4df73abedba7a9813034cb0",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 1144
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices?authorized=true",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    {"devices": []},
+			"offset_ms":   1165
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices?authorized=false",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.103.141.124", "fd7a:115c:a1e0::7828:8d7d"],
+				"authorized":                false,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:18:23Z",
+				"expires":                   "2027-06-02T11:18:23Z",
+				"hostname":                  "wire-subject",
+				"id":                        "{device:wire-subject}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:18:22Z",
+				"machineKey":                "{machine:wire-subject}",
+				"name":                      "wire-subject.tail78f774.ts.net",
+				"nodeId":                    "{device:wire-subject}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:approval-omitted}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:4b84470781778aa820b8961dbfe24d5d0d0f0169f4df73abedba7a9813034cb0",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 1184
+		}],
+		"register": {"wire-subject": [{
+			"node_key":           "{nodekey:1}",
+			"node_key_expired":   false,
+			"machine_authorized": false,
+			"offset_ms":          157
+		}]}
+	}, {
+		"name":   "inventory-approved",
+		"at":     "2026-12-04T11:18:23.053052828Z",
+		"result": "observed",
+		"actions": [{
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "POST",
+			"path":        "/device/{device:wire-subject}/authorized",
+			"header":      {"Content-Type": "application/json"},
+			"body":        {"authorized": true},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    null,
+			"offset_ms":   770
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.103.141.124", "fd7a:115c:a1e0::7828:8d7d"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:18:23Z",
+				"expires":                   "2027-06-02T11:18:23Z",
+				"hostname":                  "wire-subject",
+				"id":                        "{device:wire-subject}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:18:24Z",
+				"machineKey":                "{machine:wire-subject}",
+				"name":                      "wire-subject.tail78f774.ts.net",
+				"nodeId":                    "{device:wire-subject}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:approval-omitted}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:4b84470781778aa820b8961dbfe24d5d0d0f0169f4df73abedba7a9813034cb0",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 790
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices?authorized=true",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.103.141.124", "fd7a:115c:a1e0::7828:8d7d"],
+				"authorized":                true,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:18:23Z",
+				"expires":                   "2027-06-02T11:18:23Z",
+				"hostname":                  "wire-subject",
+				"id":                        "{device:wire-subject}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:18:24Z",
+				"machineKey":                "{machine:wire-subject}",
+				"name":                      "wire-subject.tail78f774.ts.net",
+				"nodeId":                    "{device:wire-subject}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:approval-omitted}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:4b84470781778aa820b8961dbfe24d5d0d0f0169f4df73abedba7a9813034cb0",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 810
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices?authorized=false",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    {"devices": []},
+			"offset_ms":   830
+		}]
+	}, {
+		"name":   "inventory-revoked",
+		"at":     "2026-12-04T11:18:23.904935555Z",
+		"result": "observed",
+		"actions": [{
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "POST",
+			"path":        "/device/{device:wire-subject}/authorized",
+			"header":      {"Content-Type": "application/json"},
+			"body":        {"authorized": false},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    null,
+			"offset_ms":   1940
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.103.141.124", "fd7a:115c:a1e0::7828:8d7d"],
+				"authorized":                false,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:18:23Z",
+				"expires":                   "2027-06-02T11:18:23Z",
+				"hostname":                  "wire-subject",
+				"id":                        "{device:wire-subject}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:18:26Z",
+				"machineKey":                "{machine:wire-subject}",
+				"name":                      "wire-subject.tail78f774.ts.net",
+				"nodeId":                    "{device:wire-subject}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:approval-omitted}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:4b84470781778aa820b8961dbfe24d5d0d0f0169f4df73abedba7a9813034cb0",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 1960
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices?authorized=true",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    {"devices": []},
+			"offset_ms":   1980
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/devices?authorized=false",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {"devices": [{
+				"addresses":                 ["100.103.141.124", "fd7a:115c:a1e0::7828:8d7d"],
+				"authorized":                false,
+				"blocksIncomingConnections": false,
+				"clientVersion":             "1.105.0-ERR-BuildInfo",
+				"connectedToControl":        true,
+				"created":                   "2026-12-04T11:18:23Z",
+				"expires":                   "2027-06-02T11:18:23Z",
+				"hostname":                  "wire-subject",
+				"id":                        "{device:wire-subject}",
+				"isExternal":                false,
+				"keyExpiryDisabled":         false,
+				"lastSeen":                  "2026-12-04T11:18:26Z",
+				"machineKey":                "{machine:wire-subject}",
+				"name":                      "wire-subject.tail78f774.ts.net",
+				"nodeId":                    "{device:wire-subject}",
+				"nodeKey":                   "{nodekey:1}",
+				"oauthClientId":             "{key:approval-omitted}",
+				"os":                        "linux",
+				"tailnetLockError":          "",
+				"tailnetLockKey":            "nlpub:4b84470781778aa820b8961dbfe24d5d0d0f0169f4df73abedba7a9813034cb0",
+				"updateAvailable":           true,
+				"user":                      "odin@example.com"
+			}]},
+			"offset_ms": 2000
+		}]
+	}, {
+		"name":   "settings-restore",
+		"at":     "2026-12-04T11:18:25.926304017Z",
+		"result": "observed",
+		"actions": [{
+			"kind":      "api",
+			"principal": "admin",
+			"method":    "PATCH",
+			"path":      "/tailnet/-/settings",
+			"header":    {"Content-Type": "application/json"},
+			"body": {
+				"aclsExternalLink":        null,
+				"aclsExternallyManagedOn": null,
+				"devicesApprovalOn":       false
+			},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response":    null,
+			"offset_ms":   1939
+		}, {
+			"kind":        "api",
+			"principal":   "admin",
+			"method":      "GET",
+			"path":        "/tailnet/-/settings",
+			"header":      {"Accept": "application/json"},
+			"status":      200,
+			"resp_header": {"Content-Type": "application/json"},
+			"response": {
+				"aclsExternallyManagedOn":                false,
+				"devicesApprovalOn":                      false,
+				"devicesAutoUpdatesOn":                   false,
+				"devicesKeyDurationDays":                 180,
+				"httpsEnabled":                           false,
+				"networkFlowLoggingOn":                   false,
+				"postureIdentityCollectionOn":            false,
+				"regionalRoutingOn":                      false,
+				"routeSelection":                         "active-passive-failover",
+				"usersApprovalOn":                        false,
+				"usersRoleAllowedToJoinExternalTailnets": "admin"
+			},
+			"offset_ms": 1964
+		}]
+	}]
+}
