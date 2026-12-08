@@ -342,7 +342,9 @@ func (pol *Policy) compileGrants(
 		return nil
 	}
 
-	grants := pol.Grants
+	// Clip so the appends below allocate: callers share pol, and writing
+	// into its spare capacity races between them.
+	grants := slices.Clip(pol.Grants)
 	for _, acl := range pol.ACLs {
 		grants = append(grants, aclToGrants(acl)...)
 	}
