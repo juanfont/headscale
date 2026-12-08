@@ -3080,7 +3080,7 @@ The tailnet-wide default for client auto-updates.
     ```yaml
     auto_update:
       enabled: false
-      check_versions: true
+      check_client_versions: true
     ```
 
 ### `auto_update.enabled` { #auto_update.enabled data-toc-label="enabled" }
@@ -3110,11 +3110,11 @@ Makes auto-update the default for clients that have not chosen locally. Clients 
     services.headscale.settings.auto_update.enabled = true;
     ```
 
-### `auto_update.check_versions` { #auto_update.check_versions data-toc-label="check_versions" }
+### `auto_update.check_client_versions` { #auto_update.check_client_versions data-toc-label="check_client_versions" }
 
 - **Type:** [boolean](#type-boolean)
 - **Default:** `true`
-- **Env:** `HEADSCALE_AUTO_UPDATE_CHECK_VERSIONS`
+- **Env:** `HEADSCALE_AUTO_UPDATE_CHECK_CLIENT_VERSIONS`
 
 Reads the newest stable Tailscale client from https://pkgs.tailscale.com/stable/?mode=json at start and every six hours, for the `updateAvailable` of a node in the API. Set it to false for a server that must not call out, or that cannot reach the internet; `updateAvailable` is then always false. [`check_updates`](#check_updates) is about Headscale's own version and does not change it.
 
@@ -3122,19 +3122,19 @@ Reads the newest stable Tailscale client from https://pkgs.tailscale.com/stable/
 
     ```yaml
     auto_update:
-      check_versions: false
+      check_client_versions: false
     ```
 
 === "Environment"
 
     ```shell
-    export HEADSCALE_AUTO_UPDATE_CHECK_VERSIONS=false
+    export HEADSCALE_AUTO_UPDATE_CHECK_CLIENT_VERSIONS=false
     ```
 
 === "NixOS"
 
     ```nix
-    services.headscale.settings.auto_update.check_versions = false;
+    services.headscale.settings.auto_update.check_client_versions = false;
     ```
 
 ## `tailsql` { #tailsql data-toc-label="tailsql" }
