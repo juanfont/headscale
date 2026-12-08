@@ -1,6 +1,6 @@
 // vendorhash maintains the Nix SRI hash for the Go module vendor tree
 // and stores it in flakehashes.json alongside a content fingerprint of
-// go.mod and go.sum.
+// go.mod, go.sum and that hash.
 //
 // Each block records its input fingerprint (goModSum) so that re-runs
 // with no input change are essentially free: the fast path is just a
@@ -12,9 +12,8 @@
 //	vendorhash check   exit non-zero if flakehashes.json is stale
 //	vendorhash update  recompute and rewrite flakehashes.json
 //
-// The JSON schema and [goModFingerprint] algorithm mirror upstream
-// tailscale's tool/updateflakes so a future shared library extraction
-// is straightforward.
+// The JSON schema mirrors upstream tailscale's tool/updateflakes;
+// [goModFingerprint] extends its algorithm with the sri.
 package main
 
 import (
@@ -89,8 +88,9 @@ func usage() {
 var errStale = errors.New("vendor hash stale")
 
 // cmdCheck verifies that flakehashes.json matches the current
-// go.mod/go.sum. The fast path (fingerprint unchanged) costs only
-// a sha256 over the two files. On mismatch, it computes the actual
+// go.mod/go.sum and its sri was written by update. The fast path
+// (fingerprint unchanged) costs only a sha256 over the two files and
+// the sri. On mismatch, it computes the actual
 // SRI so the failure message gives the developer the value to paste
 // (or to run `vendorhash update`).
 func cmdCheck(ctx context.Context) error {
@@ -99,7 +99,7 @@ func cmdCheck(ctx context.Context) error {
 		return err
 	}
 
-	curFP, err := goModFingerprint()
+	curFP, err := goModFingerprint(hashes.Vendor.SRI)
 	if err != nil {
 		return err
 	}
@@ -127,12 +127,12 @@ func cmdCheck(ctx context.Context) error {
 }
 
 func cmdUpdate(ctx context.Context) error {
-	fp, err := goModFingerprint()
+	sri, err := hashVendor(ctx)
 	if err != nil {
 		return err
 	}
 
-	sri, err := hashVendor(ctx)
+	fp, err := goModFingerprint(sri)
 	if err != nil {
 		return err
 	}
@@ -146,9 +146,11 @@ func cmdUpdate(ctx context.Context) error {
 }
 
 // goModFingerprint returns a content fingerprint of go.mod and go.sum
-// that changes whenever either file changes. The byte layout matches
-// upstream tailscale's tool/updateflakes.
-func goModFingerprint() (string, error) {
+// that changes whenever either file changes. It also covers sri: a merge
+// of flakehashes.json can pair one side's goModSum with the other's sri,
+// and only a fingerprint bound to the sri lets check catch that without
+// re-vendoring.
+func goModFingerprint(sri string) (string, error) {
 	h := sha256.New()
 
 	for _, f := range []string{goModFile, goSumFile} {
@@ -160,6 +162,8 @@ func goModFingerprint() (string, error) {
 		fmt.Fprintf(h, "%s %d\n", f, len(b))
 		h.Write(b)
 	}
+
+	fmt.Fprintf(h, "sri %s\n", sri)
 
 	return "sha256-" + base64.StdEncoding.EncodeToString(h.Sum(nil)), nil
 }
