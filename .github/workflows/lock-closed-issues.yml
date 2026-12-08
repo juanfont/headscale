@@ -1,0 +1,30 @@
+name: Lock closed issues
+
+on:
+  schedule:
+    - cron: "45 1 * * *"
+  workflow_dispatch:
+
+jobs:
+  lock-issues:
+    if: github.repository == 'juanfont/headscale'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      # A week after close, a follow-up belongs in a new issue: a problem that
+      # looks the same often has another cause. The lock is silent so a backlog
+      # does not notify every subscriber.
+      - name: Lock issues closed over a week ago
+        run: |
+          before=$(date -u -d '7 days ago' +%F)
+          # shortcut: one search page (100) per run keeps under the token's rate limit; a backlog drains over days.
+          gh api -X GET search/issues \
+            -f q="repo:$GH_REPO is:issue is:unlocked closed:<$before" \
+            -f per_page=100 --jq '.items[].number' |
+            while read -r number; do
+              gh issue lock "$number"
+            done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}

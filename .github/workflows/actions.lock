@@ -50,6 +50,7 @@ workflows:
         - 'self-actuated/block-with-tmux@master'
         - 'self-actuated/setup-sshd-for-actor@master'
         - 'tailscale/github-action@v4.4.0'
+    '.github/workflows/lock-closed-issues.yml': []
     '.github/workflows/needs-more-info-comment.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/needs-more-info-timer.yml':
