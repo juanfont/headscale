@@ -188,7 +188,7 @@ func TestApproveRoutesWithPolicy_NeverRemovesApprovedRoutes(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotApproved, gotChanged := ApproveRoutesWithPolicy(pm, tt.node.View(), tt.currentApproved, tt.announcedRoutes)
+			gotApproved, gotChanged := ApproveRoutesWithPolicy(pm, tt.node.View(), tt.currentApproved, views.SliceOf(tt.announcedRoutes))
 
 			assert.Equal(t, tt.wantChanged, gotChanged, "changed flag mismatch: %s", tt.description)
 
@@ -324,7 +324,7 @@ func TestApproveRoutesWithPolicy_NilAndEmptyCases(t *testing.T) {
 					pm = nil
 				}
 
-				gotApproved, gotChanged := ApproveRoutesWithPolicy(pm, node.View(), tt.currentApproved, tt.announcedRoutes)
+				gotApproved, gotChanged := ApproveRoutesWithPolicy(pm, node.View(), tt.currentApproved, views.SliceOf(tt.announcedRoutes))
 
 				assert.Equal(t, tt.wantChanged, gotChanged, "changed flag mismatch")
 
@@ -371,13 +371,13 @@ func TestApproveRoutesWithPolicyLargeRouteSet(t *testing.T) {
 	}`), []types.User{user}, types.Nodes{n}.ViewSlice())
 	require.NoError(t, err)
 
-	approved, changed := ApproveRoutesWithPolicy(pm, n.View(), current, announced)
+	approved, changed := ApproveRoutesWithPolicy(pm, n.View(), current, views.SliceOf(announced))
 	require.True(t, changed)
 	require.Equal(t, want, approved)
 	require.Equal(t, currentBefore, current, "existing approvals must remain immutable")
 	require.Equal(t, announcedBefore, announced, "announcements must remain immutable")
 
-	again, changed := ApproveRoutesWithPolicy(pm, n.View(), approved, announced)
+	again, changed := ApproveRoutesWithPolicy(pm, n.View(), approved, views.SliceOf(announced))
 	require.False(t, changed)
 	require.Equal(t, want, again)
 }
@@ -417,7 +417,7 @@ func BenchmarkApproveRoutesWithPolicyLargeRouteSet(b *testing.B) {
 
 			for b.Loop() {
 				approved, changed = ApproveRoutesWithPolicy(
-					pm, n.View(), current, routes)
+					pm, n.View(), current, views.SliceOf(routes))
 			}
 
 			if len(approved) != len(routes) || changed != (retained < len(routes)) {

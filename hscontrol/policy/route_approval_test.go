@@ -14,6 +14,7 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"tailscale.com/types/views"
 )
 
 func TestApproveRoutesWithPolicyLogsAddedRoutes(t *testing.T) {
@@ -53,13 +54,13 @@ func TestApproveRoutesWithPolicyLogsAddedRoutes(t *testing.T) {
 	})
 
 	approved, changed := ApproveRoutesWithPolicy(
-		pm, node.View(), current, []netip.Prefix{added},
+		pm, node.View(), current, views.SliceOf([]netip.Prefix{added}),
 	)
 	require.True(t, changed)
 	require.Len(t, approved, 1001)
 
 	_, changed = ApproveRoutesWithPolicy(
-		pm, node.View(), approved, []netip.Prefix{added})
+		pm, node.View(), approved, views.SliceOf([]netip.Prefix{added}))
 	require.False(t, changed)
 	require.NotEmpty(t, output.String(), "expected one info log for the new approval")
 

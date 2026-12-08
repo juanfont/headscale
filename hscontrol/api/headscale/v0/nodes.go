@@ -17,6 +17,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"tailscale.com/net/tsaddr"
+	"tailscale.com/types/views"
 	"tailscale.com/util/dnsname"
 )
 
@@ -1018,11 +1019,11 @@ func nodeFromView(
 		ConnectedToControl: nv.ActiveSessions() > 0,
 		Expired:            nv.IsExpiredAt(now),
 		Created:            micro(nv.CreatedAt()),
-		EnabledRoutes:      prefixes(nv.ApprovedRoutes().AsSlice()),
-		AdvertisedRoutes:   prefixes(nv.AnnouncedRoutes().AsSlice()),
-		ServingRoutes: prefixes(
+		EnabledRoutes:      prefixes(nv.ApprovedRoutes()),
+		AdvertisedRoutes:   prefixes(nv.AnnouncedRoutes()),
+		ServingRoutes: prefixes(views.SliceOf(
 			append(slices.Clone(primaries), nv.ExitRoutes()...),
-		),
+		)),
 		Ephemeral:      nv.IsEphemeral(),
 		RegisterMethod: registerMethod(nv.RegisterMethod()),
 		MachineKey:     nv.MachineKey().String(),
@@ -1090,8 +1091,8 @@ func registerMethod(m string) RegisterMethod {
 	}
 }
 
-func prefixes(ps []netip.Prefix) []string {
-	ps = slices.Clone(ps)
+func prefixes(v views.Slice[netip.Prefix]) []string {
+	ps := v.AsSlice()
 	slices.SortFunc(ps, netip.Prefix.Compare)
 	ps = slices.Compact(ps)
 
