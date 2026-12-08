@@ -333,7 +333,7 @@ in
         '';
         example = "2001:db8::1";
       };
-      automatically_add_embedded_derp_region = lib.mkOption {
+      add_region_to_map = lib.mkOption {
         type = lib.types.bool;
         default = true;
         description = ''
