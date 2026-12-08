@@ -123,7 +123,7 @@ func TestNewHeadscaleSecrets(t *testing.T) {
 				c.OIDC.Issuer = "http://127.0.0.1:1"
 				c.OIDC.ClientID = "headscale"
 				c.OIDC.ClientSecret = missing
-				c.OIDC.OnlyStartIfOIDCIsAvailable = false
+				c.OIDC.RequireProviderAtStartup = false
 			},
 			wantErr: "oidc.client_secret: ",
 			noFiles: true,
@@ -134,7 +134,7 @@ func TestNewHeadscaleSecrets(t *testing.T) {
 				c.OIDC.Issuer = "http://127.0.0.1:1"
 				c.OIDC.ClientID = "headscale"
 				c.OIDC.ClientSecret = missing
-				c.OIDC.OnlyStartIfOIDCIsAvailable = true
+				c.OIDC.RequireProviderAtStartup = true
 			},
 			wantErr: "oidc.client_secret: ",
 			noFiles: true,
@@ -397,7 +397,7 @@ func TestNewHeadscaleClosesTheDatabaseOnError(t *testing.T) {
 				cfg.OIDC.Issuer = types.HTTPURL(issuer.URL)
 				cfg.OIDC.ClientID = "id"
 				cfg.OIDC.ClientSecret = "secret"
-				cfg.OIDC.OnlyStartIfOIDCIsAvailable = true
+				cfg.OIDC.RequireProviderAtStartup = true
 			},
 		},
 	}
@@ -443,7 +443,7 @@ func TestNewHeadscaleStopsOnCancel(t *testing.T) {
 	cfg.OIDC.Issuer = types.HTTPURL(issuer.URL)
 	cfg.OIDC.ClientID = "id"
 	cfg.OIDC.ClientSecret = "secret"
-	cfg.OIDC.OnlyStartIfOIDCIsAvailable = false
+	cfg.OIDC.RequireProviderAtStartup = false
 
 	ctx, cancel := context.WithCancel(t.Context())
 	time.AfterFunc(100*time.Millisecond, cancel)

@@ -1734,9 +1734,9 @@ func (s *Scenario) runMockOIDC(accessTTL time.Duration, users []mockoidc.MockUse
 			"http://%s/oidc",
 			hostEndpoint,
 		)),
-		ClientID:                   "superclient",
-		ClientSecret:               "supersecret",
-		OnlyStartIfOIDCIsAvailable: true,
+		ClientID:                 "superclient",
+		ClientSecret:             "supersecret",
+		RequireProviderAtStartup: true,
 	}
 
 	log.Printf("headscale mock oidc is ready for tests at %s", hostEndpoint)
