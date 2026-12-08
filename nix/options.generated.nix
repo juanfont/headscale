@@ -208,6 +208,14 @@ in
     };
   };
   node = {
+    device_approval = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Makes each new device wait for an administrator's approval before it joins the tailnet. Devices registered by hand or with a pre-approved auth key are approved at once.
+      '';
+      example = true;
+    };
     expiry = lib.mkOption {
       type = t.duration;
       default = "0s";

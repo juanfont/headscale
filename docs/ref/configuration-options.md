@@ -560,6 +560,7 @@ Covers node key expiry, ephemeral nodes and subnet routes.
 
     ```yaml
     node:
+      device_approval: false
       expiry: 0s
       ephemeral:
         inactivity_timeout: 30m
@@ -567,6 +568,33 @@ Covers node key expiry, ephemeral nodes and subnet routes.
         ha:
           probe_interval: 10s
           probe_timeout: 5s
+    ```
+
+### `node.device_approval` { #node.device_approval data-toc-label="device_approval" }
+
+- **Type:** [boolean](#type-boolean)
+- **Default:** `false`
+- **Env:** `HEADSCALE_NODE_DEVICE_APPROVAL`
+
+Makes each new device wait for an administrator's approval before it joins the tailnet. Devices registered by hand or with a pre-approved auth key are approved at once.
+
+=== "YAML"
+
+    ```yaml
+    node:
+      device_approval: true
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_NODE_DEVICE_APPROVAL=true
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.node.device_approval = true;
     ```
 
 ### `node.expiry` { #node.expiry data-toc-label="expiry" }
