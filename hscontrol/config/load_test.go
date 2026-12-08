@@ -3611,7 +3611,8 @@ func unsetHeadscaleEnv(t *testing.T) {
 // hsic-* mirror integration/hsic's
 // MinimumConfigYAML and DefaultConfigEnv. <name>-strict is the same source
 // as updated for the strict loader, <name>-pruned without the keys removed
-// for having no effect. hsic-default-derp-urls is hsic-default-strict with
+// for having no effect, <name>-renamed (-renamed-cli for a -cli) with the keys
+// renamed for the naming rules of [types.Config]. hsic-default-derp-urls is hsic-default-strict with
 // HEADSCALE_DERP_URLS=[], as hsic writes it to clear the default map.
 // server-url-only and env-server-url-only set only server_url, in the file
 // and in a variable.
