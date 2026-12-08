@@ -125,8 +125,7 @@ func derpServerScenario(
 		// DERP clients expect the server on the standard HTTPS port.
 		hsic.WithPort(443),
 		hsic.WithConfigEnv(map[string]string{
-			"HEADSCALE_DERP_AUTO_UPDATE_ENABLED":   "true",
-			"HEADSCALE_DERP_UPDATE_FREQUENCY":      "10s",
+			"HEADSCALE_DERP_REFRESH_INTERVAL":      "10s",
 			"HEADSCALE_LISTEN_ADDR":                "0.0.0.0:443",
 			"HEADSCALE_DERP_SERVER_VERIFY_CLIENTS": "true",
 		}),

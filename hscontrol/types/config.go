@@ -797,13 +797,9 @@ type DERPConfig struct {
 	// comments and trailing commas.
 	Paths []string `example:"[\"/etc/headscale/derp.yaml\"]" koanf:"paths" nix:"path"`
 
-	// AutoUpdate reloads `derp.urls` and `derp.paths` every
-	// `derp.update_frequency`.
-	AutoUpdate bool `koanf:"auto_update_enabled"`
-
-	// UpdateFrequency is how often `derp.auto_update_enabled` reloads the
-	// DERP map. Zero disables reloading.
-	UpdateFrequency time.Duration `example:"\"24h\"" koanf:"update_frequency"`
+	// RefreshInterval is how often `derp.urls` and `derp.paths` are
+	// reloaded. Zero disables reloading.
+	RefreshInterval time.Duration `example:"\"24h\"" koanf:"refresh_interval"`
 
 	// DERPMap is a DERP map set from Go, by an embedder or a test; it
 	// cannot be set from a file.

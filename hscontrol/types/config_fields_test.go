@@ -78,8 +78,7 @@ func TestConfigFields(t *testing.T) {
 		"derp.server.automatically_add_embedded_derp_region",
 		"derp.urls",
 		"derp.paths",
-		"derp.auto_update_enabled",
-		"derp.update_frequency",
+		"derp.refresh_interval",
 		"database.type",
 		"database.debug",
 		"database.gorm.slow_threshold",
@@ -474,7 +473,7 @@ func TestConfigDocsStyle(t *testing.T) {
 		{
 			name:    "no Go field names",
 			check:   schema.goFieldNames,
-			rejects: []string{"Reloads every UpdateFrequency."},
+			rejects: []string{"Reloads every RefreshInterval."},
 			accepts: []string{"Requires MagicDNS and an IPv4 address."},
 		},
 		{

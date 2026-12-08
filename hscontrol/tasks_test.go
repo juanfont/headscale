@@ -36,8 +36,7 @@ func TestDERPRefreshDoesNotBlockScheduledTasks(t *testing.T) {
 
 	app := createTestApp(t, func(c *types.Config) {
 		c.DERP.URLs = []types.HTTPURL{types.HTTPURL(stuck.URL)}
-		c.DERP.AutoUpdate = true
-		c.DERP.UpdateFrequency = time.Millisecond
+		c.DERP.RefreshInterval = time.Millisecond
 	})
 
 	records := filepath.Join(t.TempDir(), "records.json")

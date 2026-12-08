@@ -34,8 +34,7 @@ func DefaultConfigEnv() map[string]string {
 		// Use [WithPublicDERP] to opt out for tests that explicitly
 		// need public DERP relays.
 		"HEADSCALE_DERP_URLS":                    "[]",
-		"HEADSCALE_DERP_AUTO_UPDATE_ENABLED":     "false",
-		"HEADSCALE_DERP_UPDATE_FREQUENCY":        "1m",
+		"HEADSCALE_DERP_REFRESH_INTERVAL":        "0",
 		"HEADSCALE_DERP_SERVER_ENABLED":          "true",
 		"HEADSCALE_DERP_SERVER_REGION_ID":        "999",
 		"HEADSCALE_DERP_SERVER_REGION_CODE":      binHeadscale,
