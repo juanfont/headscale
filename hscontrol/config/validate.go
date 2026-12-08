@@ -642,14 +642,14 @@ func validateDERP(c *types.Config, v *configValidator) {
 		})
 	}
 
-	if !server.AutomaticallyAddEmbeddedDerpRegion && len(c.DERP.Paths) == 0 {
+	if !server.AddRegionToMap && len(c.DERP.Paths) == 0 {
 		v.Add(&types.ConfigError{
-			Reason: "derp.paths is required when derp.server.automatically_add_embedded_derp_region is false",
+			Reason: "derp.paths is required when derp.server.add_region_to_map is false",
 			Current: []types.KV{
-				{Key: "derp.server.automatically_add_embedded_derp_region", Value: false},
+				{Key: "derp.server.add_region_to_map", Value: false},
 				{Key: "derp.paths", Value: "[]"},
 			},
-			Hint: "list at least one DERP map file (.yaml, .yml, .json or .hujson) in derp.paths, or set automatically_add_embedded_derp_region: true",
+			Hint: "list at least one DERP map file (.yaml, .yml, .json or .hujson) in derp.paths, or set add_region_to_map: true",
 		})
 	}
 }

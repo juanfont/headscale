@@ -3922,7 +3922,7 @@ func compatView(cfg *types.Config) compatConfig {
 		},
 		DERP: compatDERPConfig{
 			ServerEnabled:                      derp.Enabled,
-			AutomaticallyAddEmbeddedDerpRegion: derp.AutomaticallyAddEmbeddedDerpRegion,
+			AutomaticallyAddEmbeddedDerpRegion: derp.AddRegionToMap,
 			ServerRegionID:                     derp.RegionID,
 			ServerRegionCode:                   derp.RegionCode,
 			ServerRegionName:                   derp.RegionName,

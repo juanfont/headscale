@@ -153,12 +153,12 @@ func serveTestConfig(t *testing.T, stunAddr string) *types.Config {
 	cfg.UnixSocket = filepath.Join(dir, "hs.sock")
 	cfg.DERP.URLs = nil
 	cfg.DERP.Server = types.DERPServerConfig{
-		Enabled:                            true,
-		AutomaticallyAddEmbeddedDerpRegion: true,
-		PrivateKeyPath:                     filepath.Join(dir, "derp.key"),
-		RegionID:                           999,
-		RegionCode:                         "test",
-		STUNAddr:                           types.ListenAddr(stunAddr),
+		Enabled:        true,
+		AddRegionToMap: true,
+		PrivateKeyPath: filepath.Join(dir, "derp.key"),
+		RegionID:       999,
+		RegionCode:     "test",
+		STUNAddr:       types.ListenAddr(stunAddr),
 	}
 
 	return &cfg

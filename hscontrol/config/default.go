@@ -35,8 +35,8 @@ func Default() types.Config {
 		Credentials: types.CredentialsConfig{RevokedRetention: 168 * time.Hour},
 		DERP: types.DERPConfig{
 			Server: types.DERPServerConfig{
-				VerifyClients:                      true,
-				AutomaticallyAddEmbeddedDerpRegion: true,
+				VerifyClients:  true,
+				AddRegionToMap: true,
 			},
 			URLs:            []types.HTTPURL{"https://controlplane.tailscale.com/derpmap/default"},
 			RefreshInterval: 3 * time.Hour,

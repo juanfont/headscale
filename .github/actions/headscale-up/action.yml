@@ -67,7 +67,7 @@ runs:
             region_name: Headscale Embedded DERP
             stun_listen_addr: 0.0.0.0:3478
             private_key_path: /tmp/hs/derp.key
-            automatically_add_embedded_derp_region: true
+            add_region_to_map: true
           urls: []
           refresh_interval: 0
         database:

@@ -293,7 +293,7 @@ func (h *Headscale) loadInitialDERPMap(ctx context.Context) error {
 // addEmbeddedRegion adds the embedded DERP server's region to derpMap when
 // the config asks for it.
 func (h *Headscale) addEmbeddedRegion(derpMap *tailcfg.DERPMap) error {
-	if !h.cfg.DERP.Server.Enabled || !h.cfg.DERP.Server.AutomaticallyAddEmbeddedDerpRegion {
+	if !h.cfg.DERP.Server.Enabled || !h.cfg.DERP.Server.AddRegionToMap {
 		return nil
 	}
 

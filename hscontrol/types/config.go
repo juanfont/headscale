@@ -848,10 +848,10 @@ type DERPServerConfig struct {
 	// `derp.server.ipv4`.
 	IPv6 string `example:"\"2001:db8::1\"" koanf:"ipv6"`
 
-	// AutomaticallyAddEmbeddedDerpRegion adds the embedded server's region
+	// AddRegionToMap adds the embedded server's region
 	// to the DERP map. When it is false and `derp.server.enabled` is true,
 	// `derp.paths` is required: write the region there yourself.
-	AutomaticallyAddEmbeddedDerpRegion bool `koanf:"automatically_add_embedded_derp_region"`
+	AddRegionToMap bool `koanf:"add_region_to_map"`
 }
 
 // LogTailConfig controls client logging to Tailscale.
