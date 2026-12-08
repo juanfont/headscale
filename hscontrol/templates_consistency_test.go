@@ -53,6 +53,10 @@ func TestTemplateHTMLConsistency(t *testing.T) {
 			html: templates.Windows("https://example.com").Render(),
 		},
 		{
+			name: "Device Approval",
+			html: templates.DeviceApproval().Render(),
+		},
+		{
 			name: "Apple Config",
 			html: templates.Apple("https://example.com").Render(),
 		},
@@ -133,6 +137,10 @@ func TestTemplateModernHTMLFeatures(t *testing.T) {
 		{
 			name: "Windows Config",
 			html: templates.Windows("https://example.com").Render(),
+		},
+		{
+			name: "Device Approval",
+			html: templates.DeviceApproval().Render(),
 		},
 		{
 			name: "Apple Config",
@@ -300,6 +308,10 @@ func TestTemplateAccessibilityAttributes(t *testing.T) {
 		{
 			name: "Windows Config",
 			html: templates.Windows("https://example.com").Render(),
+		},
+		{
+			name: "Device Approval",
+			html: templates.DeviceApproval().Render(),
 		},
 		{
 			name: "Apple Config",
