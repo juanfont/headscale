@@ -186,7 +186,8 @@ func mapError(msg string, err error) error {
 	case errors.Is(err, gorm.ErrRecordNotFound),
 		errors.Is(err, db.ErrPreAuthKeyNotFound),
 		errors.Is(err, db.ErrUserNotFound),
-		errors.Is(err, state.ErrNodeNotFound):
+		errors.Is(err, state.ErrNodeNotFound),
+		errors.Is(err, state.ErrNodeNotInNodeStore):
 		return huma.Error404NotFound(msg, err)
 
 	case errors.Is(err, db.ErrPreAuthKeyNotTaggedOrOwned),
