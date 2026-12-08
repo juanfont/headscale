@@ -318,6 +318,8 @@ jobs:
           - TestUserCreateCommand
           - TestUserCommandValidation
           - TestDERPVerifyEndpoint
+          - TestDeviceApprovalAuthKey
+          - TestDeviceApprovalOIDC
           - TestResolveMagicDNS
           - TestResolveMagicDNSExtraRecordsPath
           - TestDERPServerScenario
