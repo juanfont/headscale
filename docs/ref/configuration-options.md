@@ -2571,7 +2571,7 @@ Login through an OpenID Connect provider. Setting [`oidc.issuer`](#oidc.issuer) 
 
     ```yaml
     oidc:
-      only_start_if_oidc_is_available: true
+      require_provider_at_startup: true
       issuer: ""
       client_id: ""
       client_secret: ""
@@ -2590,32 +2590,34 @@ Login through an OpenID Connect provider. Setting [`oidc.issuer`](#oidc.issuer) 
         method: S256
     ```
 
-### `oidc.only_start_if_oidc_is_available` { #oidc.only_start_if_oidc_is_available data-toc-label="only_start_if_oidc_is_available" }
+### `oidc.require_provider_at_startup` { #oidc.require_provider_at_startup data-toc-label="require_provider_at_startup" }
 
 - **Type:** [boolean](#type-boolean)
 - **Default:** `true`
-- **Env:** `HEADSCALE_OIDC_ONLY_START_IF_OIDC_IS_AVAILABLE`
+- **Env:** `HEADSCALE_OIDC_REQUIRE_PROVIDER_AT_STARTUP`
 
-Stops startup when the provider cannot be reached. False starts without OIDC, with CLI-based registration.
+Stops startup when the provider cannot be reached. False starts without OIDC, with CLI-based registration, until the next restart.
 
 === "YAML"
 
     ```yaml
     oidc:
-      only_start_if_oidc_is_available: false
+      require_provider_at_startup: false
     ```
 
 === "Environment"
 
     ```shell
-    export HEADSCALE_OIDC_ONLY_START_IF_OIDC_IS_AVAILABLE=false
+    export HEADSCALE_OIDC_REQUIRE_PROVIDER_AT_STARTUP=false
     ```
 
 === "NixOS"
 
     ```nix
-    services.headscale.settings.oidc.only_start_if_oidc_is_available = false;
+    services.headscale.settings.oidc.require_provider_at_startup = false;
     ```
+
+Replaces `oidc.only_start_if_oidc_is_available` ([removed](#oidc.only_start_if_oidc_is_available)).
 
 ### `oidc.issuer` { #oidc.issuer data-toc-label="issuer" }
 
@@ -3607,6 +3609,7 @@ one logs a warning, each saying what to do instead, as the table does.
 | <span id="oidc.expiry"></span>`oidc.expiry`                                                   | 0.29       | use [`node.expiry`](#node.expiry)                                                                                                                                                                                                              |
 | <span id="oidc.map_legacy_users"></span>`oidc.map_legacy_users`                               | 0.26       | remove `oidc.map_legacy_users`; see the CHANGELOG for context                                                                                                                                                                                  |
 | <span id="oidc.namespace"></span>`oidc.namespace`                                             | 0.30       | remove `oidc.namespace`; see the CHANGELOG for context                                                                                                                                                                                         |
+| <span id="oidc.only_start_if_oidc_is_available"></span>`oidc.only_start_if_oidc_is_available` | 0.30       | use [`oidc.require_provider_at_startup`](#oidc.require_provider_at_startup)                                                                                                                                                                    |
 | <span id="oidc.strip_email_domain"></span>`oidc.strip_email_domain`                           | 0.26       | remove `oidc.strip_email_domain`; see the CHANGELOG for context                                                                                                                                                                                |
 | <span id="oidc.user"></span>`oidc.user`                                                       | 0.30       | remove `oidc.user`; see the CHANGELOG for context                                                                                                                                                                                              |
 | <span id="preauth_keys"></span>`preauth_keys`                                                 | 0.30       | move preauth_keys.revoked_retention to [`credentials.revoked_retention`](#credentials.revoked_retention)                                                                                                                                       |

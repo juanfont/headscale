@@ -355,8 +355,8 @@ tls:
 # Connect](https://headscale.net/stable/ref/oidc/).
 oidc:
   # Stops startup when the provider cannot be reached. False starts without
-  # OIDC, with CLI-based registration.
-  only_start_if_oidc_is_available: true
+  # OIDC, with CLI-based registration, until the next restart.
+  require_provider_at_startup: true
   # The provider's issuer URL. Setting it turns OIDC on.
   issuer: ""
   # The client ID from the provider; required when `oidc.issuer` is set.
