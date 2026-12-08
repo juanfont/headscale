@@ -341,7 +341,7 @@ tls:
     challenge_type: HTTP-01
     # The host:port serving HTTP-01 challenges; the port may be a name, as in
     # `:http` for port 80. Other requests to it are redirected to `server_url`.
-    http_listen: :http
+    http_listen_addr: :http
     # The CA's ACME directory. Empty uses Let's Encrypt.
     url: ""
     # The contact address registered with the CA.

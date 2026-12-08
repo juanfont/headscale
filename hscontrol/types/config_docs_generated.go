@@ -6,7 +6,7 @@ var configFieldDocs = map[string]string{
 	"ACMEConfig.CacheDir":                   "Where certificates and ACME account data are stored, relative to the configuration file.",
 	"ACMEConfig.ChallengeType":              "How the CA verifies that headscale controls `tls.acme.hostname`.",
 	"ACMEConfig.Email":                      "The contact address registered with the CA.",
-	"ACMEConfig.HTTPListen":                 "The host:port serving HTTP-01 challenges; the port may be a name, as in `:http` for port 80. Other requests to it are redirected to `server_url`.",
+	"ACMEConfig.HTTPListenAddr":             "The host:port serving HTTP-01 challenges; the port may be a name, as in `:http` for port 80. Other requests to it are redirected to `server_url`.",
 	"ACMEConfig.Hostname":                   "The domain to request a certificate for. Setting it turns ACME on.",
 	"ACMEConfig.URL":                        "The CA's ACME directory. Empty uses Let's Encrypt.",
 	"APIConfig.CORS":                        "Which web pages in a browser may call the API.",
@@ -140,7 +140,7 @@ var configFieldDocs = map[string]string{
 
 var configValueDocs = map[string]string{
 	"ACMEChallenge=DNS-01":            "Has the CA look up a TXT record, which headscale writes through `dns.challenge.provider`. It needs no open port.",
-	"ACMEChallenge=HTTP-01":           "Has the CA fetch a token over HTTP on port 80, answered on `tls.acme.http_listen`. TLS-ALPN-01 on `listen_addr` stays enabled too.",
+	"ACMEChallenge=HTTP-01":           "Has the CA fetch a token over HTTP on port 80, answered on `tls.acme.http_listen_addr`. TLS-ALPN-01 on `listen_addr` stays enabled too.",
 	"ACMEChallenge=TLS-ALPN-01":       "Has the CA check a special certificate on port 443, answered on `listen_addr`, which must be reachable there.",
 	"DatabaseType=postgres":           "PostgreSQL, at `database.postgres.host`.",
 	"DatabaseType=sqlite":             "SQLite, in the file `database.sqlite.path`.",

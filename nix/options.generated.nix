@@ -761,13 +761,13 @@ in
 
           One of:
 
-          - `HTTP-01`: Has the CA fetch a token over HTTP on port 80, answered on `tls.acme.http_listen`. TLS-ALPN-01 on `listen_addr` stays enabled too.
+          - `HTTP-01`: Has the CA fetch a token over HTTP on port 80, answered on `tls.acme.http_listen_addr`. TLS-ALPN-01 on `listen_addr` stays enabled too.
           - `TLS-ALPN-01`: Has the CA check a special certificate on port 443, answered on `listen_addr`, which must be reachable there.
           - `DNS-01`: Has the CA look up a TXT record, which headscale writes through `dns.challenge.provider`. It needs no open port.
         '';
         example = "TLS-ALPN-01";
       };
-      http_listen = lib.mkOption {
+      http_listen_addr = lib.mkOption {
         type = t.listenAddr;
         default = ":http";
         description = ''
