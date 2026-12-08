@@ -5201,7 +5201,7 @@ func TestSetNodesUnapprovedRoutesKeepGeneration(t *testing.T) {
 			require.Equal(
 				t,
 				[]netip.Prefix{route},
-				pm.nodesByID[router.ID].AnnouncedRoutes(),
+				pm.nodesByID[router.ID].AnnouncedRoutes().AsSlice(),
 			)
 
 			approved := announced.Clone()

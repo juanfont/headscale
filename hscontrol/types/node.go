@@ -1084,12 +1084,14 @@ func (nv NodeView) CanAccessRoutes(
 	return nv.ж.CanAccessRoutes(matchers, routes)
 }
 
-func (nv NodeView) AnnouncedRoutes() []netip.Prefix {
+// AnnouncedRoutes is [Node.AnnouncedRoutes] as a read-only view: the slice
+// belongs to the shared NodeStore snapshot.
+func (nv NodeView) AnnouncedRoutes() views.Slice[netip.Prefix] {
 	if !nv.Valid() {
-		return nil
+		return views.Slice[netip.Prefix]{}
 	}
 
-	return nv.ж.AnnouncedRoutes()
+	return views.SliceOf(nv.ж.AnnouncedRoutes())
 }
 
 func (nv NodeView) SubnetRoutes() []netip.Prefix {
@@ -1461,7 +1463,7 @@ func (nv NodeView) HasPolicyChange(other NodeView) bool {
 		return true
 	}
 
-	if sameSlice(nv.AnnouncedRoutes(), other.AnnouncedRoutes()) &&
+	if sameSlice(nv.ж.AnnouncedRoutes(), other.ж.AnnouncedRoutes()) &&
 		sameSlice(nv.ж.ApprovedRoutes, other.ж.ApprovedRoutes) {
 		return false
 	}

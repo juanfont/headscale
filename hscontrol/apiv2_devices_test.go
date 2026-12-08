@@ -394,7 +394,7 @@ func TestAPIv2Device_SetRoutes(t *testing.T) {
 	assert.Empty(t, dr.Advertised)
 	assert.Contains(t, getDeviceRoutes(t, e.api, e.deviceID).Enabled, "10.0.0.0/24")
 	assert.Contains(t, approvedRouteStrings(e.srvNode(t)), "10.0.0.0/24")
-	assert.Empty(t, e.srvNode(t).AnnouncedRoutes())
+	assert.Empty(t, e.srvNode(t).AnnouncedRoutes().AsSlice())
 
 	// Two routes.
 	setRoutes([]string{"10.0.0.0/24", "192.168.0.0/24"})

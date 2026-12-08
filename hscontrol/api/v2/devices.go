@@ -719,7 +719,7 @@ func deviceFromView(view types.NodeView, allFields bool, baseDomain string) Devi
 	d.BlocksIncomingConnections = hi.Valid() && hi.ShieldsUp()
 
 	if allFields {
-		d.AdvertisedRoutes = emptyIfNil(util.PrefixesToString(view.AnnouncedRoutes()))
+		d.AdvertisedRoutes = emptyIfNil(util.PrefixesToString(view.AnnouncedRoutes().AsSlice()))
 		d.EnabledRoutes = emptyIfNil(util.PrefixesToString(view.ApprovedRoutes().AsSlice()))
 
 		sshEnabled := hi.Valid() && hi.TailscaleSSHEnabled()
@@ -765,7 +765,7 @@ func devicePostureAttributesFromView(view types.NodeView) DevicePostureAttribute
 
 func routesFromView(view types.NodeView) DeviceRoutes {
 	return DeviceRoutes{
-		Advertised: emptyIfNil(util.PrefixesToString(view.AnnouncedRoutes())),
+		Advertised: emptyIfNil(util.PrefixesToString(view.AnnouncedRoutes().AsSlice())),
 		Enabled:    emptyIfNil(util.PrefixesToString(view.ApprovedRoutes().AsSlice())),
 	}
 }

@@ -350,7 +350,7 @@ func TestIssuesRoutes(t *testing.T) {
 		nv, ok := srv.State().GetNodeByID(nodeID)
 		require.True(t, ok, "node should exist in server state")
 
-		announced := nv.AnnouncedRoutes()
+		announced := nv.AnnouncedRoutes().AsSlice()
 		assert.Contains(t, announced, route,
 			"server should store the advertised route as announced")
 	})

@@ -2939,7 +2939,7 @@ func TestReauthKeepsOperationalMetadata(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, nodeID, relogged.ID(), "relogin must update the existing node")
 
-	assert.Equal(t, []netip.Prefix{route}, relogged.AnnouncedRoutes())
+	assert.Equal(t, []netip.Prefix{route}, relogged.AnnouncedRoutes().AsSlice())
 	assert.Equal(t, []netip.Prefix{route}, s.GetNodePrimaryRoutes(nodeID))
 	assert.True(t, node.Hostinfo().Equal(relogged.Hostinfo()))
 	assert.Equal(t, node.DiscoKey(), relogged.DiscoKey())
