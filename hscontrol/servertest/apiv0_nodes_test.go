@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -230,4 +231,101 @@ func TestAPIv0NodeTagWriteAfterUserLogin(t *testing.T) {
 	after, err := c.GetNodeWithResponse(ctx, node)
 	require.NoError(t, err)
 	require.Equal(t, "alice", after.JSON200.Owner.MustGet().User.MustGet().LoginName)
+}
+
+func TestAPIv0NodeApproval(t *testing.T) {
+	srv := servertest.NewServer(t)
+	user := srv.CreateUser(t, "approval")
+	owner := types.UserID(user.ID)
+	c := v0Client(t, srv)
+	ctx := t.Context()
+
+	keyBody := clientv0.CreateAuthKeyBody{
+		UserId:      new(user.StringID()),
+		Expiry:      new(time.Now().Add(time.Hour)),
+		Preapproved: new(true),
+	}
+	// A pre-approved key is accepted while approval is off, as Tailscale does.
+	created, err := c.CreateAuthKeyWithResponse(ctx, keyBody)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, created.StatusCode(), "%s", created.Body)
+	require.True(t, created.JSON201.Preapproved)
+
+	srv.State().SetDeviceApprovalForTesting(true)
+
+	wrapper := servertest.NewClient(
+		t,
+		srv,
+		"subject",
+		servertest.WithUser(user),
+		servertest.WithAuthKey(srv.CreatePreAuthKey(t, owner)),
+	)
+	srv.CreateRegisteredNode(t, user, "already-approved")
+	servertest.NewClient(t, srv, "pending-two", servertest.WithUser(user))
+
+	id := strconv.FormatInt(int64(wrapper.Netmap().SelfNode.ID()), 10)
+	first, err := c.GetNodeWithResponse(ctx, id)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, first.StatusCode())
+	require.False(t, first.JSON200.Approved)
+
+	list, err := c.ListNodesWithResponse(
+		ctx,
+		&clientv0.ListNodesParams{Approved: new("false"), PageSize: new(int64(1))},
+	)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, list.StatusCode())
+	require.Len(t, list.JSON200.Nodes, 1)
+	require.Equal(t, id, list.JSON200.Nodes[0].Id)
+	require.NotNil(t, list.JSON200.NextPageToken)
+	wrongFilter, err := c.ListNodesWithResponse(
+		ctx,
+		&clientv0.ListNodesParams{
+			Approved:  new("true"),
+			PageToken: list.JSON200.NextPageToken,
+		},
+	)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusUnprocessableEntity, wrongFilter.StatusCode())
+
+	for _, tc := range []struct {
+		body string
+		want int
+	}{
+		{`{"approved":`, http.StatusBadRequest},
+		{`{}`, http.StatusUnprocessableEntity},
+		{`{"approved": null}`, http.StatusUnprocessableEntity},
+		{`{"approved": "true"}`, http.StatusUnprocessableEntity},
+	} {
+		raw, err := c.SetNodeApprovalWithBodyWithResponse(
+			ctx,
+			id,
+			nil,
+			"application/json",
+			strings.NewReader(tc.body),
+		)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, raw.StatusCode(), "%s", raw.Body)
+	}
+
+	approve := clientv0.SetNodeApprovalBody{Approved: true}
+	params := &clientv0.SetNodeApprovalParams{IfMatch: quoted(first.JSON200.Revision)}
+	written, err := c.SetNodeApprovalWithResponse(ctx, id, params, approve)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, written.StatusCode(), "%s", written.Body)
+	require.True(t, written.JSON200.Approved)
+	require.NotEqual(
+		t,
+		first.HTTPResponse.Header.Get("ETag"),
+		written.HTTPResponse.Header.Get("ETag"),
+	)
+
+	stale, err := c.SetNodeApprovalWithResponse(ctx, id, params, approve)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusPreconditionFailed, stale.StatusCode())
+	require.Equal(
+		t,
+		clientv0.ProblemCodePreconditionFailed,
+		stale.ApplicationproblemJSON412.Code,
+	)
 }

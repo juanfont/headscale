@@ -3,6 +3,7 @@ package servertest
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"path"
 	"slices"
@@ -251,7 +252,9 @@ func TryNewClient(tb testing.TB, server *TestServer, name string, opts ...Client
 
 	// Route all connections through the server's in-memory network
 	// so that no real TCP sockets are used.
-	dialer.SetSystemDialer(server.MemNet().Dial)
+	if _, tcp := server.ln.(*net.TCPListener); !tcp {
+		dialer.SetSystemDialer(server.MemNet().Dial)
+	}
 
 	updateBuffer := 64
 	if cc.noHistory {
