@@ -3438,7 +3438,7 @@ func TestBoolConfigValidation(t *testing.T) {
 			}
 
 			t.Run(source+"/"+tt.value, func(t *testing.T) {
-				t.Setenv("HEADSCALE_OIDC_EMAIL_VERIFIED_REQUIRED", "")
+				t.Setenv("HEADSCALE_OIDC_REQUIRE_VERIFIED_EMAIL", "")
 
 				config := `server_url: https://headscale.example.com
 noise:
@@ -3452,11 +3452,11 @@ dns:
   override_local_dns: false
 `
 				if source == "file" && tt.value != "" {
-					config += "oidc:\n  email_verified_required: " + tt.value + "\n"
+					config += "oidc:\n  require_verified_email: " + tt.value + "\n"
 				}
 
 				if source == "env" {
-					t.Setenv("HEADSCALE_OIDC_EMAIL_VERIFIED_REQUIRED", tt.value)
+					t.Setenv("HEADSCALE_OIDC_REQUIRE_VERIFIED_EMAIL", tt.value)
 				}
 
 				path := filepath.Join(t.TempDir(), "config.yaml")
@@ -3465,13 +3465,13 @@ dns:
 				loaded, err := loadServer(path, true)
 				if tt.invalid {
 					require.Error(t, err)
-					assert.Contains(t, err.Error(), "oidc.email_verified_required")
+					assert.Contains(t, err.Error(), "oidc.require_verified_email")
 
 					return
 				}
 
 				require.NoError(t, err)
-				assert.Equal(t, tt.want, loaded.OIDC.EmailVerifiedRequired)
+				assert.Equal(t, tt.want, loaded.OIDC.RequireVerifiedEmail)
 			})
 		}
 	}
@@ -3979,7 +3979,7 @@ func compatView(cfg *types.Config) compatConfig {
 			AllowedDomains:             oidc.AllowedDomains,
 			AllowedUsers:               oidc.AllowedUsers,
 			AllowedGroups:              oidc.AllowedGroups,
-			EmailVerifiedRequired:      oidc.EmailVerifiedRequired,
+			EmailVerifiedRequired:      oidc.RequireVerifiedEmail,
 			UseExpiryFromToken:         oidc.UseExpiryFromToken,
 			PKCE:                       compatPKCEConfig{Enabled: oidc.PKCE.Enabled, Method: string(oidc.PKCE.Method)},
 		},

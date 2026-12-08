@@ -133,7 +133,7 @@ the profile uses the email only when the latest login reports `email_verified: t
 malformed email clears the previously stored address.
 
 Unverified emails may be allowed in case an identity provider does not send the `email_verified` claim or email
-verification is not required. With `email_verified_required: false`, the latest login's email is stored without
+verification is not required. With `require_verified_email: false`, the latest login's email is stored without
 requiring verification. An absent or malformed email still clears the previously stored address.
 
 ```yaml hl_lines="5"
@@ -141,7 +141,7 @@ oidc:
   issuer: "https://sso.example.com"
   client_id: "headscale"
   client_secret: "generated-secret"
-  email_verified_required: false
+  require_verified_email: false
 ```
 
 ### Customize node expiration
@@ -244,7 +244,7 @@ endpoint.
 
 | Headscale profile   | OIDC claim           | Notes / examples                                                                                  |
 | ------------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
-| email address       | `email`              | Only verified emails are synchronized, unless `email_verified_required: false` is configured      |
+| email address       | `email`              | Only verified emails are synchronized, unless `require_verified_email: false` is configured       |
 | display name        | `name`               | eg: `Sam Smith`                                                                                   |
 | username            | `preferred_username` | Depends on identity provider, eg: `ssmith`, `ssmith@idp.example.com`, `\\example.com\ssmith`      |
 | profile picture     | `picture`            | URL to a profile picture or avatar                                                                |
