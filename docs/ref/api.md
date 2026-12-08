@@ -124,11 +124,11 @@ tskey-client-<id>-<secret>?baseURL=https://headscale.example.com
 These are all the attributes the client understands; any other is an error.
 Order does not matter and an empty value means the default.
 
-| Attribute       | Default                     | Effect                                                                                           |
-| --------------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
-| `baseURL`       | `https://api.tailscale.com` | Where the exchange and key creation go. Your Headscale URL, no trailing slash.                   |
-| `ephemeral`     | `true`                      | Node is removed after it goes offline (`node.ephemeral.inactivity_timeout`). `false` to keep it. |
-| `preauthorized` | `false`                     | Accepted, no effect: Headscale always authorizes pre-auth-key nodes.                             |
+| Attribute       | Default                     | Effect                                                                                                   |
+| --------------- | --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `baseURL`       | `https://api.tailscale.com` | Where the exchange and key creation go. Your Headscale URL, no trailing slash.                           |
+| `ephemeral`     | `true`                      | Node is removed after it goes offline (`node.ephemeral.inactivity_timeout`). `false` to keep it.         |
+| `preauthorized` | `false`                     | `true` makes the key pre-approved: the node needs no [device approval](registration.md#device-approval). |
 
 Booleans take any Go `strconv.ParseBool` value (`true`, `false`, `1`, `0`, …).
 
