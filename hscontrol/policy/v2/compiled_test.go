@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -559,4 +560,40 @@ func BenchmarkCompileOtherDests(b *testing.B) {
 			}
 		})
 	}
+}
+
+// TestCompileGrantsDoesNotWriteIntoPolicy holds compileGrants to reading the
+// policy only: callers share one [Policy] and compile it concurrently.
+func TestCompileGrantsDoesNotWriteIntoPolicy(t *testing.T) {
+	// encoding/json returns cap == len, which hides the aliasing; other
+	// decoders leave spare capacity.
+	grants := make([]Grant, 1, 4)
+	grants[0] = Grant{
+		Sources:           Aliases{up("user1@")},
+		Destinations:      Aliases{tp("tag:server")},
+		InternetProtocols: []ProtocolPort{{Ports: []tailcfg.PortRange{tailcfg.PortRangeAny}}},
+	}
+
+	pol := &Policy{
+		Grants: grants,
+		ACLs: []ACL{{
+			Action:  "accept",
+			Sources: []Alias{agp("autogroup:member")},
+			Destinations: []AliasWithPorts{
+				aliasWithPorts(tp("tag:database"), tailcfg.PortRangeAny),
+			},
+		}},
+	}
+
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			pol.compileGrants(nil, views.Slice[types.NodeView]{})
+		})
+	}
+
+	wg.Wait()
+
+	spare := pol.Grants[len(pol.Grants):cap(pol.Grants)]
+	require.Equal(t, make([]Grant, len(spare)), spare)
 }
