@@ -1042,6 +1042,7 @@ func TestAuthKeyAnswersWhole(t *testing.T) {
 			"firstUsed":   nil,
 			"reusable":    false,
 			"ephemeral":   false,
+			"preapproved": false,
 			"expiry":      expiry,
 			"created":     got["created"],
 			"revoked":     nil,
