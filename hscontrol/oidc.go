@@ -546,7 +546,7 @@ func validateOIDCAllowedUsers(
 //
 // - [validateOIDCAllowedGroups]
 //
-// The following tests are applied if cfg.EmailVerifiedRequired=false
+// The following tests are applied if cfg.RequireVerifiedEmail=false
 // or claims.email_verified=true:
 //
 // - [validateOIDCAllowedDomains]
@@ -565,7 +565,7 @@ func doOIDCAuthorization(
 		}
 	}
 
-	trustEmail := !cfg.EmailVerifiedRequired || bool(claims.EmailVerified)
+	trustEmail := !cfg.RequireVerifiedEmail || bool(claims.EmailVerified)
 
 	hasEmailTests := len(cfg.AllowedDomains) > 0 || len(cfg.AllowedUsers) > 0
 	if !trustEmail && hasEmailTests {
@@ -668,7 +668,7 @@ func (a *AuthProviderOIDC) createOrUpdateUserFromClaim(
 		user = &types.User{}
 	}
 
-	user.FromClaim(claims, a.cfg.EmailVerifiedRequired)
+	user.FromClaim(claims, a.cfg.RequireVerifiedEmail)
 
 	if newUser {
 		user, c, err = a.h.state.CreateUser(*user)

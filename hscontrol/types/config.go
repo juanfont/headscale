@@ -761,11 +761,11 @@ type OIDCConfig struct {
 	// fallback. Empty admits any group.
 	AllowedGroups []string `example:"[\"headscale-users\"]" koanf:"allowed_groups"`
 
-	// EmailVerifiedRequired trusts an email only when the provider marks
+	// RequireVerifiedEmail trusts an email only when the provider marks
 	// it verified: an unverified one fails `oidc.allowed_domains` and
 	// `oidc.allowed_users` and is not copied to the user. Turn it off for a
 	// provider that does not send `email_verified`.
-	EmailVerifiedRequired bool `koanf:"email_verified_required"`
+	RequireVerifiedEmail bool `koanf:"require_verified_email"`
 
 	// UseExpiryFromToken expires an OIDC-registered node with its token,
 	// instead of `node.expiry`. Tokens are often short-lived, forcing

@@ -74,7 +74,7 @@ func Default() types.Config {
 		OIDC: types.OIDCConfig{
 			RequireProviderAtStartup: true,
 			Scope:                    []string{oidc.ScopeOpenID, "profile", "email"},
-			EmailVerifiedRequired:    true,
+			RequireVerifiedEmail:     true,
 			PKCE:                     types.PKCEConfig{Method: types.PKCEMethodS256},
 		},
 		Taildrop: types.TaildropConfig{Enabled: true},
