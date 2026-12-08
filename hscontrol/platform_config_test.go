@@ -108,3 +108,28 @@ func TestApplePlatformConfig_RejectsUnknownPlatform(t *testing.T) {
 		"platform must be ios, macos-app-store or macos-standalone",
 		"error body must list the supported platforms")
 }
+
+// TestDeviceApprovalMessage holds the page behind the link the Tailscale
+// client prints for a device that waits for approval.
+func TestDeviceApprovalMessage(t *testing.T) {
+	t.Parallel()
+
+	h := &Headscale{cfg: &types.Config{}}
+
+	r := chi.NewRouter()
+	r.Get("/admin", h.DeviceApprovalMessage)
+
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+
+	//nolint:noctx // test fixture
+	resp, err := http.Get(srv.URL + "/admin")
+	require.NoError(t, err)
+	t.Cleanup(func() { resp.Body.Close() })
+
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, string(body), "headscale nodes approve")
+}
