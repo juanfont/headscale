@@ -1,11 +1,11 @@
 // This file implements data-driven via+HA compatibility tests using
-// golden data captured from Tailscale SaaS (v37-v46, v64, v65). These scenarios
+// golden data captured from Tailscale SaaS (v37-v46, v64, v65, v109). These scenarios
 // exercise the interaction between via grant steering and HA primary
 // route election with varying combinations of shared/unique via tags,
 // regular grants, and multiple HA pairs. TestViaGrantHAFailoverCompat replays
 // one such route through failover, step by step.
 //
-// Test data source: ../policy/v2/testdata/grant_results/via-grant-v{37..46,64,65}.hujson
+// Test data source: ../policy/v2/testdata/grant_results/via-grant-v{37..46,64,65,109}.hujson
 // and testdata/steps/via-ha-failover.hujson, loaded by name.
 // Source format:    github.com/juanfont/headscale/hscontrol/types/testcapture
 
@@ -57,6 +57,7 @@ var viaHACompatTests = []struct {
 	{"via-grant-v46", "kitchen sink: mixed via+regular+HA"},
 	{"via-grant-v64", "port-limited ACL to a via prefix, non-via global primary"},
 	{"via-grant-v65", "via tag whose only node advertises nothing"},
+	{"via-grant-v109", "two via grants, different tags, one prefix, one viewer"},
 }
 
 // TestViaGrantHACompat loads golden captures from Tailscale SaaS that

@@ -2053,89 +2053,83 @@ func (pm *PolicyManager) ViaRoutesForPeer(viewer, peer types.NodeView) types.Via
 	// Detect prefixes that should fall back to HA primary election
 	// rather than per-viewer via steering. Two conditions trigger this:
 	//
-	// 1. Multi-router via: a via grant's tag matches multiple peers
-	//    advertising the same prefix.
+	// 1. Multi-router via: the via tags of the viewer's grants match
+	//    multiple peers advertising the same prefix.
 	// 2. Regular grant overlap: a non-via grant also covers the same
 	//    prefix for this viewer.
 	//
 	// When neither condition is met, per-viewer via steering applies.
 	if len(result.Include) > 0 || len(result.Exclude) > 0 {
-		// Multi-router via election: when a via grant's tag matches
-		// multiple peers advertising the same prefix, only the available
-		// peer with the oldest control session (lower ID on a tie) keeps
-		// the prefix in Include, as the global election picks. The others
-		// move to Exclude. With no available router, the lowest ID keeps the
+		// Multi-router via election: when the via tags match multiple peers
+		// advertising the same prefix, only the available peer with the
+		// oldest control session (lower ID on a tie) keeps the prefix in
+		// Include, as the global election picks. The others move to
+		// Exclude. With no available router, the lowest ID keeps the
 		// prefix so the viewer still gets exactly one route.
 		//
-		// Unlike the global [tailcfg.Node.PrimaryRoutes] election
-		// (routes/primary.go), which picks one primary across ALL
-		// advertisers of a prefix, this election is scoped to the via tag.
-		// Two via grants with different tags (e.g., tag:ha-a vs tag:ha-b)
-		// each elect their own winner independently.
-		//
-		// Only process via grants where the viewer matches the source,
-		// otherwise grants for other viewer groups would incorrectly
-		// demote the peer.
-		for i, grant := range grants {
-			if !grant.HasVia() {
-				continue
-			}
+		// The candidates are the union over every via grant whose source
+		// matches the viewer and whose destination covers the prefix: SaaS
+		// elects one router per prefix per viewer, so two grants with
+		// different via tags must not each elect their own winner and
+		// demote the other's.
+		for _, included := range slices.Clone(result.Include) {
+			var (
+				viaPrimaryID, viaFallbackID types.NodeID
+				viaPrimarySince             time.Time
+			)
 
-			if !matchViewer(i) {
-				continue
-			}
-
-			// Elect per matched route, not per dst — a peer can only
-			// be primary for a prefix it actually advertises, and one
-			// dst may cover multiple distinct routes. The election
-			// does not depend on which dst matched, so each included
-			// route is looked at once per grant.
-			for _, included := range slices.Clone(result.Include) {
-				if !slices.ContainsFunc(resolvedDstPrefixes[i], included.Overlaps) {
+			for _, node := range pm.nodes.All() {
+				if !slices.Contains(node.SubnetRoutes(), included) {
 					continue
 				}
 
-				var (
-					viaPrimaryID, viaFallbackID types.NodeID
-					viaPrimarySince             time.Time
+				eligible := false
+
+				for i, grant := range grants {
+					if grant.HasVia() && matchViewer(i) &&
+						slices.ContainsFunc(resolvedDstPrefixes[i], included.Overlaps) &&
+						slices.ContainsFunc(grant.Via, func(t Tag) bool {
+							return node.HasTag(string(t))
+						}) {
+						eligible = true
+
+						break
+					}
+				}
+
+				if !eligible {
+					continue
+				}
+
+				if viaFallbackID == 0 || node.ID() < viaFallbackID {
+					viaFallbackID = node.ID()
+				}
+
+				var since time.Time
+
+				if pm.routerSession != nil {
+					var ok bool
+					if since, ok = pm.routerSession(node.ID()); !ok {
+						continue
+					}
+				}
+
+				if isPreferredViaPrimary(node, since, viaPrimaryID, viaPrimarySince) {
+					viaPrimaryID, viaPrimarySince = node.ID(), since
+				}
+			}
+
+			if viaPrimaryID == 0 {
+				viaPrimaryID = viaFallbackID
+			}
+
+			if viaPrimaryID != 0 && peer.ID() != viaPrimaryID {
+				result.Include = slices.DeleteFunc(
+					result.Include,
+					func(p netip.Prefix) bool { return p == included },
 				)
-
-				for _, viaTag := range grant.Via {
-					for _, node := range pm.nodes.All() {
-						if node.HasTag(string(viaTag)) &&
-							slices.Contains(node.SubnetRoutes(), included) {
-							if viaFallbackID == 0 || node.ID() < viaFallbackID {
-								viaFallbackID = node.ID()
-							}
-
-							var since time.Time
-
-							if pm.routerSession != nil {
-								var ok bool
-								if since, ok = pm.routerSession(node.ID()); !ok {
-									continue
-								}
-							}
-
-							if isPreferredViaPrimary(node, since, viaPrimaryID, viaPrimarySince) {
-								viaPrimaryID, viaPrimarySince = node.ID(), since
-							}
-						}
-					}
-				}
-
-				if viaPrimaryID == 0 {
-					viaPrimaryID = viaFallbackID
-				}
-
-				if viaPrimaryID != 0 && peer.ID() != viaPrimaryID {
-					result.Include = slices.DeleteFunc(
-						result.Include,
-						func(p netip.Prefix) bool { return p == included },
-					)
-					if !slices.Contains(result.Exclude, included) {
-						result.Exclude = append(result.Exclude, included)
-					}
+				if !slices.Contains(result.Exclude, included) {
+					result.Exclude = append(result.Exclude, included)
 				}
 			}
 		}
