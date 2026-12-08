@@ -3156,6 +3156,12 @@ func (s *State) PutNodeInStoreForTest(node types.Node) types.NodeView {
 	return s.nodeStore.PutNode(node)
 }
 
+// NodeStoreBatchesForTest is how many write batches the [NodeStore] has
+// applied, so a test bounds the ticks a call waited, not its wall time.
+func (s *State) NodeStoreBatchesForTest() uint64 {
+	return s.nodeStore.batches.Load()
+}
+
 // DeleteNodeFromStoreForTest removes a node from the in-memory [NodeStore]
 // without touching the database. Used to force [State.UpdateNodeFromMapRequest]
 // failures in poll-session tests while keeping the DB row intact for later restore.

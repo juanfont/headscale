@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -1165,8 +1166,8 @@ var crowdNames = func() []string {
 }()
 
 // crowd gives alice the twenty nodes of crowdNames more, put in the node
-// store at once so that the setup waits one batch, not twenty; the time
-// it is done is the var since.
+// store at once so that the setup waits one batch, not twenty; the node
+// store's batch count once done is the var batches.
 func crowd(tb testing.TB, f *fixture) {
 	tb.Helper()
 
@@ -1190,7 +1191,7 @@ func crowd(tb testing.TB, f *fixture) {
 		keyless(tb, f, n)
 	}
 
-	f.vars["since"] = time.Now().Format(time.RFC3339Nano)
+	f.vars["batches"] = strconv.FormatUint(st.NodeStoreBatchesForTest(), 10)
 }
 
 const aliceQuestion = "Delete User 3 (alice), 3 nodes and 2 auth keys?\n  mynode, laptop, phone\n[y/N] "
@@ -1260,13 +1261,15 @@ var usersDeleteCases = []cliCase{
 			func(tb testing.TB, f *fixture, _ result) {
 				tb.Helper()
 
-				since, err := time.Parse(time.RFC3339Nano, f.vars["since"])
+				before, err := strconv.ParseUint(f.vars["batches"], 10, 64)
 				require.NoError(tb, err)
-				require.Less(
+				// One write takes the nodes, one rebuilds the peer maps
+				// for the user gone; a tick each, whatever the node count.
+				require.Equal(
 					tb,
-					time.Since(since),
-					3*time.Second,
-					"the delete waits a tick, not a tick for each node",
+					uint64(2),
+					f.srv.State().NodeStoreBatchesForTest()-before,
+					"the delete waits two ticks, not a tick for each node",
 				)
 			},
 		),

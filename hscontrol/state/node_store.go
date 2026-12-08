@@ -140,6 +140,8 @@ type NodeStore struct {
 
 	batchSize    int
 	batchTimeout time.Duration
+	// batches counts applied batches: the writes a caller waited a tick for.
+	batches atomic.Uint64
 
 	// deleting holds the nodes a guarded delete has claimed while their
 	// rows are deleted; only the writer goroutine touches it.
@@ -728,6 +730,7 @@ func (s *NodeStore) applyBatch(batch []work) {
 	defer timer.ObserveDuration()
 
 	nodeStoreBatchSize.Observe(float64(len(batch)))
+	s.batches.Add(1)
 
 	prev := s.data.Load()
 	nodes := make(map[types.NodeID]types.Node)
