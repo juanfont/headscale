@@ -104,6 +104,9 @@ zizmor, `golangci-lint --new-from-rev=HEAD~1`, vendor hash). Never skip them
 ## Testing
 
 - Prefer `hscontrol/servertest/` (in-memory) over `integration/` (Docker).
+- Test data lives in the repository; a test never reads a file from outside
+  it. Captures go into `hscontrol/servertest/testdata/steps/` as recorded,
+  whatever their size: the large-file hook excludes that directory.
 - Integration flakes are almost always code. Read `hs-*.stderr.log` before
   blaming Docker.
 - Some races surface only on SQLite or only on PostgreSQL (`hi run --postgres`).
