@@ -1,0 +1,98 @@
+{
+  "Policies": {
+    "malformed": "{\"acls\":[",
+    "failed test": "{\"acls\":[{\"action\":\"accept\",\"src\":[\"owner@example.com\"],\"dst\":[\"owner@example.com:22\"]}],\"tests\":[{\"src\":\"owner@example.com\",\"deny\":[\"owner@example.com:22\"]}]}"
+  },
+  "Exchanges": [
+    {
+      "Document": "malformed",
+      "Precondition": "current",
+      "Path": "/acl/validate",
+      "Status": 200,
+      "Response": {
+        "message": "line 1, column 10: parsing value: unexpected EOF"
+      }
+    },
+    {
+      "Document": "malformed",
+      "Precondition": "current",
+      "Path": "/acl",
+      "Status": 400,
+      "Response": {
+        "message": "line 1, column 10: parsing value: unexpected EOF"
+      }
+    },
+    {
+      "Document": "malformed",
+      "Precondition": "stale",
+      "Path": "/acl/validate",
+      "Status": 200,
+      "Response": {
+        "message": "line 1, column 10: parsing value: unexpected EOF"
+      }
+    },
+    {
+      "Document": "malformed",
+      "Precondition": "stale",
+      "Path": "/acl",
+      "Status": 412,
+      "Response": {
+        "message": "precondition failed, invalid old hash"
+      }
+    },
+    {
+      "Document": "failed test",
+      "Precondition": "current",
+      "Path": "/acl/validate",
+      "Status": 200,
+      "Response": {
+        "message": "test(s) failed",
+        "data": [
+          {
+            "user": "owner@example.com",
+            "errors": ["[acl test error]: address \"owner@example.com:22\" (protocol \"tcp\"): want: Drop, got: Accept"]
+          }
+        ]
+      }
+    },
+    {
+      "Document": "failed test",
+      "Precondition": "current",
+      "Path": "/acl",
+      "Status": 400,
+      "Response": {
+        "message": "test(s) failed",
+        "data": [
+          {
+            "user": "owner@example.com",
+            "errors": ["[acl test error]: address \"owner@example.com:22\" (protocol \"tcp\"): want: Drop, got: Accept"]
+          }
+        ]
+      }
+    },
+    {
+      "Document": "failed test",
+      "Precondition": "stale",
+      "Path": "/acl/validate",
+      "Status": 200,
+      "Response": {
+        "message": "test(s) failed",
+        "data": [
+          {
+            "user": "owner@example.com",
+            "errors": ["[acl test error]: address \"owner@example.com:22\" (protocol \"tcp\"): want: Drop, got: Accept"]
+          }
+        ]
+      }
+    },
+    {
+      "Document": "failed test",
+      "Precondition": "stale",
+      "Path": "/acl",
+      "Status": 412,
+      "Response": {
+        "message": "precondition failed, invalid old hash"
+      }
+    }
+  ]
+}
