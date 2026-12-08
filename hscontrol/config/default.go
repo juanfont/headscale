@@ -39,8 +39,7 @@ func Default() types.Config {
 				AutomaticallyAddEmbeddedDerpRegion: true,
 			},
 			URLs:            []types.HTTPURL{"https://controlplane.tailscale.com/derpmap/default"},
-			AutoUpdate:      true,
-			UpdateFrequency: 3 * time.Hour,
+			RefreshInterval: 3 * time.Hour,
 		},
 		Database: types.DatabaseConfig{
 			Type: types.DatabaseSqliteShort,

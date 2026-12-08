@@ -433,8 +433,7 @@ func TestServeStopsAHeldDERPRefresh(t *testing.T) {
 
 	cfg := serveTestConfig(t, "127.0.0.1:0")
 	cfg.DERP.URLs = []types.HTTPURL{types.HTTPURL(first.URL), types.HTTPURL(second.URL)}
-	cfg.DERP.AutoUpdate = true
-	cfg.DERP.UpdateFrequency = time.Millisecond
+	cfg.DERP.RefreshInterval = time.Millisecond
 
 	app, err := NewHeadscale(t.Context(), cfg)
 	require.NoError(t, err)
@@ -490,8 +489,7 @@ func TestServeRefusesADERPPipe(t *testing.T) {
 
 	cfg := serveTestConfig(t, "127.0.0.1:0")
 	cfg.DERP.Paths = []string{fifo}
-	cfg.DERP.AutoUpdate = true
-	cfg.DERP.UpdateFrequency = time.Millisecond
+	cfg.DERP.RefreshInterval = time.Millisecond
 
 	app, err := NewHeadscale(t.Context(), cfg)
 	require.NoError(t, err)

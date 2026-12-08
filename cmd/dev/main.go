@@ -55,7 +55,7 @@ derp:
     enabled: false
   urls:
     - https://controlplane.tailscale.com/derpmap/default
-  auto_update_enabled: false
+  refresh_interval: 0
 
 dns:
   magic_dns: true
