@@ -1019,7 +1019,7 @@ func nodeFromView(
 		Expired:            nv.IsExpiredAt(now),
 		Created:            micro(nv.CreatedAt()),
 		EnabledRoutes:      prefixes(nv.ApprovedRoutes().AsSlice()),
-		AdvertisedRoutes:   prefixes(nv.AnnouncedRoutes()),
+		AdvertisedRoutes:   prefixes(nv.AnnouncedRoutes().AsSlice()),
 		ServingRoutes: prefixes(
 			append(slices.Clone(primaries), nv.ExitRoutes()...),
 		),

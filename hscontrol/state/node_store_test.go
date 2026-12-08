@@ -1721,9 +1721,9 @@ func TestUpdateNodeDiffSharesUnchangedRoutes(t *testing.T) {
 		n.LastSeen = &now
 	})
 	require.True(t, ok)
-	assert.Same(t, &before.AnnouncedRoutes()[0], &after.AnnouncedRoutes()[0])
-	assert.Same(t, &published.nodesByID[1].Hostinfo.RoutableIPs[0],
-		&after.AnnouncedRoutes()[0])
+	assert.Equal(t, before.AnnouncedRoutes().MapKey(), after.AnnouncedRoutes().MapKey())
+	assert.Equal(t, views.SliceOf(published.nodesByID[1].Hostinfo.RoutableIPs).MapKey(),
+		after.AnnouncedRoutes().MapKey())
 	assert.Equal(t, lastSeen, before.LastSeen().Get())
 	assert.Equal(t, lastSeen, *published.nodesByID[1].LastSeen)
 	assert.Equal(t, now, after.LastSeen().Get())

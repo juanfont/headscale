@@ -777,7 +777,7 @@ func nodeFromView(view types.NodeView) Node {
 		Online:          view.IsOnline().Valid() && view.IsOnline().Get(),
 		Ephemeral:       view.IsEphemeral(),
 		ApprovedRoutes:  nonNilStrings(util.PrefixesToString(view.ApprovedRoutes().AsSlice())),
-		AvailableRoutes: nonNilStrings(util.PrefixesToString(view.AnnouncedRoutes())),
+		AvailableRoutes: nonNilStrings(util.PrefixesToString(view.AnnouncedRoutes().AsSlice())),
 		SubnetRoutes:    []string{},
 		Tags:            nonNilStrings(view.Tags().AsSlice()),
 	}

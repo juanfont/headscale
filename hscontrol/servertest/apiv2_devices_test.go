@@ -123,7 +123,7 @@ func apiv2DevicesGoClient(t *testing.T, srv *servertest.TestServer, baseURL, api
 	require.NoError(t, err)
 	assert.Contains(t, routes.Enabled, "10.0.0.0/24")
 	assert.Contains(t, approvedRoutesOf(srvNodeView(t, srv, id)), "10.0.0.0/24")
-	assert.Empty(t, srvNodeView(t, srv, id).AnnouncedRoutes(), "route enabled without being announced")
+	assert.Empty(t, srvNodeView(t, srv, id).AnnouncedRoutes().AsSlice(), "route enabled without being announced")
 
 	require.NoError(t, dr.SetSubnetRoutes(ctx, deviceID, []string{"10.0.0.0/24", "192.168.0.0/24"}))
 	approved := approvedRoutesOf(srvNodeView(t, srv, id))

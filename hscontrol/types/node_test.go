@@ -1601,3 +1601,19 @@ func TestNodeClaimableBy(t *testing.T) {
 		})
 	}
 }
+
+// The view shares Hostinfo with the NodeStore snapshot, so what callers get
+// from it must not reach back into the node.
+func TestNodeViewAnnouncedRoutesIsolated(t *testing.T) {
+	want := []netip.Prefix{
+		netip.MustParsePrefix("10.0.0.0/24"),
+		netip.MustParsePrefix("10.1.0.0/24"),
+	}
+	node := &Node{Hostinfo: &tailcfg.Hostinfo{RoutableIPs: slices.Clone(want)}}
+
+	got := node.View().AnnouncedRoutes().AsSlice()
+	got[0] = netip.MustParsePrefix("192.168.0.0/16")
+	slices.Reverse(got)
+
+	assert.Equal(t, want, node.Hostinfo.RoutableIPs)
+}

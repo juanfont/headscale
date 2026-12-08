@@ -1194,12 +1194,12 @@ func benchMapRequestSetup(b *testing.B, n int) (*State, types.NodeID) {
 	target, ok := s.GetNodeByID(targetID)
 	require.True(b, ok)
 	require.False(b, target.IsTagged(), "target must be plain")
-	require.Empty(b, target.AnnouncedRoutes(), "target must be plain")
+	require.Empty(b, target.AnnouncedRoutes().AsSlice(), "target must be plain")
 
 	routers := 0
 
 	for _, nv := range s.ListNodes().All() {
-		if len(nv.AnnouncedRoutes()) > 0 {
+		if nv.AnnouncedRoutes().Len() > 0 {
 			routers++
 		}
 	}
