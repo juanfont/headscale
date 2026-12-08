@@ -246,8 +246,8 @@ func TestValidateGoData(t *testing.T) {
 		{
 			// Would admit a user whose provider sends no email.
 			name:    "empty allowed user",
-			set:     func(c *types.Config) { c.OIDC.AllowedUsers = []string{""} },
-			wantErr: "oidc.allowed_users[0] is empty",
+			set:     func(c *types.Config) { c.OIDC.AllowedEmails = []string{""} },
+			wantErr: "oidc.allowed_emails[0] is empty",
 		},
 		{
 			name: "derp region unset",

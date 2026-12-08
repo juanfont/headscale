@@ -3977,7 +3977,7 @@ func compatView(cfg *types.Config) compatConfig {
 			Scope:                      oidc.Scope,
 			ExtraParams:                extraParams,
 			AllowedDomains:             oidc.AllowedDomains,
-			AllowedUsers:               oidc.AllowedUsers,
+			AllowedUsers:               oidc.AllowedEmails,
 			AllowedGroups:              oidc.AllowedGroups,
 			EmailVerifiedRequired:      oidc.RequireVerifiedEmail,
 			UseExpiryFromToken:         oidc.UseExpiryFromToken,

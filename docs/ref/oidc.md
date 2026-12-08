@@ -94,7 +94,7 @@ are configured, a user needs to pass all of them.
 === "Allowed users/emails"
 
     - Check the email address of each authenticating user against the list of allowed email addresses and only authorize
-      users whose email is part of the `allowed_users` list.
+      users whose email is part of the `allowed_emails` list.
     - A verified email address is required [unless email verification is disabled](#control-email-verification).
     - Access allowed: `alice@example.com`, `bob@example.net`
     - Access denied: `mallory@example.net`
@@ -104,7 +104,7 @@ are configured, a user needs to pass all of them.
       issuer: "https://sso.example.com"
       client_id: "headscale"
       client_secret: "generated-secret"
-      allowed_users:
+      allowed_emails:
         - "alice@example.com"
         - "bob@example.net"
     ```

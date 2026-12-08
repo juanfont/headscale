@@ -124,7 +124,7 @@ func TestConfigFields(t *testing.T) {
 		"oidc.scope",
 		"oidc.extra_params",
 		"oidc.allowed_domains",
-		"oidc.allowed_users",
+		"oidc.allowed_emails",
 		"oidc.allowed_groups",
 		"oidc.require_verified_email",
 		"oidc.use_expiry_from_token",

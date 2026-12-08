@@ -46,7 +46,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{"test.com"},
-				AllowedUsers:         []string{},
+				AllowedEmails:        []string{},
 				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
@@ -60,7 +60,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{},
-				AllowedUsers:         []string{"user@test.com"},
+				AllowedEmails:        []string{"user@test.com"},
 				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
@@ -74,7 +74,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{"test.com"},
-				AllowedUsers:         []string{},
+				AllowedEmails:        []string{},
 				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
@@ -88,7 +88,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{},
-				AllowedUsers:         []string{},
+				AllowedEmails:        []string{},
 				AllowedGroups:        []string{"test"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test"}},
@@ -99,7 +99,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{},
-				AllowedUsers:         []string{},
+				AllowedEmails:        []string{},
 				AllowedGroups:        []string{"nope"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"testo"}},
@@ -110,7 +110,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{"user@good.com"},
-				AllowedUsers:         []string{},
+				AllowedEmails:        []string{},
 				AllowedGroups:        []string{"test group"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "bad@bad.com", EmailVerified: true},
@@ -121,7 +121,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{"test.com"},
-				AllowedUsers:         []string{"user@test.com"},
+				AllowedEmails:        []string{"user@test.com"},
 				AllowedGroups:        []string{"test group"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "user@test.com", EmailVerified: true},
@@ -132,7 +132,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: false,
 				AllowedDomains:       []string{"test.com"},
-				AllowedUsers:         []string{"user@test.com"},
+				AllowedEmails:        []string{"user@test.com"},
 				AllowedGroups:        []string{"test group"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "user@test.com", EmailVerified: false},
@@ -143,7 +143,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{"test.com"},
-				AllowedUsers:         []string{"user@test.com"},
+				AllowedEmails:        []string{"user@test.com"},
 				AllowedGroups:        []string{"test group"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "user@test.com", EmailVerified: false},
@@ -154,7 +154,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{},
-				AllowedUsers:         []string{"user@test.com"},
+				AllowedEmails:        []string{"user@test.com"},
 				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
@@ -168,7 +168,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{},
-				AllowedUsers:         []string{},
+				AllowedEmails:        []string{},
 				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
@@ -182,7 +182,7 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			cfg: &types.OIDCConfig{
 				RequireVerifiedEmail: true,
 				AllowedDomains:       []string{},
-				AllowedUsers:         []string{},
+				AllowedEmails:        []string{},
 				AllowedGroups:        []string{"group1", "group2", "group3"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"group2"}},
