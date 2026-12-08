@@ -1324,8 +1324,11 @@ func BenchmarkWalkNodes(b *testing.B) {
 
 	for i := range nodes {
 		u := users[i%userCount]
+		// State refuses to start on a node without a unique address.
+		ip := netip.AddrFrom4([4]byte{100, 64, byte((i + 1) >> 8), byte(i + 1)})
 
 		nodes[i] = types.Node{
+			IPv4:       &ip,
 			MachineKey: key.NewMachine().Public(),
 			NodeKey:    key.NewNode().Public(),
 			DiscoKey:   key.NewDisco().Public(),
