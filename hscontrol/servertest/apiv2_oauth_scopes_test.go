@@ -32,11 +32,8 @@ import (
 // write, the "all" super-scope, and policy tag ownership (owned-by delegation).
 //
 // The oauth_keys rows drive the real provider's tailscale_oauth_client resource,
-// which omits the "capabilities" body field, so the request schema must make it
-// optional (it is). Drift is not asserted on the auth-key rows: the provider
-// defaults preauthorized=true on create but the server reads tagged keys back as
-// false, so a converged plan is never empty. That is orthogonal to scope
-// enforcement, so a clean apply is the allow proof.
+// which omits "capabilities" and needs it to be optional. A successful apply
+// verifies scope enforcement. TestAPIv2DeviceApproval checks approval drift.
 //
 // tofu is required, not optional: it ships in the nix dev shell, so a missing
 // binary means a broken environment and the test fails rather than skipping.
@@ -435,8 +432,7 @@ func TestAPIv2OAuthTailscaleClientAuthKey(t *testing.T) {
 			wantEphemeral: true,
 		},
 		{
-			// Headscale always authorizes pre-auth-key nodes; preauthorized=false
-			// does not hold the node for approval.
+			// An ordinary key admits immediately when review is disabled.
 			name:          "preauthorized_false",
 			authKey:       tsSecret + base + "&preauthorized=false",
 			tags:          []string{"tag:ci"},
