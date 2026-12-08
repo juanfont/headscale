@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
+	"tailscale.com/types/views"
 )
 
 func TestApproveRoutesWithPolicy_NeverRemovesRoutes(t *testing.T) {
@@ -188,7 +189,7 @@ func TestApproveRoutesWithPolicy_NeverRemovesRoutes(t *testing.T) {
 					pm,
 					node.View(),
 					tt.currentApproved,
-					tt.announcedRoutes,
+					views.SliceOf(tt.announcedRoutes),
 				)
 
 				// Check change flag
@@ -310,7 +311,7 @@ func TestApproveRoutesWithPolicy_EdgeCases(t *testing.T) {
 					pm,
 					node.View(),
 					tt.currentApproved,
-					tt.announcedRoutes,
+					views.SliceOf(tt.announcedRoutes),
 				)
 
 				assert.Equal(t, tt.wantChanged, gotChanged)
@@ -354,7 +355,7 @@ func TestApproveRoutesWithPolicy_NilPolicyManagerCase(t *testing.T) {
 	}
 
 	// With nil policy manager, should return current approved unchanged
-	gotApproved, gotChanged := ApproveRoutesWithPolicy(nil, node.View(), currentApproved, announcedRoutes)
+	gotApproved, gotChanged := ApproveRoutesWithPolicy(nil, node.View(), currentApproved, views.SliceOf(announcedRoutes))
 
 	assert.False(t, gotChanged)
 	assert.Equal(t, currentApproved, gotApproved)

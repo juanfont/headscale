@@ -2708,16 +2708,16 @@ func (s *State) SetPolicy(pol []byte) (bool, error) {
 // AutoApproveRoutes approves the announced routes the policy lets a node
 // approve, and drops the auto-approved routes it no longer announces.
 func (s *State) AutoApproveRoutes(nv types.NodeView) (change.Change, error) {
-	approved, changed := policy.ApproveRoutesWithPolicy(s.polMan, nv, nv.ApprovedRoutes().AsSlice(), nv.AnnouncedRoutes().AsSlice())
-	withdrawn := slices.ContainsFunc(nv.AutoApprovedRoutes().AsSlice(), func(route netip.Prefix) bool {
+	approved, changed := policy.ApproveRoutesWithPolicy(s.polMan, nv, nv.ApprovedRoutes().AsSlice(), nv.AnnouncedRoutes())
+	withdrawn := nv.AutoApprovedRoutes().ContainsFunc(func(route netip.Prefix) bool {
 		return !views.SliceContains(nv.AnnouncedRoutes(), route)
 	})
 
 	if changed || withdrawn {
 		log.Debug().
 			EmbedObject(nv).
-			Strs("routes.announced", util.PrefixesToString(nv.AnnouncedRoutes().AsSlice())).
-			Strs("routes.approved.old", util.PrefixesToString(nv.ApprovedRoutes().AsSlice())).
+			Strs("routes.announced", util.PrefixViewToString(nv.AnnouncedRoutes())).
+			Strs("routes.approved.old", util.PrefixViewToString(nv.ApprovedRoutes())).
 			Strs("routes.approved.new", util.PrefixesToString(approved)).
 			Msg("Single node auto-approval detected route changes")
 
@@ -2744,7 +2744,7 @@ func (s *State) AutoApproveRoutes(nv types.NodeView) (change.Change, error) {
 // approveAnnouncedRoutes approves the announced routes the policy lets n
 // approve, and records the ones it adds as auto-approved.
 func (s *State) approveAnnouncedRoutes(n *types.Node) bool {
-	approved, changed := policy.ApproveRoutesWithPolicy(s.polMan, n.View(), n.ApprovedRoutes, n.AnnouncedRoutes())
+	approved, changed := policy.ApproveRoutesWithPolicy(s.polMan, n.View(), n.ApprovedRoutes, views.SliceOf(n.AnnouncedRoutes()))
 	if !changed {
 		return false
 	}
@@ -5749,8 +5749,8 @@ func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest
 		log.Debug().
 			Caller().
 			Uint64(zf.NodeID, id.Uint64()).
-			Strs(zf.RoutesAnnounced, util.PrefixesToString(updatedNode.AnnouncedRoutes().AsSlice())).
-			Strs(zf.ApprovedRoutes, util.PrefixesToString(updatedNode.ApprovedRoutes().AsSlice())).
+			Strs(zf.RoutesAnnounced, util.PrefixViewToString(updatedNode.AnnouncedRoutes())).
+			Strs(zf.ApprovedRoutes, util.PrefixViewToString(updatedNode.ApprovedRoutes())).
 			Strs(zf.AllApprovedRoutes, util.PrefixesToString(updatedNode.AllApprovedRoutes())).
 			Msg("primary route assignment shifted after MapRequest")
 
