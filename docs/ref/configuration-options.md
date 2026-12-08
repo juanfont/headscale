@@ -2584,7 +2584,7 @@ Login through an OpenID Connect provider. Setting [`oidc.issuer`](#oidc.issuer) 
       allowed_domains: []
       allowed_users: []
       allowed_groups: []
-      email_verified_required: true
+      require_verified_email: true
       use_expiry_from_token: false
       pkce:
         enabled: false
@@ -2862,11 +2862,11 @@ Admits only members of at least one listed group, from the provider's `groups` c
     ];
     ```
 
-### `oidc.email_verified_required` { #oidc.email_verified_required data-toc-label="email_verified_required" }
+### `oidc.require_verified_email` { #oidc.require_verified_email data-toc-label="require_verified_email" }
 
 - **Type:** [boolean](#type-boolean)
 - **Default:** `true`
-- **Env:** `HEADSCALE_OIDC_EMAIL_VERIFIED_REQUIRED`
+- **Env:** `HEADSCALE_OIDC_REQUIRE_VERIFIED_EMAIL`
 
 Trusts an email only when the provider marks it verified: an unverified one fails [`oidc.allowed_domains`](#oidc.allowed_domains) and [`oidc.allowed_users`](#oidc.allowed_users) and is not copied to the user. Turn it off for a provider that does not send `email_verified`.
 
@@ -2874,20 +2874,22 @@ Trusts an email only when the provider marks it verified: an unverified one fail
 
     ```yaml
     oidc:
-      email_verified_required: false
+      require_verified_email: false
     ```
 
 === "Environment"
 
     ```shell
-    export HEADSCALE_OIDC_EMAIL_VERIFIED_REQUIRED=false
+    export HEADSCALE_OIDC_REQUIRE_VERIFIED_EMAIL=false
     ```
 
 === "NixOS"
 
     ```nix
-    services.headscale.settings.oidc.email_verified_required = false;
+    services.headscale.settings.oidc.require_verified_email = false;
     ```
+
+Replaces `oidc.email_verified_required` ([removed](#oidc.email_verified_required)).
 
 ### `oidc.use_expiry_from_token` { #oidc.use_expiry_from_token data-toc-label="use_expiry_from_token" }
 
@@ -3607,6 +3609,7 @@ one logs a warning, each saying what to do instead, as the table does.
 | <span id="noise_private_key_path"></span>`noise_private_key_path`                             | 0.30       | use [`noise.private_key_path`](#noise.private_key_path)                                                                                                                                                                                        |
 | <span id="oidc.client_secret_path"></span>`oidc.client_secret_path`                           | 0.30       | use [`oidc.client_secret`](#oidc.client_secret): `file:<path>`                                                                                                                                                                                 |
 | <span id="oidc.domain_map"></span>`oidc.domain_map`                                           | 0.13       | remove `oidc.domain_map`; see the CHANGELOG for context                                                                                                                                                                                        |
+| <span id="oidc.email_verified_required"></span>`oidc.email_verified_required`                 | 0.30       | use [`oidc.require_verified_email`](#oidc.require_verified_email)                                                                                                                                                                              |
 | <span id="oidc.expiry"></span>`oidc.expiry`                                                   | 0.29       | use [`node.expiry`](#node.expiry)                                                                                                                                                                                                              |
 | <span id="oidc.map_legacy_users"></span>`oidc.map_legacy_users`                               | 0.26       | remove `oidc.map_legacy_users`; see the CHANGELOG for context                                                                                                                                                                                  |
 | <span id="oidc.namespace"></span>`oidc.namespace`                                             | 0.30       | remove `oidc.namespace`; see the CHANGELOG for context                                                                                                                                                                                         |

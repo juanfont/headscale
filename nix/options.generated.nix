@@ -896,7 +896,7 @@ in
         "headscale-users"
       ];
     };
-    email_verified_required = lib.mkOption {
+    require_verified_email = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
