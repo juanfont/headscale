@@ -2765,6 +2765,7 @@ func TestViaRoutesForPeer(t *testing.T) {
 		for id := types.NodeID(2); id <= 4; id++ {
 			nodes = append(nodes, &types.Node{
 				ID:             id,
+				Approved:       true,
 				Hostname:       fmt.Sprintf("router-%d", id),
 				IPv4:           ap(fmt.Sprintf("100.64.0.%d", id)),
 				User:           new(users[0]),
@@ -2824,6 +2825,19 @@ func TestViaRoutesForPeer(t *testing.T) {
 				}
 			})
 		}
+
+		t.Run("pending router cannot win fallback", func(t *testing.T) {
+			pending := *nodes[1]
+			pending.Approved = false
+			updated := slices.Clone(nodes)
+			updated[1] = &pending
+			_, err := pm.SetNodes(updated.ViewSlice())
+			require.NoError(t, err)
+
+			pm.SetRouterSession(func(types.NodeID) (time.Time, bool) { return time.Time{}, false })
+			result := pm.ViaRoutesForPeer(updated[0].View(), updated[2].View())
+			require.Equal(t, []netip.Prefix{route}, result.Include)
+		})
 	})
 }
 

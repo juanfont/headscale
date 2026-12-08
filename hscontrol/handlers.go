@@ -182,7 +182,7 @@ func (h *Headscale) handleVerifyRequest(
 	nv, ok := h.state.GetNodeByNodeKey(derpAdmitClientRequest.NodePublic)
 
 	resp := &tailcfg.DERPAdmitClientResponse{
-		Allow: ok && nv.Valid(),
+		Allow: ok && nv.Valid() && nv.Approved(),
 	}
 
 	return json.NewEncoder(writer).Encode(resp)
@@ -190,7 +190,8 @@ func (h *Headscale) handleVerifyRequest(
 
 // VerifyHandler answers a DERP server's client-verification POST
 // ([tailcfg.DERPAdmitClientRequest]). A client is admitted while its NodeKey
-// belongs to a registered node; expiry, tags and ephemerality do not gate it.
+// belongs to a registered node that is approved; expiry, tags and
+// ephemerality do not gate it.
 func (h *Headscale) VerifyHandler(
 	writer http.ResponseWriter,
 	req *http.Request,

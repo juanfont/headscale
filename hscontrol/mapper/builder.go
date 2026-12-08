@@ -116,7 +116,7 @@ func (b *MapResponseBuilder) WithSelfNode() *MapResponseBuilder {
 	// As on Tailscale SaaS, only a node's own entry is authorised, and an
 	// expired node's stays so and unmarked; the client reads its expiry from
 	// the past KeyExpiry.
-	tailnode.MachineAuthorized = true
+	tailnode.MachineAuthorized = nv.Approved()
 	tailnode.Expired = false
 
 	// As on Tailscale SaaS. A client knows its own version and connection.
@@ -191,6 +191,14 @@ func (b *MapResponseBuilder) WithSSHPolicy() *MapResponseBuilder {
 func (b *MapResponseBuilder) WithDNSConfig() *MapResponseBuilder {
 	node, ok := b.node()
 	if !ok {
+		return b
+	}
+
+	// A device that waits for approval is not part of the tailnet and
+	// learns none of its names or resolvers.
+	if !node.Approved() {
+		b.resp.DNSConfig = &tailcfg.DNSConfig{}
+
 		return b
 	}
 

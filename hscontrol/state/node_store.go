@@ -1137,7 +1137,7 @@ func snapshotFromNodes(
 // servesRoutes reports whether n can carry its routes. Expiry is tested
 // apart from Online because an expired node keeps its control session.
 func servesRoutes(n *types.Node) bool {
-	return n.Online() && !n.IsExpired()
+	return n.Approved && n.Online() && !n.IsExpired()
 }
 
 // advertisers maps each non-exit prefix to the IDs of nodes that approve it
@@ -1185,7 +1185,7 @@ func electPrimaryRoutes(
 	prev map[netip.Prefix]types.NodeID,
 ) (map[netip.Prefix]types.NodeID, map[types.NodeID]bool) {
 	approvers := advertisers(nodes, slices.Sorted(maps.Keys(nodes)),
-		func(*types.Node) bool { return true })
+		func(n *types.Node) bool { return n.Approved })
 
 	available := func(id types.NodeID) bool {
 		n := nodes[id]

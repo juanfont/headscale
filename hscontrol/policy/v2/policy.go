@@ -2079,7 +2079,7 @@ func (pm *PolicyManager) ViaRoutesForPeer(viewer, peer types.NodeView) types.Via
 			)
 
 			for _, node := range pm.nodes.All() {
-				if !slices.Contains(node.SubnetRoutes(), included) {
+				if !node.Approved() || !slices.Contains(node.SubnetRoutes(), included) {
 					continue
 				}
 
