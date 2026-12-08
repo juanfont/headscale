@@ -168,7 +168,7 @@ func newHeadscaleDatabase(ctx context.Context, cfg *types.Config, exclusive bool
 			}
 		}
 
-		return nil
+		return addDeviceApproval(tx)
 	})
 
 	err = runMigrations(cfg.Database, dbConn, migrations)
@@ -954,6 +954,11 @@ WHERE tags IS NOT NULL AND tags != '[]' AND tags != '' AND tags != 'null'
 			// flag keeps meaning what it meant.
 			ID:       "202611252300-credential-first-used",
 			Migrate:  addCredentialFirstUsed,
+			Rollback: func(db *gorm.DB) error { return nil },
+		},
+		{
+			ID:       "202612041500-device-approval",
+			Migrate:  addDeviceApproval,
 			Rollback: func(db *gorm.DB) error { return nil },
 		},
 	}

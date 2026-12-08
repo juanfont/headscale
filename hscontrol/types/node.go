@@ -194,6 +194,8 @@ type Node struct {
 	// tagged node clears it.
 	Ephemeral bool `gorm:"default:false"`
 
+	Approved bool `gorm:"not null;default:false"`
+
 	Expiry *time.Time
 
 	// KeyExpiryDisabled keeps the node from expiring while it is set; Expiry
@@ -969,7 +971,9 @@ func (nv NodeView) MarshalZerologObject(e *zerolog.Event) {
 // `tailscale cert`: its MagicDNS name without the trailing dot, exactly as
 // the client matches it against its own name.
 func (nv NodeView) CertDomain(cfg *Config) (string, bool) {
-	if !nv.Valid() || !cfg.DNSConfig.Certificates.Enabled {
+	// A device that waits for approval is not part of the tailnet, and a
+	// certificate would outlive the wait.
+	if !nv.Valid() || !nv.Approved() || !cfg.DNSConfig.Certificates.Enabled {
 		return "", false
 	}
 
@@ -1261,6 +1265,7 @@ func (nv NodeView) Revision() string {
 
 	// The switch is shown even with no time stored.
 	field(strconv.FormatBool(nv.KeyExpiryDisabled()))
+	field(strconv.FormatBool(nv.Approved()))
 
 	return hex.EncodeToString(h.Sum(nil)[:8])
 }
@@ -1444,7 +1449,7 @@ func sameSlice[E comparable](a, b []E) bool {
 // and enabled exit routes because autogroup:internet and exit-node
 // reduction depend on which exit nodes are advertised-and-approved.
 func (nv NodeView) HasPolicyChange(other NodeView) bool {
-	if nv.TypedUserID() != other.TypedUserID() {
+	if nv.Approved() != other.Approved() || nv.TypedUserID() != other.TypedUserID() {
 		return true
 	}
 

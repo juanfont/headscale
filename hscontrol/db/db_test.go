@@ -125,6 +125,8 @@ func TestSQLiteMigrationAndDataValidation(t *testing.T) {
 					assert.Empty(t, n.AutoApprovedRoutes, "node %d", n.ID)
 				}
 
+				requireUpgradeKeepsAdmission(t, hsdb, nodes)
+
 				// Pre-auth key ids are preserved, so every node keeps its key.
 				for _, n := range nodes {
 					require.NotNil(t, n.AuthKeyID, "node %d", n.ID)
@@ -484,6 +486,8 @@ func TestPostgresMigrationAndDataValidation(t *testing.T) {
 					assert.Equal(t, uint64(n.ID), n.AuthKey.ID, "node %d", n.ID)
 				}
 
+				requireUpgradeKeepsAdmission(t, hsdb, nodes)
+
 				legacy, err := hsdb.GetPreAuthKey(legacyPlaintextKey)
 				require.NoError(t, err)
 				assert.Equal(t, uint64(5), legacy.ID)
@@ -528,6 +532,24 @@ func TestPostgresMigrationAndDataValidation(t *testing.T) {
 				tt.wantFunc(t, db)
 			}
 		})
+	}
+}
+
+// requireUpgradeKeepsAdmission holds what device approval gives a database
+// from before it: every device stays admitted, and no key approves one.
+func requireUpgradeKeepsAdmission(t *testing.T, hsdb *HSDatabase, nodes types.Nodes) {
+	t.Helper()
+
+	for _, n := range nodes {
+		assert.True(t, n.Approved, "node %d", n.ID)
+	}
+
+	keys, err := hsdb.ListPreAuthKeys()
+	require.NoError(t, err)
+	require.NotEmpty(t, keys)
+
+	for _, k := range keys {
+		assert.False(t, k.Preapproved, "key %d", k.ID)
 	}
 }
 

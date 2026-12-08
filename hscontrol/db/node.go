@@ -224,6 +224,8 @@ func RegisterNodeForTest(tx *gorm.DB, node types.Node, ipv4 *netip.Addr, ipv6 *n
 		panic("RegisterNodeForTest can only be called during tests")
 	}
 
+	node.Approved = true
+
 	logEvent := log.Debug().
 		Str(zf.NodeHostname, node.Hostname).
 		Str(zf.MachineKey, node.MachineKey.ShortString()).
@@ -546,6 +548,7 @@ func (hsdb *HSDatabase) CreateNodeForTest(user *types.User, hostname ...string) 
 	discoKey := key.NewDisco()
 
 	node := &types.Node{
+		Approved:       true,
 		MachineKey:     machineKey.Public(),
 		NodeKey:        nodeKey.Public(),
 		DiscoKey:       discoKey.Public(),

@@ -128,6 +128,11 @@ type CredentialsConfig struct {
 
 // NodeConfig contains configuration for node lifecycle and expiry.
 type NodeConfig struct {
+	// DeviceApproval makes each new device wait for an administrator's
+	// approval before it joins the tailnet. Devices registered by hand or
+	// with a pre-approved auth key are approved at once.
+	DeviceApproval bool `koanf:"device_approval"`
+
 	// Expiry is the key expiry given to a node that registers without one,
 	// whatever the method (auth key, CLI, web, OIDC). An expiry the client
 	// asks for, `oidc.use_expiry_from_token` and an admin's `headscale nodes

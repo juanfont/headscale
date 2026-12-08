@@ -69,6 +69,7 @@ type NewPreAuthKey struct {
 	Tags        []string
 	Reusable    bool
 	Ephemeral   bool
+	Preapproved bool
 	Expiration  *time.Time
 	Description string
 	// CreatedBy is the user who owns the credential that made the key.
@@ -169,6 +170,7 @@ func CreatePreAuthKeyFrom(tx *gorm.DB, k NewPreAuthKey) (*types.PreAuthKey, *typ
 		Description:     k.Description,
 		Reusable:        k.Reusable,
 		Ephemeral:       k.Ephemeral,
+		Preapproved:     k.Preapproved,
 		CreatedByToken:  k.ByToken,
 		CreatedByUserID: createdBy,
 		CreatedAt:       &now,
@@ -183,14 +185,15 @@ func CreatePreAuthKeyFrom(tx *gorm.DB, k NewPreAuthKey) (*types.PreAuthKey, *typ
 	cred.User = user // nil for system-created keys
 
 	return credentialToPreAuthKey(&cred), &types.PreAuthKeyNew{
-		ID:         cred.ID,
-		Key:        keyStr,
-		Reusable:   cred.Reusable,
-		Ephemeral:  cred.Ephemeral,
-		Tags:       cred.Tags,
-		Expiration: cred.Expiration,
-		CreatedAt:  cred.CreatedAt,
-		User:       user,
+		ID:          cred.ID,
+		Key:         keyStr,
+		Reusable:    cred.Reusable,
+		Ephemeral:   cred.Ephemeral,
+		Preapproved: cred.Preapproved,
+		Tags:        cred.Tags,
+		Expiration:  cred.Expiration,
+		CreatedAt:   cred.CreatedAt,
+		User:        user,
 		// The maker as held: the answer of a create needs no read after the
 		// commit, which could fail and lose the secret.
 		CreatedBy: maker,

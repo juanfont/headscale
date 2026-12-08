@@ -151,9 +151,10 @@ type Credential struct {
 	Scopes []string `gorm:"serializer:json"`
 	Tags   []string `gorm:"serializer:json"`
 
-	Reusable  bool
-	Ephemeral bool `gorm:"default:false"`
-	Used      bool `gorm:"default:false"`
+	Reusable    bool
+	Ephemeral   bool `gorm:"default:false"`
+	Preapproved bool `gorm:"not null;default:false"`
+	Used        bool `gorm:"default:false"`
 
 	LastSeen *time.Time
 
@@ -203,6 +204,7 @@ func (pak *PreAuthKey) AsCredential() *Credential {
 		Description:     pak.Description,
 		Reusable:        pak.Reusable,
 		Ephemeral:       pak.Ephemeral,
+		Preapproved:     pak.Preapproved,
 		Used:            pak.Used,
 		Tags:            pak.Tags,
 		CreatedByToken:  pak.CreatedByToken,

@@ -61,6 +61,7 @@ func TestConfigFields(t *testing.T) {
 		"policy.mode",
 		"log.level",
 		"log.format",
+		"node.device_approval",
 		"node.expiry",
 		"node.ephemeral.inactivity_timeout",
 		"node.routes.ha.probe_interval",
