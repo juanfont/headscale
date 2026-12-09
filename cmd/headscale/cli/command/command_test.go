@@ -1541,7 +1541,7 @@ func TestAbout(t *testing.T) {
 	}{
 		{"a target that is gone has the name read", problem(clientv0.ProblemCodeNotFound, clientv0.ProblemObject{Kind: "node", Id: "12"}), in{Node: node}, "Node 12 (mynode) no longer exists."},
 		{"another object keeps no name", problem(clientv0.ProblemCodeNotFound, clientv0.ProblemObject{Kind: "node", Id: "13"}), in{Node: node}, "Node 13 no longer exists."},
-		{"the expiry sent", problem(clientv0.ProblemCodeExpiryInPast, clientv0.ProblemObject{}), in{Node: node, Expiry: cmdline.Some(e)}, "2024-01-01 00:00 UTC is in the past.\nTo expire the node now: headscale nodes expire 12"},
+		{"the expiry sent", problem(clientv0.ProblemCodeExpiryInPast, clientv0.ProblemObject{}), in{Node: node, Expiry: cmdline.Some(e)}, "the expiry, 1054d ago (2024-01-01 00:00 UTC), is in the past.\nTo expire the node now: headscale nodes expire 12"},
 		{"no expiry sent", problem(clientv0.ProblemCodeExpiryInPast, clientv0.ProblemObject{}), in{Node: node}, "the expiry is in the past."},
 		{"not a problem", errBroken, in{Node: node}, errBroken.Error()},
 	} {
@@ -1557,6 +1557,7 @@ func TestAbout(t *testing.T) {
 			lib.Object{Kind: "node", ID: tt.in.Node.Id, Name: tt.in.Node.Name},
 			"",
 			expiry,
+			now,
 		)
 		require.Equal(t, tt.want, sentence(tt.err), tt.name)
 	}

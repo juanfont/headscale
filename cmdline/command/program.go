@@ -48,8 +48,8 @@ type Program[S any] struct {
 	Again func(err error)
 	// About gives err, a refusal, what the command knows of it: the
 	// target as the command read it, the word it was typed as, and the
-	// expiry it sent, zero when none.
-	About func(err error, target Object, word string, expiry time.Time)
+	// expiry it sent, zero when none; now is the reader's clock.
+	About func(err error, target Object, word string, expiry, now time.Time)
 	// Fields names, in err, the flags and arguments of the input type in
 	// that filled the fields of the body the server refused.
 	Fields func(err error, in reflect.Type) error

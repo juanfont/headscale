@@ -30,9 +30,11 @@ type ProblemError struct {
 
 	// What the builder knows of the command that the problem answers, for
 	// the sentences that the problem alone cannot write: the target as the
-	// command read it, and the expiry it sent, zero when none.
+	// command read it, the expiry it sent, zero when none, and the
+	// reader's clock it is shown against.
 	target clientv0.ProblemObject
 	expiry time.Time
+	now    time.Time
 	// word is the target as it was typed, which the lookup found to be
 	// the target alone, for a line that names it again.
 	word string
@@ -92,7 +94,7 @@ func refusalCode(err error) string {
 
 // about gives the problem err holds what the builder knows of the
 // command it answers.
-func about(err error, target lib.Object, word string, expiry time.Time) {
+func about(err error, target lib.Object, word string, expiry, now time.Time) {
 	p, ok := problemIn(err)
 	if !ok {
 		return
@@ -103,7 +105,7 @@ func about(err error, target lib.Object, word string, expiry time.Time) {
 		Id:   target.ID,
 		Name: target.Name,
 	}
-	p.word, p.expiry = word, expiry
+	p.word, p.expiry, p.now = word, expiry, now
 }
 
 // mayBeMade reports whether err leaves a write unknown: an answer that
@@ -224,7 +226,7 @@ func (e *ProblemError) text() string {
 			return "the expiry is in the past."
 		}
 
-		s := e.expiry.UTC().Format("2006-01-02 15:04 UTC") + " is in the past."
+		s := "the expiry, " + table.When(e.expiry, e.now) + ", is in the past."
 		if e.target.Kind == "node" {
 			s += "\nTo expire the node now: headscale nodes expire " + table.Visible(
 				e.target.Id,

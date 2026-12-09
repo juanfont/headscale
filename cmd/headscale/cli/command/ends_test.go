@@ -32,11 +32,11 @@ func TestEnded(t *testing.T) {
 		before, after Ended
 		want          string
 	}{
-		{"removed", valid, read(at(7 * day)), "API key 2 (tr81ys) is revoked. Its record is removed in 7d."},
+		{"removed", valid, read(at(7 * day)), "API key 2 (tr81ys) is revoked. Its record is removed in 7d (2999-01-17 12:00 UTC)."},
 		{"kept", valid, read(nullable.NewNullNullable[time.Time]()), "API key 2 (tr81ys) is revoked. Its record is kept."},
 		{"due", valid, read(at(0)), "API key 2 (tr81ys) is revoked. Its record is due for removal."},
 		{"not read", valid, Ended{}, "API key 2 (tr81ys) is revoked."},
-		{"revoked already, removed", revoked, read(at(6 * day)), "API key 2 (tr81ys) was revoked already. Its record is removed in 6d."},
+		{"revoked already, removed", revoked, read(at(6 * day)), "API key 2 (tr81ys) was revoked already. Its record is removed in 6d (2999-01-16 12:00 UTC)."},
 		{"revoked already, kept", revoked, read(nullable.NewNullNullable[time.Time]()), "API key 2 (tr81ys) was revoked already. Its record is kept."},
 		{"revoked already, due", revoked, read(at(-time.Hour)), "API key 2 (tr81ys) was revoked already. Its record is due for removal."},
 		{"revoked already, not read", revoked, Ended{}, "API key 2 (tr81ys) was revoked already."},

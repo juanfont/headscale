@@ -27,6 +27,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/juanfont/headscale/cmd/headscale/cli/command"
+	"github.com/juanfont/headscale/cmdline/table"
 	"github.com/juanfont/headscale/hscontrol/servertest"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/stretchr/testify/require"
@@ -171,7 +172,19 @@ func newFixtureAt(
 			"HEADSCALE_CLI_TIMEOUT=1m",
 			"HOME=" + dir,
 		},
-		vars: map[string]string{"socket": srv.SocketPath, "url": srv.URL},
+		vars: map[string]string{
+			"socket": srv.SocketPath,
+			"url":    srv.URL,
+			// A done message or an error shows a time as When does.
+			"when1h":  table.When(now.Add(time.Hour), now),
+			"when1d":  table.When(now.Add(24*time.Hour), now),
+			"when30d": table.When(now.Add(30*24*time.Hour), now),
+			"when90d": table.When(now.Add(90*24*time.Hour), now),
+			"when2024": table.When(
+				time.Date(2024, 1, 1, 0, 0, 0, 0, now.Location()),
+				now,
+			),
+		},
 	}
 }
 
@@ -341,6 +354,9 @@ func (f *fixture) taggedToken(tb testing.TB, tags []string, scopes ...string) st
 	return token
 }
 
+// removalAt is the moment When puts after a removal's relative time.
+var removalAt = regexp.MustCompile(`\(\d{4}-\d\d-\d\d \d\d:\d\d [^)]+\)`)
+
 // runCases runs the cases of a table, in parallel, each on a server of its
 // own, after setup. Every case it runs is recorded for the walk in
 // TestMain.
@@ -418,7 +434,14 @@ func runCase(t *testing.T, setup func(testing.TB, *fixture), tc cliCase) {
 		want = tc.want(t, f, r)
 	}
 
-	if diff := cmp.Diff(want, r.stdout); diff != "" {
+	got := r.stdout
+	// The server stamps a revoke with its own clock, which no test holds:
+	// the moment of the removal is read as the place it fills.
+	if strings.Contains(want, "{removal}") {
+		got = removalAt.ReplaceAllString(got, "({removal})")
+	}
+
+	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("stdout (-want +got):\n%s", diff)
 	}
 

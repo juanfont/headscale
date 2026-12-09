@@ -765,7 +765,7 @@ var nodesSetCases = []cliCase{
 	{
 		name:   "a time in the past",
 		args:   "nodes set 12 --expiry 2024-01-01",
-		stderr: "Error: 2024-01-01 00:00 UTC is in the past.\nTo expire the node now: headscale nodes expire 12\n",
+		stderr: "Error: the expiry, {when2024}, is in the past.\nTo expire the node now: headscale nodes expire 12\n",
 		code:   1,
 	},
 	{
