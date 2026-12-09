@@ -225,6 +225,27 @@ func TestAgo(t *testing.T) {
 	)
 }
 
+// A moment shows in the zone of the reader's clock, so a reader in IST
+// does not have to convert from UTC: issue #3810.
+func TestWhenReadersZone(t *testing.T) {
+	t.Parallel()
+
+	ist := time.FixedZone("IST", 5*60*60+30*60)
+	local := now.In(ist)
+
+	require.Equal(
+		t,
+		"2h ago (2026-11-10 12:44 IST)",
+		When(now.Add(-2*time.Hour), local),
+	)
+	require.Equal(
+		t,
+		"2h ago (2026-11-10 07:14 UTC)",
+		When(now.Add(-2*time.Hour), now),
+		"a reader in UTC sees UTC",
+	)
+}
+
 func TestEntity(t *testing.T) {
 	t.Parallel()
 

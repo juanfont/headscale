@@ -513,13 +513,20 @@ func Ago(t, now time.Time) string {
 	return n + " ago"
 }
 
-// When is a time as a sheet shows it: relative, and the moment in UTC.
+// When is a time as a sheet or a message shows it: relative, and the
+// moment in the zone of now, the reader's clock, so no one converts from
+// UTC in their head.
 func When(t, now time.Time) string {
 	if t.IsZero() {
 		return "never"
 	}
 
-	return Ago(t, now) + " (" + t.UTC().Format("2006-01-02 15:04 UTC") + ")"
+	return Ago(
+		t,
+		now,
+	) + " (" + t.In(now.Location()).
+		Format("2006-01-02 15:04 MST") +
+		")"
 }
 
 // field reads the value at the JSON path of v. ok is false for a null on
