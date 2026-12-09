@@ -75,7 +75,7 @@ func (e *mustExpireError) Error() string {
 }
 
 // Expiry is the value of an expiry flag, read by the one time parser of
-// the CLI: a time, a date at midnight UTC, a duration from now, or one of
+// the CLI: a time, a date at midnight where the reader is, a duration from now, or one of
 // the words of W. The command declares with W what it takes: a node takes
 // now and never; a type W with no words takes a time alone, and a word is
 // a mistake of the line. A default is the flag's default tag, such as
@@ -84,6 +84,7 @@ type Expiry[W Words] struct {
 	word string
 	in   time.Duration
 	at   time.Time
+	day  bool
 }
 
 var errZero = errors.New("a duration from now is longer than 0")
@@ -122,7 +123,7 @@ func (e *Expiry[W]) UnmarshalText(b []byte) error {
 	case ahead:
 		*e = Expiry[W]{in: d}
 	default:
-		*e = Expiry[W]{at: t}
+		*e = Expiry[W]{at: t, day: table.Day(s)}
 	}
 
 	return nil
@@ -141,13 +142,16 @@ func oneOf(words []string) string {
 func (e Expiry[W]) Word() string { return e.word }
 
 // At is the time of the expiry for a command that runs at now: a duration
-// counts from now. The zero time for a word.
+// counts from now, and a date is midnight in the zone of now. The zero
+// time for a word.
 func (e Expiry[W]) At(now time.Time) time.Time {
 	switch {
 	case e.word != "":
 		return time.Time{}
 	case e.in > 0:
 		return now.Add(e.in)
+	case e.day:
+		return table.Midnight(e.at, now)
 	}
 
 	return e.at

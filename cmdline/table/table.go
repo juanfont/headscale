@@ -529,6 +529,20 @@ func When(t, now time.Time) string {
 		")"
 }
 
+// Day reports whether s is a date as ReadTime reads it: a calendar day,
+// not a moment, which starts where the reader is (Midnight).
+func Day(s string) bool {
+	_, err := time.Parse(time.DateOnly, s)
+
+	return err == nil
+}
+
+// Midnight is the start of the day of t, a date ReadTime read, in the zone
+// of now, the reader's clock: 2026-12-10 means that day where they are.
+func Midnight(t, now time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, now.Location())
+}
+
 // field reads the value at the JSON path of v. ok is false for a null on
 // the way: a nil pointer, a nullable that holds no value, or a map that has
 // no such key.

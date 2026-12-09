@@ -522,6 +522,26 @@ func TestMatch(t *testing.T) {
 	}
 }
 
+// TestMatchDateInReadersZone: a date is the day where the reader is, the
+// zone of now: 20:00 UTC on the 7th is already the 8th in IST.
+func TestMatchDateInReadersZone(t *testing.T) {
+	t.Parallel()
+
+	f, err := listCols.ParseFilter("last-seen<2026-11-08")
+	require.NoError(t, err)
+
+	r := row{ID: "1", Seen: time.Date(2026, 11, 7, 20, 0, 0, 0, time.UTC)}
+	ist := time.FixedZone("IST", 5*60*60+30*60)
+
+	ok, err := f.Match(r, now)
+	require.NoError(t, err)
+	require.True(t, ok, "before midnight UTC")
+
+	ok, err = f.Match(r, now.In(ist))
+	require.NoError(t, err)
+	require.False(t, ok, "after midnight IST")
+}
+
 // TestMatchNeverIsNull: never is a time the API sends as null, not one it
 // sends as the year 1, which is a time long past.
 func TestMatchNeverIsNull(t *testing.T) {
