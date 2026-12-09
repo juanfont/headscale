@@ -4033,7 +4033,9 @@ func BenchmarkFilterForAllNodes(b *testing.B) {
 
 					for _, node := range nodes {
 						_, err := pm.FilterForNode(node.View())
-						require.NoError(b, err)
+						if err != nil {
+							b.Fatal(err)
+						}
 					}
 				}
 			})
@@ -4058,7 +4060,9 @@ func BenchmarkMatchersForAllNodes(b *testing.B) {
 
 					for _, node := range nodes {
 						_, err := pm.MatchersForNode(node.View())
-						require.NoError(b, err)
+						if err != nil {
+							b.Fatal(err)
+						}
 					}
 				}
 			})
@@ -4982,7 +4986,9 @@ func BenchmarkCompileWideACL(b *testing.B) {
 	b.Run("new", func(b *testing.B) {
 		for b.Loop() {
 			_, err := NewPolicyManager(pol, nil, after.ViewSlice())
-			require.NoError(b, err)
+			if err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 
@@ -4995,8 +5001,9 @@ func BenchmarkCompileWideACL(b *testing.B) {
 		i := 0
 		for b.Loop() {
 			changed, err := pm.SetNodes(sets[i%2].ViewSlice())
-			require.NoError(b, err)
-			require.True(b, changed)
+			if err != nil || !changed {
+				b.Fatalf("SetNodes: changed=%t, err=%v", changed, err)
+			}
 
 			i++
 		}

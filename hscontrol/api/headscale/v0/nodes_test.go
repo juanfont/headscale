@@ -1374,14 +1374,20 @@ func BenchmarkWalkNodes(b *testing.B) {
 			}
 
 			rec := api.Get(q, auth)
-			require.Equal(b, http.StatusOK, rec.Code, rec.Body.String())
+			if rec.Code != http.StatusOK {
+				b.Fatalf("status %d: %s", rec.Code, rec.Body)
+			}
 
 			var page struct {
 				Nodes         []json.RawMessage `json:"nodes"`
 				Tags          []json.RawMessage `json:"tags"`
 				NextPageToken string            `json:"nextPageToken"`
 			}
-			require.NoError(b, json.Unmarshal(rec.Body.Bytes(), &page))
+
+			err := json.Unmarshal(rec.Body.Bytes(), &page)
+			if err != nil {
+				b.Fatal(err)
+			}
 
 			rows += len(page.Nodes) + len(page.Tags)
 			if page.NextPageToken == "" {
@@ -1395,14 +1401,18 @@ func BenchmarkWalkNodes(b *testing.B) {
 	for _, size := range []int{25, 1000} {
 		b.Run("nodes/pageSize="+strconv.Itoa(size), func(b *testing.B) {
 			for b.Loop() {
-				require.Equal(b, nodeCount, walk(b, Prefix+"/nodes", size))
+				if got := walk(b, Prefix+"/nodes", size); got != nodeCount {
+					b.Fatalf("walked %d nodes, want %d", got, nodeCount)
+				}
 			}
 		})
 	}
 
 	b.Run("tags/pageSize=1", func(b *testing.B) {
 		for b.Loop() {
-			require.Equal(b, tagCount/10, walk(b, Prefix+"/tags", 1))
+			if got := walk(b, Prefix+"/tags", 1); got != tagCount/10 {
+				b.Fatalf("walked %d tags, want %d", got, tagCount/10)
+			}
 		}
 	})
 }
