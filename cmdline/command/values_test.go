@@ -26,6 +26,18 @@ func TestExpiry(t *testing.T) {
 		require.Empty(t, e.Word(), text)
 	}
 
+	// A date is midnight where the reader is; a time keeps its offset.
+	ist := time.FixedZone("IST", 5*60*60+30*60)
+
+	var day, at Expiry[NowNever]
+	require.NoError(t, day.UnmarshalText([]byte("2999-08-27")))
+	require.Equal(t, time.Date(2999, 8, 27, 0, 0, 0, 0, ist), day.At(now.In(ist)))
+	require.NoError(t, at.UnmarshalText([]byte("2999-08-27T10:00:00Z")))
+	require.True(
+		t,
+		time.Date(2999, 8, 27, 10, 0, 0, 0, time.UTC).Equal(at.At(now.In(ist))),
+	)
+
 	for _, word := range []string{"now", "never"} {
 		var e Expiry[NowNever]
 		require.NoError(t, e.UnmarshalText([]byte(word)))

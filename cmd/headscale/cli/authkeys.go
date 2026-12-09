@@ -171,7 +171,7 @@ is owned by the owner of the key: a user, or tags, never both. A tag must
 be in tagOwners of the policy.
 
 --expiry says when the key expires, its default under Flags: a time
-(2999-08-27T10:00:00Z), a date (midnight UTC) or a duration from now (90d).
+(2999-08-27T10:00:00Z), a date (midnight in your time zone) or a duration from now (90d).
 A key must expire; there is no upper limit. A time in the past is an
 error.
 

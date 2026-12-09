@@ -207,6 +207,7 @@ type Filter[R any] struct {
 	dur  time.Duration
 	at   time.Time
 	span bool // the time is a duration from now, not a point in time
+	day  bool // the time is a date, at midnight where the reader is
 
 	// user is the ID of the user that owner=<user> names, once resolved.
 	user string
@@ -345,7 +346,7 @@ func (f *Filter[R]) read() error {
 			)
 		}
 
-		f.dur, f.at, f.span = d, t, span
+		f.dur, f.at, f.span, f.day = d, t, span, Day(f.text)
 	}
 
 	return nil
@@ -463,6 +464,10 @@ func (f Filter[R]) matchTime(v reflect.Value, ok bool, now time.Time) bool {
 
 	if !ok {
 		return false
+	}
+
+	if f.day {
+		return compare(float64(t.Compare(Midnight(f.at, now))), 0, f.op)
 	}
 
 	if !f.span {
@@ -877,7 +882,8 @@ func ops(s string) string {
 
 // ReadTime reads a time value as every flag of the CLI does: a duration
 // from now (30m, 24h, 90d, 2w, 1d12h), a timestamp in RFC 3339, or a date,
-// which is midnight UTC. A duration is read by the parser of the config
+// returned as midnight UTC: Midnight moves it to the reader's zone, which
+// is known only once the command runs. A duration is read by the parser of the config
 // file; the CLI refuses on top of it a number without a unit, such as 0,
 // and a negative duration.
 func ReadTime(s string) (time.Duration, time.Time, bool, error) {

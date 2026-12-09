@@ -312,7 +312,7 @@ var nodesSet = command.New(command.Spec[nodesSetIn, clientv0.Node]{
 
 A flag you do not pass leaves the field alone, and at least one is needed.
 --name "" gives the node the name made from its hostname again. --expiry
-takes a time (2999-08-27T10:00:00Z), a date (midnight UTC), a duration from
+takes a time (2999-08-27T10:00:00Z), a date (midnight in your time zone), a duration from
 now (90d), now, which expires the node like nodes expire, or never. A time
 in the past is an error. Both fields change in one call, or neither does.
 
