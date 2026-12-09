@@ -374,7 +374,7 @@ last-seen  lastSeen  time   yes      When the key was last used, to the minute
 	{
 		name:   "the examples of delete",
 		args:   "api keys rm 2 --force",
-		stdout: "API key 2 (f0e1d2c3b4a5) is revoked. Its record is removed in 7d.\n",
+		stdout: "API key 2 (f0e1d2c3b4a5) is revoked. Its record is removed in 7d ({removal}).\n",
 	},
 	{
 		name: "the examples of delete, as JSON",
@@ -542,19 +542,19 @@ var apiKeysCreateCases = []cliCase{
 		name:   "no owner, 90 days",
 		args:   "api keys create",
 		want:   apiKeyCreated,
-		stderr: "API key {id} ({prefix}): expires in 90d.\n" + shownOnce,
+		stderr: "API key {id} ({prefix}): expires {when90d}.\n" + shownOnce,
 	},
 	{
 		name:   "30 days",
 		args:   "api keys create --expiry 30d",
 		want:   apiKeyCreated,
-		stderr: "API key {id} ({prefix}): expires in 30d.\n" + shownOnce,
+		stderr: "API key {id} ({prefix}): expires {when30d}.\n" + shownOnce,
 	},
 	{
 		name:   "owned by a user",
 		args:   "api keys create --user alice --expiry 90d",
 		want:   apiKeyCreated,
-		stderr: "API key {id} ({prefix}) for User 3 (alice); expires in 90d.\n" + shownOnce,
+		stderr: "API key {id} ({prefix}) for User 3 (alice); expires {when90d}.\n" + shownOnce,
 		check: func(tb testing.TB, f *fixture, _ result) {
 			tb.Helper()
 
@@ -594,7 +594,7 @@ var apiKeysCreateCases = []cliCase{
 	{
 		name:   "a time in the past",
 		args:   "api keys create --expiry 2024-01-01",
-		stderr: "Error: 2024-01-01 00:00 UTC is in the past.\n",
+		stderr: "Error: the expiry, {when2024}, is in the past.\n",
 		code:   1,
 	},
 	{
@@ -895,7 +895,7 @@ func removeRow(row int, method string) func(testing.TB, *fixture, string) {
 func endCases(k credKind) []cliCase {
 	del := k.group + " delete "
 	ask := "Delete " + k.name + k.asked + "? [y/N] "
-	removed := k.name + " is revoked. Its record is removed in 7d.\n"
+	removed := k.name + " is revoked. Its record is removed in 7d ({removal}).\n"
 	noTerminal := "Error: confirmation needed, but there is no terminal.\nRun again with --force to delete " + k.name + ".\n"
 
 	return []cliCase{
@@ -952,7 +952,7 @@ func endCases(k credKind) []cliCase {
 			name:     "a revoked record does not ask, and changes nothing",
 			args:     del + k.revoked,
 			terminal: true,
-			stdout:   k.revokedName + " was revoked already. Its record is removed in 6d.\n",
+			stdout:   k.revokedName + " was revoked already. Its record is removed in 6d ({removal}).\n",
 		},
 		{
 			name: "a revoked record whose removal has passed",
@@ -1148,7 +1148,7 @@ var selfCases = []cliCase{
 		terminal: true,
 		stdin:    "y\n",
 		stderr:   "Delete API key 1 (mk40pz), with no owner? [y/N] ",
-		stdout:   "API key 1 (mk40pz) is revoked. Its record is removed in 7d.\n",
+		stdout:   "API key 1 (mk40pz) is revoked. Its record is removed in 7d ({removal}).\n",
 	},
 	{
 		name:     "a token deletes its own client",

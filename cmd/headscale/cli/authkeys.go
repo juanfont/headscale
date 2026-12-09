@@ -227,7 +227,7 @@ secret in the field key.`,
 
 			t, err := out.Expiry.Get()
 			if err == nil {
-				what = append(what, "expires "+table.Ago(t, now))
+				what = append(what, "expires "+table.When(t, now))
 			}
 
 			owner, _ := command.OwnerName(out.Owner)

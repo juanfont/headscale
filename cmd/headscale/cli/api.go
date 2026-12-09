@@ -310,7 +310,7 @@ secret in the field key.`,
 
 		t, err := out.Expiry.Get()
 		if err == nil {
-			what = "expires " + table.Ago(t, now)
+			what = "expires " + table.When(t, now)
 		}
 
 		owner, _ := command.OwnerName(out.Owner)

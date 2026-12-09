@@ -343,7 +343,7 @@ var authKeysCreateCases = []cliCase{
 		name:   "for a user, an hour",
 		args:   "auth keys create alice",
 		want:   created,
-		stderr: "Auth key {id} ({prefix}) for User 3 (alice); expires in 1h.\n" + shownOnce,
+		stderr: "Auth key {id} ({prefix}) for User 3 (alice); expires {when1h}.\n" + shownOnce,
 		check: stored(func(tb testing.TB, k *types.PreAuthKey) {
 			tb.Helper()
 			require.False(tb, k.Reusable)
@@ -354,13 +354,13 @@ var authKeysCreateCases = []cliCase{
 		name:   "reusable, a day",
 		args:   "auth keys create alice --reusable --expiry 24h",
 		want:   created,
-		stderr: "Auth key {id} ({prefix}) for User 3 (alice); reusable, expires in 1d.\n" + shownOnce,
+		stderr: "Auth key {id} ({prefix}) for User 3 (alice); reusable, expires {when1d}.\n" + shownOnce,
 	},
 	{
 		name:   "for tags, ephemeral, with a description",
 		args:   `auth keys create tag:ci,tag:build --ephemeral -d "CI runners"`,
 		want:   created,
-		stderr: "Auth key {id} ({prefix}) for tag:build, tag:ci; ephemeral, expires in 1h.\n" + shownOnce,
+		stderr: "Auth key {id} ({prefix}) for tag:build, tag:ci; ephemeral, expires {when1h}.\n" + shownOnce,
 		check: stored(func(tb testing.TB, k *types.PreAuthKey) {
 			tb.Helper()
 			require.Equal(tb, "CI runners", k.Description)
@@ -371,13 +371,13 @@ var authKeysCreateCases = []cliCase{
 		name:   "tags copied from a table, a space after each comma",
 		args:   `auth keys create "tag:ci, tag:build"`,
 		want:   created,
-		stderr: "Auth key {id} ({prefix}) for tag:build, tag:ci; expires in 1h.\n" + shownOnce,
+		stderr: "Auth key {id} ({prefix}) for tag:build, tag:ci; expires {when1h}.\n" + shownOnce,
 	},
 	{
 		name:   "a user with space around it",
 		args:   `auth keys create " alice "`,
 		want:   created,
-		stderr: "Auth key {id} ({prefix}) for User 3 (alice); expires in 1h.\n" + shownOnce,
+		stderr: "Auth key {id} ({prefix}) for User 3 (alice); expires {when1h}.\n" + shownOnce,
 	},
 	{
 		name: "until a date",
@@ -398,7 +398,7 @@ var authKeysCreateCases = []cliCase{
 				),
 			)
 		},
-		stderr: "Auth key {id} ({prefix}) for tag:ci; expires in {far}d.\n" + shownOnce,
+		stderr: "Auth key {id} ({prefix}) for tag:ci; expires in {far}d (2999-08-27 00:00 UTC).\n" + shownOnce,
 	},
 	{
 		name: "as JSON, the secret in key and no note",
@@ -461,7 +461,7 @@ var authKeysCreateCases = []cliCase{
 	{
 		name:   "a time in the past",
 		args:   "auth keys create alice --expiry 2024-01-01",
-		stderr: "Error: 2024-01-01 00:00 UTC is in the past.\n",
+		stderr: "Error: the expiry, {when2024}, is in the past.\n",
 		code:   1,
 	},
 	{
@@ -505,7 +505,7 @@ var authKeysCreateCases = []cliCase{
 		setup:  withToken([]string{"tag:ci"}, "auth_keys"),
 		env:    tokenEnv,
 		want:   created,
-		stderr: "Auth key {id} ({prefix}) for tag:ci; expires in 1h.\n" + shownOnce,
+		stderr: "Auth key {id} ({prefix}) for tag:ci; expires {when1h}.\n" + shownOnce,
 	},
 	{
 		name:  "a token makes a key for a tag it owns",
@@ -593,7 +593,7 @@ var authKeysDeleteCases = []cliCase{
 		terminal: true,
 		stdin:    "y\n",
 		stderr:   "Delete Auth key 7 (ab12cd345678), owned by User 3 (alice)? [y/N] ",
-		stdout:   "Auth key 7 (ab12cd345678) is revoked. Its record is removed in 7d.\n",
+		stdout:   "Auth key 7 (ab12cd345678) is revoked. Its record is removed in 7d ({removal}).\n",
 		check:    revoked(true),
 	},
 	{
@@ -619,7 +619,7 @@ var authKeysDeleteCases = []cliCase{
 		terminal: true,
 		stdin:    "yes\n",
 		stderr:   "Delete Auth key 9 (ef34gh), tagged tag:ci? [y/N] ",
-		stdout:   "Auth key 9 (ef34gh) is revoked. Its record is removed in 7d.\n",
+		stdout:   "Auth key 9 (ef34gh) is revoked. Its record is removed in 7d ({removal}).\n",
 	},
 	{
 		name:   "no terminal",
@@ -641,7 +641,7 @@ var authKeysDeleteCases = []cliCase{
 	{
 		name:   "--force, by prefix",
 		args:   "auth keys rm ab12cd345678 --force",
-		stdout: "Auth key 7 (ab12cd345678) is revoked. Its record is removed in 7d.\n",
+		stdout: "Auth key 7 (ab12cd345678) is revoked. Its record is removed in 7d ({removal}).\n",
 		check:  revoked(true),
 	},
 	{
@@ -659,7 +659,7 @@ var authKeysDeleteCases = []cliCase{
 		name:     "a revoked key does not ask, and changes nothing",
 		args:     "auth keys delete 3",
 		terminal: true,
-		stdout:   "Auth key 3 (zz91aa) was revoked already. Its record is removed in 6d.\n",
+		stdout:   "Auth key 3 (zz91aa) was revoked already. Its record is removed in 6d ({removal}).\n",
 		check: func(tb testing.TB, f *fixture, _ result) {
 			tb.Helper()
 
@@ -698,7 +698,7 @@ var authKeysDeleteCases = []cliCase{
 	{
 		name:   "an expired key",
 		args:   "auth keys delete 5 --force",
-		stdout: "Auth key 5 (kk20bb) is revoked. Its record is removed in 7d.\n",
+		stdout: "Auth key 5 (kk20bb) is revoked. Its record is removed in 7d ({removal}).\n",
 	},
 	{
 		name:     "gone after the lookup",

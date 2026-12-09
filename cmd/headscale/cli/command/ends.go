@@ -171,7 +171,7 @@ func ended(before, after Ended, now time.Time) string {
 		return s + " Its record is due for removal."
 	}
 
-	return s + " Its record is removed " + table.Ago(removal, now) + "."
+	return s + " Its record is removed " + table.When(removal, now) + "."
 }
 
 func isSet(t nullable.Nullable[time.Time]) bool {

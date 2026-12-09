@@ -863,7 +863,9 @@ func (c *run) about(err error, in any) error {
 
 	var expiry time.Time
 
-	defer func() { c.tree.prog.About(err, target, c.typed(in), expiry) }()
+	now := c.Now()
+
+	defer func() { c.tree.prog.About(err, target, c.typed(in), expiry, now) }()
 
 	v := reflect.ValueOf(in)
 	if v.Kind() != reflect.Struct {
@@ -885,7 +887,7 @@ func (c *run) about(err error, in any) error {
 		}
 
 		if e, ok := reflect.TypeAssert[expiring](f); ok && e.Word() == "" {
-			expiry = e.At(c.Now())
+			expiry = e.At(now)
 		}
 	}
 
