@@ -524,9 +524,9 @@ func TestDeleteUserBesideATagWrite(t *testing.T) {
 					// Until the tag write ended (PostgreSQL, once), waits
 					// on the owners lock, or, on SQLite, which has one
 					// connection, holds its persist with the node tagged.
-					for len(tagged) == 0 && !parkedIn("(*State).SetNodeTagsIf", "sync.RWMutex.RLock") && !persistingTag(s, node.ID()) {
-						runtime.Gosched()
-					}
+					require.Eventually(t, func() bool {
+						return len(tagged) > 0 || parkedIn("(*State).SetNodeTagsIf", "sync.RWMutex.RLock") || persistingTag(s, node.ID())
+					}, 5*time.Second, time.Millisecond)
 				})
 			}))
 			t.Cleanup(func() { _ = s.db.DB.Callback().Delete().Remove(hook) })
