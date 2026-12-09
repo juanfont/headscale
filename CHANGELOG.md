@@ -340,6 +340,8 @@ The default node columns are `ID`, `NAME`, `OWNER`, `IP`, `VERSION`, `ONLINE`, `
 
 IP addresses are on one line. Times are relative. In a pipe the table has no colour and one line per row.
 
+A table shows times relative. A `get`, a message or an error adds the date and time in your time zone, for example `in 3d (2026-12-12 15:34 IST)`; set `TZ=UTC` for UTC. A date given to a flag or a filter, such as `--expiry 2026-12-10`, is midnight in your time zone. `-o json` stays in UTC. [#3810](https://github.com/juanfont/headscale/issues/3810)
+
 ```
 # before
 ID | Hostname | Name | MachineKey | NodeKey | User | Tags | IP addresses | Ephemeral | Last seen | Expiration | Connected | Expired
