@@ -552,7 +552,7 @@ headscale nodes get 100.64.0.12
 
 Change the name of a node, the expiry of its key, or both.
 
-A flag you do not pass leaves the field alone, and at least one is needed. `--name` "" gives the node the name made from its hostname again. `--expiry` takes a time (2999-08-27T10:00:00Z), a date (midnight UTC), a duration from now (90d), now, which expires the node like nodes expire, or never. A time in the past is an error. Both fields change in one call, or neither does.
+A flag you do not pass leaves the field alone, and at least one is needed. `--name` "" gives the node the name made from its hostname again. `--expiry` takes a time (2999-08-27T10:00:00Z), a date (midnight in your time zone), a duration from now (90d), now, which expires the node like nodes expire, or never. A time in the past is an error. Both fields change in one call, or neither does.
 
 With `-o` json the command prints the node after the change.
 
@@ -1262,7 +1262,7 @@ headscale auth keys get 7 -o json
 
 Create a key that lets a node join the tailnet. A node that joins with it is owned by the owner of the key: a user, or tags, never both. A tag must be in tagOwners of the policy.
 
-`--expiry` says when the key expires, its default under Flags: a time (2999-08-27T10:00:00Z), a date (midnight UTC) or a duration from now (90d). A key must expire; there is no upper limit. A time in the past is an error.
+`--expiry` says when the key expires, its default under Flags: a time (2999-08-27T10:00:00Z), a date (midnight in your time zone) or a duration from now (90d). A key must expire; there is no upper limit. A time in the past is an error.
 
 The key is printed on stdout, alone, so a script can capture it:
 
@@ -1452,7 +1452,7 @@ Create an API key. Every API key may do everything that the API allows, with or 
 
 `--user` gives the key an owner. The owner does not limit the key; the key is deleted with its user, and the Tailscale API (/api/v2) makes the auth keys that this key asks for owned by that user.
 
-`--expiry` says when the key expires, its default under Flags: a time (2999-08-27T10:00:00Z), a date (midnight UTC) or a duration from now (30d). A key must expire; there is no upper limit. A time in the past is an error.
+`--expiry` says when the key expires, its default under Flags: a time (2999-08-27T10:00:00Z), a date (midnight in your time zone) or a duration from now (30d). A key must expire; there is no upper limit. A time in the past is an error.
 
 The key is printed on stdout, alone, so a script can capture it:
 
