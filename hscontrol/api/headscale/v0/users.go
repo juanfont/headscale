@@ -17,7 +17,6 @@ import (
 	"github.com/juanfont/headscale/hscontrol/scope"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/juanfont/headscale/hscontrol/util/zlog/zf"
 	"github.com/rs/zerolog/log"
 	"gorm.io/gorm"
@@ -408,7 +407,7 @@ var userFieldChecks = map[string]struct {
 	message string
 }{
 	"name": {
-		util.ValidateUsername,
+		types.ValidateUsername,
 		"is not a valid username: at least 2 characters, starting with a letter, of letters, digits, '-', '.', '_' and at most one '@'",
 	},
 	"displayName": {
