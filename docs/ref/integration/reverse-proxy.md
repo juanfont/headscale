@@ -48,8 +48,8 @@ and indicates that the reverse proxy is in charge of terminating TLS.
 
 ### Trusted proxies
 
-Headscale ignores `True-Client-IP`, `X-Real-IP` and `X-Forwarded-For` headers unless the request's TCP peer matches the
-`trusted_proxies` configuration option. Set this to the CIDR(s) your reverse proxy connects from so the real client IP
+Headscale ignores the `X-Forwarded-For` header unless the request's TCP peer matches the `trusted_proxies`
+configuration option. Set this to the CIDR(s) your reverse proxy connects from so the real client IP
 appears in access logs and in the v2 API's `ip:publicAddress` device attribute. Without it, every node reports the
 proxy's address.
 
@@ -59,12 +59,9 @@ trusted_proxies:
   - ::1/128
 ```
 
-The reverse proxy is responsible to replace any client-supplied `True-Client-IP`, `X-Real-IP`, `X-Forwarded-For` headers
-on inbound requests with sanitized values. Headscale picks the first valid IP address supplied by headers in this order:
-
-- `True-Client-IP`
-- `X-Real-IP`
-- `X-Forwarded-For`
+The reverse proxy must add the client's address to `X-Forwarded-For`. Headscale reads it from the right and takes the
+first address outside `trusted_proxies`, so an address a client puts in the header itself cannot win. `True-Client-IP`
+and `X-Real-IP` are not read: many proxies pass them on from the client unchanged.
 
 ## Limitations
 
@@ -125,9 +122,6 @@ above](#reverse-proxy-specific-configuration). Substitute placeholders and adjus
   SSLCertificateFile <PATH_TO_TLS_CERT>
   SSLCertificateKeyFile <PATH_TO_TLS_KEY>
 
-  RequestHeader set True-Client-IP "%{REMOTE_ADDR}s"
-  RequestHeader set X-Real-IP "%{REMOTE_ADDR}s"
-
   ProxyPreserveHost On
   ProxyPass / http://127.0.0.1:8080/ upgrade=any
 </VirtualHost>
@@ -157,10 +151,7 @@ http://<SERVER_NAME> {
 }
 
 <SERVER_NAME> {
-	reverse_proxy 127.0.0.1:8080 {
-		header_up True-Client-IP {remote_host}
-		header_up X-Real-IP {remote_host}
-	}
+	reverse_proxy 127.0.0.1:8080
 }
 ```
 
@@ -261,8 +252,6 @@ server {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
     proxy_set_header Host $host;
-    proxy_set_header True-Client-IP $remote_addr;
-    proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_buffering off;

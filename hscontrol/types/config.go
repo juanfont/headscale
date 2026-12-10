@@ -190,9 +190,9 @@ type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Confi
 	// octal (`"0770"`): unquoted, YAML reads `0770` as the number 504.
 	UnixSocketPermission FileMode `example:"\"0660\"" koanf:"unix_socket_permission"`
 
-	// TrustedProxies are the CIDRs of reverse proxies whose `True-Client-IP`,
-	// `X-Real-IP` and `X-Forwarded-For` headers are honoured. Empty ignores
-	// those headers. Set without a proxy in front, clients can spoof their
+	// TrustedProxies are the CIDRs of reverse proxies whose `X-Forwarded-For`
+	// header is honoured, read from the right past these CIDRs. Empty
+	// ignores it. Set without a proxy in front, clients can spoof their
 	// source IP in logs and the `ip:publicAddress` posture attribute.
 	TrustedProxies []netip.Prefix `example:"[\"192.0.2.10/32\",\"2001:db8::10/128\"]" koanf:"trusted_proxies"`
 
