@@ -26,10 +26,10 @@ unix_socket: /var/run/headscale/headscale.sock
 # reads `0770` as the number 504.
 unix_socket_permission: "0770"
 
-# The CIDRs of reverse proxies whose `True-Client-IP`, `X-Real-IP` and
-# `X-Forwarded-For` headers are honoured. Empty ignores those headers. Set
-# without a proxy in front, clients can spoof their source IP in logs and the
-# `ip:publicAddress` posture attribute.
+# The CIDRs of reverse proxies whose `X-Forwarded-For` header is honoured, read
+# from the right past these CIDRs. Empty ignores it. Set without a proxy in
+# front, clients can spoof their source IP in logs and the `ip:publicAddress`
+# posture attribute.
 trusted_proxies: []
 
 # Checks for a newer headscale release when `serve` and `version` start.
