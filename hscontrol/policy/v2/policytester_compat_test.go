@@ -430,15 +430,17 @@ func TestStandInsVerdict(t *testing.T) {
 	users := setupSSHDataCompatUsers()
 
 	for _, file := range files {
-		c, err := testcapture.Read(file)
-		require.NoError(t, err, "reading %s", file)
-
-		t.Run(c.TestID, func(t *testing.T) {
+		// Reading in the subtest: the corpus is too big to parse serially
+		// under -race within the package timeout.
+		t.Run(strings.TrimSuffix(filepath.Base(file), ".hujson"), func(t *testing.T) {
 			t.Parallel()
+
+			c, err := testcapture.Read(file)
+			require.NoError(t, err, "reading %s", file)
 
 			b := []byte(c.Input.FullPolicy)
 
-			err := ValidatePolicy(b, users, buildGrantsNodesFromCapture(users, c).ViewSlice())
+			err = ValidatePolicy(b, users, buildGrantsNodesFromCapture(users, c).ViewSlice())
 			standIn := CheckPolicy(b)
 
 			compatCheck(t, standInVerdictSkipReasons, c.TestID+"/verdict", func() string {
