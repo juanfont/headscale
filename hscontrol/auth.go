@@ -395,6 +395,15 @@ func (h *Headscale) waitForFollowup(
 		}
 
 		verdict := reg.Verdict()
+
+		// A rejected registration is answered with its reason: the client
+		// shows the error to the user and ends the login attempt, as it
+		// does on Tailscale SaaS. A new auth URL would wait on an answer
+		// that was already given.
+		if errors.Is(verdict.Err, state.ErrAuthRequestRejected) {
+			return &tailcfg.RegisterResponse{Error: verdict.Err.Error()}, nil
+		}
+
 		if verdict.Accept() {
 			if !verdict.Node.Valid() {
 				// registration is expired in the cache, instruct the client to try a new registration
