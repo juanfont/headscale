@@ -213,12 +213,15 @@ func openPageToken(s string) (pageToken, bool) {
 		return pageToken{}, false
 	}
 
-	payload, err := base64.RawURLEncoding.DecodeString(enc)
+	// Strict: a set unused bit would be a token the server never made.
+	b64 := base64.RawURLEncoding.Strict()
+
+	payload, err := b64.DecodeString(enc)
 	if err != nil {
 		return pageToken{}, false
 	}
 
-	mac, err := base64.RawURLEncoding.DecodeString(sig)
+	mac, err := b64.DecodeString(sig)
 	if err != nil || !hmac.Equal(mac, pageMAC(payload)) {
 		return pageToken{}, false
 	}
