@@ -133,29 +133,22 @@ func TestTrustedProxyRealIP(t *testing.T) {
 			wantRemote: "10.0.0.5:1234",
 		},
 		{
-			name:       "trusted/x-real-ip",
+			name:       "trusted/x-real-ip-ignored",
 			remoteAddr: "10.0.0.5:1234",
 			headers:    map[string]string{"X-Real-IP": "1.2.3.4"},
-			wantRemote: "1.2.3.4",
+			wantRemote: "10.0.0.5:1234",
 		},
 		{
-			name:       "trusted/true-client-ip-wins-over-others",
+			// A proxy that adds to X-Forwarded-For and passes the client's
+			// True-Client-IP and X-Real-IP through, as nginx does unless told.
+			name:       "trusted/client-set-headers-lose-to-xff",
 			remoteAddr: "10.0.0.5:1234",
 			headers: map[string]string{
 				"True-Client-IP":  "1.2.3.4",
 				"X-Real-IP":       "5.6.7.8",
 				"X-Forwarded-For": "9.10.11.12",
 			},
-			wantRemote: "1.2.3.4",
-		},
-		{
-			name:       "trusted/x-real-ip-wins-over-xff",
-			remoteAddr: "10.0.0.5:1234",
-			headers: map[string]string{
-				"X-Real-IP":       "1.2.3.4",
-				"X-Forwarded-For": "9.10.11.12",
-			},
-			wantRemote: "1.2.3.4",
+			wantRemote: "9.10.11.12",
 		},
 		{
 			name:       "trusted/xff-rightmost-walk-discards-trusted-hop",
@@ -170,9 +163,9 @@ func TestTrustedProxyRealIP(t *testing.T) {
 			wantRemote: "10.0.0.5:1234",
 		},
 		{
-			name:       "trusted/ipv6-peer-v6-real-ip",
+			name:       "trusted/ipv6-peer-v6-xff",
 			remoteAddr: "[fd00::1]:1234",
-			headers:    map[string]string{"X-Real-IP": "2001:db8::1"},
+			headers:    map[string]string{"X-Forwarded-For": "2001:db8::1"},
 			wantRemote: "2001:db8::1",
 		},
 		{

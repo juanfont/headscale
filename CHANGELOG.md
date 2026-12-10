@@ -1236,6 +1236,7 @@ maps each one to its replacement.
 - A second SIGINT or SIGTERM during the stop ends the process at once. SIGQUIT exits with a goroutine dump, as Go programs do, instead of stopping gracefully. SIGHUP during startup no longer kills the server. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - The stop waits at most 25 seconds for clients, up from 3, then closes what is left: HTTP connections, Noise tunnels and DERP clients. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - Go embedders: `hscontrol.NewHeadscale`, `state.NewState` and `db.NewHeadscaleDatabase` take a context, which stops startup. [#3782](https://github.com/juanfont/headscale/pull/3782)
+- `trusted_proxies` honours only `X-Forwarded-For`, read from the right past the trusted ranges. `True-Client-IP` and `X-Real-IP` are no longer read: proxies such as nginx pass a client's own values on, so a client could pick its address. Make the proxy add the client to `X-Forwarded-For`, as nginx with `$proxy_add_x_forwarded_for`, Caddy, Traefik and Apache's `mod_proxy` do.
 
 #### Removed and renamed configuration options
 
