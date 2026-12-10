@@ -739,6 +739,7 @@ components:
         - auth_requests_full
         - credential_check_busy
         - database_unreachable
+        - policy_check_busy
         - node_expiry_invalid
         - node_name_invalid
         - policy_not_stored
