@@ -4416,6 +4416,20 @@ tailsql:
 		},
 		{name: "embedded derp left to DNS", file: valid + derpServer},
 		{
+			name: "rate limit with a negative count",
+			file: valid + "api:\n  rate_limit:\n    requests: -1\n",
+			want: []string{"api.rate_limit.requests is negative"},
+		},
+		{
+			name: "rate limit with a window under a second",
+			file: valid + "api:\n  rate_limit:\n    window: 100ms\n",
+			want: []string{"api.rate_limit.window is below the minimum"},
+		},
+		{
+			name: "rate limit off needs no window",
+			file: valid + "api:\n  rate_limit:\n    requests: 0\n    window: 0s\n",
+		},
+		{
 			name: "every rule, in order",
 			file: everyRule,
 			want: []string{

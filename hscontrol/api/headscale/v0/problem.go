@@ -55,6 +55,7 @@ const (
 	CodePolicySourceChanging Code = "policy_source_changing"
 	CodePreconditionFailed   Code = "precondition_failed"
 	CodeUnhealthy            Code = "unhealthy"
+	CodeRateLimited          Code = "rate_limited"
 	CodeInternal             Code = "internal"
 )
 
@@ -274,6 +275,12 @@ var codes = map[Code]codeInfo{
 		[]string{
 			"`reasons`: one entry for each failed check, `{code, message, details}`; the codes are under [Reasons of unhealthy](#reasons)",
 		},
+	},
+	CodeRateLimited: {
+		http.StatusTooManyRequests,
+		"Too many requests",
+		"The client's address sent more requests than `api.rate_limit` allows. `Retry-After` is how many seconds to wait. The unix socket is not limited.",
+		nil,
 	},
 	CodeInternal: {
 		http.StatusInternalServerError,
@@ -663,6 +670,18 @@ func writeProblem(w http.ResponseWriter, r *http.Request, p *Problem) {
 	w.WriteHeader(p.Status)
 	//nolint:errchkjson // the status is sent; a failed write has no one to tell
 	_ = json.NewEncoder(w).Encode(p)
+}
+
+// RateLimited answers a request over `api.rate_limit`, in front of v0.
+func RateLimited(w http.ResponseWriter, r *http.Request) {
+	writeProblem(
+		w,
+		r,
+		newProblem(
+			CodeRateLimited,
+			"Too many requests from this address; wait and try again.",
+		),
+	)
 }
 
 // writeHumaProblem answers p from a huma middleware, which runs before the

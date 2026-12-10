@@ -927,6 +927,23 @@ type CLIConfig struct {
 type APIConfig struct {
 	// CORS is which web pages in a browser may call the API.
 	CORS CORSConfig `koanf:"cors"`
+
+	// RateLimit bounds the requests each client address sends to the API.
+	RateLimit APIRateLimit `koanf:"rate_limit"`
+}
+
+// APIRateLimit bounds the requests one client address sends to
+// `/api/headscale/v0`, `/api/v2` and `/api/v1` over TCP; the unix socket is
+// not limited. The address is the one `trusted_proxies` resolves, and IPv6
+// addresses count per /64. A request over the limit is answered 429 with
+// `Retry-After`.
+type APIRateLimit struct {
+	// Requests is how many requests an address may send in any `window`.
+	// 0 turns the limit off.
+	Requests int `example:"300" koanf:"requests"`
+
+	// Window is the sliding time span `requests` counts over; at least 1s.
+	Window time.Duration `example:"\"1m\"" koanf:"window"`
 }
 
 // CORSConfig lets a web UI on another origin call the API from a browser.
