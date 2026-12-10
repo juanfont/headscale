@@ -239,6 +239,12 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		changes, err := app.state.DeleteNode(node)
 		app.Change(changes...)
 
+		if errors.Is(err, state.ErrNodeNotInNodeStore) {
+			log.Debug().Caller().EmbedObject(node).Msg("ephemeral node already deleted")
+
+			return
+		}
+
 		if err != nil {
 			log.Error().Err(err).EmbedObject(node).Msg("ephemeral node deletion failed")
 			return

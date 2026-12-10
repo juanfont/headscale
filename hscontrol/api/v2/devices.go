@@ -296,19 +296,7 @@ func registerDevices(api huma.API, b Backend) {
 		DefaultStatus: http.StatusOK,
 		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
 	}, scope.DevicesCore), func(ctx context.Context, in *deviceByIDInput) (*emptyOutput, error) {
-		node, err := lookupNode(b, in.DeviceID)
-		if err != nil {
-			return nil, err
-		}
-
-		changes, err := b.State.DeleteNode(node)
-		b.Change(changes...)
-
-		if err != nil {
-			return nil, mapError("deleting device", err)
-		}
-
-		return &emptyOutput{}, nil
+		return deleteDevice(b, in.DeviceID)
 	})
 
 	huma.Register(api, requireScope(huma.Operation{
@@ -630,6 +618,27 @@ func registerDeviceUpdates(api huma.API, b Backend) {
 
 		return &deviceUpdateStatusOutput{Body: DeviceUpdateStatus{Status: status}}, nil
 	})
+}
+
+func deleteDevice(b Backend, id string) (*emptyOutput, error) {
+	node, err := lookupNode(b, id)
+	if err != nil {
+		return nil, err
+	}
+
+	changes, err := b.State.DeleteNode(node)
+	b.Change(changes...)
+
+	// Another delete removed it after the lookup.
+	if errors.Is(err, state.ErrNodeNotInNodeStore) {
+		return nil, huma.Error404NotFound("no manageable device matching this ID found")
+	}
+
+	if err != nil {
+		return nil, mapError("deleting device", err)
+	}
+
+	return &emptyOutput{}, nil
 }
 
 // lookupNode resolves a device id to its NodeView, mapping a malformed or
