@@ -104,7 +104,7 @@ func (hsdb *HSDatabase) CreateUser(user types.User) (*types.User, error) {
 // CreateUser creates a new [types.User]. Returns error if could not be created
 // or another user already exists.
 func CreateUser(tx *gorm.DB, user types.User) (*types.User, error) {
-	err := util.ValidateUsername(user.Name)
+	err := types.ValidateUsername(user.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +310,7 @@ func RenameUser(tx *gorm.DB, uid types.UserID, newName string) error {
 		return err
 	}
 
-	if err = util.ValidateUsername(newName); err != nil { //nolint:noinlineerr
+	if err = types.ValidateUsername(newName); err != nil { //nolint:noinlineerr
 		return err
 	}
 

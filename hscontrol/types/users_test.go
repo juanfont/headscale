@@ -3,12 +3,16 @@ package types
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"strconv"
 	"testing"
+	"unicode"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"pgregory.net/rapid"
 )
 
 func TestUnmarshallOIDCClaims(t *testing.T) {
@@ -653,4 +657,79 @@ func TestValidateUserText(t *testing.T) {
 	for _, bad := range []string{"a\x00b", "\x1b]0;pwn\x07", "a\nb", "a\x7fb", "a\u0085b", "evil\u202egnp.exe", "a\u202ab", "a\u2066b", "a\u2069b"} {
 		assert.ErrorIs(t, ValidateUserText(bad), ErrUserTextInvalid, bad)
 	}
+}
+
+// TestValidateUsername judges initials and length by rune, not byte.
+func TestValidateUsername(t *testing.T) {
+	for _, tt := range []struct {
+		name, username string
+		want           error
+	}{
+		{"ascii", "ab", nil},
+		{"latin initial", "øyvind", nil},
+		{"hebrew initial", "אב", nil},
+		{"empty", "", ErrUsernameTooShort},
+		{"one ascii letter", "a", ErrUsernameTooShort},
+		{"one letter outside ascii", "Å", ErrUsernameTooShort},
+		{"ascii digit initial", "0x", ErrUsernameMustStartLetter},
+		{"arabic-indic digit initial", "٠x", ErrUsernameMustStartLetter},
+		{"two at signs", "a@b@c", ErrUsernameTooManyAt},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.ErrorIs(t, ValidateUsername(tt.username), tt.want)
+		})
+	}
+}
+
+// letter draws a letter of any script; the seeds cover each UTF-8 width.
+func letter() *rapid.Generator[rune] {
+	return rapid.RuneFrom([]rune("aÅש李𐐀"), unicode.Letter) //nolint:gosmopolitan
+}
+
+// TestRapidUsernameLetters: letters of any script make a name from two of
+// them on; one is too short, however many bytes it takes.
+func TestRapidUsernameLetters(t *testing.T) {
+	for _, size := range []int{1, 2, 4} {
+		t.Run(strconv.Itoa(size), func(t *testing.T) {
+			rapid.Check(t, func(rt *rapid.T) {
+				name := string(rapid.SliceOfN(letter(), size, size).Draw(rt, "letters"))
+
+				err := ValidateUsername(name)
+				rt.Logf("name %q: %v", name, err)
+
+				if size == 1 && !errors.Is(err, ErrUsernameTooShort) {
+					rt.Fatal("one letter is not too short")
+				}
+
+				if size > 1 && err != nil {
+					rt.Fatal("letters are refused")
+				}
+			})
+		})
+	}
+}
+
+// TestRapidUsernameDigits: a decimal digit of any script may follow the
+// initial letter, never be it.
+func TestRapidUsernameDigits(t *testing.T) {
+	digit := rapid.RuneFrom(nil, unicode.Nd)
+
+	rapid.Check(t, func(rt *rapid.T) {
+		initial := string(letter().Draw(rt, "letter"))
+		digits := string(rapid.SliceOfN(digit, 1, 8).Draw(rt, "decimal digits"))
+
+		err := ValidateUsername(digits + initial)
+		rt.Logf("digit first %q: %v", digits+initial, err)
+
+		if !errors.Is(err, ErrUsernameMustStartLetter) {
+			rt.Fatal("a digit first is not refused as an initial")
+		}
+
+		err = ValidateUsername(initial + digits)
+		rt.Logf("letter first %q: %v", initial+digits, err)
+
+		if err != nil {
+			rt.Fatal("digits after a letter are refused")
+		}
+	})
 }

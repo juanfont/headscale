@@ -1142,7 +1142,7 @@ func forgetUser(n *types.Node, uid uint, gone set.Set[uint64]) {
 // TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) RenameUser(userID types.UserID, newName string) (*types.User, change.Change, error) {
 	return s.UpdateUser(userID, func(user *types.User) error {
-		err := util.ValidateUsername(newName)
+		err := types.ValidateUsername(newName)
 		if err != nil {
 			return err
 		}
