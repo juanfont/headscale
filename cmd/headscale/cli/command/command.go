@@ -115,6 +115,10 @@ type Env struct {
 	// Releases lists the release tags of headscale; nil gives no update
 	// hint. Only main sets it, so no test reaches the network.
 	Releases func(ctx context.Context) ([]string, error)
+
+	// done runs when the run ends: the session's client closes its
+	// connections, which a process that runs many lines would keep.
+	done []func()
 }
 
 // OSEnv is the Env of the process.
@@ -173,6 +177,12 @@ func Run(t *Tree, argv []string, env Env) int {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+
+	defer func() {
+		for _, f := range env.done {
+			f()
+		}
+	}()
 
 	return lib.Run(t, argv, lib.Env{
 		Stdin:          env.Stdin,

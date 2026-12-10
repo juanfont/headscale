@@ -2,6 +2,7 @@ package client_test
 
 import (
 	"go/build"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -179,6 +180,46 @@ func TestHooks(t *testing.T) {
 	require.NoError(t, clientv0.Done(c.DeleteNodeWithResponse(t.Context(), "1", nil)))
 	require.Equal(t, []string{"GET", "DELETE"}, sent)
 	require.Equal(t, []string{"DELETE "}, answered)
+}
+
+// TestCloseIdle: the connection a request left open for the next closes
+// on CloseIdle, through the hooks around the transport.
+func TestCloseIdle(t *testing.T) {
+	t.Parallel()
+
+	closed := make(chan struct{})
+	s := httptest.NewUnstartedServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Headscale-Version", "dev")
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(versionBody))
+		}),
+	)
+	s.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateClosed {
+			close(closed)
+		}
+	}
+	s.Start()
+	t.Cleanup(s.Close)
+
+	c := newClient(t, client.Options{
+		Address:  s.URL,
+		Version:  "dev",
+		Sent:     func(*http.Request) {},
+		Answered: func(*http.Response, []byte) {},
+	})
+
+	_, err := c.GetVersionWithResponse(t.Context())
+	require.NoError(t, err)
+
+	client.CloseIdle(c)
+
+	select {
+	case <-closed:
+	case <-t.Context().Done():
+		t.Fatal("the idle connection stayed open")
+	}
 }
 
 // TestRedirect: a redirect is not followed; it names the scheme and host
