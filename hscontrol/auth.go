@@ -204,9 +204,11 @@ func (h *Headscale) handleLogout(
 	// The expiry check below will handle the logout logic.
 
 	// If the node is expired and this is not a re-authentication attempt,
-	// force the client to re-authenticate.
+	// force the client to re-authenticate. An ephemeral node logging out is
+	// deleted below instead, expired or not.
 	// TODO(kradalby): I wonder if this is a path we ever hit?
-	if node.IsExpired() {
+	logout := !req.Expiry.IsZero() && req.Expiry.Before(time.Now())
+	if node.IsExpired() && (!logout || !node.IsEphemeral()) {
 		log.Trace().
 			EmbedObject(node).
 			Interface("reg.req", registerRequestForLog(req)).
@@ -222,8 +224,8 @@ func (h *Headscale) handleLogout(
 		}, nil
 	}
 
-	// If we get here, the node is not currently expired, and not trying to
-	// do an auth.
+	// If we get here, the node is not currently expired (or is ephemeral
+	// and logging out), and not trying to do an auth.
 	// The node is likely logging out, but before we run that logic, we will validate
 	// that the node is not attempting to tamper/extend their expiry.
 	// If it is not, we will expire the node or in the case of an ephemeral node, delete it.
