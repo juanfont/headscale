@@ -382,73 +382,8 @@ func TestDuplicateUserNameIsTyped(t *testing.T) {
 			db.CreateUserForTest("dup")
 			other := db.CreateUserForTest("other")
 
-			err := db.RenameUser(types.UserID(other.ID), "dup")
+			err := db.DB.Model(other).Update("name", "dup").Error
 			require.ErrorIs(t, err, gorm.ErrDuplicatedKey)
-		})
-	}
-}
-
-func TestRenameUser(t *testing.T) {
-	tests := []struct {
-		name string
-		test func(*testing.T, *HSDatabase)
-	}{
-		{
-			name: "success_rename",
-			test: func(t *testing.T, db *HSDatabase) {
-				t.Helper()
-
-				userTest := db.CreateUserForTest("test")
-				assert.Equal(t, "test", userTest.Name)
-
-				users, err := db.ListUsers(nil)
-				require.NoError(t, err)
-				assert.Len(t, users, 1)
-
-				err = db.RenameUser(types.UserID(userTest.ID), "test-renamed")
-				require.NoError(t, err)
-
-				users, err = db.ListUsers(&types.User{Name: "test"})
-				require.NoError(t, err)
-				assert.Empty(t, users)
-
-				users, err = db.ListUsers(&types.User{Name: "test-renamed"})
-				require.NoError(t, err)
-				assert.Len(t, users, 1)
-			},
-		},
-		{
-			name: "error_user_not_found",
-			test: func(t *testing.T, db *HSDatabase) {
-				t.Helper()
-
-				err := db.RenameUser(99988, "test")
-				assert.ErrorIs(t, err, ErrUserNotFound)
-			},
-		},
-		{
-			name: "error_duplicate_name",
-			test: func(t *testing.T, db *HSDatabase) {
-				t.Helper()
-
-				userTest := db.CreateUserForTest("test")
-				userTest2 := db.CreateUserForTest("test2")
-
-				assert.Equal(t, "test", userTest.Name)
-				assert.Equal(t, "test2", userTest2.Name)
-
-				err := db.RenameUser(types.UserID(userTest2.ID), "test")
-				require.ErrorIs(t, err, gorm.ErrDuplicatedKey)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			db, err := newSQLiteTestDB(t)
-			require.NoError(t, err)
-
-			tt.test(t, db)
 		})
 	}
 }
