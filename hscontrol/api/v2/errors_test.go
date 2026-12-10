@@ -22,3 +22,18 @@ func TestMapErrorNodeGoneMidWrite(t *testing.T) {
 	require.ErrorAs(t, err, &statusErr)
 	assert.Equal(t, http.StatusNotFound, statusErr.GetStatus())
 }
+
+// A policy check that waited out the one running is the server's to retry.
+func TestMapErrorPolicyCheckBusy(t *testing.T) {
+	t.Parallel()
+
+	err := mapError("setting policy", fmt.Errorf("checking: %w", state.ErrPolicyCheckBusy))
+
+	var statusErr huma.StatusError
+	require.ErrorAs(t, err, &statusErr)
+	assert.Equal(t, http.StatusServiceUnavailable, statusErr.GetStatus())
+
+	var headersErr huma.HeadersError
+	require.ErrorAs(t, err, &headersErr)
+	assert.Equal(t, "10", headersErr.GetHeaders().Get("Retry-After"))
+}

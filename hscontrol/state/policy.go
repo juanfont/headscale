@@ -22,6 +22,14 @@ import (
 // as an [*InvalidPolicyError].
 var ErrInvalidPolicy = errors.New("invalid policy")
 
+// ErrPolicyCheckBusy is a policy check that waited [policyCheckWait] for
+// the one running to end: nothing was checked.
+var ErrPolicyCheckBusy = errors.New("another policy check is running; try again")
+
+// policyCheckWait bounds how long a check sent to the API waits for the one
+// running. A var so tests need not wait it out.
+var policyCheckWait = 5 * time.Second
+
 // ErrPolicyPrecondition is returned by [State.UpdatePolicyIf] when the policy
 // in force fails the caller's check.
 var ErrPolicyPrecondition = errors.New("policy precondition failed")
@@ -231,19 +239,30 @@ type PreparedPolicy struct {
 // author of a policy makes them. It keeps a copy of pol, which the caller
 // may reuse.
 func (s *State) PreparePolicy(pol []byte) (*PreparedPolicy, error) {
-	return s.prepare(pol, false)
+	return s.prepare(pol, false, false)
 }
 
 // preparePolicyText is [State.PreparePolicy] that first refuses a text that
 // is not an object, as start-up and a reload do ([policyv2.CheckPolicyText]).
 func (s *State) preparePolicyText(pol []byte) (*PreparedPolicy, error) {
-	return s.prepare(pol, true)
+	return s.prepare(pol, true, false)
 }
 
 // prepare is [State.PreparePolicy], refusing a text that is not an object
 // when text is set. Whatever an install needs to know of pol is worked out
 // here, so nothing of it is parsed again under the lock.
-func (s *State) prepare(pol []byte, text bool) (*PreparedPolicy, error) {
+//
+// One check runs at a time: each compiles pol against every node, and
+// checks side by side would hold as many compiles. A reload, which sets
+// wait, waits its turn; any other gives up after [policyCheckWait] with
+// [ErrPolicyCheckBusy].
+func (s *State) prepare(pol []byte, text, wait bool) (*PreparedPolicy, error) {
+	release, err := s.takePolicyCheck(wait)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+
 	if s.preparePolicyHook != nil {
 		s.preparePolicyHook()
 	}
@@ -269,6 +288,27 @@ func (s *State) prepare(pol []byte, text bool) (*PreparedPolicy, error) {
 	}
 
 	return &PreparedPolicy{data: pol, p: p, textErr: textErr}, nil
+}
+
+// takePolicyCheck takes the slot of [State.prepare], and returns its release.
+func (s *State) takePolicyCheck(wait bool) (func(), error) {
+	release := func() { <-s.policyCheck }
+
+	if wait {
+		s.policyCheck <- struct{}{}
+
+		return release, nil
+	}
+
+	timer := time.NewTimer(policyCheckWait)
+	defer timer.Stop()
+
+	select {
+	case s.policyCheck <- struct{}{}:
+		return release, nil
+	case <-timer.C:
+		return nil, ErrPolicyCheckBusy
+	}
 }
 
 // ValidatePolicy reports whether [State.UpdatePolicy] would accept pol; the
@@ -308,7 +348,7 @@ func (s *State) ReloadPolicy() ([]change.Change, error) {
 		)
 
 		if lerr == nil && data != nil {
-			prep, invalid = s.preparePolicyText(data)
+			prep, invalid = s.prepare(data, true, true)
 
 			// The users could not be read: no fault of the policy, so no
 			// warning says so, and nothing changes.

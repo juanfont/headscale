@@ -285,6 +285,8 @@ type State struct {
 	// preparePolicyHook, when set by a test, runs as every policy is
 	// prepared, before it is read.
 	preparePolicyHook func()
+	// policyCheck is the one slot of [State.prepare].
+	policyCheck chan struct{}
 
 	// authCache holds Web, OIDC and SSH authentication requests. A decided
 	// request stays until it expires or a new request needs its slot, so a
@@ -643,6 +645,7 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 		registerLocks: xsync.NewMap[key.MachinePublic, *registerLock](),
 
 		policyFileRetry: make(chan struct{}, 1),
+		policyCheck:     make(chan struct{}, 1),
 		policyUsers:     usersKey(users),
 	}
 

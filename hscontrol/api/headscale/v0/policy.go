@@ -328,6 +328,13 @@ func policyETag(p Policy) string {
 // policyInvalid is the policy_invalid problem of a refused policy, with each
 // problem and each failed test as data; any other error passes.
 func policyInvalid(err error, detail string) error {
+	if errors.Is(err, state.ErrPolicyCheckBusy) {
+		return unhealthy(
+			"Another policy check is running; try again.",
+			ReasonPolicyCheckBusy,
+		)
+	}
+
 	invalid, ok := errors.AsType[*state.InvalidPolicyError](err)
 	if !ok {
 		return err
