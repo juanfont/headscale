@@ -1313,6 +1313,7 @@ Every option below is under `services.headscale`.
 
 ### Changes
 
+- A user name may start with a digit 0-9. Other rules stay. An OIDC user whose `preferred_username` starts with one gets it as its stored name at the next login, and a policy reference by that name can newly match it. [#3839](https://github.com/juanfont/headscale/pull/3839)
 - `/ready` answers 503 while headscale starts or stops, for a readiness probe or load balancer. `/health` stays a liveness check. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A stop with `tailsql.enabled` exits 0 instead of 1. A failed start closes the database and removes the unix socket it bound. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A pre-auth key is accepted with whitespace around it. The Android app sends a pasted key untrimmed and shows no error when it is refused. [#3726](https://github.com/juanfont/headscale/pull/3726)

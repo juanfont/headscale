@@ -155,7 +155,7 @@ func TestAPIV1RenameUser(t *testing.T) {
 		assert.Equal(t, "alice", got.Name)
 	})
 
-	for _, name := range []string{"b", "1bob", "bob!", "bob@@example.com"} {
+	for _, name := range []string{"b", "-bob", "bob!", "bob@@example.com"} {
 		t.Run("invalid name "+name+" refused", func(t *testing.T) {
 			h := newAPIV1Harness(t)
 			seedUsers("alice")(t, h.app)

@@ -181,23 +181,25 @@ var (
 	ErrUserProfilePicURLInvalid = errors.New("profile picture URL is not an absolute http or https URL")
 	ErrUserTextInvalid          = errors.New("text has a control or bidirectional formatting character")
 
-	ErrUsernameTooShort        = errors.New("username must be at least 2 characters long")
-	ErrUsernameMustStartLetter = errors.New("username must start with a letter")
-	ErrUsernameTooManyAt       = errors.New("username cannot contain more than one '@'")
-	ErrUsernameInvalidChar     = errors.New("username contains invalid character")
+	ErrUsernameTooShort               = errors.New("username must be at least 2 characters long")
+	ErrUsernameMustStartLetterOrDigit = errors.New("username must start with a letter or a digit 0-9")
+	ErrUsernameTooManyAt              = errors.New("username cannot contain more than one '@'")
+	ErrUsernameInvalidChar            = errors.New("username contains invalid character")
 )
 
 // ValidateUsername checks the name of a user, counted in runes: at least 2
-// characters, starting with a letter, of letters, digits, '-', '.', '_' and
-// at most one '@'.
+// characters, starting with a letter or a digit 0-9, of letters, digits, '-',
+// '.', '_' and at most one '@'. Names left DNS long ago, so a digit may lead;
+// only ASCII ones, as no Tailscale rule allows others and narrowing later
+// would break stored names.
 func ValidateUsername(username string) error {
 	first, width := utf8.DecodeRuneInString(username)
 	if width == len(username) {
 		return ErrUsernameTooShort
 	}
 
-	if !unicode.IsLetter(first) {
-		return ErrUsernameMustStartLetter
+	if !unicode.IsLetter(first) && (first < '0' || first > '9') {
+		return ErrUsernameMustStartLetterOrDigit
 	}
 
 	atCount := 0
