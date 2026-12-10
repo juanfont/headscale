@@ -1443,6 +1443,7 @@ Every option below is under `services.headscale`.
 - Peers drop a node's old disco key when the node reports none. The cleared key went out as a patch, which the wire leaves out, so peers kept the old key. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - `GET /api/v1/node` and the v2 user list read all items from one state. A route failover during the request could list a prefix under two routers, or under none. [#3829](https://github.com/juanfont/headscale/pull/3829)
 - An ephemeral node whose key has expired is deleted when it logs out, as any other ephemeral node is. It was answered as expired and kept until the inactivity timeout. [#3845](https://github.com/juanfont/headscale/pull/3845)
+- Of two concurrent deletes of one node, `DELETE /api/v1/node/{id}` and `DELETE /api/v2/device/{id}` answer the one that finds the node gone with 404, as a later delete already was, not with success. [#3842](https://github.com/juanfont/headscale/pull/3842)
 
 - The configuration search path now also includes `$XDG_CONFIG_HOME/headscale` and `$XDG_CONFIG_DIRS`, and the files `config.json` and `config.hujson`. [#3674](https://github.com/juanfont/headscale/pull/3674)
 - `HEADSCALE_DEBUG_DUMP_CONFIG` prints the configuration as YAML, with secrets redacted. [#3677](https://github.com/juanfont/headscale/pull/3677)
