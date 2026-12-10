@@ -212,7 +212,7 @@ registration.
 
 - **Status:** 503
 - **Title:** The server is not healthy
-- **When:** A check of the server fails: `GET /health`, and any call whose credential cannot be checked because the database does not answer; also `POST /debug/nodes` when the server holds as many auth requests as it may.
+- **When:** A check of the server fails: `GET /health`, and any call whose credential cannot be checked because the database does not answer; also `POST /debug/nodes` when the server holds as many auth requests as it may, and a policy write or dry run while another policy check runs.
 - **`details`:**
     - `reasons`: one entry for each failed check, `{code, message, details}`; the codes are under [Reasons of unhealthy](#reasons)
 
@@ -329,3 +329,7 @@ Every slot for checking an old-format credential hash stayed busy, so the creden
 ### database_unreachable { #database_unreachable }
 
 The database does not answer.
+
+### policy_check_busy { #policy_check_busy }
+
+Another policy check ran for as long as this one could wait, so the policy was not checked.
