@@ -68,7 +68,7 @@ in
     type = lib.types.listOf t.prefix;
     default = [ ];
     description = ''
-      The CIDRs of reverse proxies whose `True-Client-IP`, `X-Real-IP` and `X-Forwarded-For` headers are honoured. Empty ignores those headers. Set without a proxy in front, clients can spoof their source IP in logs and the `ip:publicAddress` posture attribute.
+      The CIDRs of reverse proxies whose `X-Forwarded-For` header is honoured, read from the right past these CIDRs. Empty ignores it. Set without a proxy in front, clients can spoof their source IP in logs and the `ip:publicAddress` posture attribute.
     '';
     example = [
       "192.0.2.10/32"

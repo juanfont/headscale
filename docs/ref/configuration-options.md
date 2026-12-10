@@ -207,7 +207,7 @@ The file mode of [`unix_socket`](#unix_socket), in quoted octal (`"0770"`): unqu
 - **Default:** `[]`
 - **Env:** `HEADSCALE_TRUSTED_PROXIES` ([space-separated or JSON array](#env))
 
-The CIDRs of reverse proxies whose `True-Client-IP`, `X-Real-IP` and `X-Forwarded-For` headers are honoured. Empty ignores those headers. Set without a proxy in front, clients can spoof their source IP in logs and the `ip:publicAddress` posture attribute.
+The CIDRs of reverse proxies whose `X-Forwarded-For` header is honoured, read from the right past these CIDRs. Empty ignores it. Set without a proxy in front, clients can spoof their source IP in logs and the `ip:publicAddress` posture attribute.
 
 === "YAML"
 
