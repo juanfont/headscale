@@ -730,6 +730,15 @@ var usersCreateCases = []cliCase{
 		},
 	},
 	{
+		name:   "a username that starts with a digit",
+		args:   "users create 81reap",
+		stdout: "User 1 (81reap) created.\n",
+		check: func(tb testing.TB, f *fixture, _ result) {
+			tb.Helper()
+			require.Equal(tb, "81reap", userOf(tb, f, 1).Name)
+		},
+	},
+	{
 		name:   "every field",
 		args:   `users create dave --display-name "Dave D" --email dave@example.com`,
 		stdout: "User 1 (dave@example.com) created.\n",
@@ -795,7 +804,7 @@ var usersCreateCases = []cliCase{
 		args: "users create 'bad name' --email x --picture-url javascript:alert(1)",
 		stderr: "Error: the server refused a value:\n" +
 			"  --email: is not one email address\n" +
-			"  <name>: is not a valid username: at least 2 characters, starting with a letter, of letters, digits, '-', '.', '_' and at most one '@'\n" +
+			"  <name>: is not a valid username: at least 2 characters, starting with a letter or digit, of letters, digits, '-', '.', '_' and at most one '@'\n" +
 			"  --picture-url: is not an absolute http or https URL with a host and no user info\n",
 		code: 1,
 		check: func(tb testing.TB, f *fixture, _ result) {
@@ -932,7 +941,7 @@ var usersSetCases = []cliCase{
 		name: "a user needs a name",
 		args: "users set alice --name '' --email a@b.c",
 		stderr: "Error: the server refused a value:\n" +
-			"  --name: is not a valid username: at least 2 characters, starting with a letter, of letters, digits, '-', '.', '_' and at most one '@'\n",
+			"  --name: is not a valid username: at least 2 characters, starting with a letter or digit, of letters, digits, '-', '.', '_' and at most one '@'\n",
 		code: 1,
 		check: func(tb testing.TB, f *fixture, _ result) {
 			tb.Helper()

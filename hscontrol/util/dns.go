@@ -17,14 +17,14 @@ const (
 // `tailscale.com/util/dnsname` and [state.NodeStore] collision handling; only
 // the username-side errors stay in this package.
 var (
-	ErrUsernameTooShort        = errors.New("username must be at least 2 characters long")
-	ErrUsernameMustStartLetter = errors.New("username must start with a letter")
-	ErrUsernameTooManyAt       = errors.New("username cannot contain more than one '@'")
-	ErrUsernameInvalidChar     = errors.New("username contains invalid character")
+	ErrUsernameTooShort               = errors.New("username must be at least 2 characters long")
+	ErrUsernameMustStartLetterOrDigit = errors.New("username must start with a letter or digit")
+	ErrUsernameTooManyAt              = errors.New("username cannot contain more than one '@'")
+	ErrUsernameInvalidChar            = errors.New("username contains invalid character")
 )
 
 // ValidateUsername checks if a username is valid.
-// It must be at least 2 characters long, start with a letter, and contain
+// It must be at least 2 characters long, start with a letter or digit, and contain
 // only letters, numbers, hyphens, dots, and underscores.
 // It cannot contain more than one '@'.
 // It cannot contain invalid characters.
@@ -34,8 +34,8 @@ func ValidateUsername(username string) error {
 		return ErrUsernameTooShort
 	}
 
-	if !unicode.IsLetter(first) {
-		return ErrUsernameMustStartLetter
+	if !unicode.IsLetter(first) && !unicode.IsDigit(first) {
+		return ErrUsernameMustStartLetterOrDigit
 	}
 
 	atCount := 0

@@ -37,27 +37,45 @@ func TestRapidUsernameLetters(t *testing.T) {
 	}
 }
 
-// TestRapidUsernameDigits: a decimal digit of any script may follow the
-// initial letter, never be it.
+// TestRapidUsernameDigits: a decimal digit of any script may stand before or
+// after a letter, first included.
 func TestRapidUsernameDigits(t *testing.T) {
 	digit := rapid.RuneFrom(nil, unicode.Nd)
 
 	rapid.Check(t, func(rt *rapid.T) {
-		initial := string(letter().Draw(rt, "letter"))
+		someLetter := string(letter().Draw(rt, "letter"))
 		digits := string(rapid.SliceOfN(digit, 1, 8).Draw(rt, "decimal digits"))
 
-		err := ValidateUsername(digits + initial)
-		rt.Logf("digit first %q: %v", digits+initial, err)
+		for _, name := range []string{digits + someLetter, someLetter + digits} {
+			err := ValidateUsername(name)
+			rt.Logf("name %q: %v", name, err)
 
-		if !errors.Is(err, ErrUsernameMustStartLetter) {
-			rt.Fatal("a digit first is not refused as an initial")
+			if err != nil {
+				rt.Fatal("a name of digits and a letter is refused")
+			}
+		}
+	})
+}
+
+// TestRapidUsernameSymbolInitial: '-', '.', '_' and '@' may follow the
+// initial, never be it.
+func TestRapidUsernameSymbolInitial(t *testing.T) {
+	rapid.Check(t, func(rt *rapid.T) {
+		symbol := string(rapid.SampledFrom([]rune("-._@")).Draw(rt, "symbol"))
+		initial := string(letter().Draw(rt, "letter"))
+
+		err := ValidateUsername(symbol + initial)
+		rt.Logf("symbol first %q: %v", symbol+initial, err)
+
+		if !errors.Is(err, ErrUsernameMustStartLetterOrDigit) {
+			rt.Fatal("a symbol first is not refused as an initial")
 		}
 
-		err = ValidateUsername(initial + digits)
-		rt.Logf("letter first %q: %v", initial+digits, err)
+		err = ValidateUsername(initial + symbol + initial)
+		rt.Logf("symbol inside %q: %v", initial+symbol+initial, err)
 
 		if err != nil {
-			rt.Fatal("digits after a letter are refused")
+			rt.Fatal("a symbol after the initial is refused")
 		}
 	})
 }

@@ -1307,6 +1307,7 @@ Every option below is under `services.headscale`.
 
 ### Changes
 
+- A user name may start with a digit, such as the GitHub login `81reap`. It still may not start with `-`, `.`, `_` or `@`. This applies to `headscale users create`, renames and OIDC user names. [#3835](https://github.com/juanfont/headscale/issues/3835)
 - `/ready` answers 503 while headscale starts or stops, for a readiness probe or load balancer. `/health` stays a liveness check. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A stop with `tailsql.enabled` exits 0 instead of 1. A failed start closes the database and removes the unix socket it bound. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A pre-auth key is accepted with whitespace around it. The Android app sends a pasted key untrimmed and shows no error when it is refused. [#3726](https://github.com/juanfont/headscale/pull/3726)

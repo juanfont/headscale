@@ -18,8 +18,14 @@ func TestValidateUsername(t *testing.T) {
 		{"empty", "", ErrUsernameTooShort},
 		{"one ascii letter", "a", ErrUsernameTooShort},
 		{"one letter outside ascii", "Å", ErrUsernameTooShort},
-		{"ascii digit initial", "0x", ErrUsernameMustStartLetter},
-		{"arabic-indic digit initial", "٠x", ErrUsernameMustStartLetter},
+		{"ascii digit initial", "0x", nil},
+		{"github login with digit initial", "81reap", nil},
+		{"arabic-indic digit initial", "٠x", nil},
+		{"only digits", "42", nil},
+		{"hyphen initial", "-x", ErrUsernameMustStartLetterOrDigit},
+		{"dot initial", ".x", ErrUsernameMustStartLetterOrDigit},
+		{"underscore initial", "_x", ErrUsernameMustStartLetterOrDigit},
+		{"at sign initial", "@x", ErrUsernameMustStartLetterOrDigit},
 		{"two at signs", "a@b@c", ErrUsernameTooManyAt},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
