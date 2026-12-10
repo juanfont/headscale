@@ -403,6 +403,13 @@ func (pm *PolicyManager) updateLocked() (bool, error) {
 	pm.viaTargetTags = collectViaTargetTags(pm.compiledGrants)
 	pm.relayTargetIPs = relayTargetIPs
 
+	// Writes past the limit are refused; this is the tailnet outgrowing a
+	// policy already in force, which keeps applying.
+	if n := compiledDstPorts(pm.compiledGrants); n > maxResolvedDstPorts {
+		log.Warn().Int64("entries", n).Int64("limit", maxResolvedDstPorts).
+			Msg("policy destinations resolve past the limit a policy write may set")
+	}
+
 	var filter []tailcfg.FilterRule
 	if pm.pol == nil || (pm.pol.ACLs == nil && pm.pol.Grants == nil) {
 		filter = noRulesFilter(pm.users, pm.nodes)
@@ -784,6 +791,12 @@ func (pm *PolicyManager) SetPolicy(polB []byte) (bool, error) {
 	err = validateUserReferences(pol, users)
 	if err != nil {
 		return false, &contextError{context: "validating policy user references", err: err, beforeTests: true}
+	}
+
+	// Before the tests, which compile the policy too.
+	err = pol.withNodesByTag(nodes).withResolvedGroups(users, nodes).checkResolvedDstPorts(users, nodes)
+	if err != nil {
+		return false, &contextError{context: "resolving policy destinations", err: err, beforeTests: true}
 	}
 
 	// SetPolicy is the user-write boundary. Tests evaluate against a
