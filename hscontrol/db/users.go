@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/util"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -294,39 +293,7 @@ func holdUser(tx *gorm.DB, id types.UserID) (*types.User, error) {
 	return firstUser(tx.Clauses(clause.Locking{Strength: "KEY SHARE"}), "id = ?", id)
 }
 
-func (hsdb *HSDatabase) RenameUser(uid types.UserID, newName string) error {
-	return hsdb.Write(func(tx *gorm.DB) error {
-		return RenameUser(tx, uid, newName)
-	})
-}
-
 var ErrCannotChangeOIDCUser = errors.New("cannot edit OIDC user")
-
-// RenameUser renames a [types.User]. Returns error if the [types.User] does
-// not exist or if another [types.User] exists with the new name.
-func RenameUser(tx *gorm.DB, uid types.UserID, newName string) error {
-	oldUser, err := GetUserByID(tx, uid)
-	if err != nil {
-		return err
-	}
-
-	if err = types.ValidateUsername(newName); err != nil { //nolint:noinlineerr
-		return err
-	}
-
-	if oldUser.Provider == util.RegisterMethodOIDC {
-		return ErrCannotChangeOIDCUser
-	}
-
-	oldUser.Name = newName
-
-	err = tx.Updates(&oldUser).Error
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
 
 func (hsdb *HSDatabase) GetUserByID(uid types.UserID) (*types.User, error) {
 	return GetUserByID(hsdb.DB, uid)
