@@ -54,6 +54,8 @@ Headscale server at `/api/headscale/v0/docs` for details.
     ```
 
     This is the first page. When the answer has `nextPageToken`, send it back as `?pageToken=` for the next one.
+    A user there for the whole walk comes on exactly one page, in ID order; one created or deleted meanwhile may come
+    or not.
 
 === "Get details for user 'bob'"
 
