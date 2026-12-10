@@ -28,13 +28,10 @@ type PageQuery struct {
 // refused, so the client starts again.
 const pageTokenVersion = 1
 
-// maxPageToken bounds the text decoded; the tokens the server makes are far
-// shorter.
-const maxPageToken = 512
-
 // maxPageName is the longest name a token holds whole. A longer one, a tag
-// say, which nothing bounds, is held as its first bytes and a digest, so a
-// token stays under maxPageToken even when every byte is JSON-escaped.
+// say, which nothing bounds, is held as its first bytes and a digest; see
+// [cutPageByName]. A token is as long as the start two names share, so
+// nothing but the request's own limit bounds it.
 const maxPageName = 32
 
 // pageKey signs page tokens. It is made when the process starts: there is
@@ -112,65 +109,102 @@ func openPage[K walkKey](q PageQuery, list string, filters ...string) (page[K], 
 // learn whether more follow.
 func (pg page[K]) limit() int { return pg.size + 1 }
 
-// cutPage returns the rows of pg from rows, which are in key order, and the
-// token of the next page, "" when none can follow. Rows at or before the
-// page's start are skipped, so a list in memory can pass all of its rows.
+// cutPage returns the rows of pg from rows, which are in key order and all
+// after the page's start, and the token of the next page, "" when none can
+// follow.
 func cutPage[T any, K walkKey](pg page[K], rows []T, key func(T) K) ([]T, string) {
-	start := 0
-	for pg.started && start < len(rows) && key(rows[start]) <= pg.after {
-		start++
-	}
-
-	rows = rows[start:]
 	if len(rows) <= pg.size {
 		return rows, ""
 	}
 
 	rows = rows[:pg.size]
 
-	tok := pageToken{
-		Version: pageTokenVersion,
-		List:    pg.list,
-		After:   fmt.Sprint(key(rows[len(rows)-1])),
-		Filters: pg.filters,
-	}
-
-	if len(tok.After) > maxPageName {
-		tok.Digest = nameDigest(tok.After)
-
-		n := maxPageName
-		for !utf8.RuneStart(tok.After[n]) {
-			n--
-		}
-
-		tok.After = tok.After[:n]
-	}
-
-	return rows, sealPageToken(tok)
+	return rows, pg.token(fmt.Sprint(key(rows[len(rows)-1])), "")
 }
 
-// resumeByName is rows, in order, without those up to the long key a token
-// names by its start and digest; a list walked by name calls it before
-// [cutPage]. When that key is gone and other rows share its start, where it
-// stood is unknown: the token is refused and the client starts again.
-func resumeByName(pg page[string], rows []string) ([]string, error) {
-	if pg.digest == "" {
-		return rows, nil
+func (pg page[K]) token(after, digest string) string {
+	return sealPageToken(pageToken{
+		Version: pageTokenVersion,
+		List:    pg.list,
+		After:   after,
+		Digest:  digest,
+		Filters: pg.filters,
+	})
+}
+
+// cutPageByName is [cutPage] for a list walked by name: names is all of the
+// list, in byte order. A token holds the last name of its page whole, or,
+// when it is longer than maxPageName, as much of its start as tells it from
+// both its neighbours, and a digest. No other name of the list then has that
+// start, so the walk resumes after the name although it is gone since: a
+// name that has the start now is new, and comes or not.
+func cutPageByName(pg page[string], names []string) ([]string, string) {
+	start := resumeByName(pg, names)
+
+	rows := names[start:]
+	if len(rows) <= pg.size {
+		return rows, ""
 	}
 
-	start, _ := slices.BinarySearch(rows, pg.after)
+	last := start + pg.size - 1
+	name := names[last]
 
-	for i := start; i < len(rows) && strings.HasPrefix(rows[i], pg.after); i++ {
-		if nameDigest(rows[i]) == pg.digest {
-			return rows[i+1:], nil
+	keep := maxPageName
+
+	for _, n := range names[max(last-1, 0) : last+2] {
+		if n != name {
+			keep = max(keep, sharedStart(name, n)+1)
 		}
 	}
 
-	if start < len(rows) && strings.HasPrefix(rows[start], pg.after) {
-		return nil, invalidPageToken()
+	if keep >= len(name) {
+		return rows[:pg.size], pg.token(name, "")
 	}
 
-	return rows[start:], nil
+	// A token is JSON, which holds whole runes only.
+	for keep < len(name) && !utf8.RuneStart(name[keep]) {
+		keep++
+	}
+
+	return rows[:pg.size], pg.token(name[:keep], nameDigest(name))
+}
+
+// resumeByName is the index in names of the first name after pg's start.
+func resumeByName(pg page[string], names []string) int {
+	if !pg.started {
+		return 0
+	}
+
+	start, found := slices.BinarySearch(names, pg.after)
+	if pg.digest == "" {
+		if found {
+			start++
+		}
+
+		return start
+	}
+
+	// The names with the start: the one the token names, and new ones.
+	for i := start; i < len(names) && strings.HasPrefix(names[i], pg.after); i++ {
+		if nameDigest(names[i]) == pg.digest {
+			return i + 1
+		}
+	}
+
+	for start < len(names) && strings.HasPrefix(names[start], pg.after) {
+		start++
+	}
+
+	return start
+}
+
+func sharedStart(a, b string) int {
+	n := 0
+	for n < len(a) && n < len(b) && a[n] == b[n] {
+		n++
+	}
+
+	return n
 }
 
 func nameDigest(name string) string {
@@ -204,10 +238,6 @@ func sealPageToken(t pageToken) string {
 // openPageToken checks the signature before it reads anything, and reads
 // strictly: an unknown member or a member of the wrong type fails.
 func openPageToken(s string) (pageToken, bool) {
-	if len(s) > maxPageToken {
-		return pageToken{}, false
-	}
-
 	enc, sig, ok := strings.Cut(s, ".")
 	if !ok {
 		return pageToken{}, false
