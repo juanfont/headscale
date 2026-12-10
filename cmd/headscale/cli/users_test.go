@@ -795,7 +795,7 @@ var usersCreateCases = []cliCase{
 		args: "users create 'bad name' --email x --picture-url javascript:alert(1)",
 		stderr: "Error: the server refused a value:\n" +
 			"  --email: is not one email address\n" +
-			"  <name>: is not a valid username: at least 2 characters, starting with a letter, of letters, digits, '-', '.', '_' and at most one '@'\n" +
+			"  <name>: is not a valid username: at least 2 characters, starting with a letter or a digit 0-9, of letters, digits, '-', '.', '_' and at most one '@'\n" +
 			"  --picture-url: is not an absolute http or https URL with a host and no user info\n",
 		code: 1,
 		check: func(tb testing.TB, f *fixture, _ result) {
@@ -932,7 +932,7 @@ var usersSetCases = []cliCase{
 		name: "a user needs a name",
 		args: "users set alice --name '' --email a@b.c",
 		stderr: "Error: the server refused a value:\n" +
-			"  --name: is not a valid username: at least 2 characters, starting with a letter, of letters, digits, '-', '.', '_' and at most one '@'\n",
+			"  --name: is not a valid username: at least 2 characters, starting with a letter or a digit 0-9, of letters, digits, '-', '.', '_' and at most one '@'\n",
 		code: 1,
 		check: func(tb testing.TB, f *fixture, _ result) {
 			tb.Helper()

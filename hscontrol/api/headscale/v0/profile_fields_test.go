@@ -112,7 +112,7 @@ func TestRapidUserFieldTypes(t *testing.T) {
 			}
 			if method == http.MethodPost || rapid.Bool().Draw(rt, "include name") {
 				if rapid.Bool().Draw(rt, "bad username") {
-					members = append(members, member{"name", `"1bad"`, true})
+					members = append(members, member{"name", `"-bad"`, true})
 					reasons["body.name"] = "username"
 				} else {
 					members = append(members, member{"name", `"spare"`, false})

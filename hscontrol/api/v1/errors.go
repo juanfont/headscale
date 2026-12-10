@@ -228,7 +228,7 @@ func mapError(msg string, err error) error {
 		errors.Is(err, db.ErrUserStillHasNodes),
 		errors.Is(err, db.ErrCannotChangeOIDCUser),
 		errors.Is(err, types.ErrUsernameTooShort),
-		errors.Is(err, types.ErrUsernameMustStartLetter),
+		errors.Is(err, types.ErrUsernameMustStartLetterOrDigit),
 		errors.Is(err, types.ErrUsernameTooManyAt),
 		errors.Is(err, types.ErrUsernameInvalidChar),
 		errors.Is(err, db.ErrPreAuthKeyNotTaggedOrOwned),

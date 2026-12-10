@@ -659,7 +659,8 @@ func TestValidateUserText(t *testing.T) {
 	}
 }
 
-// TestValidateUsername judges initials and length by rune, not byte.
+// TestValidateUsername judges initials and length by rune, not byte. An ASCII
+// digit may lead a name (#3835); other digits and symbols may not.
 func TestValidateUsername(t *testing.T) {
 	for _, tt := range []struct {
 		name, username string
@@ -671,8 +672,14 @@ func TestValidateUsername(t *testing.T) {
 		{"empty", "", ErrUsernameTooShort},
 		{"one ascii letter", "a", ErrUsernameTooShort},
 		{"one letter outside ascii", "Å", ErrUsernameTooShort},
-		{"ascii digit initial", "0x", ErrUsernameMustStartLetter},
-		{"arabic-indic digit initial", "٠x", ErrUsernameMustStartLetter},
+		{"ascii digit initial", "0x", nil},
+		{"issue 3835", "81reap", nil},
+		{"only digits", "81", nil},
+		{"arabic-indic digit initial", "٠x", ErrUsernameMustStartLetterOrDigit},
+		{"hyphen initial", "-a", ErrUsernameMustStartLetterOrDigit},
+		{"dot initial", ".a", ErrUsernameMustStartLetterOrDigit},
+		{"underscore initial", "_a", ErrUsernameMustStartLetterOrDigit},
+		{"at initial", "@a", ErrUsernameMustStartLetterOrDigit},
 		{"two at signs", "a@b@c", ErrUsernameTooManyAt},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -710,19 +717,24 @@ func TestRapidUsernameLetters(t *testing.T) {
 }
 
 // TestRapidUsernameDigits: a decimal digit of any script may follow the
-// initial letter, never be it.
+// initial letter; only 0-9 may be the initial.
 func TestRapidUsernameDigits(t *testing.T) {
-	digit := rapid.RuneFrom(nil, unicode.Nd)
+	digit := rapid.RuneFrom([]rune("0٠"), unicode.Nd)
 
 	rapid.Check(t, func(rt *rapid.T) {
 		initial := string(letter().Draw(rt, "letter"))
+		lead := digit.Draw(rt, "leading digit")
 		digits := string(rapid.SliceOfN(digit, 1, 8).Draw(rt, "decimal digits"))
 
-		err := ValidateUsername(digits + initial)
-		rt.Logf("digit first %q: %v", digits+initial, err)
+		err := ValidateUsername(string(lead) + initial)
+		rt.Logf("digit first %q: %v", string(lead)+initial, err)
 
-		if !errors.Is(err, ErrUsernameMustStartLetter) {
-			rt.Fatal("a digit first is not refused as an initial")
+		if ascii := lead >= '0' && lead <= '9'; ascii != (err == nil) {
+			rt.Fatalf("digit first: want accepted=%v, got %v", ascii, err)
+		}
+
+		if err != nil && !errors.Is(err, ErrUsernameMustStartLetterOrDigit) {
+			rt.Fatalf("digit first refused for another reason: %v", err)
 		}
 
 		err = ValidateUsername(initial + digits)

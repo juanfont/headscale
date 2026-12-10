@@ -408,7 +408,7 @@ var userFieldChecks = map[string]struct {
 }{
 	"name": {
 		types.ValidateUsername,
-		"is not a valid username: at least 2 characters, starting with a letter, of letters, digits, '-', '.', '_' and at most one '@'",
+		"is not a valid username: at least 2 characters, starting with a letter or a digit 0-9, of letters, digits, '-', '.', '_' and at most one '@'",
 	},
 	"displayName": {
 		func(string) error { return nil },
