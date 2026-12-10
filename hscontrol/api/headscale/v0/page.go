@@ -20,8 +20,8 @@ import (
 // operation without it. A query parameter that is empty or given twice is
 // refused before any handler runs; see [requestChecks].
 type PageQuery struct {
-	PageSize  int    `default:"25"                                                                                               doc:"Rows on one page." maximum:"1000" minimum:"1" query:"pageSize"`
-	PageToken string `doc:"nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page." query:"pageToken"`
+	PageSize  int    `default:"25"                                                                                                                                                                                                                                    doc:"Rows on one page." maximum:"1000" minimum:"1" query:"pageSize"`
+	PageToken string `doc:"nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not." query:"pageToken"`
 }
 
 // pageTokenVersion is the format of a token; a token of another format is
