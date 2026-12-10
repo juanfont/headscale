@@ -156,6 +156,13 @@ registration.
 - **When:** `If-Match` does not match: the resource changed since it was read, such as a node since its `revision` was read, or the policy since its `ETag` was. Nothing was written; read it again.
 - **`details`:** `{}`
 
+## rate_limited { #rate_limited }
+
+- **Status:** 429
+- **Title:** Too many requests
+- **When:** The client's address sent more requests than `api.rate_limit` allows. `Retry-After` is how many seconds to wait. The unix socket is not limited.
+- **`details`:** `{}`
+
 ## registration_refused { #registration_refused }
 
 - **Status:** 409

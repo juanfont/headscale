@@ -473,6 +473,14 @@ api:
     # headers. `*` is not accepted: this is an admin API. `/api/v1` never sends
     # CORS headers.
     allowed_origins: []
+  # Shares one limit across /api/headscale/v0, /api/v2 and /api/v1 per client
+  # address (IPv6 /64). The unix socket is exempt.
+  rate_limit:
+    # The target number of requests per `window`. 0 turns the limit off.
+    requests: 100
+    # At least 1s. The server estimates the sliding count from the current
+    # window and a weighted share of the previous one.
+    window: 10s
 
 # Holds performance settings that rarely need changing.
 tuning:

@@ -1017,6 +1017,24 @@ in
         ];
       };
     };
+    rate_limit = {
+      requests = lib.mkOption {
+        type = lib.types.int;
+        default = 100;
+        description = ''
+          The target number of requests per `window`. 0 turns the limit off.
+        '';
+        example = 300;
+      };
+      window = lib.mkOption {
+        type = t.duration;
+        default = "10s";
+        description = ''
+          At least 1s. The server estimates the sliding count from the current window and a weighted share of the previous one.
+        '';
+        example = "1m";
+      };
+    };
   };
   tuning = {
     batch_change_delay = lib.mkOption {

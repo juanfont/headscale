@@ -3340,6 +3340,9 @@ Covers the HTTP APIs the server answers. See [API](api.md).
     api:
       cors:
         allowed_origins: []
+      rate_limit:
+        requests: 100
+        window: 10s
     ```
 
 ### `api.cors` { #api.cors data-toc-label="cors" }
@@ -3383,6 +3386,75 @@ The origins, `scheme://host[:port]`, whose pages may call `/api/headscale/v0` an
     services.headscale.settings.api.cors.allowed_origins = [
       "https://admin.example.com"
     ];
+    ```
+
+### `api.rate_limit` { #api.rate_limit data-toc-label="rate_limit" }
+
+Shares one limit across /api/headscale/v0, /api/v2 and /api/v1 per client address (IPv6 /64). The unix socket is exempt.
+
+??? example "All `api.rate_limit` keys and defaults"
+
+    ```yaml
+    api:
+      rate_limit:
+        requests: 100
+        window: 10s
+    ```
+
+#### `api.rate_limit.requests` { #api.rate_limit.requests data-toc-label="requests" }
+
+- **Type:** [integer](#type-integer)
+- **Default:** `100`
+- **Env:** `HEADSCALE_API_RATE_LIMIT_REQUESTS`
+
+The target number of requests per `window`. 0 turns the limit off.
+
+=== "YAML"
+
+    ```yaml
+    api:
+      rate_limit:
+        requests: 300
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_API_RATE_LIMIT_REQUESTS=300
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.api.rate_limit.requests = 300;
+    ```
+
+#### `api.rate_limit.window` { #api.rate_limit.window data-toc-label="window" }
+
+- **Type:** [duration](#type-duration)
+- **Default:** `10s`
+- **Env:** `HEADSCALE_API_RATE_LIMIT_WINDOW`
+
+At least 1s. The server estimates the sliding count from the current window and a weighted share of the previous one.
+
+=== "YAML"
+
+    ```yaml
+    api:
+      rate_limit:
+        window: 1m
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_API_RATE_LIMIT_WINDOW=1m
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.api.rate_limit.window = "1m";
     ```
 
 ## `tuning` { #tuning data-toc-label="tuning" }
