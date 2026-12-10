@@ -812,7 +812,7 @@ func TestDeleteNodeTwiceReleasesAddressOnce(t *testing.T) {
 	require.Equal(t, node.IPv4().Get(), *reissued)
 
 	changes, err := s.DeleteNode(stale)
-	require.NoError(t, err)
+	require.ErrorIs(t, err, ErrNodeNotInNodeStore)
 	assert.Empty(t, changes)
 
 	_, _, err = s.ipAlloc.Next()

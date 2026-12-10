@@ -312,7 +312,10 @@ func TestDeleteUserRaces(t *testing.T) {
 			close(start)
 			wg.Wait()
 
-			require.NoError(t, nodeErr)
+			if nodeErr != nil {
+				require.ErrorIs(t, nodeErr, ErrNodeNotInNodeStore, "round %d: only the user deletion's removal lets the node delete fail", round)
+			}
+
 			require.NoError(t, userDelErr)
 
 			reported := nodeIDs(del.Nodes)
