@@ -2032,6 +2032,34 @@ func TestOIDCRegistrationRejectsOversizedMergedHostinfo(t *testing.T) {
 	assert.True(t, before.Hostinfo().AsStruct().Equal(after.Hostinfo().AsStruct()))
 }
 
+func TestOIDCRegistrationAnswersRefusedTagsWithReason(t *testing.T) {
+	t.Parallel()
+
+	app := createTestApp(t)
+	user := app.state.CreateUserForTest("oidc-tag-user")
+
+	authID := types.MustAuthID()
+	require.NoError(t, app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
+		MachineKey: key.NewMachine().Public(), NodeKey: key.NewNode().Public(),
+		Hostname: "oidc-tag-node",
+		Hostinfo: &tailcfg.Hostinfo{Hostname: "oidc-tag-node", RequestTags: []string{"tag:forbidden"}},
+	})))
+
+	provider := &AuthProviderOIDC{h: app}
+	registered, err := provider.handleRegistration(t.Context(), user, authID, nil, nil)
+	require.ErrorIs(t, err, state.ErrRequestedTagsInvalidOrNotPermitted)
+
+	// The person who just authenticated is told the reason, not that the
+	// server failed: as on Tailscale SaaS, the reason is the message.
+	var httpErr HTTPError
+	require.ErrorAs(t, err, &httpErr)
+	assert.Equal(t, http.StatusBadRequest, httpErr.Code)
+	assert.Contains(t, httpErr.UserMsg, "tag:forbidden")
+	assert.Contains(t, httpErr.UserMsg, "invalid or not permitted")
+	assert.False(t, registered.Valid())
+	assert.Zero(t, app.state.ListNodes().Len())
+}
+
 // confirmPage logs username in through the OIDC flow of link, and returns
 // the POST of the confirmation page it lands on, which answers the request.
 func (b *oidcBrowser) confirmPage(t *testing.T, link, username string) func() int {

@@ -173,14 +173,17 @@ func TestAPIv0AuthRequests(t *testing.T) {
 	})
 
 	t.Run("a registration an admin rejects", func(t *testing.T) {
-		// The client is not told no: it is handed a new auth ID, as today.
-		rejected, _ := servertest.TryNewClient(t, srv, "rejected", servertest.WithUser(alice), servertest.WithInteractiveLogin(func(id string) error {
+		// The client is told no: its follow-up is answered with the
+		// rejection, which ends the login attempt, instead of a new auth ID
+		// that waits on an answer already given.
+		rejected, err := servertest.TryNewClient(t, srv, "rejected", servertest.WithUser(alice), servertest.WithInteractiveLogin(func(id string) error {
 			resp, err := c.RejectAuthRequestWithResponse(t.Context(), id)
 			require.NoError(t, err)
 			require.Equal(t, http.StatusNoContent, resp.StatusCode(), string(resp.Body))
 
 			return nil
 		}))
+		require.ErrorContains(t, err, "auth request rejected", "the client learns the verdict")
 		require.Nil(t, rejected.Netmap(), "the client is not in the tailnet")
 
 		for _, n := range srv.State().ListNodes().All() {

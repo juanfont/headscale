@@ -17,6 +17,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/hashicorp/golang-lru/v2/expirable"
 	"github.com/juanfont/headscale/hscontrol/db"
+	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/templates"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
@@ -1156,6 +1157,13 @@ func (a *AuthProviderOIDC) handleRegistration(
 		if errors.Is(err, types.ErrHostinfoTooLarge) {
 			return types.NodeView{}, newHTTPUserError(http.StatusBadRequest, "node report too large",
 				"This device reports too much data. Ask your administrator to reduce its reported metadata, then sign in again.", err)
+		}
+
+		// As on Tailscale SaaS, the reason is the message: without it the
+		// person who just authenticated sees a generic 500 page for what is
+		// their request being refused, not the server failing.
+		if errors.Is(err, state.ErrRequestedTagsInvalidOrNotPermitted) {
+			return types.NodeView{}, newHTTPUserError(http.StatusBadRequest, err.Error(), err.Error(), err)
 		}
 
 		return types.NodeView{}, fmt.Errorf("registering node: %w", err)

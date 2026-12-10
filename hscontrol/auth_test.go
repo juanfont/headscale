@@ -783,6 +783,48 @@ func TestAuthenticationFlows(t *testing.T) {
 				assert.False(t, resp.NodeKeyExpired)
 			},
 		},
+		// TEST: Followup registration answers a rejection with its reason
+		// WHAT: Tests that a rejected auth request is reported to the waiting node
+		// INPUT: Followup request whose auth request an admin rejects
+		// EXPECTED: RegisterResponse with Error set and no new AuthURL
+		// WHY: The client shows the error and ends the login attempt, as on
+		// Tailscale SaaS; a new auth URL would silently wait on an answer
+		// that was already given.
+		{
+			name: "followup_registration_rejected",
+			setupFunc: func(t *testing.T, app *Headscale) (string, error) { //nolint:thelper //nolint:thelper
+				regID, err := types.NewAuthID()
+				if err != nil {
+					return "", err
+				}
+
+				nodeToRegister := types.NewRegisterAuthRequest(&types.RegistrationData{
+					MachineKey: machineKey1.Public(),
+					Hostname:   "followup-rejected-node",
+				})
+				require.NoError(t, app.state.SetAuthCacheEntry(regID, nodeToRegister))
+
+				// Simulate `headscale auth reject` deciding the request.
+				// [Headscale.handleRegister] will receive the verdict when it
+				// starts waiting.
+				go nodeToRegister.FinishAuth(types.AuthVerdict{Err: state.ErrAuthRequestRejected})
+
+				return "http://localhost:8080/register/" + regID.Raw(), nil
+			},
+			request: func(followupURL string) tailcfg.RegisterRequest {
+				return tailcfg.RegisterRequest{
+					Followup: followupURL,
+					NodeKey:  nodeKey1.Public(),
+				}
+			},
+			machineKey: machineKey1.Public,
+			wantAuth:   false,
+			validate: func(t *testing.T, resp *tailcfg.RegisterResponse, _ *Headscale) { //nolint:thelper //nolint:thelper
+				assert.Equal(t, state.ErrAuthRequestRejected.Error(), resp.Error,
+					"the rejection reason is the register error")
+				assert.Empty(t, resp.AuthURL, "a rejected registration must not restart the flow")
+			},
+		},
 		// TEST: Followup registration times out when auth not completed
 		// WHAT: Tests that followup request times out if auth is not completed in time
 		// INPUT: Followup request with short timeout, no auth completion
@@ -3571,9 +3613,17 @@ func TestRegistrationFollowupReleasesRejectedSession(t *testing.T) {
 	require.True(t, present, "the verdict must remain available to the follow-up")
 
 	followup, err := app.waitForFollowup(t.Context(), req.Followup, registrationDataFromRequest(req, machineKey))
+	require.NoError(t, err)
+	require.Equal(t, state.ErrAuthRequestRejected.Error(), followup.Error, "the follow-up is answered with the rejection")
+	require.Empty(t, followup.AuthURL, "a rejected registration must not restart the flow")
+
+	next, err := app.handleRegisterInteractive(tailcfg.RegisterRequest{
+		NodeKey:  key.NewNode().Public(),
+		Hostinfo: &tailcfg.Hostinfo{Hostname: "replacement-registration"},
+	}, key.NewMachine().Public())
 	require.NoError(t, err, "the rejected session must yield its slot to the replacement")
-	require.NotEmpty(t, followup.AuthURL)
-	require.NotEqual(t, initial.AuthURL, followup.AuthURL)
+	require.NotEmpty(t, next.AuthURL)
+	require.NotEqual(t, initial.AuthURL, next.AuthURL)
 
 	_, present = app.state.GetAuthCacheEntryForFollowup(authID)
 	require.False(t, present, "the rejected session must release its slot")
