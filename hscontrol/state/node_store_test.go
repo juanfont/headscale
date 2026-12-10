@@ -1477,21 +1477,21 @@ func TestHealthOnlyWriteReusesPeerMap(t *testing.T) {
 		// Simulate BatchSetNodeHealth setter semantics with the same
 		// stored value. healthSetter(healthy=true) sets Unhealthy=false;
 		// node already has Unhealthy=false.
-		healthSetter(true)(n)
+		healthSetter(HealthVerdict{Healthy: true})(n)
 	})
 	require.True(t, ok)
 
 	// Healthy -> unhealthy (real transition): election must run, but
 	// relation must NOT be recomputed (Unhealthy is election-relevant,
 	// not relation-relevant).
-	_, ok = store.UpdateNode(1, healthSetter(false))
+	_, ok = store.UpdateNode(1, healthSetter(HealthVerdict{}))
 	require.True(t, ok)
 	primary, ok = store.PrimaryRouteFor(pfx)
 	require.True(t, ok)
 	require.Equal(t, types.NodeID(2), primary)
 
 	// Unhealthy -> unhealthy (no-op): no relation rebuild.
-	_, ok = store.UpdateNode(1, healthSetter(false))
+	_, ok = store.UpdateNode(1, healthSetter(HealthVerdict{}))
 	require.True(t, ok)
 
 	require.Equal(t, int64(0), peersCalls.Load(),

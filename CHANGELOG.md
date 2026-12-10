@@ -1322,6 +1322,7 @@ Every option below is under `services.headscale`.
 - `AllowedIPs` list the node's own addresses first. `tailscale whois` reads them in this order. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A logout from a deleted device does not register the device again. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A logout that arrives after the device logged in again under a new node key no longer logs out or deletes the new login.
+- An HA router that reconnects while it is being probed keeps its routes. A probe timeout of its old session no longer marks the new session unhealthy. [#3837](https://github.com/juanfont/headscale/pull/3837)
 - SSH `localpart:` rules ignore email local parts that are only digits. `0@domain` no longer maps to `root`. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - `user:*@domain` matches the users of that email domain. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - Tagged nodes do not get `is-admin`. [#3649](https://github.com/juanfont/headscale/pull/3649)
