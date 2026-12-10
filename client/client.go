@@ -113,6 +113,12 @@ func New(opts Options) (*clientv0.ClientWithResponses, error) {
 		}
 	}
 
+	// Only a transport New made is New's to close (CloseIdle).
+	own := base
+	if opts.Transport != nil {
+		own = nil
+	}
+
 	if opts.Sent != nil {
 		base = told{next: base, sent: opts.Sent}
 	}
@@ -133,6 +139,8 @@ func New(opts Options) (*clientv0.ClientWithResponses, error) {
 		rt = answered{next: rt, answered: opts.Answered}
 	}
 
+	rt = idle{RoundTripper: rt, own: own}
+
 	return clientv0.NewClientWithResponses(server,
 		// v0 answers no redirect: versionCheck refuses one before the
 		// http.Client could follow it.
@@ -145,6 +153,31 @@ func New(opts Options) (*clientv0.ClientWithResponses, error) {
 			return nil
 		}),
 	)
+}
+
+// CloseIdle closes the connections c keeps open for a next request. A
+// caller done with c calls it: until then each stays open, and the server
+// serves it.
+func CloseIdle(c *clientv0.ClientWithResponses) {
+	if g, ok := c.ClientInterface.(*clientv0.Client); ok {
+		if h, ok := g.Client.(*http.Client); ok {
+			h.CloseIdleConnections()
+		}
+	}
+}
+
+// idle lets http.Client.CloseIdleConnections reach the transport New
+// made, through the round trippers around it.
+type idle struct {
+	http.RoundTripper
+
+	own http.RoundTripper
+}
+
+func (i idle) CloseIdleConnections() {
+	if t, ok := i.own.(interface{ CloseIdleConnections() }); ok {
+		t.CloseIdleConnections()
+	}
 }
 
 // VersionError is a server that the caller must not talk to: one of

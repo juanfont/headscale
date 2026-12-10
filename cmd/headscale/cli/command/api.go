@@ -621,6 +621,8 @@ func session(c Ctx, server bool) (*API, error) {
 	a, err := connect(cfg, *env, c.Stderr())
 	if err == nil {
 		a.read, _ = c.Value(readsKey{}).(*reads)
+
+		env.done = append(env.done, func() { client.CloseIdle(a.ClientWithResponses) })
 	}
 
 	return a, err
