@@ -4013,6 +4013,8 @@ type SetACLResponse struct {
 	ApplicationproblemJSON422 *ErrorModel
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
 	ApplicationproblemJSON500 *ErrorModel
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ApiError
 }
 
 // GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
@@ -4048,6 +4050,11 @@ func (r SetACLResponse) GetApplicationproblemJSON422() *ErrorModel {
 // GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
 func (r SetACLResponse) GetApplicationproblemJSON500() *ErrorModel {
 	return r.ApplicationproblemJSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetACLResponse) GetJSON503() *ApiError {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -4096,6 +4103,8 @@ type ValidateACLResponse struct {
 	ApplicationproblemJSON422 *ErrorModel
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
 	ApplicationproblemJSON500 *ErrorModel
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ApiError
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -4131,6 +4140,11 @@ func (r ValidateACLResponse) GetApplicationproblemJSON422() *ErrorModel {
 // GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
 func (r ValidateACLResponse) GetApplicationproblemJSON500() *ErrorModel {
 	return r.ApplicationproblemJSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ValidateACLResponse) GetJSON503() *ApiError {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -6281,6 +6295,13 @@ func ParseSetACLResponse(rsp *http.Response) (*SetACLResponse, error) {
 		}
 		response.ApplicationproblemJSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ApiError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
 	}
 
 	return response, nil
@@ -6348,6 +6369,13 @@ func ParseValidateACLResponse(rsp *http.Response) (*ValidateACLResponse, error) 
 			return nil, err
 		}
 		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ApiError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

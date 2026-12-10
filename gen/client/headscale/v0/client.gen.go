@@ -199,6 +199,7 @@ const (
 	HealthMessageCodeDatabaseUnreachable HealthMessageCode = "database_unreachable"
 	HealthMessageCodeNodeExpiryInvalid   HealthMessageCode = "node_expiry_invalid"
 	HealthMessageCodeNodeNameInvalid     HealthMessageCode = "node_name_invalid"
+	HealthMessageCodePolicyCheckBusy     HealthMessageCode = "policy_check_busy"
 	HealthMessageCodePolicyFileInvalid   HealthMessageCode = "policy_file_invalid"
 	HealthMessageCodePolicyNotStored     HealthMessageCode = "policy_not_stored"
 	HealthMessageCodePolicyStoredInvalid HealthMessageCode = "policy_stored_invalid"
@@ -217,6 +218,8 @@ func (e HealthMessageCode) Valid() bool {
 	case HealthMessageCodeNodeExpiryInvalid:
 		return true
 	case HealthMessageCodeNodeNameInvalid:
+		return true
+	case HealthMessageCodePolicyCheckBusy:
 		return true
 	case HealthMessageCodePolicyFileInvalid:
 		return true
