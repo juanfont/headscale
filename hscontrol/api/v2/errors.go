@@ -204,6 +204,12 @@ func mapError(msg string, err error) error {
 	case errors.Is(err, state.ErrNodeRevisionChanged):
 		return huma.Error409Conflict("the device changed while its tags were set; send the request again", err)
 
+	case errors.Is(err, state.ErrPolicyCheckBusy):
+		return huma.ErrorWithHeaders(
+			huma.Error503ServiceUnavailable(err.Error(), err),
+			http.Header{"Retry-After": {"10"}},
+		)
+
 	// A refused policy is answered with its own reason as the message.
 	case errors.Is(err, state.ErrInvalidPolicy):
 		message, data := policyRefusal(err)

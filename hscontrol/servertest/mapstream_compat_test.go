@@ -1745,7 +1745,7 @@ func TestAdminRolePolicyRefusedCompat(t *testing.T) {
 		}
 
 		require.Contains(t, string(body), "autogroup:admin", a.Path)
-		require.ErrorContains(t, srv.State().ValidatePolicy(body), "autogroup", a.Path)
+		require.ErrorContains(t, srv.State().ValidatePolicy(t.Context(), body), "autogroup", a.Path)
 
 		refused++
 	}

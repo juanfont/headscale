@@ -270,7 +270,7 @@ var codes = map[Code]codeInfo{
 	CodeUnhealthy: {
 		http.StatusServiceUnavailable,
 		"The server is not healthy",
-		"A check of the server fails: `GET /health`, and any call whose credential cannot be checked because the database does not answer; also `POST /debug/nodes` when the server holds as many auth requests as it may.",
+		"A check of the server fails: `GET /health`, and any call whose credential cannot be checked because the database does not answer; also `POST /debug/nodes` when the server holds as many auth requests as it may, and a policy write or dry run while another policy check runs.",
 		[]string{
 			"`reasons`: one entry for each failed check, `{code, message, details}`; the codes are under [Reasons of unhealthy](#reasons)",
 		},
@@ -694,6 +694,7 @@ const (
 	//nolint:gosec // a code, not a secret
 	ReasonCredentialCheckBusy HealthCode = "credential_check_busy"
 	ReasonAuthRequestsFull    HealthCode = "auth_requests_full"
+	ReasonPolicyCheckBusy     HealthCode = "policy_check_busy"
 )
 
 // healthReasons is the message of each reason, also on the page of codes.
@@ -701,6 +702,7 @@ var healthReasons = map[HealthCode]string{ //nolint:gosec // messages, not secre
 	ReasonDatabaseUnreachable: "The database does not answer.",
 	ReasonCredentialCheckBusy: "Every slot for checking an old-format credential hash stayed busy, so the credential was not checked.",
 	ReasonAuthRequestsFull:    "The server holds as many waiting auth requests as it may.",
+	ReasonPolicyCheckBusy:     "Another policy check ran for as long as this one could wait, so the policy was not checked.",
 }
 
 // healthWarningsPage is what each warning of GET /health means and the
@@ -720,6 +722,7 @@ var healthCodes = []HealthCode{
 	ReasonAuthRequestsFull,
 	ReasonCredentialCheckBusy,
 	ReasonDatabaseUnreachable,
+	ReasonPolicyCheckBusy,
 	"node_expiry_invalid",
 	"node_name_invalid",
 	WarningPolicyNotStored,

@@ -266,7 +266,7 @@ func TestAPIv2ACLInvalidPolicyAtomicity(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(bad.Body.Bytes(), &answer))
 
-	reason := app.state.ValidatePolicy([]byte(malformed))
+	reason := app.state.ValidatePolicy(t.Context(), []byte(malformed))
 	require.Error(t, reason)
 	assert.Equal(t, reason.Error(), answer.Message,
 		"the answer gives the parser's reason as it is")
