@@ -238,6 +238,22 @@ func (a *AndroidInContainer) waitForBoot(timeout time.Duration) error {
 	// ANR, and the dialog steals focus from the app for the rest of the test.
 	_, _ = a.Shell("wm", "dismiss-keyguard")
 
+	// On a fresh device Play services restarts itself once it has fetched
+	// its module config, about a minute after boot, and Android kills Chrome
+	// with it: the login Custom Tab vanishes mid-test. Nothing under test
+	// needs Play services.
+	_, err = a.Shell("pm", "disable-user", "--user", "0", "com.google.android.gms")
+	if err != nil {
+		return err
+	}
+
+	// Apps that want Play services then post heads-up notifications, which
+	// cover the app bar and catch taps meant for it.
+	_, err = a.Shell("settings", "put", "global", "heads_up_notifications_enabled", "0")
+	if err != nil {
+		return err
+	}
+
 	// A fresh Chrome opens login URLs on its first-run screen, which Back
 	// cannot leave; users have long since passed it.
 	_, err = a.Shell(
