@@ -49,18 +49,18 @@ func TestPolicyWriteComparesUnderTheLock(t *testing.T) {
 
 	s.SetUpdatePolicyHookForTesting(func() { excluded("the write") })
 
-	_, _, err := s.UpdatePolicyIf([]byte(policyOpen), func(PolicyDocument) bool {
+	_, _, err := s.UpdatePolicyIf(t.Context(), []byte(policyOpen), func(PolicyDocument) bool {
 		excluded("the precondition")
 
 		return true
 	})
 	require.NoError(t, err)
 
-	_, _, err = s.UpdatePolicyIf([]byte(policyOwner), func(PolicyDocument) bool { return false })
+	_, _, err = s.UpdatePolicyIf(t.Context(), []byte(policyOwner), func(PolicyDocument) bool { return false })
 	require.ErrorIs(t, err, ErrPolicyPrecondition)
 	require.JSONEq(t, policyOpen, s.Policy().Data, "a refused precondition writes nothing")
 
-	_, _, err = s.UpdatePolicyIf([]byte(`{"acls": [`), func(PolicyDocument) bool { return false })
+	_, _, err = s.UpdatePolicyIf(t.Context(), []byte(`{"acls": [`), func(PolicyDocument) bool { return false })
 	require.ErrorIs(t, err, ErrPolicyPrecondition, "the precondition is answered before the policy is found invalid")
 }
 
@@ -88,7 +88,7 @@ func TestPolicyWritesWithOneETag(t *testing.T) {
 	for i := range writers {
 		wg.Go(func() {
 			pol := `{"acls": [{"action": "accept", "src": ["*"], "dst": ["*:` + strconv.Itoa(i+1) + `"]}]}`
-			_, _, err := s.UpdatePolicyIf([]byte(pol), same)
+			_, _, err := s.UpdatePolicyIf(t.Context(), []byte(pol), same)
 
 			mu.Lock()
 			defer mu.Unlock()
@@ -149,9 +149,9 @@ func TestCheckPolicyIfTakesNoLock(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 
 	s.SetUpdatePolicyHookForTesting(func() {
-		require.NoError(t, s.CheckPolicyIf([]byte(policyOwner), func(PolicyDocument) bool { return true }))
-		require.ErrorIs(t, s.CheckPolicyIf([]byte(policyOwner), func(PolicyDocument) bool { return false }), ErrPolicyPrecondition)
-		require.ErrorIs(t, s.CheckPolicyIf([]byte(`{`), nil), ErrInvalidPolicy)
+		require.NoError(t, s.CheckPolicyIf(t.Context(), []byte(policyOwner), func(PolicyDocument) bool { return true }))
+		require.ErrorIs(t, s.CheckPolicyIf(t.Context(), []byte(policyOwner), func(PolicyDocument) bool { return false }), ErrPolicyPrecondition)
+		require.ErrorIs(t, s.CheckPolicyIf(t.Context(), []byte(`{`), nil), ErrInvalidPolicy)
 	})
 
 	_, _, err := s.UpdatePolicy([]byte(policyOpen))
@@ -680,7 +680,7 @@ func TestPolicyTestsRunOnceBeforeTheLock(t *testing.T) {
 	_, s, _ := persistTestSetup(t)
 	t.Cleanup(func() { _ = s.Close() })
 
-	prep, err := s.PreparePolicy([]byte(`{
+	prep, err := s.PreparePolicy(t.Context(), []byte(`{
   "acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}],
   "tests": [{"src": "persist-user@", "accept": ["persist-user@:22"]}]
 }`))
@@ -853,7 +853,7 @@ func TestPolicyWriteHoldIsIndependentOfTests(t *testing.T) {
 
 	checkStart := time.Now()
 
-	require.NoError(t, s.ValidatePolicy(pol))
+	require.NoError(t, s.ValidatePolicy(t.Context(), pol))
 
 	checked := time.Since(checkStart)
 
@@ -1021,14 +1021,19 @@ func TestPolicyStoreLandsDespiteError(t *testing.T) {
 		_, _, err = s.UpdatePolicy([]byte(policyOwner))
 		require.NoError(t, err)
 
+		request, disconnect := context.WithCancel(t.Context())
+		defer disconnect()
+
 		s.storePolicy = func(ctx context.Context, data string) (*types.Policy, error) {
+			disconnect()
+
 			_, err := s.db.SetPolicyContext(ctx, data)
 			require.NoError(t, err)
 
 			return nil, errStoreRefused
 		}
 
-		stored, _, err := s.UpdatePolicy([]byte(policyOpen))
+		stored, _, err := s.UpdatePolicyIf(request, []byte(policyOpen), nil)
 		require.NoError(t, err, "the write landed")
 		require.JSONEq(t, policyOpen, stored.Data)
 
@@ -1091,7 +1096,7 @@ func TestPreparedPolicyKeepsItsSource(t *testing.T) {
 	const prepared, after = "{ /* draft A */ }", "{ /* draft B */ }"
 
 	source := []byte(prepared)
-	p, err := s.PreparePolicy(source)
+	p, err := s.PreparePolicy(t.Context(), source)
 	require.NoError(t, err)
 
 	copy(source, after)
@@ -1150,7 +1155,7 @@ func TestPolicyWarningsEndWithWhatTheyWarnOf(t *testing.T) {
 				return nil, errStoreRefused
 			}
 
-			_, _, err = s.UpdatePolicyTextIf([]byte(policyOwner), nil)
+			_, _, err = s.UpdatePolicyTextIf(t.Context(), []byte(policyOwner), nil)
 			require.NoError(t, err)
 			require.JSONEq(t, policyOwner, s.Policy().Data)
 			require.NoError(t, s.PolicySourceError(), "the row holds a valid policy now")
@@ -1388,7 +1393,7 @@ func TestPolicyWarningsEndWithWhatTheyWarnOf(t *testing.T) {
 				require.False(t, s.PolicyNotStored())
 				require.JSONEq(t, policyOwner, s.Policy().Data)
 
-				_, _, err = s.UpdatePolicyTextIf([]byte(policyOpen), nil)
+				_, _, err = s.UpdatePolicyTextIf(t.Context(), []byte(policyOpen), nil)
 				require.ErrorIs(t, err, context.DeadlineExceeded)
 				require.Equal(t, before, s.PolicySourceError())
 				require.JSONEq(t, policyOwner, s.Policy().Data)
@@ -1518,7 +1523,7 @@ func TestStoredPolicyHasADeadline(t *testing.T) {
 
 		t.Cleanup(func() { hold.Rollback() })
 
-		prep, err := s.PreparePolicy([]byte(policyOpen))
+		prep, err := s.PreparePolicy(t.Context(), []byte(policyOpen))
 		require.NoError(t, err)
 
 		var readErr error
@@ -1683,8 +1688,8 @@ func TestPolicyTextTheSameEveryWay(t *testing.T) {
 			require.ErrorIs(t, s.PolicySourceError(), tt.want)
 			require.JSONEq(t, policyOwner, s.Policy().Data, "the policy in force stays")
 
-			require.ErrorIs(t, s.CheckPolicyIf([]byte(tt.text), nil), tt.want, "a dry run of API v0")
-			_, _, err = s.UpdatePolicyTextIf([]byte(tt.text), nil)
+			require.ErrorIs(t, s.CheckPolicyIf(t.Context(), []byte(tt.text), nil), tt.want, "a dry run of API v0")
+			_, _, err = s.UpdatePolicyTextIf(t.Context(), []byte(tt.text), nil)
 			require.ErrorIs(t, err, tt.want, "a write of API v0")
 		})
 
@@ -1759,9 +1764,9 @@ func TestPolicyNULByte(t *testing.T) {
 		requireNUL(t, err)
 		require.Equal(t, nul, s.Policy().Data, "the policy in force stays")
 
-		requireNUL(t, s.CheckPolicyIf([]byte(nul), nil))
+		requireNUL(t, s.CheckPolicyIf(t.Context(), []byte(nul), nil))
 
-		_, _, err = s.UpdatePolicyTextIf([]byte(nul), nil)
+		_, _, err = s.UpdatePolicyTextIf(t.Context(), []byte(nul), nil)
 		requireNUL(t, err)
 	})
 

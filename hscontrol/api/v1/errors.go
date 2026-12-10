@@ -209,6 +209,12 @@ func mapError(msg string, err error) error {
 		errors.Is(err, state.ErrAuthCacheClosed):
 		return huma.Error503ServiceUnavailable(msg, err)
 
+	case errors.Is(err, state.ErrPolicyCheckBusy):
+		return huma.ErrorWithHeaders(
+			huma.Error503ServiceUnavailable(msg, err),
+			http.Header{"Retry-After": {"10"}},
+		)
+
 	case errors.Is(err, gorm.ErrRecordNotFound),
 		errors.Is(err, state.ErrNodeNotFound),
 		errors.Is(err, state.ErrNodeNotInNodeStore),

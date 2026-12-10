@@ -698,7 +698,7 @@ func TestAPIv2AuthKeyHoldsThePolicy(t *testing.T) {
 	installed := make(chan error, 1)
 
 	go func() {
-		_, _, err := srv.State().UpdatePolicyIf([]byte(`{"tagOwners": {"tag:ci": []}}`), func(state.PolicyDocument) bool {
+		_, _, err := srv.State().UpdatePolicyIf(t.Context(), []byte(`{"tagOwners": {"tag:ci": []}}`), func(state.PolicyDocument) bool {
 			close(parked)
 			<-release
 

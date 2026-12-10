@@ -154,7 +154,7 @@ func registerPolicy(api huma.API, b Backend) {
 			CodePreconditionFailed,
 			"The policy changed since its ETag was read; nothing was written. Read it again.",
 		),
-	}, func(_ context.Context, in *setPolicyInput) (*setPolicyOutput, error) {
+	}, func(ctx context.Context, in *setPolicyInput) (*setPolicyOutput, error) {
 		tags, ok := ifMatchTags(in.IfMatch)
 		if !ok {
 			p := newProblem(CodeInvalidField, "A header is not valid.")
@@ -196,7 +196,7 @@ func registerPolicy(api huma.API, b Backend) {
 		pol := []byte(in.Body.Policy)
 
 		if in.DryRun {
-			err := b.State.CheckPolicyIf(pol, match)
+			err := b.State.CheckPolicyIf(ctx, pol, match)
 			if err != nil {
 				return nil, policyInvalid(
 					err,
@@ -213,8 +213,7 @@ func registerPolicy(api huma.API, b Backend) {
 			}, nil
 		}
 
-		//nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
-		stored, changes, err := b.State.UpdatePolicyTextIf(pol, match)
+		stored, changes, err := b.State.UpdatePolicyTextIf(ctx, pol, match)
 		b.Change(changes...)
 
 		if err != nil {
@@ -328,6 +327,13 @@ func policyETag(p Policy) string {
 // policyInvalid is the policy_invalid problem of a refused policy, with each
 // problem and each failed test as data; any other error passes.
 func policyInvalid(err error, detail string) error {
+	if errors.Is(err, state.ErrPolicyCheckBusy) {
+		return unhealthy(
+			"Another policy check is running; try again.",
+			ReasonPolicyCheckBusy,
+		)
+	}
+
 	invalid, ok := errors.AsType[*state.InvalidPolicyError](err)
 	if !ok {
 		return err
