@@ -233,8 +233,10 @@ func (a *AndroidInContainer) waitForBoot(timeout time.Duration) error {
 		return err
 	}
 
-	// Dismiss the lock screen so UI automation reaches the app.
-	_, _ = a.Shell("input", "keyevent", "82")
+	// Dismiss the lock screen so UI automation reaches the app. Not with a
+	// key press: one sent before the launcher has a focused window makes it
+	// ANR, and the dialog steals focus from the app for the rest of the test.
+	_, _ = a.Shell("wm", "dismiss-keyguard")
 
 	// A fresh Chrome opens login URLs on its first-run screen, which Back
 	// cannot leave; users have long since passed it.
