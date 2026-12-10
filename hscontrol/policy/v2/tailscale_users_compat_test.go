@@ -163,8 +163,7 @@ func TestUserTokenCompat(t *testing.T) {
 	require.NotEmpty(t, files, "no users captures")
 
 	for _, file := range files {
-		c, err := testcapture.Read(file)
-		require.NoError(t, err, "reading %s", file)
+		c := readCapture(t, file)
 
 		t.Run(c.TestID, func(t *testing.T) {
 			t.Parallel()

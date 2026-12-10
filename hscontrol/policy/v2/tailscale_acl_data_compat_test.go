@@ -191,16 +191,6 @@ func buildACLUsersAndNodes(
 	return users, nodes
 }
 
-// loadACLTestFile loads and parses a single ACL capture HuJSON file.
-func loadACLTestFile(t *testing.T, path string) *testcapture.Capture {
-	t.Helper()
-
-	c, err := testcapture.Read(path)
-	require.NoError(t, err, "failed to read test file %s", path)
-
-	return c
-}
-
 // aclSkipReasons lists checks where headscale differs from SaaS, keyed
 // <test_id>[/<node>]/<check>.
 var aclSkipReasons = map[string]string{
@@ -233,7 +223,7 @@ func TestACLCompat(t *testing.T) {
 	t.Logf("Loaded %d ACL test files", len(files))
 
 	for _, file := range files {
-		tf := loadACLTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()

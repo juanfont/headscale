@@ -49,16 +49,6 @@ func setupSSHDataCompatUsers() types.Users {
 	}
 }
 
-// loadSSHTestFile loads and parses a single SSH capture HuJSON file.
-func loadSSHTestFile(t *testing.T, path string) *testcapture.Capture {
-	t.Helper()
-
-	c, err := testcapture.Read(path)
-	require.NoError(t, err, "failed to read test file %s", path)
-
-	return c
-}
-
 // TestSSHForwardingDataCompat pins upstream forwarding actions and rejects
 // unsupported policy fields. The complete captures retain SSHUsers, but its new
 // numeric-user deny entry needs separate user-mapping compatibility coverage.
@@ -72,7 +62,7 @@ func TestSSHForwardingDataCompat(t *testing.T) {
 	users := setupSSHDataCompatUsers()
 
 	for _, file := range files {
-		tf := loadSSHTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -187,7 +177,7 @@ func TestSSHDataCompat(t *testing.T) {
 	users := setupSSHDataCompatUsers()
 
 	for _, file := range files {
-		tf := loadSSHTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -553,7 +543,7 @@ func TestSSHCheckParamsMatchesCaptures(t *testing.T) {
 	users := setupSSHDataCompatUsers()
 
 	for _, file := range files {
-		tf := loadSSHTestFile(t, file)
+		tf := readCapture(t, file)
 
 		// Validation-only captures hold no node rules to compare.
 		if tf.Input.APIResponseCode != 200 || len(tf.Captures) == 0 {

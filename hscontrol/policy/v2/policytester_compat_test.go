@@ -60,8 +60,7 @@ func TestPolicyTesterCompat(t *testing.T) {
 	require.NotEmpty(t, files, "no policytest captures")
 
 	for _, file := range files {
-		c, err := testcapture.Read(file)
-		require.NoError(t, err, "reading %s", file)
+		c := readCapture(t, file)
 
 		t.Run(c.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -386,8 +385,7 @@ func TestStandInsTesterCompat(t *testing.T) {
 		require.NotEmpty(t, files, "no captures in %s", dir)
 
 		for _, file := range files {
-			c, err := testcapture.Read(file)
-			require.NoError(t, err, "reading %s", file)
+			c := readCapture(t, file)
 
 			t.Run(c.TestID, func(t *testing.T) {
 				t.Parallel()
@@ -435,12 +433,11 @@ func TestStandInsVerdict(t *testing.T) {
 		t.Run(strings.TrimSuffix(filepath.Base(file), ".hujson"), func(t *testing.T) {
 			t.Parallel()
 
-			c, err := testcapture.Read(file)
-			require.NoError(t, err, "reading %s", file)
+			c := readCapture(t, file)
 
 			b := []byte(c.Input.FullPolicy)
 
-			err = ValidatePolicy(b, users, buildGrantsNodesFromCapture(users, c).ViewSlice())
+			err := ValidatePolicy(b, users, buildGrantsNodesFromCapture(users, c).ViewSlice())
 			standIn := CheckPolicy(b)
 
 			compatCheck(t, standInVerdictSkipReasons, c.TestID+"/verdict", func() string {
