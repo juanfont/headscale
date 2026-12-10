@@ -906,13 +906,17 @@ func TestPolicyWriteHoldIsIndependentOfTests(t *testing.T) {
 	// waits for it, and a login after the write waits for both.
 	user := s.CreateUserForTest("waiter")
 	node := s.CreateRegisteredNodeForTest(user, "waiter-node")
-	firstHolds := make(chan struct{})
+	firstHolds, writerWaits := make(chan struct{}), make(chan struct{})
 
+	// The write checks its tests before it asks for the lock, longer than
+	// a tick: the first login holds until the write waits, or it is gone
+	// and the write's own short hold is all there is to see.
 	go func() {
 		s.policyMu.RLock()
 		defer s.policyMu.RUnlock()
 
 		close(firstHolds)
+		<-writerWaits
 		s.PutNodeInStoreForTest(*node)
 	}()
 
@@ -938,6 +942,7 @@ func TestPolicyWriteHoldIsIndependentOfTests(t *testing.T) {
 
 	asked := time.Now()
 
+	close(writerWaits)
 	s.policyMu.RLock()
 
 	waited := time.Since(asked)
