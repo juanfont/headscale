@@ -35,7 +35,7 @@ func TestDERPMapPolicyCompat(t *testing.T) {
 	require.NotEmpty(t, files)
 
 	for _, file := range files {
-		tf := loadGrantTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			pol, err := unmarshalPolicy(convertPolicyUserEmails(tf.Input.FullPolicy))

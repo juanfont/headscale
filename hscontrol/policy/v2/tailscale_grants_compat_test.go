@@ -129,16 +129,6 @@ func convertPolicyUserEmails(policyJSON string) []byte {
 	return []byte(policyJSON)
 }
 
-// loadGrantTestFile loads and parses a single grant capture HuJSON file.
-func loadGrantTestFile(t *testing.T, path string) *testcapture.Capture {
-	t.Helper()
-
-	c, err := testcapture.Read(path)
-	require.NoError(t, err, "failed to read test file %s", path)
-
-	return c
-}
-
 // grantSkipReasons lists checks where headscale differs from SaaS, keyed
 // <test_id>[/<node>/<check>]. A listed check that matches fails, so a fix
 // must delete its entry.
@@ -170,7 +160,7 @@ func TestGrantsCompat(t *testing.T) {
 	users := setupGrantsCompatUsers()
 
 	for _, file := range files {
-		tf := loadGrantTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -214,7 +204,7 @@ func TestGrantsCompatPeerCapMap(t *testing.T) {
 	users := setupGrantsCompatUsers()
 
 	for _, file := range files {
-		tf := loadGrantTestFile(t, file)
+		tf := readCapture(t, file)
 		if tf.Input.APIResponseCode == 400 || tf.Error {
 			continue
 		}

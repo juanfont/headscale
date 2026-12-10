@@ -168,7 +168,7 @@ func TestNodeAttrsCompat(t *testing.T) {
 	users := nodeAttrsCompatUsers()
 
 	for _, file := range files {
-		tf := loadGrantTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()

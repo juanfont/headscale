@@ -53,16 +53,6 @@ import (
 	"tailscale.com/types/views"
 )
 
-// loadRoutesTestFile loads and parses a single routes capture HuJSON file.
-func loadRoutesTestFile(t *testing.T, path string) *testcapture.Capture {
-	t.Helper()
-
-	c, err := testcapture.Read(path)
-	require.NoError(t, err, "failed to read test file %s", path)
-
-	return c
-}
-
 // convertSaaSEmail used to map SaaS-side emails to @example.com placeholders.
 // captures are anonymized at write time (norse-god names + pokémon
 // hostnames), so the captured topology emails are already in their final
@@ -307,7 +297,7 @@ func TestRoutesCompat(t *testing.T) {
 	t.Logf("Loaded %d routes test files", len(files))
 
 	for _, file := range files {
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -649,7 +639,7 @@ func TestRoutesCompatPeerVisibility(t *testing.T) {
 		file := filepath.Join(
 			"testdata", "routes_results", testID+".hujson",
 		)
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -883,7 +873,7 @@ func TestRoutesCompatAutoApproval(t *testing.T) {
 	)
 
 	for _, file := range files {
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -1003,7 +993,7 @@ func TestRoutesCompatReduceRoutes(t *testing.T) {
 	)
 
 	for _, file := range files {
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -1170,7 +1160,7 @@ func TestRoutesCompatExitNodePeerVisibility(t *testing.T) {
 		file := filepath.Join(
 			"testdata", "routes_results", tc.testID+".hujson",
 		)
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 
 		// Derive exit node names from the topology instead of
 		// hard-coding them. The topology's tag arrays are the
@@ -1329,7 +1319,7 @@ func TestRoutesCompatNoPeersBeyondCaptures(t *testing.T) {
 	require.NotEmpty(t, files)
 
 	for _, file := range files {
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -1479,7 +1469,7 @@ func TestRoutesCompatNoFalsePositivePeers(t *testing.T) {
 		file := filepath.Join(
 			"testdata", "routes_results", testID+".hujson",
 		)
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 
 		t.Run(tf.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -1575,7 +1565,7 @@ func TestRoutesCompatPeerAllowedIPs(t *testing.T) {
 	testedFiles := 0
 
 	for _, file := range files {
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 
 		// Only test files that have netmap captures with peers.
 		hasNetmap := false
@@ -1695,7 +1685,7 @@ func TestRoutesCompatPeerMap(t *testing.T) {
 	require.NotEmpty(t, files)
 
 	for _, file := range files {
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 		if tf.Error {
 			continue
 		}
@@ -1769,7 +1759,7 @@ func TestRoutesCompatPeerCapMap(t *testing.T) {
 	require.NotEmpty(t, files)
 
 	for _, file := range files {
-		tf := loadRoutesTestFile(t, file)
+		tf := readCapture(t, file)
 		if tf.Error {
 			continue
 		}
@@ -1920,8 +1910,7 @@ func TestCapturesAgreeOnRoutes(t *testing.T) {
 		t.Run(strings.TrimSuffix(filepath.Base(file), ".hujson"), func(t *testing.T) {
 			t.Parallel()
 
-			c, err := testcapture.Read(file)
-			require.NoError(t, err)
+			c := readCapture(t, file)
 			assert.Empty(t, c.CaptureError, "the capture tool reported a failure")
 
 			if len(c.Captures) == 0 {
