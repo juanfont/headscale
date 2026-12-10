@@ -931,36 +931,31 @@ updates, is not connected, or refuses is "not found"; the CLI says which it is. 
 
 ### Device approval
 
-With `node.device_approval: true` a new device registers but waits, with no
-access to the tailnet, until an administrator approves it. It is off by default,
-and every device registered before the upgrade is approved.
+With `node.device_approval: true`, a new device registers and then waits. It
+has no access to the tailnet until an administrator approves it. The option is
+off by default. Every device registered before the upgrade is approved.
 
-- `headscale nodes list --filter approved=false` lists the devices that wait;
+- `headscale nodes list --filter approved=false` lists the waiting devices.
   `headscale nodes approve <node>` and `headscale nodes unapprove <node>` change
-  one. Approval belongs to the device: every node registered from it, one for
-  each user who logged in on it, changes with it.
-- A device that logs in through OIDC or joins with an ordinary auth key waits.
-  `headscale auth register` approves the device it registers, and so does a
-  key made with `headscale auth keys create <owner> --preapproved`.
-- The v2 API follows Tailscale: `POST /api/v2/device/{id}/authorized` with
-  `false` unapproves a device (it was refused with 400), `authorized` of a
-  device reports its approval, and `GET /api/v2/tailnet/-/settings` reports
-  `devicesApprovalOn`. The setting itself is changed only in the configuration.
-- **BREAKING** for Terraform: `capabilities.devices.create.preauthorized` of a
-  v2 key is now stored and read back as it was sent. It always read back `true`
-  before, and keys made before the upgrade are not pre-approved. A
-  `tailscale_tailnet_key` with `preauthorized = true` made before the upgrade
-  is replaced, with a new secret, on the next apply; add
+  one. Approval applies to the device, so all its nodes change together.
+- A device that logs in through OIDC or with an ordinary auth key waits.
+  `headscale auth register` approves the device it registers. So does a key
+  made with `headscale auth keys create <owner> --preapproved`.
+- `tailscale up` on a waiting device prints a link to `<server_url>/admin`.
+  That page explains how to approve the device.
+- The v2 API works as Tailscale does. `POST /api/v2/device/{id}/authorized`
+  with `false` unapproves a device. `authorized` on a device shows its
+  approval. `GET /api/v2/tailnet/-/settings` shows `devicesApprovalOn`. Change
+  the setting in the configuration file: `PATCH` accepts only the current value.
+- **BREAKING** for Terraform: `preauthorized` on a v2 key is now saved as sent.
+  Before, it always read `true`. Keys made before the upgrade are not
+  pre-approved. Terraform replaces a `tailscale_tailnet_key` that has
+  `preauthorized = true`, with a new secret, on the next apply. Add
   `lifecycle { ignore_changes = [preauthorized] }` to keep the old key. An
   OAuth client secret used as an auth key needs `preauthorized=true` for its
   nodes to join without approval.
-- `PATCH /api/v2/tailnet/-/settings` accepts a body that changes nothing, so
-  a Terraform `tailscale_tailnet_settings` that mirrors the configuration
-  applies. A change is still refused with 501.
-- `tailscale up` on a waiting device prints a link to `<server_url>/admin`.
-  Headscale serves a page there that explains how to approve the device.
 
-See [Device approval](https://headscale.net/stable/ref/registration/#device-approval). [#2176](https://github.com/juanfont/headscale/issues/2176)
+See [Device approval](https://headscale.net/stable/ref/registration/#device-approval). [#3814](https://github.com/juanfont/headscale/pull/3814)
 
 ### TailSQL on your own tailnet
 
