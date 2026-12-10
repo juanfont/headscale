@@ -1017,6 +1017,24 @@ in
         ];
       };
     };
+    rate_limit = {
+      requests = lib.mkOption {
+        type = lib.types.int;
+        default = 100;
+        description = ''
+          How many requests an address may send in any `window`. 0 turns the limit off.
+        '';
+        example = 300;
+      };
+      window = lib.mkOption {
+        type = t.duration;
+        default = "10s";
+        description = ''
+          The sliding time span `requests` counts over; at least 1s.
+        '';
+        example = "1m";
+      };
+    };
   };
   tuning = {
     batch_change_delay = lib.mkOption {
