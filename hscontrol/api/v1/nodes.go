@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"tailscale.com/net/tsaddr"
@@ -420,6 +421,11 @@ func registerNodeWriteOps(api huma.API, b Backend) {
 
 		changes, err := b.State.DeleteNode(node)
 		b.Change(changes...)
+
+		// Another delete removed it after the lookup.
+		if errors.Is(err, state.ErrNodeNotInNodeStore) {
+			return nil, huma.Error404NotFound("node not found")
+		}
 
 		if err != nil {
 			return nil, huma.Error500InternalServerError("deleting node", err)

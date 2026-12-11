@@ -1525,8 +1525,9 @@ func (s *State) SaveNode(node types.NodeView) (types.NodeView, change.Change, er
 // the node-removal notification, even if a later policy refresh fails. Callers
 // must publish the changes before handling the error so live sessions are
 // still torn down after a committed deletion. Concurrent deletes of one node
-// act once: a call that finds the row already gone returns no changes, and
-// only the call that removed the row frees the addresses.
+// act once: a call that finds the row already gone returns no changes and
+// [ErrNodeNotInNodeStore], and only the call that removed the row frees the
+// addresses.
 func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
 	s.ownersMu.RLock()
 	defer s.ownersMu.RUnlock()
@@ -1541,7 +1542,7 @@ func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
 	}()
 	if err != nil {
 		if errors.Is(err, hsdb.ErrNodeNotFound) {
-			return nil, nil
+			return nil, fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, node.ID())
 		}
 
 		return nil, err
