@@ -730,6 +730,61 @@ func TestAuthenticationFlows(t *testing.T) {
 				assert.False(t, found, "ephemeral node should be deleted on logout")
 			},
 		},
+		// An ephemeral node whose key expired is deleted on logout too: the
+		// expiry does not turn the logout into a re-authentication prompt.
+		{
+			name: "expired_ephemeral_node_logout_deletion",
+			setupFunc: func(t *testing.T, app *Headscale) (string, error) { //nolint:thelper
+				user := app.state.CreateUserForTest("expired-ephemeral-logout-user")
+
+				pak, err := app.state.CreatePreAuthKey(user.TypedID(), false, true, nil, nil)
+				if err != nil {
+					return "", err
+				}
+
+				regReq := tailcfg.RegisterRequest{
+					Auth: &tailcfg.RegisterResponseAuth{
+						AuthKey: pak.Key,
+					},
+					NodeKey: nodeKey1.Public(),
+					Hostinfo: &tailcfg.Hostinfo{
+						Hostname: "expired-ephemeral-logout-node",
+					},
+					Expiry: time.Now().Add(24 * time.Hour),
+				}
+
+				_, err = app.handleRegisterWithAuthKey(regReq, machineKey1.Public())
+				if err != nil {
+					return "", err
+				}
+
+				node, found := app.state.GetNodeByNodeKey(nodeKey1.Public())
+				if !found {
+					return "", errNodeNotFoundAfterSetup
+				}
+
+				expiredTime := time.Now().Add(-1 * time.Hour)
+				_, _, err = app.state.SetNodeExpiry(node.ID(), &expiredTime)
+
+				return "", err
+			},
+			request: func(_ string) tailcfg.RegisterRequest {
+				return tailcfg.RegisterRequest{
+					Auth:    nil,
+					NodeKey: nodeKey1.Public(),
+					Expiry:  time.Now().Add(-1 * time.Hour), // Logout
+				}
+			},
+			machineKey:  machineKey1.Public,
+			wantAuth:    true,
+			wantExpired: true,
+			validate: func(t *testing.T, resp *tailcfg.RegisterResponse, app *Headscale) { //nolint:thelper
+				assert.True(t, resp.NodeKeyExpired)
+
+				_, found := app.state.GetNodeByNodeKey(nodeKey1.Public())
+				assert.False(t, found, "an expired ephemeral node should be deleted on logout")
+			},
+		},
 
 		// === FOLLOWUP REGISTRATION SCENARIOS ===
 		// Tests followup request handling after interactive registration is initiated.
