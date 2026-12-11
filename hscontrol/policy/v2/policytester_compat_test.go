@@ -60,8 +60,7 @@ func TestPolicyTesterCompat(t *testing.T) {
 	require.NotEmpty(t, files, "no policytest captures")
 
 	for _, file := range files {
-		c, err := testcapture.Read(file)
-		require.NoError(t, err, "reading %s", file)
+		c := readCapture(t, file)
 
 		t.Run(c.TestID, func(t *testing.T) {
 			t.Parallel()
@@ -386,8 +385,7 @@ func TestStandInsTesterCompat(t *testing.T) {
 		require.NotEmpty(t, files, "no captures in %s", dir)
 
 		for _, file := range files {
-			c, err := testcapture.Read(file)
-			require.NoError(t, err, "reading %s", file)
+			c := readCapture(t, file)
 
 			t.Run(c.TestID, func(t *testing.T) {
 				t.Parallel()
@@ -430,11 +428,12 @@ func TestStandInsVerdict(t *testing.T) {
 	users := setupSSHDataCompatUsers()
 
 	for _, file := range files {
-		c, err := testcapture.Read(file)
-		require.NoError(t, err, "reading %s", file)
-
-		t.Run(c.TestID, func(t *testing.T) {
+		// Reading in the subtest: the corpus is too big to parse serially
+		// under -race within the package timeout.
+		t.Run(strings.TrimSuffix(filepath.Base(file), ".hujson"), func(t *testing.T) {
 			t.Parallel()
+
+			c := readCapture(t, file)
 
 			b := []byte(c.Input.FullPolicy)
 

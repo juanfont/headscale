@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/juanfont/headscale/hscontrol/types/testcapture"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,8 +23,7 @@ func TestSSHTesterCompat(t *testing.T) {
 	require.NotEmpty(t, files, "no sshtest captures")
 
 	for _, file := range files {
-		c, err := testcapture.Read(file)
-		require.NoError(t, err, "reading %s", file)
+		c := readCapture(t, file)
 
 		t.Run(c.TestID, func(t *testing.T) {
 			t.Parallel()
