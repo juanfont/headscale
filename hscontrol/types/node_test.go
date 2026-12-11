@@ -1259,6 +1259,32 @@ func TestCanAccessRoutesExitNeedsInternet(t *testing.T) {
 	}
 }
 
+// TestCanAccessRoutesPartialAccessGetsWholeRoute checks that access to one
+// host of a subnet route offers the whole route, as Tailscale SaaS does
+// (capture routes-public-subset-dst-issue3819). The packet filter, not
+// AllowedIPs, limits the viewer to that host.
+func TestCanAccessRoutesPartialAccessGetsWholeRoute(t *testing.T) {
+	member := Node{IPv4: new(netip.MustParseAddr("100.64.0.1"))}
+	admin := Node{IPv4: new(netip.MustParseAddr("100.64.0.2"))}
+	route := netip.MustParsePrefix("8.8.8.0/24")
+
+	// {"src": ["*"], "dst": ["8.8.8.8:80"]},
+	// {"src": ["group:admins"], "dst": ["8.8.8.0/24:*"]}
+	matchers := matcher.MatchesFromFilterRules([]tailcfg.FilterRule{
+		{
+			SrcIPs:   []string{"*"},
+			DstPorts: []tailcfg.NetPortRange{{IP: "8.8.8.8/32", Ports: tailcfg.PortRange{First: 80, Last: 80}}},
+		},
+		{
+			SrcIPs:   []string{"100.64.0.2/32"},
+			DstPorts: []tailcfg.NetPortRange{{IP: "8.8.8.0/24", Ports: tailcfg.PortRangeAny}},
+		},
+	})
+
+	assert.Equal(t, []netip.Prefix{route}, member.CanAccessRoutes(matchers, []netip.Prefix{route}), "member")
+	assert.Equal(t, []netip.Prefix{route}, admin.CanAccessRoutes(matchers, []netip.Prefix{route}), "admin")
+}
+
 func TestRapidCanAccessRoutesMatchesReference(t *testing.T) {
 	prefixStrings := []string{
 		"100.64.0.1/32", "100.64.0.2/32", "100.64.0.0/24",
