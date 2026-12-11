@@ -174,6 +174,7 @@ func registerUsers(api huma.API, b Backend) {
 		Method:      http.MethodGet,
 		Path:        Prefix + "/users",
 		Summary:     "List users",
+		Description: "In ID order.",
 		Tags:        []string{"Users"},
 	}, needs(scope.UsersRead), nil, func(ctx context.Context, in *listUsersInput) (*struct{ Body UserList }, error) {
 		pg, err := openPage[uint64](in.PageQuery, "users", in.Name, in.Email)

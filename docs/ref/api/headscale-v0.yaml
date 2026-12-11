@@ -1587,12 +1587,12 @@ paths:
             maximum: 1000
             minimum: 1
             type: integer
-        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
           explode: false
           in: query
           name: pageToken
           schema:
-            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
             type: string
         - description: Only the keys owned by the user with this ID; an ID no user has matches no key.
           explode: false
@@ -2192,12 +2192,12 @@ paths:
             maximum: 1000
             minimum: 1
             type: integer
-        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
           explode: false
           in: query
           name: pageToken
           schema:
-            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
             type: string
         - description: Only the keys owned by the user with this ID; tagged keys never match, and an ID no user has matches no key. With tag, a key must match both.
           explode: false
@@ -3970,12 +3970,12 @@ paths:
             maximum: 1000
             minimum: 1
             type: integer
-        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
           explode: false
           in: query
           name: pageToken
           schema:
-            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
             type: string
         - description: Only the nodes with this approval, true or false.
           explode: false
@@ -5734,12 +5734,12 @@ paths:
             maximum: 1000
             minimum: 1
             type: integer
-        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
           explode: false
           in: query
           name: pageToken
           schema:
-            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
             type: string
       responses:
         "200":
@@ -6836,12 +6836,12 @@ paths:
             maximum: 1000
             minimum: 1
             type: integer
-        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
           explode: false
           in: query
           name: pageToken
           schema:
-            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
             type: string
         - description: Only the tags of the node with this ID; the counts still cover every node.
           explode: false
@@ -6962,6 +6962,7 @@ paths:
         - unhealthy
   /api/headscale/v0/users:
     get:
+      description: In ID order.
       operationId: listUsers
       parameters:
         - description: Rows on one page.
@@ -6975,12 +6976,12 @@ paths:
             maximum: 1000
             minimum: 1
             type: integer
-        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+        - description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
           explode: false
           in: query
           name: pageToken
           schema:
-            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+            description: nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
             type: string
         - description: Only users with exactly this name. More than one user can have a name.
           explode: false

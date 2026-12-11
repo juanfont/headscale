@@ -1545,7 +1545,7 @@ type ListAPIKeysParams struct {
 	// PageSize Rows on one page.
 	PageSize *int64 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
 	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 
 	// User Only the keys owned by the user with this ID; an ID no user has matches no key.
@@ -1557,7 +1557,7 @@ type ListAuthKeysParams struct {
 	// PageSize Rows on one page.
 	PageSize *int64 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
 	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 
 	// User Only the keys owned by the user with this ID; tagged keys never match, and an ID no user has matches no key. With tag, a key must match both.
@@ -1578,7 +1578,7 @@ type ListNodesParams struct {
 	// PageSize Rows on one page.
 	PageSize *int64 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
 	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 
 	// Approved Only the nodes with this approval, true or false.
@@ -1632,7 +1632,7 @@ type ListOAuthClientsParams struct {
 	// PageSize Rows on one page.
 	PageSize *int64 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
 	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
@@ -1650,7 +1650,7 @@ type ListTagsParams struct {
 	// PageSize Rows on one page.
 	PageSize *int64 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
 	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 
 	// Node Only the tags of the node with this ID; the counts still cover every node.
@@ -1662,7 +1662,7 @@ type ListUsersParams struct {
 	// PageSize Rows on one page.
 	PageSize *int64 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page.
+	// PageToken nextPageToken of the page before, unchanged, with the same filters. Leave it out for the first page. A row there for the whole walk comes on exactly one page, in the order of the list; a row made or removed meanwhile may come or not.
 	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 
 	// Name Only users with exactly this name. More than one user can have a name.
@@ -2143,6 +2143,8 @@ type ClientInterface interface {
 	ListTags(ctx context.Context, params *ListTagsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListUsers List users
+	//
+	// In ID order.
 	//
 	// Corresponds with GET /api/headscale/v0/users (the `ListUsers` operationId).
 	ListUsers(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2993,6 +2995,8 @@ func (c *Client) ListTags(ctx context.Context, params *ListTagsParams, reqEditor
 }
 
 // ListUsers List users
+//
+// In ID order.
 //
 // Corresponds with GET /api/headscale/v0/users (the `ListUsers` operationId).
 func (c *Client) ListUsers(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5512,6 +5516,8 @@ type ClientWithResponsesInterface interface {
 	ListTagsWithResponse(ctx context.Context, params *ListTagsParams, reqEditors ...RequestEditorFn) (*ListTagsResponse, error)
 
 	// ListUsersWithResponse List users
+	//
+	// In ID order.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -12617,6 +12623,8 @@ func (c *ClientWithResponses) ListTagsWithResponse(ctx context.Context, params *
 }
 
 // ListUsersWithResponse List users
+//
+// In ID order.
 //
 // Returns a wrapper object for the known response body format(s).
 //

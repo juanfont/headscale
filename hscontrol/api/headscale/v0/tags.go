@@ -77,12 +77,7 @@ func registerTags(api huma.API, b Backend) {
 		slices.Sort(names)
 		names = slices.Compact(names)
 
-		names, err = resumeByName(pg, names)
-		if err != nil {
-			return nil, err
-		}
-
-		names, next := cutPage(pg, names, func(t string) string { return t })
+		names, next := cutPageByName(pg, names)
 
 		list := TagList{Tags: make([]Tag, 0, len(names)), NextPageToken: next}
 		for _, t := range names {
