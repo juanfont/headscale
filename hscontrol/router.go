@@ -107,14 +107,17 @@ func (h *Headscale) createRouter(legacyAPI, tailscaleAPI, headscaleAPI http.Hand
 	// and without CORS; v2 is the Tailscale API; headscale/v0 is Headscale's
 	// own.
 	corsMW := cors(h.cfg.API.CORS.AllowedOrigins)
+	limit := apiRateLimit(h.cfg.API.RateLimit)
 
 	r.Route("/api", func(r chi.Router) {
 		// TODO(0.33): remove with /api/v1.
-		r.Handle("/v1/*", serveHumaMux(legacyAPI))
-		r.With(corsMW).Handle("/v2/*", serveHumaMux(tailscaleAPI))
+		r.With(limit(apiv1.RateLimited)).Handle("/v1/*", serveHumaMux(legacyAPI))
+		// After CORS, so a browser can read a 429 and a preflight costs
+		// nothing.
+		r.With(corsMW, limit(apiv2.RateLimited)).Handle("/v2/*", serveHumaMux(tailscaleAPI))
 		// The bare path is v0's too, so it answers a v0 problem. The version
 		// headers go first: a preflight carries them.
-		v0 := r.With(apiv0.VersionHeaders, corsMW)
+		v0 := r.With(apiv0.VersionHeaders, corsMW, limit(apiv0.RateLimited))
 		v0.Handle("/headscale/v0", serveHumaMux(headscaleAPI))
 		v0.Handle("/headscale/v0/*", serveHumaMux(headscaleAPI))
 	})

@@ -80,6 +80,9 @@ func Default() types.Config {
 		Taildrop: types.TaildropConfig{Enabled: true},
 		TailSQL:  types.TailSQLConfig{StateDir: "/var/lib/headscale/tailsql"},
 		CLI:      types.CLIConfig{Timeout: 5 * time.Second},
+		API: types.APIConfig{
+			RateLimit: types.APIRateLimit{Requests: 100, Window: 10 * time.Second},
+		},
 		Tuning: types.Tuning{
 			BatchChangeDelay:               800 * time.Millisecond,
 			NodeMapSessionBufferedChanSize: 30,

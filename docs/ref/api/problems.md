@@ -156,6 +156,13 @@ registration.
 - **When:** `If-Match` does not match: the resource changed since it was read, such as a node since its `revision` was read, or the policy since its `ETag` was. Nothing was written; read it again.
 - **`details`:** `{}`
 
+## rate_limited { #rate_limited }
+
+- **Status:** 429
+- **Title:** Too many requests
+- **When:** The client's address sent more requests than `api.rate_limit` allows. `Retry-After` is how many seconds to wait. The unix socket is not limited.
+- **`details`:** `{}`
+
 ## registration_refused { #registration_refused }
 
 - **Status:** 409
@@ -212,7 +219,7 @@ registration.
 
 - **Status:** 503
 - **Title:** The server is not healthy
-- **When:** A check of the server fails: `GET /health`, and any call whose credential cannot be checked because the database does not answer; also `POST /debug/nodes` when the server holds as many auth requests as it may.
+- **When:** A check of the server fails: `GET /health`, and any call whose credential cannot be checked because the database does not answer; also `POST /debug/nodes` when the server holds as many auth requests as it may, and a policy write or dry run while another policy check runs.
 - **`details`:**
     - `reasons`: one entry for each failed check, `{code, message, details}`; the codes are under [Reasons of unhealthy](#reasons)
 
@@ -329,3 +336,7 @@ Every slot for checking an old-format credential hash stayed busy, so the creden
 ### database_unreachable { #database_unreachable }
 
 The database does not answer.
+
+### policy_check_busy { #policy_check_busy }
+
+Another policy check ran for as long as this one could wait, so the policy was not checked.

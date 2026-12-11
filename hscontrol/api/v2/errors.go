@@ -1,6 +1,7 @@
 package apiv2
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -26,6 +27,18 @@ type apiError struct {
 	Message string         `json:"message"`
 	Data    []apiErrorData `json:"data,omitempty"`
 	Status  int            `json:"status"`
+}
+
+// RateLimited answers a request over `api.rate_limit`, in front of v2, in
+// the Tailscale error shape.
+func RateLimited(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusTooManyRequests)
+	//nolint:errchkjson // the status is sent; a failed write has no one to tell
+	_ = json.NewEncoder(w).Encode(apiError{
+		Message: "too many requests; wait and try again",
+		Status:  http.StatusTooManyRequests,
+	})
 }
 
 // errorResponse declares an answer of status code as v2 sends it:
@@ -203,6 +216,12 @@ func mapError(msg string, err error) error {
 	// The device kept changing between a check and its write.
 	case errors.Is(err, state.ErrNodeRevisionChanged):
 		return huma.Error409Conflict("the device changed while its tags were set; send the request again", err)
+
+	case errors.Is(err, state.ErrPolicyCheckBusy):
+		return huma.ErrorWithHeaders(
+			huma.Error503ServiceUnavailable(err.Error(), err),
+			http.Header{"Retry-After": {"10"}},
+		)
 
 	// A refused policy is answered with its own reason as the message.
 	case errors.Is(err, state.ErrInvalidPolicy):

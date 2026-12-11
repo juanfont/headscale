@@ -1122,6 +1122,7 @@ maps each one to its replacement.
 - Tag ownership is direct. List each permitted user, group, or tag in the target's `tagOwners`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Each grant `ip` entry accepts one port or range. Replace `"tcp:80,443"` with `"tcp:80", "tcp:443"`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Simplify policies above 100,000 destination/port-range combinations. Headscale rejects them on load and write. Count each `autogroup:internet` prefix. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- A policy write is refused when its destinations resolve to more than 1,000,000 address/port-range combinations on the tailnet: a user, group, tag or autogroup counts once per device it names. A tailnet that grows past the limit keeps the whole policy and logs a warning.
 - SSH `check` rejects tag or `autogroup:tagged` sources. Use user-owned sources or `accept`. Login `0` no longer means `root`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - `tests.accept` checks every resolved destination node. Narrow assertions where needed. Remove source address ranges from `tests` and `sshTests`. Replace `autogroup:member` in `sshTests` destinations. Offline `policy set` checks user references, `tests`, and `sshTests`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - User references prefer provider identifier, then email, then username. Email owners win username conflicts. Ambiguous references fail writes, including grants and `nodeAttrs`. Startup and user updates log them and match nobody. Bare `@` matches nobody. Use stable provider identifiers. [#3619](https://github.com/juanfont/headscale/pull/3619)
@@ -1187,6 +1188,8 @@ maps each one to its replacement.
 - A tagged OAuth client issues tokens only for its tags. Its `all` scope still lets a token create an OAuth client with other tags or none, as on Tailscale: give `all` only to a client that may have every tag. OAuth retagging requires permission for all current and requested tags. It replaces the set. Disallowed tags return HTTP 400. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - OAuth clients keep their newest 1,000 tokens. At the limit, new tokens invalidate the oldest, even before expiry. Use separate clients for long-lived integrations. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - V2 device `name` contains the MagicDNS FQDN without its trailing dot. Tagged device `user` shows its join-key creator, when known. Admin-created tagged keys include `userId`. `fields=all` returns empty route lists as `[]`. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- The API limits each client address to 100 requests in any 10 seconds across `/api/headscale/v0`, `/api/v2` and `/api/v1`; IPv6 counts per /64. A request over it answers `429` with `Retry-After`: `rate_limited` in API v0. Tune it with `api.rate_limit.requests` and `api.rate_limit.window`; `requests: 0` turns it off. The unix socket, which the CLI uses, is not limited. Behind a reverse proxy, set `trusted_proxies`, or every client counts as the proxy.
+- Policy checks run one at a time: a policy write, dry run or validation (every API) waits up to five seconds for the one running, then answers `503`, `unhealthy` with reason `policy_check_busy` in API v0, with `Retry-After` in v1 and v2. A reload waits its turn.
 - V2 limits schema-validated bodies to 64 KiB. ACL writes and validation allow 1 MiB. Body reads stop after five seconds. Unknown `keyType` returns HTTP 400. Schema-validation details omit submitted values and list at most 20 entries. [#3619](https://github.com/juanfont/headscale/pull/3619)
 
 #### Configuration keys
@@ -1234,6 +1237,7 @@ maps each one to its replacement.
 - A second SIGINT or SIGTERM during the stop ends the process at once. SIGQUIT exits with a goroutine dump, as Go programs do, instead of stopping gracefully. SIGHUP during startup no longer kills the server. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - The stop waits at most 25 seconds for clients, up from 3, then closes what is left: HTTP connections, Noise tunnels and DERP clients. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - Go embedders: `hscontrol.NewHeadscale`, `state.NewState` and `db.NewHeadscaleDatabase` take a context, which stops startup. [#3782](https://github.com/juanfont/headscale/pull/3782)
+- `trusted_proxies` honours only `X-Forwarded-For`, read from the right past the trusted ranges. `True-Client-IP` and `X-Real-IP` are no longer read: proxies such as nginx pass a client's own values on, so a client could pick its address. Make the proxy add the client to `X-Forwarded-For`, as nginx with `$proxy_add_x_forwarded_for`, Caddy, Traefik and Apache's `mod_proxy` do.
 
 #### Removed and renamed configuration options
 

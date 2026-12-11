@@ -113,6 +113,7 @@ func registerACL(api huma.API, b Backend) {
 		Errors: []int{
 			http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusNotFound, http.StatusPreconditionFailed, http.StatusInternalServerError,
+			http.StatusServiceUnavailable,
 		},
 	}, scope.PolicyFile), func(ctx context.Context, in *setACLInput) (*huma.StreamResponse, error) {
 		err := requireDefaultTailnet(in.Tailnet)
@@ -190,7 +191,7 @@ func registerValidateACL(api huma.API, b Backend, aclTags []string) {
 		BodyReadTimeout: 5 * time.Second,
 		Errors: []int{
 			http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
-			http.StatusNotFound, http.StatusInternalServerError,
+			http.StatusNotFound, http.StatusInternalServerError, http.StatusServiceUnavailable,
 		},
 	}, scope.PolicyFileRead), func(ctx context.Context, in *validateACLInput) (*validateACLOutput, error) {
 		err := requireDefaultTailnet(in.Tailnet)
@@ -213,7 +214,7 @@ func registerValidateACL(api huma.API, b Backend, aclTags []string) {
 		}
 
 		if err != nil {
-			return nil, huma.Error500InternalServerError("validating policy", err)
+			return nil, mapError("validating policy", err)
 		}
 
 		return out, nil

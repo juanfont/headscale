@@ -18,33 +18,22 @@ const (
 
 var proxyHeaders = [...]string{headerTrueClientIP, headerXRealIP, headerXForwardedFor}
 
-// trustedProxyRealIP rewrites r.RemoteAddr from proxy headers when the
-// peer is in trusted; for any other peer the headers are stripped so a
-// downstream handler cannot read a spoofed value. X-Forwarded-For uses
-// [realclientip.RightmostTrustedRangeStrategy] so prepending a value cannot win in a
-// proxy chain.
+// trustedProxyRealIP rewrites r.RemoteAddr from X-Forwarded-For when the
+// peer is in trusted; for any other peer the proxy headers are stripped so a
+// downstream handler cannot read a spoofed value. Only X-Forwarded-For is
+// read: proxies add to it, while many pass a client's True-Client-IP and
+// X-Real-IP through untouched. [realclientip.RightmostTrustedRangeStrategy]
+// walks it from the right, so a value the client prepends cannot win.
 func trustedProxyRealIP(trusted []netip.Prefix) (func(http.Handler) http.Handler, error) {
 	ranges := make([]net.IPNet, 0, len(trusted))
 	for _, p := range trusted {
 		ranges = append(ranges, prefixToIPNet(p))
 	}
 
-	trueClientIP, err := realclientip.NewSingleIPHeaderStrategy(headerTrueClientIP)
-	if err != nil {
-		return nil, fmt.Errorf("%s strategy: %w", headerTrueClientIP, err)
-	}
-
-	xRealIP, err := realclientip.NewSingleIPHeaderStrategy(headerXRealIP)
-	if err != nil {
-		return nil, fmt.Errorf("%s strategy: %w", headerXRealIP, err)
-	}
-
 	xForwardedFor, err := realclientip.NewRightmostTrustedRangeStrategy(headerXForwardedFor, ranges)
 	if err != nil {
 		return nil, fmt.Errorf("%s strategy: %w", headerXForwardedFor, err)
 	}
-
-	strategy := realclientip.NewChainStrategy(trueClientIP, xRealIP, xForwardedFor)
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +50,7 @@ func trustedProxyRealIP(trusted []netip.Prefix) (func(http.Handler) http.Handler
 			// Proxy headers carry no port; write the IP alone so
 			// `remote=` logs the resolved client, not the proxy's
 			// ephemeral TCP port.
-			if ip := strategy.ClientIP(r.Header, r.RemoteAddr); ip != "" {
+			if ip := xForwardedFor.ClientIP(r.Header, r.RemoteAddr); ip != "" {
 				r.RemoteAddr = ip
 			}
 
