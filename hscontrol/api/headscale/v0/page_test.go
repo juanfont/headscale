@@ -1,6 +1,7 @@
 package apiv0
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"slices"
 	"strings"
@@ -160,6 +161,20 @@ func TestPageTokenRefused(t *testing.T) {
 	forged := strings.Replace(string(raw), `"a":"3"`, `"a":"1"`, 1)
 	require.NotEqual(t, string(raw), forged)
 
+	// The last character of a segment carries bits no byte holds when the
+	// segment's length is not a multiple of three; flipping one gives a
+	// token the server never made that decodes to the same bytes.
+	require.NotZero(t, len(raw)%3)
+	require.NotZero(t, sha256.Size%3)
+
+	unused := func(seg string) string {
+		const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+		last := strings.IndexByte(alphabet, seg[len(seg)-1])
+
+		return seg[:len(seg)-1] + string(alphabet[last^1])
+	}
+
 	for _, tt := range []struct {
 		name    string
 		token   string
@@ -171,6 +186,8 @@ func TestPageTokenRefused(t *testing.T) {
 		{"filters moved between fields", good, "users", []string{"", "alice"}},
 		{"changed payload, old signature", base64.RawURLEncoding.EncodeToString([]byte(forged)) + "." + sig, "users", []string{"alice", ""}},
 		{"no signature", payload, "users", []string{"alice", ""}},
+		{"payload with an unused bit set", unused(payload) + "." + sig, "users", []string{"alice", ""}},
+		{"signature with an unused bit set", payload + "." + unused(sig), "users", []string{"alice", ""}},
 		{"not base64", "!!!.???", "users", []string{"alice", ""}},
 		{"too long", strings.Repeat("a", maxPageToken+1), "users", []string{"alice", ""}},
 		{"other format version", signed(strings.Replace(string(raw), `"v":1`, `"v":2`, 1)), "users", []string{"alice", ""}},
