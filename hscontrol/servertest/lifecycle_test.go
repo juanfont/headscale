@@ -786,6 +786,8 @@ func TestReloginFollowsNewHostname(t *testing.T) {
 	require.NoError(t, client.Relogin(t.Context(), srv.CreatePreAuthKey(t, id), false, hostinfo("second")))
 	assert.Equal(t, "second", givenName())
 
+	// Wait for the first map so the poll carrying "second" cannot overwrite "third".
+	client.WaitForUpdate(t, 20*time.Second)
 	client.Direct().SetHostinfo(hostinfo("third"))
 	require.NoError(t, client.Direct().SendUpdate(t.Context()))
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
