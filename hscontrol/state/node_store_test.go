@@ -2661,6 +2661,9 @@ func TestNodeStoreNodeKeyIndexMatchesNodes(t *testing.T) {
 				if msg != "" {
 					firstMismatch.CompareAndSwap(nil, &msg)
 				}
+
+				// A tight reader can starve the writer on one CPU.
+				runtime.Gosched()
 			}
 		})
 	}
