@@ -62,3 +62,6 @@ package.json
 
 # Rapid writes the input of a failed property here; a fix comes with a plain test instead.
 **/testdata/rapid/
+
+# Local Rewind exports contain guest memory and inputs.
+/rewind-failures/
