@@ -906,21 +906,9 @@ func TestPolicyWriteHoldIsIndependentOfTests(t *testing.T) {
 	// waits for it, and a login after the write waits for both.
 	user := s.CreateUserForTest("waiter")
 	node := s.CreateRegisteredNodeForTest(user, "waiter-node")
-	firstHolds, writerWaits := make(chan struct{}), make(chan struct{})
 
-	// The write checks its tests before it asks for the lock, longer than
-	// a tick: the first login holds until the write waits, or it is gone
-	// and the write's own short hold is all there is to see.
-	go func() {
-		s.policyMu.RLock()
-		defer s.policyMu.RUnlock()
-
-		close(firstHolds)
-		<-writerWaits
-		s.PutNodeInStoreForTest(*node)
-	}()
-
-	<-firstHolds
+	// Keep the first reader until the writer queues, even on a slow policy compile.
+	s.policyMu.RLock()
 
 	written := make(chan error, 1)
 
@@ -930,7 +918,7 @@ func TestPolicyWriteHoldIsIndependentOfTests(t *testing.T) {
 	}()
 
 	// A writer waiting for the lock keeps new readers out.
-	require.Eventually(t, func() bool {
+	if !assert.Eventually(t, func() bool {
 		if s.policyMu.TryRLock() {
 			s.policyMu.RUnlock()
 
@@ -938,11 +926,19 @@ func TestPolicyWriteHoldIsIndependentOfTests(t *testing.T) {
 		}
 
 		return true
-	}, 10*time.Second, time.Millisecond)
+	}, 10*time.Second, time.Millisecond) {
+		s.policyMu.RUnlock()
+		return
+	}
+
+	go func() {
+		defer s.policyMu.RUnlock()
+
+		s.PutNodeInStoreForTest(*node)
+	}()
 
 	asked := time.Now()
 
-	close(writerWaits)
 	s.policyMu.RLock()
 
 	waited := time.Since(asked)
