@@ -30,3 +30,10 @@ type = "fixed"
 unpack = "tarball"
 tag = "go{version}"
 tags_from = "gh:golang/go"
+
+[inputs.rewind]
+url = "https://github.com/fzakaria/rewindvm/releases/download/v{version}/rewind-x86_64-linux.tar.gz"
+type = "fixed"
+unpack = "tarball"
+tag = "v{version}"
+tags_from = "gh:fzakaria/rewindvm"
