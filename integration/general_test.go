@@ -546,26 +546,9 @@ func TestTaildrop(t *testing.T) {
 	_, err = scenario.ListTailscaleClientsFQDNs()
 	requireNoErrListFQDN(t, err)
 
-	// Install curl on all clients
-	for _, client := range allClients {
-		if !strings.Contains(client.Hostname(), "head") {
-			command := []string{"apk", "add", "curl"}
-			_, _, err := client.Execute(command)
-			if err != nil {
-				t.Fatalf("failed to install curl on %s, err: %s", client.Hostname(), err)
-			}
-		}
-	}
-
-	// Helper to get FileTargets for a client.
+	// Use the client's LocalAPI transport so the test needs no package mirror.
 	getFileTargets := func(client TailscaleClient) ([]apitype.FileTarget, error) {
-		curlCommand := []string{
-			"curl",
-			"--unix-socket",
-			"/var/run/tailscale/tailscaled.sock",
-			"http://local-tailscaled.sock/localapi/v0/file-targets",
-		}
-		result, _, err := client.Execute(curlCommand)
+		result, _, err := client.Execute([]string{"tailscale", "debug", "localapi", "file-targets"})
 		if err != nil {
 			return nil, err
 		}
