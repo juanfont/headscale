@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
-	"sync"
 	"testing"
 	"time"
 
@@ -44,42 +43,8 @@ func TestStressConnectDisconnect(t *testing.T) {
 				return false
 			})
 
-		// Do 10 rapid reconnects and check that client 0 never
-		// sees client 1 as offline during the process.
-		sawOffline := false
-
-		var offlineMu sync.Mutex
-
-		// Monitor client 0's view of client 1 in the background.
-		stopMonitor := make(chan struct{})
-		monitorDone := make(chan struct{})
-
-		go func() {
-			defer close(monitorDone)
-
-			for {
-				select {
-				case <-stopMonitor:
-					return
-				default:
-				}
-
-				nm := h.Client(0).Netmap()
-				if nm == nil {
-					continue
-				}
-
-				for _, p := range nm.Peers {
-					isOnline, known := p.Online().GetOk()
-					if known && !isOnline {
-						offlineMu.Lock()
-						sawOffline = true
-						offlineMu.Unlock()
-					}
-				}
-			}
-		}()
-
+		// Sampling the latest map can miss a transient offline update.
+		start := len(h.Client(0).History())
 		for range 10 {
 			h.Client(1).Disconnect(t)
 			h.Client(1).Reconnect(t)
@@ -88,16 +53,15 @@ func TestStressConnectDisconnect(t *testing.T) {
 			h.Client(1).WaitForPeers(t, 1, 10*time.Second)
 		}
 
-		// Give the monitor a moment to catch up, then stop it.
 		h.Client(0).WaitForPeers(t, 1, 10*time.Second)
-		close(stopMonitor)
-		<-monitorDone
 
-		offlineMu.Lock()
-		defer offlineMu.Unlock()
-
-		assert.False(t, sawOffline,
-			"peer should never appear offline during rapid reconnect cycles")
+		for _, nm := range h.Client(0).History()[start:] {
+			for _, p := range nm.Peers {
+				online, known := p.Online().GetOk()
+				assert.False(t, known && !online,
+					"peer should never appear offline during rapid reconnect cycles")
+			}
+		}
 	})
 
 	// Delete a node while it has an active poll session. The poll
