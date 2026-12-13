@@ -519,7 +519,7 @@ func TestServeRefusesADERPPipe(t *testing.T) {
 	}
 }
 
-// startServe runs Serve on cfg until the unix socket answers /health. The
+// startServe runs Serve on cfg until all listeners are ready. The
 // returned stop cancels Serve and returns its error.
 func startServe(t *testing.T, cfg *types.Config) (*Headscale, func() error) {
 	t.Helper()
@@ -540,7 +540,7 @@ func startServe(t *testing.T, cfg *types.Config) (*Headscale, func() error) {
 		},
 	}}
 
-	assert.EventuallyWithT(t, func(c *assert.CollectT) {
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix/api/v1/health", nil)
 		require.NoError(c, err)
 
@@ -550,6 +550,7 @@ func startServe(t *testing.T, cfg *types.Config) (*Headscale, func() error) {
 		defer res.Body.Close()
 
 		assert.Equal(c, http.StatusOK, res.StatusCode)
+		assert.True(c, app.ready.Load(), "the Unix socket can answer before TCP binds")
 	}, 10*time.Second, 50*time.Millisecond)
 
 	return app, func() error {
