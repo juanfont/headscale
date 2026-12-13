@@ -396,7 +396,6 @@ func TestAuthenticationFlows(t *testing.T) {
 					Hostinfo: &tailcfg.Hostinfo{
 						Hostname: "interactive-flow-node",
 					},
-					Expiry: time.Now().Add(24 * time.Hour),
 				}
 			},
 			machineKey:              machineKey1.Public,
