@@ -61,6 +61,11 @@ var registrations []func(huma.API, Backend)
 // Register wires up every operation contributed by the resource files. Exported
 // so tests can register the v2 operations onto a humatest API.
 func Register(api huma.API, b Backend) {
+	spec := api.OpenAPI()
+	spec.OnAddOperation = append(spec.OnAddOperation, func(_ *huma.OpenAPI, op *huma.Operation) {
+		op.Responses["429"] = errorResponse(api, "Too many requests")
+	})
+
 	for _, fn := range registrations {
 		fn(api, b)
 	}

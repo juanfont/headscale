@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2/humatest"
+	clientv2 "github.com/juanfont/headscale/gen/client/v2"
 	apiv2 "github.com/juanfont/headscale/hscontrol/api/v2"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"
@@ -439,4 +440,35 @@ func TestAPIv2ACLFileModeReadOnly(t *testing.T) {
 	after, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Equal(t, fileBytes, string(after))
+}
+
+func TestAPIv2ACLBusy(t *testing.T) {
+	app := createTestApp(t)
+	api := registerAPIV2(t, app)
+	entered, release := make(chan struct{}), make(chan struct{})
+
+	app.state.SetPreparePolicyHookForTesting(func() {
+		close(entered)
+		<-release
+	})
+
+	done := make(chan error, 1)
+	go func() { done <- app.state.ValidatePolicy(t.Context(), []byte(allowAllPolicy)) }()
+
+	<-entered
+	app.state.SetPreparePolicyHookForTesting(nil)
+
+	defer func() {
+		close(release)
+		require.NoError(t, <-done)
+	}()
+
+	rec := setACL(t, api, allowAllPolicy, "application/json")
+	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	require.Equal(t, "10", rec.Header().Get("Retry-After"))
+	resp, err := clientv2.ParseSetACLResponse(rec.Result())
+	require.NoError(t, err)
+	require.NotNil(t, resp.JSON503)
+	assert.Contains(t, resp.JSON503.Message, "another policy check")
+	assert.NotNil(t, resp.JSON503.Data)
 }

@@ -20,13 +20,15 @@ const accessTokenTTL = time.Hour
 // secret is checked and whose scope and tag lists are stored on the token.
 const maxTokenRequestBytes = 16 << 10
 
+const oauthPath = "/api/v2/oauth/token"
+
 // registerOAuthToken mounts POST /api/v2/oauth/token on the router. It is a plain
 // handler, not a Huma operation: it consumes application/x-www-form-urlencoded
 // and emits RFC 6749 OAuth2 error bodies ({"error","error_description"}), neither
 // of which fits Huma's JSON-in / Tailscale-error-out machinery.
 // ponytail: one bespoke OAuth endpoint isn't worth bending Huma around.
 func registerOAuthToken(router chi.Router, b Backend) {
-	router.Post("/api/v2/oauth/token", oauthTokenHandler(b))
+	router.Post(oauthPath, oauthTokenHandler(b))
 }
 
 // tokenResponse is the OAuth 2.0 client-credentials success body.

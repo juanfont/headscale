@@ -367,7 +367,7 @@ func register[I, O any](
 		all = append(all, o.code)
 	}
 
-	all = append(all, CodeInvalidField, CodeInternal)
+	all = append(all, CodeInvalidField, CodeInternal, CodeRateLimited)
 	all = append(all, accessCodes(&op, a)...)
 
 	reqCodes, hasBody := requestCodes[I](&op)

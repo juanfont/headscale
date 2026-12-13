@@ -142,6 +142,8 @@ func TestConfigFields(t *testing.T) {
 		"cli.timeout",
 		"cli.insecure",
 		"api.cors.allowed_origins",
+		"api.rate_limit.requests",
+		"api.rate_limit.window",
 		"tuning.batch_change_delay",
 		"tuning.node_mapsession_buffered_chan_size",
 		"tuning.batcher_workers",
@@ -240,6 +242,7 @@ func TestConfigTree(t *testing.T) {
 		"cli",
 		"api",
 		"api.cors",
+		"api.rate_limit",
 		"tuning",
 	}
 
