@@ -1,0 +1,43 @@
+name: Rewind
+
+on:
+  pull_request:
+  schedule:
+    - cron: "41 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rewind-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, server]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: NixOS/nix-installer-action@v1.0.0
+      - uses: Mic92/hestia@v3.1.0
+      - name: Enable KVM
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Run tests
+        env:
+          SUITE: ${{ matrix.suite }}
+          REWIND_SCHEDULES: ${{ github.event_name == 'schedule' && 1 || 0 }}
+          REWIND_SCHEDULE: ${{ github.event_name == 'schedule' && github.run_number || 0 }}
+        run: nix run .#rewind-test -- "$SUITE"
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: rewind-${{ matrix.suite }}
+          path: rewind-failures/
+          retention-days: 7

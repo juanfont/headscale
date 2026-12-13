@@ -73,6 +73,11 @@ workflows:
         - 'docker/login-action@v4.8.0'
         - 'mic92/hestia@v3.1.0'
         - 'nixos/nix-installer-action@v1.0.0'
+    '.github/workflows/rewind.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/upload-artifact@v7.0.2'
+        - 'mic92/hestia@v3.1.0'
+        - 'nixos/nix-installer-action@v1.0.0'
     '.github/workflows/servertest.yml':
         - 'actions/checkout@v7.0.1'
         - 'mic92/hestia@v3.1.0'
