@@ -41,14 +41,16 @@ func TestDiscardInput(t *testing.T) {
 
 		// poll is never restarted after a signal, and the Go runtime
 		// sends them (SIGURG, SIGCHLD) at any time.
-		_, err := unix.Poll(fds, wait)
-		for errors.Is(err, unix.EINTR) {
-			_, err = unix.Poll(fds, wait)
+		for {
+			_, err := unix.Poll(fds, wait)
+			if errors.Is(err, unix.EINTR) {
+				continue
+			}
+
+			require.NoError(t, err)
+
+			return fds[0].Revents&unix.POLLIN != 0
 		}
-
-		require.NoError(t, err)
-
-		return fds[0].Revents&unix.POLLIN != 0
 	}
 
 	_, err = ptmx.WriteString("y\n")
