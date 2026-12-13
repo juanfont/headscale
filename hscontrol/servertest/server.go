@@ -215,6 +215,8 @@ func NewServer(tb testing.TB, opts ...ServerOption) *TestServer {
 	cfg.Policy.Mode = types.PolicyModeDB
 	// Tests never reach pkgs.tailscale.com.
 	cfg.AutoUpdate.CheckClientVersions = false
+	// Tests poll the API faster than a client may; hscontrol tests the limit.
+	cfg.API.RateLimit.Requests = 0
 	cfg.Taildrop.Enabled = sc.taildropEnabled
 	cfg.LogTail.Enabled = sc.logTailEnabled
 	cfg.Tuning.BatchChangeDelay = sc.batchDelay

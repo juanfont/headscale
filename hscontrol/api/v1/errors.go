@@ -158,6 +158,14 @@ func routingError(b Backend, routing, status int, code int32) http.HandlerFunc {
 	}
 }
 
+// RateLimited answers a request over `api.rate_limit`, in front of v1, as
+// gRPC's ResourceExhausted Status.
+func RateLimited(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusTooManyRequests)
+	_, _ = fmt.Fprintf(w, `{"code":%d,"message":%q,"details":[]}`, codeResourceExhaust, http.StatusText(http.StatusTooManyRequests))
+}
+
 // writeUnauthorized is the 401 of 0.29's HTTP auth middleware, which ran
 // before the gateway: plain text, not a Status. headscale-admin matches it.
 func writeUnauthorized(ctx huma.Context) {

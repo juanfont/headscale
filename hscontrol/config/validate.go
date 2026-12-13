@@ -239,6 +239,7 @@ func Validate(c *types.Config) error {
 	validatePrefixes(c, v)
 	validateDNSProvider(c, v)
 	validateCORS(c, v)
+	validateRateLimit(c, v)
 
 	// BaseDomain cannot be the same as the server URL.
 	// This is because Tailscale takes over the domain in BaseDomain,
@@ -404,6 +405,28 @@ func validateValue(v *configValidator, key string, val reflect.Value) {
 	}
 
 	v.Add(&ce)
+}
+
+// validateRateLimit refuses a limit that would refuse every request or
+// none: a negative count, or a window too short to count over.
+func validateRateLimit(c *types.Config, v *configValidator) {
+	rl := c.API.RateLimit
+	if rl.Requests < 0 {
+		v.Add(&types.ConfigError{
+			Reason:  "api.rate_limit.requests is negative",
+			Current: []types.KV{{Key: "api.rate_limit.requests", Value: strconv.Itoa(rl.Requests)}},
+			Hint:    "set a positive count, or 0 to turn the limit off",
+		})
+	}
+
+	if rl.Requests > 0 && rl.Window < time.Second {
+		v.Add(&types.ConfigError{
+			Reason:  "api.rate_limit.window is below the minimum",
+			Current: []types.KV{{Key: "api.rate_limit.window", Value: rl.Window.String()}},
+			Minimum: "1s",
+			Hint:    "raise the value to at least the minimum",
+		})
+	}
 }
 
 // validateCORS records each allowed origin that a browser would never send

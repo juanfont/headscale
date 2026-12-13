@@ -11,7 +11,7 @@ import (
 const (
 	corsAllowMethods  = "GET, POST, PUT, PATCH, DELETE"
 	corsAllowHeaders  = "Authorization, Content-Type, If-Match"
-	corsExposeHeaders = "ETag, Location, Headscale-Version, Headscale-Commit"
+	corsExposeHeaders = "ETag, Location, Retry-After, Headscale-Version, Headscale-Commit"
 )
 
 // cors lets pages on origins call the API from a browser. It answers a
