@@ -3,7 +3,8 @@
     "flake-utils": "github:numtide/flake-utils",
     "go": "https://go.dev/dl/go{version}.src.tar.gz",
     "kranix": "github:kradalby/kranix",
-    "nixpkgs": "github:NixOS/nixpkgs/nixpkgs-unstable"
+    "nixpkgs": "github:NixOS/nixpkgs/nixpkgs-unstable",
+    "rewind": "https://github.com/fzakaria/rewindvm/releases/download/v{version}/rewind-x86_64-linux.tar.gz"
   },
   "flake-utils": {
     "type": "github",
@@ -39,5 +40,13 @@
     "narHash": "sha256-8omOVUM/+vAkYC4l6/ahB3tEN8S4+nAvGnVrnP8Dw+Q=",
     "lastModified": 1795897506,
     "public": true
+  },
+  "rewind": {
+    "type": "fixed",
+    "url": "https://github.com/fzakaria/rewindvm/releases/download/v0.19.0/rewind-x86_64-linux.tar.gz",
+    "sha256": "sha256-DmULp3qdexEKYuEal5fXwrpogqiXMSii8+GeLPgFc/k=",
+    "unpack": "tarball",
+    "tag": "v0.19.0",
+    "version": "0.19.0"
   }
 }
