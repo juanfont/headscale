@@ -1404,10 +1404,9 @@ func TestBatcherCoalescesPolicyRecomputesPerTick(t *testing.T) {
 				require.NoError(t, batcher.AddNode(n.n.ID, n.ch, tailcfg.CapabilityVersion(100), nil))
 			}
 
-			// Many identical broadcast policy changes, then a DERP-map change as
-			// a sentinel. All land in one tick; the sentinel rides the same work
-			// item after the recompute(s), so its arrival marks the end of this
-			// tick's policy responses for a node.
+			// Separate AddWork calls can straddle a tick and legitimately produce two responses.
+			var changes []change.Change
+
 			for i := range policyChangesPerTick {
 				c := change.PolicyChange()
 
@@ -1418,10 +1417,10 @@ func TestBatcherCoalescesPolicyRecomputesPerTick(t *testing.T) {
 					c.OriginNode = testData.Nodes[0].n.ID
 				}
 
-				batcher.AddWork(c)
+				changes = append(changes, c)
 			}
 
-			batcher.AddWork(change.DERPMap())
+			batcher.AddWork(append(changes, change.DERPMap())...)
 
 			for i := range testData.Nodes {
 				id := testData.Nodes[i].n.ID
