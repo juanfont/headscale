@@ -1,8 +1,12 @@
 package testcapture
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/juanfont/headscale/hscontrol/util"
 )
@@ -20,7 +24,7 @@ var ErrUnsupportedSchemaVersion = errors.New("testcapture: unsupported schema ve
 // The returned [Capture]'s [Capture.CapturedAt] is the value recorded in the file
 // (not "now").
 func Read(path string) (*Capture, error) {
-	c, err := util.ReadFileByExt[Capture](path)
+	c, err := readCapture(path)
 	if err != nil {
 		return nil, fmt.Errorf("testcapture: %w", err)
 	}
@@ -31,4 +35,27 @@ func Read(path string) (*Capture, error) {
 	}
 
 	return &c, nil
+}
+
+// Write emits a line-comment header followed by JSON. Avoid building a
+// HuJSON syntax tree for every node and step in those captures.
+func readCapture(path string) (Capture, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Capture{}, err
+	}
+
+	if filepath.Ext(path) == ".hujson" {
+		body := data
+		for bytes.HasPrefix(body, []byte("//")) {
+			_, body, _ = bytes.Cut(body, []byte("\n"))
+		}
+
+		var c Capture
+		if json.Unmarshal(body, &c) == nil {
+			return c, nil
+		}
+	}
+
+	return util.UnmarshalByExt[Capture](path, data)
 }
