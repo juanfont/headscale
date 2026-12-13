@@ -309,3 +309,7 @@ Delete these and import the kit:
 - [nixpkgs package](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/he/headscale/package.nix)
 
 The module in this repository may be newer than the nixpkgs version.
+
+## Replaying Go tests
+
+[Run and replay Go tests with Rewind](rewind/README.md).

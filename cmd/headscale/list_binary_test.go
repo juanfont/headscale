@@ -21,10 +21,14 @@ func TestListPagesThroughBinary(t *testing.T) {
 		t.Skip("builds the binary")
 	}
 
-	bin := filepath.Join(t.TempDir(), "headscale")
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".")
-	out, err := build.CombinedOutput()
-	require.NoError(t, err, string(out))
+	// Rewind guests have no module cache or compiler.
+	bin := "/headscale"
+	if os.Getenv("HEADSCALE_TEST_REWIND") == "" {
+		bin = filepath.Join(t.TempDir(), "headscale")
+		build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".")
+		out, err := build.CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
 
 	version := types.GetVersionInfo().Version
 
