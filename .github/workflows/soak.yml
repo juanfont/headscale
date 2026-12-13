@@ -60,6 +60,10 @@ jobs:
           echo "fuzz=$fuzz" >> "$GITHUB_OUTPUT"
 
   properties:
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [native, rewind]
     if: github.repository == 'juanfont/headscale'
     runs-on: ubuntu-latest
     # The steps' own limits leave time to collect and upload.
@@ -76,8 +80,14 @@ jobs:
       # -run '^$' as in discover.
       - name: Build the tests
         timeout-minutes: 30
-        run: go test -run '^$' ./...
+        run: |
+          go test -list '^TestRapid' -run '^$' ./... > properties.txt
+          awk '/^TestRapid/ { found = 1 } /^ok/ { if (found) print $2; found = 0 }' properties.txt > packages.txt
+          test -s packages.txt
 
+      - name: Enable KVM
+        if: matrix.runtime == 'rewind'
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       # Rapid stops a property early, as passed, when the -timeout deadline
       # of its package nears, so the count is a ceiling and the timeout the
       # budget. TestRapidHAProber skips under CI: a check takes ~20 s and
@@ -86,22 +96,34 @@ jobs:
       - name: Run the properties
         timeout-minutes: 135
         env:
+          RUNTIME: ${{ matrix.runtime }}
+          REWIND_SCHEDULE: ${{ github.run_number }}
+          REWIND_FAILURES: ${{ github.workspace }}/soak
           RAPID_CHECKS: "1000"
           HA: TestRapidHAProber
           # Below this the soak lost properties: renamed away from TestRapid.
           MIN_PROPERTIES: "52"
         run: |
-          env -u CI -u GITHUB_RUN_ID RAPID_CHECKS=100 go test -json -count=1 -timeout=30m -run "^$HA\$" ./... > ha.json 2>&1 &
+          mapfile -t packages < packages.txt
+          testcmd=(go test)
+          ha_checks=100
+          if [[ $RUNTIME == rewind ]]; then
+            # Virtual time can advance slowly during CPU-bound checks.
+            testcmd=(nix run .#rewind-test --)
+            export RAPID_CHECKS=10
+            ha_checks=5
+          fi
+          env -u CI -u GITHUB_RUN_ID RAPID_CHECKS=$ha_checks "${testcmd[@]}" -json -count=1 -timeout=30m -run "^$HA\$" "${packages[@]}" > ha.json 2>&1 &
           ha=$!
           set +e
-          go test -json -count=1 -timeout=120m -run '^TestRapid' -skip "^$HA\$" ./... > rest.json 2>&1
+          "${testcmd[@]}" -json -count=1 -timeout=120m -run '^TestRapid' -skip "^$HA\$" "${packages[@]}" > rest.json 2>&1
           status=$?
           wait "$ha" || status=1
           set -e
           cat rest.json ha.json > properties.json
 
           jq -Rrj 'fromjson? | .Output // empty' properties.json > properties.log
-          grep -E '^(ok|FAIL|--- (FAIL|SKIP))|\[rapid\]|To reproduce' properties.log || true
+          grep -aE '^(ok|FAIL|--- (FAIL|SKIP))|\[rapid\]|To reproduce' properties.log || true
           if (( status )); then
             exit "$status"
           fi
@@ -162,8 +184,9 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !success() }}
         with:
-          name: properties
+          name: properties-${{ matrix.runtime }}
           path: soak/
+          retention-days: 7
 
   fuzz:
     needs: discover
@@ -172,7 +195,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.discover.outputs.fuzz) }}
+        runtime: [native, rewind]
+        fuzz: ${{ fromJSON(needs.discover.outputs.fuzz) }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -186,18 +210,31 @@ jobs:
       - name: Build the fuzz binary
         timeout-minutes: 30
         env:
-          PKG: ${{ matrix.pkg }}
-          TARGET: ${{ matrix.target }}
+          PKG: ${{ matrix.fuzz.pkg }}
+          TARGET: ${{ matrix.fuzz.target }}
         run: go test -c -o /dev/null -fuzz "^${TARGET}\$" "$PKG"
 
+      - name: Enable KVM
+        if: matrix.runtime == 'rewind'
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       - name: Fuzz
         timeout-minutes: 15
         env:
-          PKG: ${{ matrix.pkg }}
-          TARGET: ${{ matrix.target }}
+          RUNTIME: ${{ matrix.runtime }}
+          REWIND_SCHEDULE: ${{ github.run_number }}
+          REWIND_FAILURES: ${{ github.workspace }}/soak
+          PKG: ${{ matrix.fuzz.pkg }}
+          TARGET: ${{ matrix.fuzz.target }}
         run: |
           set -o pipefail
-          go test -run '^$' -fuzz "^${TARGET}\$" -fuzztime=10m "$PKG" 2>&1 | tee fuzz.log
+          testcmd=(go test)
+          budget=10m
+          if [[ $RUNTIME == rewind ]]; then
+            testcmd=(nix run .#rewind-test --)
+            export REWIND_TIMEOUT=720
+            budget=10000x
+          fi
+          "${testcmd[@]}" -run '^$' -fuzz "^${TARGET}\$" -fuzztime="$budget" "$PKG" 2>&1 | tee fuzz.log
 
       # A failing input lands in the package's testdata/fuzz/<target>/;
       # committed there, it becomes a seed every go test replays.
@@ -212,5 +249,6 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !success() }}
         with:
-          name: fuzz-${{ strategy.job-index }}-${{ matrix.target }}
+          name: fuzz-${{ matrix.runtime }}-${{ strategy.job-index }}-${{ matrix.fuzz.target }}
           path: soak/
+          retention-days: 7
