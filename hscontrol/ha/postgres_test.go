@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"os/exec"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -198,4 +199,49 @@ func TestPostgresLeaseManagerEndToEnd(t *testing.T) {
 	var count int64
 	require.NoError(t, fencedDB.Raw(`SELECT count(*) FROM ha_fence_check`).Scan(&count).Error)
 	assert.Equal(t, int64(1), count)
+}
+
+func TestPostgresEnsureSchemaConcurrent(t *testing.T) {
+	t.Parallel()
+
+	if _, err := exec.LookPath("postgres"); err != nil {
+		t.Skip("postgres binary not on PATH; skipping concurrent EnsureSchema test")
+	}
+
+	srv, err := postgrestest.Start(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(srv.Cleanup)
+
+	dsn, err := srv.CreateDatabase(t.Context())
+	require.NoError(t, err)
+
+	const workers = 8
+	start := make(chan struct{})
+	errs := make(chan error, workers)
+
+	var wg sync.WaitGroup
+	for range workers {
+		gdb, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Discard})
+		require.NoError(t, err)
+		sqlDB, err := gdb.DB()
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = sqlDB.Close() })
+
+		mgr := NewPostgresLeaseManager(sqlDB, PostgresLeaseOptions{LeaseTTL: 3 * time.Second})
+
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			errs <- mgr.EnsureSchema(t.Context())
+		}()
+	}
+
+	close(start)
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		require.NoError(t, err)
+	}
 }

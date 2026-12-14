@@ -16,6 +16,10 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// haSchemaLockKey serializes concurrent cold-start CREATE TABLE IF NOT EXISTS
+// calls on ha_leases so PostgreSQL does not raise SQLSTATE 23505 on pg_type.
+const haSchemaLockKey int64 = 0x68615f6c65617365 // "ha_lease"
+
 const createHALeasesTableSQL = `
 CREATE TABLE IF NOT EXISTS ha_leases (
 	name text PRIMARY KEY,
@@ -182,9 +186,26 @@ func (m *PostgresLeaseManager) HolderID() string {
 
 // EnsureSchema idempotently creates the PostgreSQL ha_leases table without
 // touching Headscale's SQLite schema.sql or squibble validation.
+// A transaction-scoped advisory lock serializes concurrent cold-starting
+// replicas against a fresh database because PostgreSQL's CREATE TABLE IF NOT
+// EXISTS can otherwise race on pg_type_typname_nsp_index (SQLSTATE 23505).
 func (m *PostgresLeaseManager) EnsureSchema(ctx context.Context) error {
-	if _, err := m.db.ExecContext(ctx, createHALeasesTableSQL); err != nil {
+	tx, err := m.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("ha: starting schema transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, haSchemaLockKey); err != nil {
+		return fmt.Errorf("ha: acquiring schema lock: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, createHALeasesTableSQL); err != nil {
 		return fmt.Errorf("ha: ensuring ha_leases table: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("ha: committing schema transaction: %w", err)
 	}
 
 	return nil
