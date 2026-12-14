@@ -130,6 +130,18 @@ Includes all [personal (untagged) devices](registration.md/#identity-model).
 }
 ```
 
+In `tagOwners`, `autogroup:member` lets every current and future Headscale user assign the tag when registering or
+reauthenticating a device. Only use it for tags whose access you trust every member to have. Once tagged, the device
+loses its user identity and no longer matches `autogroup:member` in access rules.
+
+```json title="Allow every member to register a service"
+{
+  "tagOwners": {
+    "tag:service": ["autogroup:member"]
+  }
+}
+```
+
 ### [`autogroup:tagged`](https://tailscale.com/docs/reference/targets-and-selectors#autogrouptagged)
 
 Includes all devices that [have at least one tag](registration.md/#identity-model).
