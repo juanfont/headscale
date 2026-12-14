@@ -798,15 +798,18 @@ func TestTaggedReauthAuthUserOwnsNotCreatedBy(t *testing.T) {
 	require.ElementsMatch(t, []string{"tag:foo"}, finalNode.Tags().AsSlice())
 }
 
-func TestTaggedReauthAsMember(t *testing.T) {
+func TestTaggedReauthAutogroupOwners(t *testing.T) {
 	n := seedTagOwnedNode(t, []string{"tag:service"}, "")
-	_, err := n.s.SetPolicy([]byte(`{"tagOwners":{"tag:service":["autogroup:member"]}}`))
+	_, err := n.s.SetPolicy([]byte(`{"tagOwners":{
+		"tag:service": ["autogroup:member"],
+		"tag:agent": ["autogroup:tagged"]
+	}}`))
 	require.NoError(t, err)
 
 	member := n.s.CreateUserForTest("member")
-	node, err := n.reauth(t, member, []string{"tag:service"}, nil)
+	node, err := n.reauth(t, member, []string{"tag:service", "tag:agent"}, nil)
 	require.NoError(t, err)
-	require.Equal(t, []string{"tag:service"}, node.Tags().AsSlice())
+	require.ElementsMatch(t, []string{"tag:service", "tag:agent"}, node.Tags().AsSlice())
 	require.False(t, node.UserID().Valid())
 }
 
@@ -3149,6 +3152,7 @@ func TestPAKLoginAppliesOwnedRequestTags(t *testing.T) {
 
 	_, err = s.SetPolicy([]byte(`{"tagOwners": {
 		"tag:service": ["autogroup:member"],
+		"tag:agent": ["autogroup:tagged"],
 		"tag:base": ["tag-req-user@"],
 		"tag:mid":  ["tag:base"],
 		"tag:top":  ["tag:mid"]
@@ -3176,6 +3180,13 @@ func TestPAKLoginAppliesOwnedRequestTags(t *testing.T) {
 	assert.False(t, node.UserID().Valid())
 
 	_, err = join(baseKey, "tag:service")
+	require.ErrorIs(t, err, ErrRequestedTagsInvalidOrNotPermitted)
+
+	node, err = join(baseKey, "tag:agent")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tag:agent"}, node.Tags().AsSlice())
+
+	_, err = join(userKey, "tag:service", "tag:agent")
 	require.ErrorIs(t, err, ErrRequestedTagsInvalidOrNotPermitted)
 
 	node, err = join(userKey, "tag:base")

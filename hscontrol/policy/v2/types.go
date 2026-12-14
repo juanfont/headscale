@@ -928,7 +928,7 @@ func (ag *AutoGroup) UnmarshalJSON(b []byte) error {
 }
 
 func (ag *AutoGroup) CanBeTagOwner() bool {
-	return ag.Is(AutoGroupMember)
+	return ag.Is(AutoGroupMember) || ag.Is(AutoGroupTagged)
 }
 
 func (ag *AutoGroup) String() string {

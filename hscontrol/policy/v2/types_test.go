@@ -7033,10 +7033,34 @@ func TestMemberTagOwner(t *testing.T) {
 	require.False(t, pm.NodeCanHaveTag(joining.View(), "tag:service"))
 }
 
+func TestTaggedTagOwner(t *testing.T) {
+	t.Parallel()
+
+	const policy = `{"tagOwners":{
+		"tag:base": [],
+		"tag:service": ["autogroup:tagged"],
+		"tag:child": ["tag:service"]
+	}}`
+
+	users := types.Users{{ID: 1, Name: "alice"}}
+	personal := &types.Node{User: &users[0], UserID: &users[0].ID}
+	tagged := &types.Node{Tags: []string{"tag:base"}}
+	pm, err := NewPolicyManager([]byte(policy), users, types.Nodes{personal, tagged}.ViewSlice())
+	require.NoError(t, err)
+
+	require.True(t, pm.NodeCanHaveTag(tagged.View(), "tag:service"))
+	require.False(t, pm.NodeCanHaveTag(personal.View(), "tag:service"))
+	require.False(t, pm.UserCanHaveTag(users[0].View(), "tag:service"))
+
+	require.Empty(t, pm.TagsOwnedByTags(nil))
+	require.Equal(t, []string{"tag:base", "tag:service"}, pm.TagsOwnedByTags(tagged.Tags))
+	require.False(t, pm.TagOwnedByTags("tag:child", tagged.Tags))
+}
+
 func TestRejectOtherAutogroupTagOwners(t *testing.T) {
 	t.Parallel()
 
-	for _, owner := range []string{"autogroup:tagged", "autogroup:self", "autogroup:internet", "autogroup:danger-all", "autogroup:admin", "autogroup:members"} {
+	for _, owner := range []string{"autogroup:nonroot", "autogroup:self", "autogroup:internet", "autogroup:danger-all", "autogroup:admin", "autogroup:members"} {
 		_, err := parseOwner(owner)
 		require.ErrorIs(t, err, ErrInvalidOwner, owner)
 	}
