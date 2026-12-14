@@ -47,7 +47,7 @@ type PolicyManager interface {
 	NodeCanHaveTag(node types.NodeView, tag string) bool
 
 	// UserCanHaveTag reports whether the given user owns the given tag, i.e.
-	// is listed (directly or via a group) in the tag's tagOwners. This is the
+	// is listed directly, via a group or via autogroup:member. This is the
 	// user half of NodeCanHaveTag, used to authorise re-auth tag changes
 	// against the authenticating user rather than the node's stale ownership.
 	UserCanHaveTag(user types.UserView, tag string) bool
@@ -64,8 +64,8 @@ type PolicyManager interface {
 	UndefinedTag(tags []string) (string, bool)
 
 	// TagOwnedByTags reports whether a credential holding ownerTags may apply
-	// tag: true if tag is one of ownerTags, or tag's tagOwners list one of
-	// them (one hop). Authorises the tags an OAuth access token may set on the
+	// tag: a held tag, or one owned by a held tag or autogroup:tagged
+	// (one hop). Authorises the tags an OAuth access token may set on the
 	// auth keys it mints.
 	TagOwnedByTags(tag string, ownerTags []string) bool
 

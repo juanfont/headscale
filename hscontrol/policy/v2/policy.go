@@ -1619,16 +1619,18 @@ func (pm *PolicyManager) NodeCanHaveTag(node types.NodeView, tag string) bool {
 	// For new nodes being registered, their IP may not yet be in the tagOwnerMap.
 	// Fall back to checking the node's user directly against the TagOwners.
 	// This handles the case where a user registers a new node with --advertise-tags.
-	if node.User().Valid() {
-		for _, owner := range owners {
-			// A tagged node can retain a user reference without being a member device.
-			if _, ok := owner.(*AutoGroup); ok && node.IsTagged() {
-				continue
-			}
-
-			if pm.userMatchesOwner(node.User(), owner) {
+	for _, owner := range owners {
+		// A tagged node can retain a user reference without being a member device.
+		if ag, ok := owner.(*AutoGroup); ok && node.IsTagged() {
+			if ag.Is(AutoGroupTagged) {
 				return true
 			}
+
+			continue
+		}
+
+		if node.User().Valid() && pm.userMatchesOwner(node.User(), owner) {
+			return true
 		}
 	}
 
@@ -1638,8 +1640,7 @@ func (pm *PolicyManager) NodeCanHaveTag(node types.NodeView, tag string) bool {
 // UserCanHaveTag reports whether the given user is one of the tag's owners
 // (directly, via a group or as a member). It is the user half of [PolicyManager.NodeCanHaveTag]:
 // re-authentication authorises requested tags against the authenticating user,
-// because a tag-owned node carries no user and its IP is not in any owner set,
-// so only the user presenting the credential can prove ownership.
+// who may own a tag independently of the existing device.
 func (pm *PolicyManager) UserCanHaveTag(user types.UserView, tag string) bool {
 	if pm == nil || !user.Valid() {
 		return false
@@ -1667,7 +1668,7 @@ func (pm *PolicyManager) UserCanHaveTag(user types.UserView, tag string) bool {
 }
 
 // TagOwnedByTags reports whether a credential holding ownerTags is authorised to
-// apply tag: tag is one of ownerTags, or tag's tagOwners list one of them.
+// apply tag: the credential holds it, or an owner matches a held tag or autogroup:tagged.
 // Ownership reaches one hop, as on Tailscale SaaS: a tag owned by a tag that
 // ownerTags own is not reached. This is the tag-level check used when an
 // OAuth access token mints an auth key: the requested tags must each be owned
@@ -1679,7 +1680,7 @@ func (pm *PolicyManager) TagOwnedByTags(tag string, ownerTags []string) bool {
 }
 
 // TagsOwnedByTags returns every tag a credential holding ownerTags may apply:
-// ownerTags, and each tag whose tagOwners list one of them, one step and no
+// ownerTags, and each tag directly owned by them or autogroup:tagged, one step and no
 // further. Sorted, without duplicates. It is the one place of that rule:
 // [PolicyManager.TagOwnedByTags] asks it, and GET /me shows it. A nil
 // manager allows nothing.
@@ -1695,9 +1696,14 @@ func (pm *PolicyManager) TagsOwnedByTags(ownerTags []string) []string {
 	if pm.pol != nil {
 		for tag, owners := range pm.pol.TagOwners {
 			if slices.ContainsFunc(owners, func(owner Owner) bool {
-				ot, ok := owner.(*Tag)
-
-				return ok && slices.Contains(ownerTags, string(*ot))
+				switch o := owner.(type) {
+				case *AutoGroup:
+					return o.Is(AutoGroupTagged) && len(ownerTags) > 0
+				case *Tag:
+					return slices.Contains(ownerTags, string(*o))
+				default:
+					return false
+				}
 			}) {
 				out = append(out, string(tag))
 			}

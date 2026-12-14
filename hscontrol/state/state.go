@@ -4256,9 +4256,8 @@ func (s *State) canApplyReauthTag(node types.NodeView, authUser types.UserView, 
 }
 
 // validateRequestTagsForReauth authorises re-auth request tags against the
-// existing node OR the authenticating user. A tag-owned node (#3374) has no
-// user and its IP is in no owner set, so NodeCanHaveTag alone rejects every
-// tag; the authenticating user who owns the tags must also be consulted.
+// existing node OR the authenticating user. A tagged device can match
+// autogroup:tagged while the user owns other requested tags (#3374).
 // Tags neither the node nor the user owns are still rejected, so this
 // authorises the user, it does not skip authorisation.
 func (s *State) validateRequestTagsForReauth(node types.NodeView, authUser types.UserView, requestTags []string) []string {
