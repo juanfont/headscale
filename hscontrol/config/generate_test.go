@@ -150,7 +150,7 @@ func TestGenerateExample(t *testing.T) {
 			require.Contains(t, text, "\n  base_domain: tailnet.internal\n")
 			assert.NotContains(t, commentAbove(text, `  base_domain: tailnet.internal`), "Required when")
 			assert.Contains(t, commentAbove(text, `  batcher_workers: 0`), "Default: three quarters of the CPU cores, at least one.")
-			assert.Equal(t, len(wantTop), strings.Count(text, "\n\n"), "one blank line before each top-level key")
+			assert.Equal(t, len(types.ConfigTree(&d)), strings.Count(text, "\n\n"), "one blank line before each key")
 		})
 	}
 }
@@ -213,7 +213,7 @@ func TestKeyComment(t *testing.T) {
 // TestGenerateExampleValues: values YAML would read as another type, or
 // as syntax, load back as written.
 func TestGenerateExampleValues(t *testing.T) {
-	for _, s := range []string{"yes", "null", "~", "0x1F", "a: b", "# x", "*x", `""`, ""} {
+	for _, s := range []string{"yes", "null", "~", "0x1F", "a: b", "# x", "*x", "first\n\n# literal\nlast", `""`, ""} {
 		t.Run(s, func(t *testing.T) {
 			cfg := Default()
 			cfg.ServerURL = s
@@ -346,6 +346,17 @@ func TestGenerateExampleSubtree(t *testing.T) {
 			assert.Equal(t, tt.want, string(out))
 		})
 	}
+}
+
+func TestGenerateExampleNestedBlocks(t *testing.T) {
+	cfg := Default()
+	out, err := exampleYAML(&cfg, ExampleOptions{Docs: true}, "derp.server")
+	require.NoError(t, err)
+
+	text := string(out)
+	assert.Contains(t, text, "derp:\n\n  # ")
+	assert.Contains(t, text, "  server:\n\n    # ")
+	assert.Contains(t, text, "    enabled: false\n\n    # ")
 }
 
 // TestGenerateExampleMinimal: the minimal example holds only the keys every
