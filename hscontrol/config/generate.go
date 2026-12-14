@@ -49,12 +49,16 @@ func exampleYAML(cfg *types.Config, opts ExampleOptions, root string) ([]byte, e
 
 // exampleOf is [exampleYAML] from keys, the result of schema.
 func exampleOf(keys []keyInfo, cfg *types.Config, opts ExampleOptions, root string) ([]byte, error) {
-	var err error
+	var b bytes.Buffer
+
+	switch {
+	case opts.Docs && root == "" && opts.Minimal:
+		b.WriteString(minimalHeader)
+	case opts.Docs && root == "":
+		b.WriteString(exampleHeader)
+	}
 
 	values := plainFields(cfg, opts.Redact)
-	top := &yaml.Node{Kind: yaml.MappingNode}
-	mappings := map[string]*yaml.Node{"": top}
-
 	for _, k := range keys {
 		if root != "" && k.Path != root && !strings.HasPrefix(k.Path, root+".") && !strings.HasPrefix(root, k.Path+".") {
 			continue
@@ -70,58 +74,48 @@ func exampleOf(keys []keyInfo, cfg *types.Config, opts ExampleOptions, root stri
 			continue
 		}
 
-		parent, name := "", k.Path
-		if i := strings.LastIndex(k.Path, "."); i >= 0 {
-			parent, name = k.Path[:i], k.Path[i+1:]
-		}
-
-		key := &yaml.Node{Kind: yaml.ScalarNode, Value: name}
+		// ConfigTree visits sections before their children, so each key
+		// can start its own block without splitting encoded YAML values.
+		name := k.Path[strings.LastIndexByte(k.Path, '.')+1:]
+		indent := strings.Repeat("  ", strings.Count(k.Path, "."))
 		if opts.Docs {
-			key.HeadComment, err = keyComment(k, commentWidth-2*strings.Count(k.Path, ".")-len("# "))
+			comment, err := keyComment(k, commentWidth-len(indent)-len("# "))
 			if err != nil {
 				return nil, err
 			}
+
+			if b.Len() > 0 {
+				b.WriteByte('\n')
+			}
+
+			for line := range strings.SplitSeq(comment, "\n") {
+				b.WriteString(indent + line + "\n")
+			}
 		}
 
-		value := &yaml.Node{Kind: yaml.MappingNode}
 		if k.Section {
-			mappings[k.Path] = value
-		} else {
-			err = value.Encode(orEmpty(values[k.Path], k.Field.Type))
-			if err != nil {
-				return nil, err
-			}
+			b.WriteString(indent + name + ":\n")
+			continue
 		}
 
-		mappings[parent].Content = append(mappings[parent].Content, key, value)
-	}
-
-	var b bytes.Buffer
-
-	switch {
-	case opts.Docs && root == "" && opts.Minimal:
-		b.WriteString(minimalHeader)
-	case opts.Docs && root == "":
-		b.WriteString(exampleHeader)
-	}
-
-	// One document per top-level key, so blank lines can separate them.
-	for i := 0; i < len(top.Content); i += 2 {
-		if opts.Docs && b.Len() > 0 {
-			b.WriteString("\n")
-		}
-
-		enc := yaml.NewEncoder(&b)
+		var block bytes.Buffer
+		enc := yaml.NewEncoder(&block)
 		enc.SetIndent(2)
 
-		err = enc.Encode(&yaml.Node{Kind: yaml.MappingNode, Content: top.Content[i : i+2]})
+		err := enc.Encode(map[string]any{name: orEmpty(values[k.Path], k.Field.Type)})
 		if err != nil {
 			return nil, err
 		}
 
-		err = enc.Close()
-		if err != nil {
+		if err := enc.Close(); err != nil {
 			return nil, err
+		}
+
+		for line := range bytes.Lines(block.Bytes()) {
+			if len(line) > 1 {
+				b.WriteString(indent)
+			}
+			b.Write(line)
 		}
 	}
 
