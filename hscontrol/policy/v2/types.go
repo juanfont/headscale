@@ -927,6 +927,10 @@ func (ag *AutoGroup) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+func (ag *AutoGroup) CanBeTagOwner() bool {
+	return ag.Is(AutoGroupMember)
+}
+
 func (ag *AutoGroup) String() string {
 	return string(*ag)
 }
@@ -1459,6 +1463,11 @@ func parseOwner(s string) (Owner, error) {
 		return new(Group(s)), nil
 	case isTag(s):
 		return new(Tag(s)), nil
+	case isAutoGroup(s):
+		ag := AutoGroup(s)
+		if ag.CanBeTagOwner() {
+			return &ag, nil
+		}
 	}
 
 	return nil, fmt.Errorf("%w: %q", ErrInvalidOwner, s)

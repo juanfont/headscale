@@ -6988,3 +6988,56 @@ func TestParsePolicy(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, pol)
 }
+
+func TestMemberTagOwner(t *testing.T) {
+	t.Parallel()
+
+	const policy = `{"tagOwners":{"tag:service":["autogroup:member"]}}`
+
+	users := types.Users{{ID: 1, Name: "alice"}, {ID: 2, Name: "bob"}}
+	nodes := types.Nodes{
+		{IPv4: ap("100.64.0.1"), User: &users[0], UserID: &users[0].ID},
+		{
+			IPv4:            ap("100.64.0.2"),
+			Tags:            []string{"tag:other"},
+			User:            &users[0],
+			CreatedByUserID: &users[0].ID,
+		},
+	}
+
+	pm, err := NewPolicyManager([]byte(policy), users[:1], nodes.ViewSlice())
+	require.NoError(t, err)
+
+	require.True(t, pm.NodeCanHaveTag(nodes[0].View(), "tag:service"))
+	require.False(t, pm.NodeCanHaveTag(nodes[1].View(), "tag:service"))
+
+	// First registration has no IP in the resolved owner set.
+	joining := &types.Node{User: &users[1], UserID: &users[1].ID}
+	require.False(t, pm.NodeCanHaveTag(joining.View(), "tag:service"))
+	_, _, err = pm.SetUsers(users)
+	require.NoError(t, err)
+	require.True(t, pm.NodeCanHaveTag(joining.View(), "tag:service"))
+	require.True(t, pm.UserCanHaveTag(users[1].View(), "tag:service"))
+	require.False(t, pm.UserCanHaveTag(types.TaggedDevices.View(), "tag:service"))
+	require.False(t, pm.TagOwnedByTags("tag:service", []string{"tag:other"}))
+
+	_, _, err = pm.SetUsers(users[1:])
+	require.NoError(t, err)
+	require.False(t, pm.NodeCanHaveTag(nodes[0].View(), "tag:service"))
+	_, _, err = pm.SetUsers(users)
+	require.NoError(t, err)
+
+	_, err = pm.SetPolicy([]byte(`{"tagOwners":{"tag:service":["alice@"]}}`))
+	require.NoError(t, err)
+	require.False(t, pm.UserCanHaveTag(users[1].View(), "tag:service"))
+	require.False(t, pm.NodeCanHaveTag(joining.View(), "tag:service"))
+}
+
+func TestRejectOtherAutogroupTagOwners(t *testing.T) {
+	t.Parallel()
+
+	for _, owner := range []string{"autogroup:tagged", "autogroup:self", "autogroup:internet", "autogroup:danger-all", "autogroup:admin", "autogroup:members"} {
+		_, err := parseOwner(owner)
+		require.ErrorIs(t, err, ErrInvalidOwner, owner)
+	}
+}

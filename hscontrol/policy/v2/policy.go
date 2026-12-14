@@ -1621,6 +1621,11 @@ func (pm *PolicyManager) NodeCanHaveTag(node types.NodeView, tag string) bool {
 	// This handles the case where a user registers a new node with --advertise-tags.
 	if node.User().Valid() {
 		for _, owner := range owners {
+			// A tagged node can retain a user reference without being a member device.
+			if _, ok := owner.(*AutoGroup); ok && node.IsTagged() {
+				continue
+			}
+
 			if pm.userMatchesOwner(node.User(), owner) {
 				return true
 			}
@@ -1631,7 +1636,7 @@ func (pm *PolicyManager) NodeCanHaveTag(node types.NodeView, tag string) bool {
 }
 
 // UserCanHaveTag reports whether the given user is one of the tag's owners
-// (directly or via a group). It is the user half of [PolicyManager.NodeCanHaveTag]:
+// (directly, via a group or as a member). It is the user half of [PolicyManager.NodeCanHaveTag]:
 // re-authentication authorises requested tags against the authenticating user,
 // because a tag-owned node carries no user and its IP is not in any owner set,
 // so only the user presenting the credential can prove ownership.
@@ -1710,6 +1715,20 @@ func (pm *PolicyManager) TagsOwnedByTags(ownerTags []string) []string {
 // This is used as a fallback when the node's IP is not in the [PolicyManager.tagOwnerMap].
 func (pm *PolicyManager) userMatchesOwner(user types.UserView, owner Owner) bool {
 	switch o := owner.(type) {
+	case *AutoGroup:
+		if !o.Is(AutoGroupMember) {
+			return false
+		}
+
+		// A user view can outlive its entry in the policy manager.
+		for i := range pm.users {
+			if pm.users[i].ID == user.ID() {
+				return true
+			}
+		}
+
+		return false
+
 	case *Username:
 		if o == nil {
 			return false
@@ -2503,6 +2522,11 @@ func resolveTagOwners(p *Policy, users types.Users, nodes views.Slice[types.Node
 
 		for _, owner := range owners {
 			switch o := owner.(type) {
+			case *AutoGroup:
+				// An IP alone cannot prove current membership.
+				if !o.CanBeTagOwner() {
+					return nil, fmt.Errorf("%w: %v", ErrInvalidTagOwner, owner)
+				}
 			case *Tag:
 				// validate refuses this; a policy built in code can still
 				// name one.
