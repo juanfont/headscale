@@ -82,6 +82,57 @@ const (
 	PolicyModeFile PolicyMode = "file"
 )
 
+// HAMode is how headscale coordinates high availability across replicas.
+// "" decodes without error to the zero value (unset).
+type HAMode string //nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+
+const (
+	// HAModeStandalone runs a single headscale instance with an exclusive
+	// database lock.
+	HAModeStandalone HAMode = "standalone"
+	// HAModeActiveStandby runs multiple replicas sharing PostgreSQL, where
+	// one elected leader serves traffic and standbys take over on lease
+	// expiry or graceful handoff.
+	HAModeActiveStandby HAMode = "active_standby"
+)
+
+// HAConfig configures high availability across multiple headscale replicas.
+type HAConfig struct {
+	// Mode selects the high-availability coordination mode.
+	Mode HAMode `example:"\"active_standby\"" koanf:"mode"`
+
+	// LeaseTTL is how long a leader lease remains valid without renewal in
+	// `active_standby` mode; must be at least 3s.
+	LeaseTTL time.Duration `example:"\"15s\"" koanf:"lease_ttl"`
+
+	// RenewInterval is how often the leader renews its lease in
+	// `active_standby` mode; must be positive and less than half of
+	// `ha.lease_ttl`.
+	RenewInterval time.Duration `example:"\"4s\"" koanf:"renew_interval"`
+
+	// RetryInterval is how often a standby replica tries to acquire an
+	// expired lease in `active_standby` mode; must be positive.
+	RetryInterval time.Duration `example:"\"1s\"" koanf:"retry_interval"`
+
+	// HolderID uniquely identifies this replica in the lease table. Empty
+	// generates an identifier from the host name and a random suffix.
+	HolderID string `example:"\"headscale-1\"" koanf:"holder_id"`
+
+	// AdvertiseAddr is the internal HTTP or HTTPS URL peers use to reach
+	// this replica, stored in the lease table for standby proxying.
+	AdvertiseAddr HTTPURL `example:"\"http://10.0.0.1:8080\"" koanf:"advertise_addr"`
+
+	// StandbyProxy forwards non-health HTTP and TS2021 upgrade requests
+	// from a standby replica to the current leader when
+	// `ha.advertise_addr` is published.
+	StandbyProxy bool `koanf:"standby_proxy"`
+}
+
+// IsActiveStandby reports whether active-standby HA mode is enabled.
+func (h HAConfig) IsActiveStandby() bool {
+	return h.Mode == HAModeActiveStandby
+}
+
 // EphemeralConfig contains configuration for ephemeral node lifecycle.
 type EphemeralConfig struct {
 	// InactivityTimeout is how long an ephemeral node can be offline
@@ -289,6 +340,11 @@ type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Confi
 
 	// Tuning holds performance settings that rarely need changing.
 	Tuning Tuning `koanf:"tuning"`
+
+	// HA configures high availability across multiple replicas. The default
+	// `standalone` mode runs a single instance; `active_standby` elects one
+	// leader via PostgreSQL leases and keeps standbys warm for failover.
+	HA HAConfig `koanf:"ha"`
 
 	// ConfigDir is where [Config.AbsPath] resolves relative paths: the
 	// configuration file's directory, or the working directory without
@@ -1072,6 +1128,7 @@ func (c *Config) AbsPath(p string) string {
 var URLKeys = []string{
 	"server_url", "cli.address", "dns.nameservers.global", "dns.nameservers.split",
 	"tls.acme.url", "oidc.issuer", "derp.urls", "api.cors.allowed_origins",
+	"ha.advertise_addr",
 }
 
 // RedactedURLs returns c with the userinfo of the URLs that URLKeys hold

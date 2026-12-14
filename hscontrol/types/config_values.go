@@ -275,3 +275,13 @@ func (s *IPAllocationStrategy) UnmarshalText(text []byte) error {
 		Cause: ErrInvalidAllocationStrategy,
 	})
 }
+
+func (HAMode) Allowed() []string {
+	return []string{string(HAModeStandalone), string(HAModeActiveStandby)}
+}
+
+func (m *HAMode) UnmarshalText(text []byte) error {
+	return setEnum(m, string(text), m.Allowed(), ConfigError{
+		Hint: "pick one of the allowed values; standalone is the default",
+	})
+}

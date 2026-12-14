@@ -16,6 +16,7 @@ import (
 	"github.com/glebarez/sqlite"
 	"github.com/go-gormigrate/gormigrate/v2"
 	"github.com/juanfont/headscale/hscontrol/db/sqliteconfig"
+	"github.com/juanfont/headscale/hscontrol/ha"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/juanfont/headscale/hscontrol/util/zlog/zf"
@@ -94,8 +95,17 @@ func newHeadscaleDatabase(ctx context.Context, cfg *types.Config, exclusive bool
 		}
 	}()
 
-	// PostgreSQL: before the migrations.
-	if exclusive && cfg.Database.Type == types.DatabasePostgres {
+	fencer := ha.FencerFromContext(ctx)
+	if fencer != nil {
+		if err := dbConn.Use(ha.NewFencingPlugin(fencer)); err != nil { //nolint:noinlineerr
+			return nil, fmt.Errorf("registering HA fencing plugin: %w", err)
+		}
+	}
+
+	// PostgreSQL: before the migrations. In active_standby HA mode with an
+	// active lease fencer, coordination and write fencing use ha_leases rather
+	// than a session-level advisory lock.
+	if exclusive && cfg.Database.Type == types.DatabasePostgres && (fencer == nil || !cfg.HA.IsActiveStandby()) {
 		lock, err = lockPostgresDB(ctx, dbConn, cfg.Database.Postgres.MaxOpenConnections)
 		if err != nil {
 			return nil, err

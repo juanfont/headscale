@@ -3663,6 +3663,217 @@ The longest a partial batch of node changes waits before the rebuild; must be po
     services.headscale.settings.tuning.node_store_batch_timeout = "1s";
     ```
 
+## `ha` { #ha data-toc-label="ha" }
+
+Configures high availability across multiple replicas. The default `standalone` mode runs a single instance; `active_standby` elects one leader via PostgreSQL leases and keeps standbys warm for failover.
+
+??? example "All `ha` keys and defaults"
+
+    ```yaml
+    ha:
+      mode: standalone
+      lease_ttl: 12s
+      renew_interval: 3s
+      retry_interval: 2s
+      holder_id: ""
+      advertise_addr: ""
+      standby_proxy: false
+    ```
+
+### `ha.mode` { #ha.mode data-toc-label="mode" }
+
+- **Type:** [enum](#type-enum): `standalone`, `active_standby`
+- **Default:** `standalone`
+- **Env:** `HEADSCALE_HA_MODE`
+
+Selects the high-availability coordination mode.
+
+| Value            | Meaning                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `standalone`     | Runs a single headscale instance with an exclusive database lock.                                                                              |
+| `active_standby` | Runs multiple replicas sharing PostgreSQL, where one elected leader serves traffic and standbys take over on lease expiry or graceful handoff. |
+
+=== "YAML"
+
+    ```yaml
+    ha:
+      mode: active_standby
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_HA_MODE=active_standby
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.ha.mode = "active_standby";
+    ```
+
+### `ha.lease_ttl` { #ha.lease_ttl data-toc-label="lease_ttl" }
+
+- **Type:** [duration](#type-duration)
+- **Default:** `12s`
+- **Env:** `HEADSCALE_HA_LEASE_TTL`
+
+How long a leader lease remains valid without renewal in `active_standby` mode; must be at least 3s.
+
+=== "YAML"
+
+    ```yaml
+    ha:
+      lease_ttl: 15s
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_HA_LEASE_TTL=15s
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.ha.lease_ttl = "15s";
+    ```
+
+### `ha.renew_interval` { #ha.renew_interval data-toc-label="renew_interval" }
+
+- **Type:** [duration](#type-duration)
+- **Default:** `3s`
+- **Env:** `HEADSCALE_HA_RENEW_INTERVAL`
+
+How often the leader renews its lease in `active_standby` mode; must be positive and less than half of [`ha.lease_ttl`](#ha.lease_ttl).
+
+=== "YAML"
+
+    ```yaml
+    ha:
+      renew_interval: 4s
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_HA_RENEW_INTERVAL=4s
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.ha.renew_interval = "4s";
+    ```
+
+### `ha.retry_interval` { #ha.retry_interval data-toc-label="retry_interval" }
+
+- **Type:** [duration](#type-duration)
+- **Default:** `2s`
+- **Env:** `HEADSCALE_HA_RETRY_INTERVAL`
+
+How often a standby replica tries to acquire an expired lease in `active_standby` mode; must be positive.
+
+=== "YAML"
+
+    ```yaml
+    ha:
+      retry_interval: 1s
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_HA_RETRY_INTERVAL=1s
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.ha.retry_interval = "1s";
+    ```
+
+### `ha.holder_id` { #ha.holder_id data-toc-label="holder_id" }
+
+- **Type:** [string](#type-string)
+- **Default:** `""`
+- **Env:** `HEADSCALE_HA_HOLDER_ID`
+
+Uniquely identifies this replica in the lease table. Empty generates an identifier from the host name and a random suffix.
+
+=== "YAML"
+
+    ```yaml
+    ha:
+      holder_id: headscale-1
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_HA_HOLDER_ID=headscale-1
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.ha.holder_id = "headscale-1";
+    ```
+
+### `ha.advertise_addr` { #ha.advertise_addr data-toc-label="advertise_addr" }
+
+- **Type:** [URL](#type-URL)
+- **Default:** `""`
+- **Env:** `HEADSCALE_HA_ADVERTISE_ADDR`
+
+The internal HTTP or HTTPS URL peers use to reach this replica, stored in the lease table for standby proxying.
+
+=== "YAML"
+
+    ```yaml
+    ha:
+      advertise_addr: http://10.0.0.1:8080
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_HA_ADVERTISE_ADDR=http://10.0.0.1:8080
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.ha.advertise_addr = "http://10.0.0.1:8080";
+    ```
+
+### `ha.standby_proxy` { #ha.standby_proxy data-toc-label="standby_proxy" }
+
+- **Type:** [boolean](#type-boolean)
+- **Default:** `false`
+- **Env:** `HEADSCALE_HA_STANDBY_PROXY`
+
+Forwards non-health HTTP and TS2021 upgrade requests from a standby replica to the current leader when [`ha.advertise_addr`](#ha.advertise_addr) is published.
+
+=== "YAML"
+
+    ```yaml
+    ha:
+      standby_proxy: true
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_HA_STANDBY_PROXY=true
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.ha.standby_proxy = true;
+    ```
+
 ## Removed keys { #removed-keys }
 
 Keys headscale no longer reads. One in the configuration file stops headscale with an error and a variable for

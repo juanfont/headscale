@@ -240,6 +240,7 @@ func Validate(c *types.Config) error {
 	validateDNSProvider(c, v)
 	validateCORS(c, v)
 	validateRateLimit(c, v)
+	validateHA(c, v)
 
 	// BaseDomain cannot be the same as the server URL.
 	// This is because Tailscale takes over the domain in BaseDomain,
@@ -1035,7 +1036,87 @@ func Warnings(c *types.Config) []string {
 		warnings = append(warnings, "Warning: when using tls.acme.hostname with TLS-ALPN-01 as challenge type, headscale must be reachable on port 443, i.e. listen_addr should probably end in :443")
 	}
 
+	if c.HA.IsActiveStandby() {
+		if c.Policy.Mode != types.PolicyModeDB {
+			warnings = append(warnings, "Warning: ha.mode active_standby recommends policy.mode database so all replicas share the same ACL policy")
+		}
+
+		if c.HA.StandbyProxy && c.HA.AdvertiseAddr == "" {
+			warnings = append(warnings, "Warning: ha.standby_proxy is true but ha.advertise_addr is empty; peers will not know this replica's internal address when it becomes leader")
+		}
+
+		if c.TLS.ACME.Hostname != "" {
+			warnings = append(warnings, "Warning: tls.acme uses local file storage; in ha.mode active_standby, terminating TLS at a reverse proxy (e.g. Caddy) is recommended")
+		}
+	}
+
 	return append(warnings, c.DNSConfig.NameserverWarnings()...)
+}
+
+// validateHA records ConfigErrors when active-standby HA mode is enabled
+// with incompatible settings or invalid lease timings.
+func validateHA(c *types.Config, v *configValidator) {
+	if !c.HA.IsActiveStandby() {
+		return
+	}
+
+	if c.Database.Type != types.DatabasePostgres {
+		v.Add(&types.ConfigError{
+			Reason: "ha.mode active_standby requires database.type postgres",
+			Current: []types.KV{
+				{Key: "ha.mode", Value: string(c.HA.Mode)},
+				{Key: "database.type", Value: string(c.Database.Type)},
+			},
+			Hint: "configure a shared PostgreSQL database (database.type: postgres) for active_standby HA",
+		})
+	}
+
+	if c.DERP.Server.Enabled {
+		v.Add(&types.ConfigError{
+			Reason: "derp.server.enabled cannot be used with ha.mode active_standby",
+			Current: []types.KV{
+				{Key: "ha.mode", Value: string(c.HA.Mode)},
+				{Key: "derp.server.enabled", Value: true},
+			},
+			Hint: "disable the embedded DERP server and deploy standalone derper instances referenced via derp.paths or derp.urls",
+		})
+	}
+
+	const minLeaseTTL = 3 * time.Second
+
+	if c.HA.LeaseTTL < minLeaseTTL {
+		v.Add(&types.ConfigError{
+			Reason:  "ha.lease_ttl is below the minimum",
+			Current: []types.KV{{Key: "ha.lease_ttl", Value: c.HA.LeaseTTL.String()}},
+			Minimum: minLeaseTTL.String(),
+			Hint:    "raise ha.lease_ttl to at least 3s (default: 12s)",
+		})
+	}
+
+	if c.HA.RenewInterval <= 0 {
+		v.Add(&types.ConfigError{
+			Reason:  "ha.renew_interval must be positive",
+			Current: []types.KV{{Key: "ha.renew_interval", Value: c.HA.RenewInterval.String()}},
+			Hint:    "set ha.renew_interval to a positive duration less than half of ha.lease_ttl (default: 3s)",
+		})
+	} else if c.HA.LeaseTTL >= minLeaseTTL && c.HA.RenewInterval >= c.HA.LeaseTTL/2 {
+		v.Add(&types.ConfigError{
+			Reason: "ha.renew_interval must be less than half of ha.lease_ttl",
+			Current: []types.KV{
+				{Key: "ha.renew_interval", Value: c.HA.RenewInterval.String()},
+				{Key: "ha.lease_ttl", Value: c.HA.LeaseTTL.String()},
+			},
+			Hint: "lower ha.renew_interval below ha.lease_ttl / 2 so renewals complete before the safety watchdog fires",
+		})
+	}
+
+	if c.HA.RetryInterval <= 0 {
+		v.Add(&types.ConfigError{
+			Reason:  "ha.retry_interval must be positive",
+			Current: []types.KV{{Key: "ha.retry_interval", Value: c.HA.RetryInterval.String()}},
+			Hint:    "set ha.retry_interval to a positive duration (default: 2s)",
+		})
+	}
 }
 
 // outsideRange reports whether p holds addresses outside r.

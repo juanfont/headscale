@@ -19,6 +19,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/db"
 	derpServer "github.com/juanfont/headscale/hscontrol/derp/server"
 	"github.com/juanfont/headscale/hscontrol/dns"
+	"github.com/juanfont/headscale/hscontrol/ha"
 	"github.com/juanfont/headscale/hscontrol/mapper"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -98,6 +99,9 @@ type Headscale struct {
 
 	// ready is true from READY=1 to STOPPING=1; /ready reports it.
 	ready atomic.Bool
+
+	// haHooks is non-nil only when serving under active_standby HA mode.
+	haHooks *ha.LeaderHooks
 }
 
 var (

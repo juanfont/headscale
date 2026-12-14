@@ -91,5 +91,11 @@ func Default() types.Config {
 			RegisterCacheExpiration:        15 * time.Minute,
 			RegisterCacheMaxEntries:        1024,
 		},
+		HA: types.HAConfig{
+			Mode:          types.HAModeStandalone,
+			LeaseTTL:      12 * time.Second,
+			RenewInterval: 3 * time.Second,
+			RetryInterval: 2 * time.Second,
+		},
 	}
 }

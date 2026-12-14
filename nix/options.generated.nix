@@ -1095,4 +1095,71 @@ in
       example = "1s";
     };
   };
+  ha = {
+    mode = lib.mkOption {
+      type = lib.types.enum [
+        "standalone"
+        "active_standby"
+        ""
+      ];
+      default = "standalone";
+      description = ''
+        Selects the high-availability coordination mode.
+
+        One of:
+
+        - `standalone`: Runs a single headscale instance with an exclusive database lock.
+        - `active_standby`: Runs multiple replicas sharing PostgreSQL, where one elected leader serves traffic and standbys take over on lease expiry or graceful handoff.
+      '';
+      example = "active_standby";
+    };
+    lease_ttl = lib.mkOption {
+      type = t.duration;
+      default = "12s";
+      description = ''
+        How long a leader lease remains valid without renewal in `active_standby` mode; must be at least 3s.
+      '';
+      example = "15s";
+    };
+    renew_interval = lib.mkOption {
+      type = t.duration;
+      default = "3s";
+      description = ''
+        How often the leader renews its lease in `active_standby` mode; must be positive and less than half of `ha.lease_ttl`.
+      '';
+      example = "4s";
+    };
+    retry_interval = lib.mkOption {
+      type = t.duration;
+      default = "2s";
+      description = ''
+        How often a standby replica tries to acquire an expired lease in `active_standby` mode; must be positive.
+      '';
+      example = "1s";
+    };
+    holder_id = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = ''
+        Uniquely identifies this replica in the lease table. Empty generates an identifier from the host name and a random suffix.
+      '';
+      example = "headscale-1";
+    };
+    advertise_addr = lib.mkOption {
+      type = t.httpURL;
+      default = "";
+      description = ''
+        The internal HTTP or HTTPS URL peers use to reach this replica, stored in the lease table for standby proxying.
+      '';
+      example = "http://10.0.0.1:8080";
+    };
+    standby_proxy = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Forwards non-health HTTP and TS2021 upgrade requests from a standby replica to the current leader when `ha.advertise_addr` is published.
+      '';
+      example = true;
+    };
+  };
 }

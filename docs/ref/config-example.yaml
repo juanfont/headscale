@@ -510,3 +510,29 @@ tuning:
   # be positive. Lower values answer single changes faster at the cost of more
   # rebuilds.
   node_store_batch_timeout: 500ms
+
+# Configures high availability across multiple replicas. The default
+# `standalone` mode runs a single instance; `active_standby` elects one leader
+# via PostgreSQL leases and keeps standbys warm for failover.
+ha:
+  # Selects the high-availability coordination mode.
+  # One of: `standalone`, `active_standby`.
+  mode: standalone
+  # How long a leader lease remains valid without renewal in `active_standby`
+  # mode; must be at least 3s.
+  lease_ttl: 12s
+  # How often the leader renews its lease in `active_standby` mode; must be
+  # positive and less than half of `ha.lease_ttl`.
+  renew_interval: 3s
+  # How often a standby replica tries to acquire an expired lease in
+  # `active_standby` mode; must be positive.
+  retry_interval: 2s
+  # Uniquely identifies this replica in the lease table. Empty generates an
+  # identifier from the host name and a random suffix.
+  holder_id: ""
+  # The internal HTTP or HTTPS URL peers use to reach this replica, stored in
+  # the lease table for standby proxying.
+  advertise_addr: ""
+  # Forwards non-health HTTP and TS2021 upgrade requests from a standby replica
+  # to the current leader when `ha.advertise_addr` is published.
+  standby_proxy: false
