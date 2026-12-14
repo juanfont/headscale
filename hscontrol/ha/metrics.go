@@ -1,6 +1,8 @@
 package ha
 
 import (
+	"sync"
+
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 )
@@ -53,8 +55,26 @@ func init() {
 	}
 }
 
+var leaderMetricMu sync.Mutex
+
 func setIsLeaderMetric(isLeader bool) {
+	leaderMetricMu.Lock()
+	defer leaderMetricMu.Unlock()
+
 	if isLeader {
+		haIsLeader.Set(1)
+	} else {
+		haIsLeader.Set(0)
+	}
+}
+
+// setIsLeaderMetricForLease serializes updates to headscale_ha_is_leader with
+// selfFence so a concurrent lease loss (0) always wins over a racing ready (1).
+func setIsLeaderMetricForLease(isLeader bool, lease Lease) {
+	leaderMetricMu.Lock()
+	defer leaderMetricMu.Unlock()
+
+	if isLeader && (lease == nil || !lease.Lost()) {
 		haIsLeader.Set(1)
 	} else {
 		haIsLeader.Set(0)

@@ -134,7 +134,8 @@ func TestRunHAServerStandbyPromoteDemoteRepromote(t *testing.T) {
 			leaderRuns.Add(1)
 			// Build real Headscale (without fencing plugin on SQLite in this
 			// lifecycle test — fencing is verified in hscontrol/ha/fencing_test.go).
-			app, err := NewHeadscale(leaseCtx, &cfg)
+			epochCfg := cfg
+			app, err := NewHeadscale(leaseCtx, &epochCfg)
 			if err != nil {
 				return err
 			}

@@ -51,7 +51,11 @@ func runHAServer(ctx context.Context, cfg *types.Config, stdout io.Writer) error
 	}
 
 	return runHAServerWithManager(ctx, cfg, mgr, stdout, func(leaseCtx context.Context, lease ha.Lease, hooks *ha.LeaderHooks) error {
-		app, err := NewHeadscale(ha.WithFencer(leaseCtx, lease), cfg)
+		// Pass a per-epoch shallow copy so NewHeadscale's cfg.StartDNS does not
+		// mutate the outer shared *types.Config across leadership transitions.
+		epochCfg := *cfg
+
+		app, err := NewHeadscale(ha.WithFencer(leaseCtx, lease), &epochCfg)
 		if err != nil {
 			if squibbleErr, ok := errors.AsType[squibble.ValidationError](err); ok {
 				fmt.Fprintf(stdout, "SQLite schema failed to validate:\n")
@@ -89,7 +93,20 @@ func runHAServerWithManager(
 	drain, releaseDrain := drainDeadline(ctx)
 	defer releaseDrain()
 
-	shell := &Headscale{cfg: cfg}
+	shellCfg := *cfg
+	if shellCfg.TLS.ACME.Hostname != "" && shellCfg.TLS.ACME.ChallengeType == types.DNS01ChallengeType {
+		provider := shellCfg.DNSConfig.Challenge.Provider
+		if provider == nil && shellCfg.DNSConfig.Challenge.ProviderName() != "" {
+			provider, err = shellCfg.DNSConfig.Challenge.NewProvider(types.ResolveSecret)
+			if err != nil {
+				return fmt.Errorf("building dns.challenge.provider for TLS ACME: %w", err)
+			}
+		}
+
+		shellCfg.StartDNS(provider)
+	}
+
+	shell := &Headscale{cfg: &shellCfg}
 
 	tlsBundle, stopTLS, err := shell.startTLS(ctx)
 	if err != nil {

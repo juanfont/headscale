@@ -60,6 +60,7 @@ func TestStandbyProxyHTTPAndSafety(t *testing.T) {
 			body, _ := io.ReadAll(r.Body)
 			w.Header().Set("X-Seen-Forwarded", r.Header.Get(HeaderForwarded))
 			w.Header().Set("X-Seen-Host", r.Host)
+			w.Header().Set("X-Seen-XFF", r.Header.Get("X-Forwarded-For"))
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(r.Method + ":" + r.URL.RawQuery + ":" + string(body)))
 			return
@@ -81,14 +82,17 @@ func TestStandbyProxyHTTPAndSafety(t *testing.T) {
 	})
 	t.Cleanup(proxy.Close)
 
-	t.Run("forwards HTTP request and marks loop header", func(t *testing.T) {
+	t.Run("forwards HTTP request, preserves XFF chain, and marks loop header", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "http://control.example.com/echo?v=130", strings.NewReader("payload"))
+		req.Header.Set("X-Forwarded-For", "203.0.113.42")
 		rec := httptest.NewRecorder()
 		proxy.ServeHTTP(rec, req)
 
 		assert.Equal(t, http.StatusCreated, rec.Code)
 		assert.Equal(t, "standby-1", rec.Header().Get("X-Seen-Forwarded"))
 		assert.Equal(t, "control.example.com", rec.Header().Get("X-Seen-Host"))
+		assert.True(t, strings.HasPrefix(rec.Header().Get("X-Seen-XFF"), "203.0.113.42, "),
+			"expected incoming X-Forwarded-For chain preserved, got %q", rec.Header().Get("X-Seen-XFF"))
 		assert.Equal(t, "POST:v=130:payload", rec.Body.String())
 	})
 

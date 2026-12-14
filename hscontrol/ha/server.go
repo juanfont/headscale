@@ -244,12 +244,13 @@ func (r *Runner) setLeader(lease Lease) {
 
 func (r *Runner) setReady(ready bool) {
 	r.mu.Lock()
-	isLeader := r.status.Role == RoleLeader && (r.activeLease == nil || !r.activeLease.Lost())
+	lease := r.activeLease
+	isLeader := r.status.Role == RoleLeader && (lease == nil || !lease.Lost())
 	r.status.Ready = isLeader && ready
 	effective := r.status.Ready
 	r.mu.Unlock()
 
-	setIsLeaderMetric(effective)
+	setIsLeaderMetricForLease(effective, lease)
 }
 
 func (r *Runner) setStandby() {

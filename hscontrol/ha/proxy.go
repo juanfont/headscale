@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -148,6 +149,12 @@ func (p *StandbyProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			pr.SetURL(target)
 			if pr.In.Host != "" {
 				pr.Out.Host = pr.In.Host
+			}
+			// Preserve incoming X-Forwarded-For chain (e.g. from Caddy) before
+			// SetXForwarded appends this standby's peer IP; ReverseProxy strips
+			// X-Forwarded-For from pr.Out prior to calling Rewrite.
+			if xff, ok := pr.In.Header["X-Forwarded-For"]; ok {
+				pr.Out.Header["X-Forwarded-For"] = slices.Clone(xff)
 			}
 			pr.SetXForwarded()
 			pr.Out.Header.Set(HeaderForwarded, p.selfHolderID)
