@@ -1,7 +1,7 @@
 // This file replays re-authentication captures from Tailscale SaaS.
 //
 // Test data source: testdata/steps/{owner-routes,reauth,reauth-foreign,
-// reauth-owner,identity,reauth-user,tag-owner-chain,reauth-wake,
+// reauth-owner,identity,reauth-user,tag-owner-chain,tag-member,tag-tagged,reauth-wake,
 // reauth-wake-tsnet,reauth-wake-tags,tag-gone,tag-claim}.hujson, loaded by
 // name.
 // owner-routes is checked by runRouteLifecycleCompat in
@@ -143,6 +143,7 @@ var reauthNotCompared = []string{
 // reauthCompatTests are the captures [runReauthCompat] replays.
 var reauthCompatTests = []string{
 	"reauth", "reauth-foreign", "reauth-owner", "identity", "reauth-user", "tag-owner-chain",
+	"tag-member", "tag-tagged",
 	"reauth-wake", "reauth-wake-tsnet", "reauth-wake-tags", "tag-gone", "tag-claim",
 }
 

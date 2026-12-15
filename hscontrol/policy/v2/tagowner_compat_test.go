@@ -1,8 +1,8 @@
-// Compatibility tests for tags owned by tags: which tags a user, a tagged
-// auth key and an OAuth client may apply when tagOwners chain tags, as
+// Compatibility tests for tags owned by tags and autogroups: which tags a user, a tagged
+// auth key and an OAuth client may apply under tagOwners, as
 // Tailscale SaaS answered joins, relogins and key mints.
 //
-// Test data source: ../../servertest/testdata/steps/tag-owner-chain.hujson,
+// Test data source: ../../servertest/testdata/steps/{tag-owner-chain,tag-member,tag-tagged}.hujson,
 // loaded by name; the servertest step captures live there.
 // Source format:    github.com/juanfont/headscale/hscontrol/types/testcapture
 
@@ -39,15 +39,22 @@ const clientTagSubset = "CLIENT_TAG_SUBSET: headscale lets an OAuth client mint 
 //     NodeCanHaveTag for that node;
 //   - an OAuth client's key mint: TagOwnedByTags with the client's tags.
 //
-// Only a login without a key asks the first two: a key login never asks the
-// policy about requested tags. So TestReauthCompat in ../../servertest also
-// replays the joins through registration, and checks a tagged key's joins
-// only there. The user's own mints have no verdict: as a member his API key
-// could not mint at all.
+// A forced login with a key checks the presented credential even when
+// the device already has tags. TestReauthCompat also checks the resulting
+// device and ownership through registration.
 func TestTagOwnerChainCompat(t *testing.T) {
 	t.Parallel()
 
-	const id = "tag-owner-chain"
+	for _, id := range []string{"tag-owner-chain", "tag-member", "tag-tagged"} {
+		t.Run(id, func(t *testing.T) {
+			t.Parallel()
+			runTagOwnerCompat(t, id)
+		})
+	}
+}
+
+func runTagOwnerCompat(t *testing.T, id string) {
+	t.Helper()
 
 	c, err := testcapture.Read(filepath.Join("..", "..", "servertest", "testdata", "steps", id+".hujson"))
 	require.NoError(t, err)
@@ -56,7 +63,7 @@ func TestTagOwnerChainCompat(t *testing.T) {
 	users := setupGrantsCompatUsers()
 	nodes := buildGrantsNodesFromCapture(users, c)
 
-	pm, err := NewPolicyManager([]byte(c.Input.FullPolicy), users, nodes.ViewSlice())
+	current, err := NewPolicyManager([]byte(c.Input.FullPolicy), users, nodes.ViewSlice())
 	require.NoError(t, err)
 
 	byName := func(name string) *types.User {
@@ -82,9 +89,17 @@ func TestTagOwnerChainCompat(t *testing.T) {
 	var rows []row
 
 	for _, step := range c.Steps {
-		if step.Result != "observed" {
+		if step.Result != "observed" && step.Result != "expected-refusal" {
 			continue
 		}
+
+		// Deferred checks must retain the policy in force before the probe restores it.
+		if policy := stepPolicy(t, step); policy != nil {
+			current, err = NewPolicyManager(policy, users, nodes.ViewSlice())
+			require.NoError(t, err, step.Name)
+		}
+
+		pm := current
 
 		for _, a := range step.Actions {
 			switch {
@@ -124,41 +139,41 @@ func TestTagOwnerChainCompat(t *testing.T) {
 					keyUsers[a.Key] = owner
 				}
 
-			case a.Kind == "join" && a.RequestTags != nil:
-				if _, tagged := credentialTags[a.Key]; tagged {
+			case (a.Kind == "join" || a.Kind == "relogin") && a.RequestTags != nil:
+				tags := *a.RequestTags
+				want := tagsGranted(t, step, a.Node, tags)
+
+				if held, tagged := credentialTags[a.Key]; tagged {
+					rows = append(rows, row{step.Name, "TagOwnedByTags", want, func() bool {
+						return ownedByTags(pm, tags, held)
+					}})
+
 					continue
 				}
 
-				tags := *a.RequestTags
-				want := tagsGranted(t, step, a.Node, tags)
-
 				user := keyUsers[a.Key]
-				require.NotNil(t, user, "%s: join with unknown key %s", step.Name, a.Key)
+				require.NotNil(t, user, "%s: unknown key %s", step.Name, a.Key)
+				rows = append(rows, row{step.Name, "UserCanHaveTag", want, func() bool {
+					return allTags(tags, func(tag string) bool { return pm.UserCanHaveTag(user.View(), tag) })
+				}})
 
-				// Outside the policy's node set, as a node that is only now
-				// registering.
-				fresh := (&types.Node{
-					ID:     types.NodeID(len(nodes) + 1), //nolint:gosec
-					User:   user,
-					UserID: &user.ID,
-					IPv4:   ptrAddr("100.64.255.254"),
-				}).View()
-
-				rows = append(rows,
-					row{step.Name, "UserCanHaveTag", want, func() bool {
-						return allTags(tags, func(tag string) bool { return pm.UserCanHaveTag(user.View(), tag) })
-					}},
-					row{step.Name, "NodeCanHaveTag", want, func() bool {
-						return allTags(tags, func(tag string) bool { return pm.NodeCanHaveTag(fresh, tag) })
-					}},
-				)
-
-			case a.Kind == "relogin" && a.RequestTags != nil:
-				tags := *a.RequestTags
-				want := tagsGranted(t, step, a.Node, tags)
-
+				// A forced login with a user key cannot borrow the device's tags.
 				node := findGrantsNode(nodes, a.Node)
-				require.NotNil(t, node, "%s: %s is not in the topology", step.Name, a.Node)
+				if a.Kind == "join" {
+					// Outside the policy's node set, as a node that is only now registering.
+					node = &types.Node{
+						ID:     types.NodeID(len(nodes) + 1), //nolint:gosec
+						User:   user,
+						UserID: &user.ID,
+						IPv4:   ptrAddr("100.64.255.254"),
+					}
+				} else {
+					require.NotNil(t, node, "%s: %s is not in the topology", step.Name, a.Node)
+
+					if a.Force && node.IsTagged() {
+						continue
+					}
+				}
 
 				rows = append(rows, row{step.Name, "NodeCanHaveTag", want, func() bool {
 					return allTags(tags, func(tag string) bool { return pm.NodeCanHaveTag(node.View(), tag) })
@@ -166,6 +181,8 @@ func TestTagOwnerChainCompat(t *testing.T) {
 			}
 		}
 	}
+
+	require.NotEmpty(t, rows)
 
 	evaluated := map[string]bool{}
 
@@ -195,7 +212,7 @@ func TestTagOwnerChainCompat(t *testing.T) {
 	}
 
 	for k := range tagOwnerSkipReasons {
-		if !evaluated[k] {
+		if strings.HasPrefix(k, id+"/") && !evaluated[k] {
 			t.Errorf("skip entry %q names no check", k)
 		}
 	}
