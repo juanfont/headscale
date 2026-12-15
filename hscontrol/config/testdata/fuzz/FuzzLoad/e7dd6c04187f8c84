@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("database: \n  postgres: \n    ssl: '\t''\r\r'")
