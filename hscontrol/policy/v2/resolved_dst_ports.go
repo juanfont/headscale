@@ -52,6 +52,17 @@ func (pol *Policy) checkResolvedDstPorts(
 			ports += int64(len(ipp.Ports))
 		}
 
+		// Sources that name no address compile to no port rule, as in
+		// [Policy.compileOtherDests]; capability rules still compile.
+		sources := srcs.get(pol, grant.Sources, users, nodes)
+		if len(sources.strings(
+			sourcesHaveWildcard(grant.Sources),
+			sourcesHaveDangerAll(grant.Sources),
+			nodes,
+		)) == 0 {
+			ports = 0
+		}
+
 		count, self, app := pol.countDestinations(
 			grant,
 			users,
@@ -71,7 +82,7 @@ func (pol *Policy) checkResolvedDstPorts(
 			}
 
 			if app && companions > 0 {
-				for _, src := range srcs.get(pol, grant.Sources, users, nodes).all {
+				for _, src := range sources.all {
 					total += companions * int64(len(src.Prefixes()))
 					if total > maxResolvedDstPorts {
 						break
@@ -84,10 +95,9 @@ func (pol *Policy) checkResolvedDstPorts(
 					owners = buildUserNodeIndex(nodes)
 				}
 
-				sources := srcs.get(pol, grant.Sources, users, nodes).all
 				total += selfDstPorts(
 					owners,
-					sources,
+					sources.all,
 					ports,
 					grant.App != nil,
 					companions,
