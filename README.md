@@ -30,7 +30,7 @@ nodes in the Tailscale network. It assigns the IP addresses of the clients,
 creates the boundaries between each user, enables sharing machines between users,
 and exposes the advertised routes of your nodes.
 
-A [Tailscale network (tailnet)](https://tailscale.com/docs/concepts/tailnet) is
+A [Tailscale network (tailnet)](https://tailscale.com/docs/concepts/tailnet) is a
 private network which Tailscale assigns to a user in terms of private users or an
 organisation.
 
