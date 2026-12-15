@@ -213,7 +213,7 @@ func TestKeyComment(t *testing.T) {
 // TestGenerateExampleValues: values YAML would read as another type, or
 // as syntax, load back as written.
 func TestGenerateExampleValues(t *testing.T) {
-	for _, s := range []string{"yes", "null", "~", "0x1F", "a: b", "# x", "*x", "first\n\n# literal\nlast", `""`, ""} {
+	for _, s := range []string{"yes", "null", "~", "0x1F", "a: b", "# x", "*x", "first\n\n# literal\nlast", `""`, "", "\tx\n"} {
 		t.Run(s, func(t *testing.T) {
 			cfg := Default()
 			cfg.ServerURL = s
