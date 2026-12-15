@@ -15,6 +15,11 @@ on:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    env:
+      # Pinned, and moved by tools/bump, so a broken Tailscale release fails
+      # the bump PR instead of every PR at once.
+      TAILSCALE_ANDROID_STABLE: 1.106.5
+      TAILSCALE_ANDROID_UNSTABLE: 1.105.280
     defaults:
       run:
         shell: bash
@@ -65,22 +70,21 @@ jobs:
             head)
               echo "url=${GITHUB_WORKSPACE}/tailscale-debug.apk" >> "$GITHUB_OUTPUT"
               exit 0 ;;
-            latest) track=stable ;;
-            unstable) track=unstable ;;
+            latest) track=stable version=${TAILSCALE_ANDROID_STABLE} ;;
+            unstable) track=unstable version=${TAILSCALE_ANDROID_UNSTABLE} ;;
           esac
-          apk() { curl -fsS "https://pkgs.tailscale.com/$1/?mode=json" | jq -r .APKs.universal; }
-          file=$(apk "${track}")
-          echo "url=https://pkgs.tailscale.com/${track}/${file}" >> "$GITHUB_OUTPUT"
-          echo "Testing ${file}"
+          apk() { echo "https://pkgs.tailscale.com/$1/tailscale-android-universal-$2.apk"; }
+          echo "url=$(apk "${track}" "${version}")" >> "$GITHUB_OUTPUT"
+          echo "Testing ${track} ${version}"
           # Release APKs share a signing key, so unstable can upgrade latest.
           # The unstable APK can lag a stable patch, and Android refuses
           # downgrades, so only upgrade from a strictly older stable.
           if [ "${VERSION}" = unstable ]; then
-            from=$(apk stable)
-            if printf '%s\n' "${from}" "${file}" | sort -VCu; then
-              echo "upgrade_from=https://pkgs.tailscale.com/stable/${from}" >> "$GITHUB_OUTPUT"
+            from=${TAILSCALE_ANDROID_STABLE}
+            if printf '%s\n' "${from}" "${version}" | sort -VCu; then
+              echo "upgrade_from=$(apk stable "${from}")" >> "$GITHUB_OUTPUT"
             else
-              echo "Skipping upgrade: ${from} is not older than ${file}"
+              echo "Skipping upgrade: ${from} is not older than ${version}"
             fi
           fi
       - name: Run Android integration tests
