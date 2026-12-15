@@ -275,12 +275,6 @@ var checkCases = []cliCase{
 		code:   1,
 		stderr: "Error: --output does not apply to `check config`.\nRun `headscale check config --help`.\n",
 	},
-	{
-		name:   "config: the old name points here",
-		args:   "configtest",
-		code:   1,
-		stderr: "Error: unknown command \"configtest\". It is now \"check config\".\nRun `headscale check config --help`.\n",
-	},
 
 	// check policy
 	{
@@ -460,6 +454,12 @@ var checkCases = []cliCase{
 			"      reading DERP map: decoding badderp.yaml: yaml: line 1: did not find expected node content\n" +
 			"skip  noise.private_key_path  {dir}/noise.key (missing; startup creates it)\n",
 		stderr: "Error: check failed: 1 of 2 files\n",
+	},
+	{
+		name:   "all: the old name points here",
+		args:   "configtest",
+		code:   1,
+		stderr: "Error: unknown command \"configtest\". It is now \"check all\".\nRun `headscale check all --help`.\n",
 	},
 	{
 		name:   "all: a config that fails is the one line",
