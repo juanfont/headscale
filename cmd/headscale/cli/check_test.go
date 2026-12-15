@@ -120,7 +120,7 @@ var checkCases = []cliCase{
 		name:   "config: a syntax error",
 		args:   "check config syntax.yaml",
 		code:   1,
-		stderr: "Error: loading config file syntax.yaml: Fatal config error: cannot parse config file syntax.yaml\n  why: yaml: line 2: did not find expected node content\n\n",
+		stderr: "Error: loading config file syntax.yaml: Fatal config error: cannot parse config file syntax.yaml\n  why: yaml: line 3: did not find expected node content\n\n",
 	},
 	{
 		name:   "config: a file that does not exist",
@@ -158,7 +158,7 @@ var checkCases = []cliCase{
 		args:   "check config -",
 		stdin:  "server_url: [\n",
 		code:   1,
-		stderr: "Error: loading config file (stdin): Fatal config error: cannot parse config file (stdin)\n  why: yaml: line 1: did not find expected node content\n\n",
+		stderr: "Error: loading config file (stdin): Fatal config error: cannot parse config file (stdin)\n  why: yaml: line 2: did not find expected node content\n\n",
 	},
 	{
 		name:   "config: stdin with a HuJSON error",

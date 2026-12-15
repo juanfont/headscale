@@ -5,11 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // keyNode is the file parsed for the positions of its keys.
@@ -103,10 +102,6 @@ func dottedPosition(n *yaml.Node, prefix string, path []string) (int, int, bool)
 	return 0, 0, false
 }
 
-// yamlSyntaxError is the shape of a YAML syntax error, whose text after the
-// line is one of libyaml's fixed problem descriptions.
-var yamlSyntaxError = regexp.MustCompile(`^yaml: line [0-9]+: `)
-
 // parseDetail is where and why err, from parsing b, a configuration file in
 // format ext, found it invalid, in words that quote nothing from b: parser
 // messages may quote a value, and a configuration holds secrets.
@@ -115,6 +110,7 @@ func parseDetail(ext string, b []byte, err error) string {
 		jsonSyntax *json.SyntaxError
 		jsonType   *json.UnmarshalTypeError
 		yamlType   *yaml.TypeError
+		yamlLoad   *yaml.LoadError
 		line, col  int
 	)
 
@@ -127,7 +123,10 @@ func parseDetail(ext string, b []byte, err error) string {
 	case errors.As(err, &jsonType), errors.As(err, &yamlType):
 		// Also a YAML key given twice; both messages quote the file.
 		return "the file is not a map of unique keys"
-	case (ext == ".yaml" || ext == ".yml") && yamlSyntaxError.MatchString(err.Error()):
+	case errors.As(err, &yamlLoad) &&
+		(yamlLoad.Stage == yaml.ScannerStage || yamlLoad.Stage == yaml.ParserStage):
+		// Only these stages word the fault in fixed text; later ones quote
+		// the value.
 		return err.Error()
 	case ext == ".hujson":
 		// hujson has no error type, only this prefix before its message.

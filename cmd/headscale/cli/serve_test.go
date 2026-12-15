@@ -143,7 +143,7 @@ var serveCases = []cliCase{
 		name:   "a syntax error is 78",
 		args:   "serve -c syntax.yaml",
 		code:   78,
-		stderr: "Error: loading config file syntax.yaml: Fatal config error: cannot parse config file syntax.yaml\n  why: yaml: line 2: did not find expected node content\n\n",
+		stderr: "Error: loading config file syntax.yaml: Fatal config error: cannot parse config file syntax.yaml\n  why: yaml: line 3: did not find expected node content\n\n",
 	},
 	{
 		name:   "a config file that does not exist is 1",

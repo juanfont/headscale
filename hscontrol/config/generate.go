@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/juanfont/headscale/hscontrol/types"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // ExampleOptions select what [GenerateExample] prints.

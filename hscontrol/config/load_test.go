@@ -350,7 +350,7 @@ func TestConfigSource(t *testing.T) {
 // nothing from the file, which may hold secrets, whatever the parser says.
 func TestFileContentErrors(t *testing.T) {
 	for _, tt := range []struct{ name, file, content, want string }{
-		{name: "yaml syntax", file: "config.yaml", content: "oidc:\n  client_secret: marker-secret\nderp: [\n", want: "yaml: line 3: did not find expected node content"},
+		{name: "yaml syntax", file: "config.yaml", content: "oidc:\n  client_secret: marker-secret\nderp: [\n", want: "yaml: line 4: did not find expected node content"},
 		{name: "yaml scalar document", file: "config.yaml", content: "marker-secret\n", want: "why: the file is not a map of unique keys"},
 		{name: "yaml duplicate key", file: "config.yaml", content: "marker-secret: 1\nmarker-secret: 2\n", want: "why: the file is not a map of unique keys"},
 		{name: "yaml unknown anchor", file: "config.yaml", content: "server_url: *marker-secret\n", want: "why: not valid YAML"},
