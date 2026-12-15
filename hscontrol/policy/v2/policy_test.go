@@ -4158,6 +4158,25 @@ func BenchmarkSetNodes(b *testing.B) {
 	}
 }
 
+// BenchmarkPolicyWrite measures a policy write: the resolved destination
+// check, then the compile and its entry count.
+func BenchmarkPolicyWrite(b *testing.B) {
+	for _, pol := range benchPolicies {
+		b.Run(fmt.Sprintf("%s/n=%d", pol.name, 617), func(b *testing.B) {
+			users, nodes := benchNodes(617)
+
+			b.ReportAllocs()
+
+			for b.Loop() {
+				_, err := PreparePolicy([]byte(pol.policy), users, nodes.ViewSlice())
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 // BenchmarkSetNodesManyTags measures the recompile a join or delete costs
 // when every node carries its own tag and grants reference them, a CI fleet
 // shape where resolving tags dominated the compile.

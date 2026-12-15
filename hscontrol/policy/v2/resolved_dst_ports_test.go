@@ -61,7 +61,7 @@ func TestResolvedDstPortsBounded(t *testing.T) {
 			// A growing tailnet must not fail node writes or lose rules.
 			_, err = pm.SetNodes(big.ViewSlice())
 			require.NoError(t, err)
-			require.Greater(t, compiledDstPorts(pm.compiledGrants), maxResolvedDstPorts)
+			require.Greater(t, compiledDstPorts(pm.compiledGrants, pm.nodes), maxResolvedDstPorts)
 		}
 	})
 }
@@ -88,11 +88,16 @@ func TestResolvedDstPortsMatchesCompiler(t *testing.T) {
 		`{"groups":{"group:empty":["u1@"]},"grants":[{"src":["group:empty"],"dst":["autogroup:member"],"ip":["443"]}]}`,
 		`{"tagOwners":{"tag:none":["u2@"]},"grants":[{"src":["tag:none"],"dst":["u2@"],"ip":["443"]}]}`,
 		`{"grants":[{"src":["u1@"],"dst":["u2@"],"ip":["443"],"app":{"example.com/cap/test":[{}]}}]}`,
+		// Via rules compile per router: the destinations its approved routes
+		// overlap, per port range; nothing when no router holds the tag.
+		`{"tagOwners":{"tag:router":["u1@"]},"grants":[{"src":["u2@"],"dst":["10.0.0.0/8","10.1.0.0/24","192.168.0.0/16"],"ip":["22","443"],"via":["tag:router"]}]}`,
+		`{"tagOwners":{"tag:none":["u1@"]},"grants":[{"src":["u2@"],"dst":["10.0.0.0/8"],"ip":["*"],"via":["tag:none"]}]}`,
+		`{"tagOwners":{"tag:router":["u1@"]},"grants":[{"src":["u2@"],"dst":["10.0.0.0/8"],"ip":["443"],"app":{"example.com/cap/test":[{}]},"via":["tag:router"]}]}`,
 	} {
 		pm, err := NewPolicyManager([]byte(policy), users, nodes.ViewSlice())
 		require.NoError(t, err)
 
-		maxResolvedDstPorts = compiledDstPorts(pm.compiledGrants)
+		maxResolvedDstPorts = compiledDstPorts(pm.compiledGrants, pm.nodes)
 
 		_, err = PreparePolicy([]byte(policy), users, nodes.ViewSlice())
 		require.NoError(t, err, policy)
