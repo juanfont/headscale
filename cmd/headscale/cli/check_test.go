@@ -42,6 +42,8 @@ var checkFiles = map[string]string{
 	"badgroup.hujson":  `{"acls": [{"action": "accept", "src": ["group:missing"], "dst": ["*:*"]}]}`,
 	"derp.yaml":        derpMap,
 	"emptyderp.yaml":   "{}",
+	"badderp.yaml":     "regions: [",
+	"badderpcfg.yaml":  validConfig + "derp:\n  paths: [badderp.yaml]\nnoise:\n  private_key_path: noise.key\n",
 	"records.json":     `[{"name": "a.example.com", "type": "A", "value": "100.64.0.1"}]`,
 	"badrecords.json":  "{",
 	"all.yaml":         validConfig + "policy:\n  path: policy.hujson\nderp:\n  paths: [derp.yaml]\nnoise:\n  private_key_path: noise.key\n",
@@ -446,6 +448,18 @@ var checkCases = []cliCase{
 			"      DERP map file has no regions or homeparams: emptyderp.yaml\n" +
 			"skip  noise.private_key_path  {dir}/noise.key (missing; startup creates it)\n",
 		stderr: "Error: check failed: 2 of 4 files\n",
+	},
+	{
+		// The only DERP source fails to parse, so serve stops with an
+		// empty DERP map: check all must fail where check config passes.
+		name: "all: a DERP map that does not parse",
+		args: "check all badderpcfg.yaml",
+		code: 1,
+		stdout: "ok    config                  badderpcfg.yaml\n" +
+			"FAIL  derp.paths              badderp.yaml\n" +
+			"      reading DERP map: decoding badderp.yaml: yaml: line 1: did not find expected node content\n" +
+			"skip  noise.private_key_path  {dir}/noise.key (missing; startup creates it)\n",
+		stderr: "Error: check failed: 1 of 2 files\n",
 	},
 	{
 		name:   "all: a config that fails is the one line",
