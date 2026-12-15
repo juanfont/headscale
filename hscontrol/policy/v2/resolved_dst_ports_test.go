@@ -82,12 +82,17 @@ func TestResolvedDstPortsMatchesCompiler(t *testing.T) {
 		`{"grants":[{"src":["u2@","autogroup:member"],"dst":["autogroup:self"],"ip":["80"]}]}`,
 		`{"grants":[{"src":["*"],"dst":["*"],"app":{"example.com/cap/test":[{}]}}]}`,
 		`{"grants":[{"src":["autogroup:member"],"dst":["100.64.0.1"],"app":{"tailscale.com/cap/drive":[{}]}}]}`,
+		// u1 holds no node, so these sources resolve to nothing and the
+		// rules compile to no port entries; capabilities still compile.
+		`{"acls":[{"action":"accept","src":["u1@"],"dst":["*:*"]}]}`,
+		`{"groups":{"group:empty":["u1@"]},"grants":[{"src":["group:empty"],"dst":["autogroup:member"],"ip":["443"]}]}`,
+		`{"tagOwners":{"tag:none":["u2@"]},"grants":[{"src":["tag:none"],"dst":["u2@"],"ip":["443"]}]}`,
+		`{"grants":[{"src":["u1@"],"dst":["u2@"],"ip":["443"],"app":{"example.com/cap/test":[{}]}}]}`,
 	} {
 		pm, err := NewPolicyManager([]byte(policy), users, nodes.ViewSlice())
 		require.NoError(t, err)
 
 		maxResolvedDstPorts = compiledDstPorts(pm.compiledGrants)
-		require.Positive(t, maxResolvedDstPorts)
 
 		_, err = PreparePolicy([]byte(policy), users, nodes.ViewSlice())
 		require.NoError(t, err, policy)
