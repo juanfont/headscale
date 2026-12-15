@@ -405,7 +405,7 @@ func (pm *PolicyManager) updateLocked() (bool, error) {
 
 	// Writes past the limit are refused; this is the tailnet outgrowing a
 	// policy already in force, which keeps applying.
-	if n := compiledDstPorts(pm.compiledGrants); n > maxResolvedDstPorts {
+	if n := compiledDstPorts(pm.compiledGrants, pm.nodes); n > maxResolvedDstPorts {
 		log.Warn().Int64("entries", n).Int64("limit", maxResolvedDstPorts).
 			Msg("policy destinations resolve past the limit a policy write may set")
 	}
