@@ -35,7 +35,7 @@ The full reference is generated from the code: [Command line reference](https://
 
 | Before                                                                     | After                                                                     |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `headscale configtest`                                                     | `headscale check config`                                                  |
+| `headscale configtest`                                                     | `headscale check all`                                                     |
 | `headscale policy check -f p.hujson`                                       | `headscale check policy p.hujson`                                         |
 | `headscale dumpConfig`                                                     | `headscale generate config --running`                                     |
 | `headscale health`                                                         | `headscale debug health`                                                  |
@@ -1285,7 +1285,7 @@ The CLI is redesigned; see "CLI redesigned" above for every command and flag tha
 
 | Before                                                        | Now                                                                                                                                          | PR                                                       |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `headscale configtest`                                        | `headscale check config`. It checks only the configuration; `headscale check all` also checks every file it names.                           | [#3669](https://github.com/juanfont/headscale/pull/3669) |
+| `headscale configtest`                                        | `headscale check all`: the configuration and every file it names. `headscale check config` checks only the configuration.                    | [#3669](https://github.com/juanfont/headscale/pull/3669) |
 | `headscale policy check`                                      | `headscale check policy`. Like `headscale policy set`, it refuses an empty file: use `{}` to allow all.                                      | [#3668](https://github.com/juanfont/headscale/pull/3668) |
 | `headscale dumpConfig` (hidden)                               | `headscale generate config --running`                                                                                                        | [#3680](https://github.com/juanfont/headscale/pull/3680) |
 | `headscale policy --bypass-grpc-and-access-database-directly` | `--bypass-server-and-access-database-directly`. The bypass refuses while a server runs and refuses a database of another version             | [#3324](https://github.com/juanfont/headscale/pull/3324) |
