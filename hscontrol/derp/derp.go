@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"hash/crc64"
 	"io"
 	"math/rand"
@@ -20,6 +21,17 @@ import (
 	"gopkg.in/yaml.v3"
 	"tailscale.com/tailcfg"
 )
+
+// ValidateLocalPaths checks the same files as startup without fetching remote maps.
+func ValidateLocalPaths(paths []string) error {
+	for _, path := range paths {
+		if _, err := loadDERPMapFromPath(path); err != nil {
+			return fmt.Errorf("loading DERP map %q: %w", path, err)
+		}
+	}
+
+	return nil
+}
 
 func loadDERPMapFromPath(path string) (*tailcfg.DERPMap, error) {
 	derpFile, err := os.Open(path)

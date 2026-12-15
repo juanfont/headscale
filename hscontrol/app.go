@@ -611,6 +611,11 @@ func (h *Headscale) createRouter(grpcMux *grpcRuntime.ServeMux) *chi.Mux {
 	return r
 }
 
+// ValidateLocalDERPPaths checks the configured local relay maps.
+func (h *Headscale) ValidateLocalDERPPaths() error {
+	return derp.ValidateLocalPaths(h.cfg.DERP.Paths)
+}
+
 // Serve launches the HTTP and gRPC server service Headscale and the API.
 //
 //nolint:gocyclo // complex server startup function

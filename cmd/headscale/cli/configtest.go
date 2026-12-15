@@ -15,11 +15,11 @@ var configTestCmd = &cobra.Command{
 	Short: "Test the configuration.",
 	Long:  "Run a test of the configuration and exit.",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		_, err := newHeadscaleServerWithConfig()
+		app, err := newHeadscaleServerWithConfig()
 		if err != nil {
 			return fmt.Errorf("configuration error: %w", err)
 		}
 
-		return nil
+		return app.ValidateLocalDERPPaths()
 	},
 }
