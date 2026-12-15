@@ -35,7 +35,12 @@ func loadDERPMapFromPath(path string) (*tailcfg.DERPMap, error) {
 		return nil, err
 	}
 
-	err = yaml.Unmarshal(b, &derpMap)
+	// JSON object keys are strings. yaml.v3 cannot decode them as region IDs.
+	if json.Valid(b) {
+		err = json.Unmarshal(b, &derpMap)
+	} else {
+		err = yaml.Unmarshal(b, &derpMap)
+	}
 
 	return &derpMap, err
 }
