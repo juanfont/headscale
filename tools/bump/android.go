@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"net/http"
@@ -16,6 +17,9 @@ const (
 	androidArchiveURL = "https://dl.google.com/android/repository/"
 	androidStable     = "channel-0"
 	androidDockerfile = "Dockerfile.android-integration"
+
+	tailscaleAPKURL = "https://pkgs.tailscale.com/"
+	androidWorkflow = ".github/workflows/integration-android-template.yml"
 )
 
 var (
@@ -24,6 +28,8 @@ var (
 
 	cmdlineToolsArchive = regexp.MustCompile(`^commandlinetools-linux-(\d+)_latest\.zip$`)
 	stableBuildTools    = regexp.MustCompile(`^build-tools;(\d+\.\d+\.\d+)$`)
+
+	universalAPK = regexp.MustCompile(`^tailscale-android-universal-(\d+\.\d+\.\d+)\.apk$`)
 )
 
 type androidRepo struct {
@@ -102,31 +108,81 @@ func latestAndroidSDK(ctx context.Context) (androidSDK, error) {
 	return parseAndroidRepo(body)
 }
 
-// archivePublished asks Google's download server for the archive the
-// Dockerfile would fetch, so a bump cannot point at a missing file.
-func archivePublished(ctx context.Context, name string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodHead, androidArchiveURL+name, nil)
+// published asks the download server for a file CI would fetch, so a bump
+// cannot point at a missing one.
+func published(ctx context.Context, url string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
 	if err != nil {
-		return fmt.Errorf("building request for %s: %w", name, err)
+		return fmt.Errorf("building request for %s: %w", url, err)
 	}
 
 	client := &http.Client{Timeout: proxyTimeout}
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("HEAD %s: %w", name, err)
+		return fmt.Errorf("HEAD %s: %w", url, err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%w: %s (%s)", errTagMissing, name, resp.Status)
+		return fmt.Errorf("%w: %s (%s)", errTagMissing, url, resp.Status)
 	}
 
 	return nil
 }
 
-// androidBumps are the Android SDK pins of the emulator image. They reuse the
-// image machinery: a value captured in a file, resolved and verified. The API
+// apkName is the file pkgs.tailscale.com serves a universal APK under.
+func apkName(version string) string {
+	return "tailscale-android-universal-" + version + ".apk"
+}
+
+// parseAPKIndex reads the universal APK version from a track's JSON index.
+// The index's own Version field is the newest build of any platform, not the
+// APK's, so the file name is what counts.
+func parseAPKIndex(body []byte) (string, error) {
+	var index struct {
+		APKs struct {
+			Universal string `json:"universal"`
+		} `json:"APKs"`
+	}
+
+	err := json.Unmarshal(body, &index)
+	if err != nil {
+		return "", fmt.Errorf("decoding Tailscale package index: %w", err)
+	}
+
+	m := universalAPK.FindStringSubmatch(index.APKs.Universal)
+	if m == nil {
+		return "", fmt.Errorf("%w: universal APK %q", errNoMatchingTag, index.APKs.Universal)
+	}
+
+	return m[1], nil
+}
+
+// apkBump pins one release track of the Tailscale Android app under test.
+func apkBump(track, variable string) imageBump {
+	return imageBump{
+		Name:   "tailscale-android-" + track,
+		Prefix: ".github",
+		Files:  []string{androidWorkflow},
+		Ref:    regexp.MustCompile(`(?m)^(\s+` + variable + `: )(\S+)$`),
+		Resolve: func(ctx context.Context, _ string) (string, error) {
+			body, err := fetch(ctx, tailscaleAPKURL+track+"/?mode=json")
+			if err != nil {
+				return "", err
+			}
+
+			return parseAPKIndex(body)
+		},
+		Verify: func(ctx context.Context, want string) error {
+			return published(ctx, tailscaleAPKURL+track+"/"+apkName(want))
+		},
+	}
+}
+
+// androidBumps are the Android SDK pins of the emulator image and the
+// Tailscale app releases under test. They reuse the image machinery: a value
+// captured in a file, resolved and verified. The API
 // level is not among them; it is the Android release under test, picked on
 // purpose.
 func androidBumps() []imageBump {
@@ -142,7 +198,7 @@ func androidBumps() []imageBump {
 				return sdk.CmdlineTools, err
 			},
 			Verify: func(ctx context.Context, want string) error {
-				return archivePublished(ctx, "commandlinetools-linux-"+want+"_latest.zip")
+				return published(ctx, androidArchiveURL+"commandlinetools-linux-"+want+"_latest.zip")
 			},
 		},
 		{
@@ -170,6 +226,8 @@ func androidBumps() []imageBump {
 				return nil
 			},
 		},
+		apkBump("stable", "TAILSCALE_ANDROID_STABLE"),
+		apkBump("unstable", "TAILSCALE_ANDROID_UNSTABLE"),
 	}
 }
 

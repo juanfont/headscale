@@ -26,6 +26,10 @@ releases from `terraformProviderVersions` (`hscontrol/servertest/apiv2_test.go`)
 The list is committed, so new releases arrive as bump PRs. A test of a provider
 feature calls `requireProvider` with the first release that has it.
 
+The Tailscale Android APKs under test (`TAILSCALE_ANDROID_STABLE`,
+`TAILSCALE_ANDROID_UNSTABLE` in `.github/workflows/integration-android-template.yml`)
+are pinned the same way: a broken app release fails the bump PR, not every PR.
+
 `Dockerfile.tailscale-HEAD` and `Dockerfile.derper` build an unpinned tailscale
 branch: their builder image is a floor (≥ upstream's `go` directive), and
 `GOTOOLCHAIN=auto` turns an upstream bump into a slower build, not a broken one.

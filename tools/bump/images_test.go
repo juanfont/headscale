@@ -2,6 +2,7 @@ package main
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -184,5 +185,44 @@ func TestParseAndroidRepo(t *testing.T) {
 
 	if !sdk.Listed["36.0.0"] || sdk.Listed["37.0.0-rc2"] {
 		t.Errorf("Listed = %v", sdk.Listed)
+	}
+}
+
+// The unstable index lists a newer Version than its APK, which lags; the APK
+// file name is the pin.
+func TestParseAPKIndex(t *testing.T) {
+	got, err := parseAPKIndex([]byte(`{"Version":"1.107.93","APKs":{"universal":"tailscale-android-universal-1.105.280.apk"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got != "1.105.280" {
+		t.Errorf("parseAPKIndex = %q, want 1.105.280", got)
+	}
+
+	_, err = parseAPKIndex([]byte(`{"APKs":{}}`))
+	if err == nil {
+		t.Error("parseAPKIndex accepted an index without an APK")
+	}
+}
+
+// Each track's pattern finds its own pin and rewrites only that one.
+func TestAPKRefs(t *testing.T) {
+	const content = "    env:\n      TAILSCALE_ANDROID_STABLE: 1.106.5\n      TAILSCALE_ANDROID_UNSTABLE: 1.105.280\n"
+
+	for _, def := range androidBumps() {
+		if def.Files[0] != androidWorkflow {
+			continue
+		}
+
+		m := def.Ref.FindAllStringSubmatch(content, -1)
+		if len(m) != 1 || !universalAPK.MatchString(apkName(m[0][2])) {
+			t.Fatalf("%s: matched %q", def.Name, m)
+		}
+
+		bumped := def.Ref.ReplaceAllString(content, "${1}9.9.9")
+		if strings.Count(bumped, "9.9.9") != 1 {
+			t.Errorf("%s: rewrite touched %d pins", def.Name, strings.Count(bumped, "9.9.9"))
+		}
 	}
 }
