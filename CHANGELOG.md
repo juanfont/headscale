@@ -937,7 +937,7 @@ $ hs-authkey alice --expiry 48h
 
 `tailscale cert` and HTTPS with `tailscale serve` now work. Headscale publishes
 the ACME DNS-01 challenge through a built-in DNS provider: `acmedns`,
-`cloudflare`, `digitalocean`, `gigahost`, `googleclouddns`, `hetzner`, `ovh`, `porkbun`, `powerdns` or `rfc2136`. `dns.base_domain` must be a public domain you control. [#3554](https://github.com/juanfont/headscale/pull/3554)
+`cloudflare`, `digitalocean`, `gigahost`, `googleclouddns`, `hetzner`, `ovh`, `porkbun`, `powerdns` or `rfc2136`. `dns.base_domain` must be a public domain you control. [#3554](https://github.com/juanfont/headscale/pull/3554) [#3711](https://github.com/juanfont/headscale/pull/3711) [#3784](https://github.com/juanfont/headscale/pull/3784) [#3807](https://github.com/juanfont/headscale/pull/3807) [#3811](https://github.com/juanfont/headscale/pull/3811)
 
 ### Remote client updates
 
@@ -1239,6 +1239,10 @@ Every option below is under `services.headscale`.
 - A `via` router that is also a source no longer peers with others serving the route. A router inside a subnet source no longer misses `via` routes. [#3637](https://github.com/juanfont/headscale/pull/3637)
 - Exit nodes get the subnet routes behind the sources of a rule to `autogroup:internet`, as Tailscale does. Traffic to a source's own subnet also goes through the exit node. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - `tagOwners` accepts `autogroup:member` for all members and `autogroup:tagged` for all tagged devices and credentials. [#3869](https://github.com/juanfont/headscale/pull/3869)
+- Grants accept the `tailscale.com/cap/secrets` capability, which setec uses. [#3340](https://github.com/juanfont/headscale/pull/3340)
+- A port range with a stray hyphen, such as `80--90`, is rejected. Before, it was read as `80-90`. [#3771](https://github.com/juanfont/headscale/pull/3771)
+- `nodeAttrs` do not narrow `suggest-exit-node`: every approved exit node is suggested, as Tailscale does. [#3804](https://github.com/juanfont/headscale/pull/3804)
+- A policy file below a symlinked directory, such as a Kubernetes ConfigMap mount, reloads when it changes. [#3820](https://github.com/juanfont/headscale/pull/3820)
 
 #### Nodes and routes
 
@@ -1275,6 +1279,7 @@ Every option below is under `services.headscale`.
 - A user name that matches no user is "not found", not "multiple users match query". An ambiguous match lists the matching users. [#3476](https://github.com/juanfont/headscale/pull/3476)
 - Deleting a user that still owns nodes lists the nodes (ID and hostname) that must be deleted first. [#3475](https://github.com/juanfont/headscale/pull/3475)
 - User renames and OIDC updates refresh node users and clients without restarting Headscale. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Two clients of a new OIDC user that log in at the same time both succeed. Before, one got a `500`. [#3675](https://github.com/juanfont/headscale/pull/3675)
 
 #### Control protocol
 
