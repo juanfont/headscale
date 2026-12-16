@@ -16,7 +16,10 @@ import (
 func TestMapErrorNodeGoneMidWrite(t *testing.T) {
 	t.Parallel()
 
-	err := mapError("setting expiry", fmt.Errorf("%w: %d", state.ErrNodeNotInNodeStore, 1))
+	err := mapError(
+		"setting expiry",
+		fmt.Errorf("%w: %d", state.ErrNodeNotInNodeStore, 1),
+	)
 
 	var statusErr huma.StatusError
 	require.ErrorAs(t, err, &statusErr)
@@ -27,7 +30,10 @@ func TestMapErrorNodeGoneMidWrite(t *testing.T) {
 func TestMapErrorPolicyCheckBusy(t *testing.T) {
 	t.Parallel()
 
-	err := mapError("setting policy", fmt.Errorf("checking: %w", state.ErrPolicyCheckBusy))
+	err := mapError(
+		"setting policy",
+		fmt.Errorf("checking: %w", state.ErrPolicyCheckBusy),
+	)
 
 	var statusErr huma.StatusError
 	require.ErrorAs(t, err, &statusErr)

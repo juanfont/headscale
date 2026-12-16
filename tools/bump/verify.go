@@ -89,7 +89,12 @@ func verifyBuilders(ctx context.Context, r *repo) []finding {
 		{localBuilders, ourGo, nil},
 	} {
 		if check.err != nil {
-			findings = append(findings, finding("could not resolve the tailscale go directive: "+check.err.Error()))
+			findings = append(
+				findings,
+				finding(
+					"could not resolve the tailscale go directive: "+check.err.Error(),
+				),
+			)
 
 			continue
 		}
@@ -104,14 +109,22 @@ func verifyBuilders(ctx context.Context, r *repo) []finding {
 
 			have, ok := currentGolangTag(content)
 			if !ok {
-				findings = append(findings, finding(pin.File+": no golang builder image found"))
+				findings = append(
+					findings,
+					finding(pin.File+": no golang builder image found"),
+				)
 
 				continue
 			}
 
 			if semver.Compare("v"+have, "v"+check.floor) < 0 {
 				findings = append(findings, finding(fmt.Sprintf(
-					"%s: golang %s is below the %s required by %s", pin.File, have, check.floor, pin.Why)))
+					"%s: golang %s is below the %s required by %s",
+					pin.File,
+					have,
+					check.floor,
+					pin.Why,
+				)))
 			}
 		}
 	}
@@ -136,7 +149,11 @@ func verifyToolchain(ctx context.Context, r *repo) []finding {
 func verifyActionsLock(ctx context.Context, r *repo) []finding {
 	_, err := r.nixRun(ctx, "gh-actions-lock", "--no-interactive", "--verify")
 	if err != nil {
-		return []finding{finding(actionsLock + " does not verify; run gh-actions-lock: " + err.Error())}
+		return []finding{
+			finding(
+				actionsLock + " does not verify; run gh-actions-lock: " + err.Error(),
+			),
+		}
 	}
 
 	return nil
@@ -161,12 +178,21 @@ func verifyProviders(ctx context.Context, r *repo) []finding {
 
 	want, err := newestProviders(ctx)
 	if err != nil {
-		return []finding{finding("could not resolve the Terraform provider releases: " + err.Error())}
+		return []finding{
+			finding("could not resolve the Terraform provider releases: " + err.Error()),
+		}
 	}
 
 	if !slices.Equal(have, want) {
-		return []finding{finding(fmt.Sprintf("%s tests Terraform provider %s, but the newest %d releases are %s",
-			providerPinFile, strings.Join(have, ", "), testedProviders, strings.Join(want, ", ")))}
+		return []finding{
+			finding(fmt.Sprintf(
+				"%s tests Terraform provider %s, but the newest %d releases are %s",
+				providerPinFile,
+				strings.Join(have, ", "),
+				testedProviders,
+				strings.Join(want, ", "),
+			)),
+		}
 	}
 
 	return nil

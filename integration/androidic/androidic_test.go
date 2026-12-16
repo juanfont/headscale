@@ -23,7 +23,15 @@ func TestANRWait(t *testing.T) {
 	require.Equal(t, [2]int{540, 1087}, [2]int{x, y})
 
 	var app uiNode
-	require.NoError(t, xml.Unmarshal([]byte(`<hierarchy><node text="Wait" resource-id="com.tailscale.ipn:id/wait" package="com.tailscale.ipn" bounds="[0,0][10,10]" /></hierarchy>`), &app))
+	require.NoError(
+		t,
+		xml.Unmarshal(
+			[]byte(
+				`<hierarchy><node text="Wait" resource-id="com.tailscale.ipn:id/wait" package="com.tailscale.ipn" bounds="[0,0][10,10]" /></hierarchy>`,
+			),
+			&app,
+		),
+	)
 
 	_, ok = anrWait(app)
 	require.False(t, ok, "an app's own Wait button is not a system dialog")

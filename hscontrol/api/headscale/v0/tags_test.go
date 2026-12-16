@@ -42,32 +42,36 @@ func TestListTags(t *testing.T) {
 	}
 
 	all := list(t, "")
-	require.Equal(t, []Tag{
-		{
-			Tag:       "tag:build",
-			InPolicy:  true,
-			NodeCount: 1,
-			Nodes:     []NodeReference{ref(nodes[0])},
+	require.Equal(
+		t,
+		[]Tag{
+			{
+				Tag:       "tag:build",
+				InPolicy:  true,
+				NodeCount: 1,
+				Nodes:     []NodeReference{ref(nodes[0])},
+			},
+			{
+				Tag:       "tag:ci",
+				InPolicy:  true,
+				NodeCount: 2,
+				Nodes:     []NodeReference{ref(nodes[0]), ref(nodes[1])},
+			},
+			{
+				Tag:       "tag:unused",
+				InPolicy:  true,
+				NodeCount: 0,
+				Nodes:     []NodeReference{},
+			},
+			{
+				Tag:       "tag:web",
+				InPolicy:  true,
+				NodeCount: 0,
+				Nodes:     []NodeReference{},
+			},
 		},
-		{
-			Tag:       "tag:ci",
-			InPolicy:  true,
-			NodeCount: 2,
-			Nodes:     []NodeReference{ref(nodes[0]), ref(nodes[1])},
-		},
-		{
-			Tag:       "tag:unused",
-			InPolicy:  true,
-			NodeCount: 0,
-			Nodes:     []NodeReference{},
-		},
-		{
-			Tag:       "tag:web",
-			InPolicy:  true,
-			NodeCount: 0,
-			Nodes:     []NodeReference{},
-		},
-	}, all.Tags)
+		all.Tags,
+	)
 
 	only := list(t, "node="+nodes[1].StringID())
 	require.Equal(t, []Tag{all.Tags[1]}, only.Tags, "the counts still cover every node")

@@ -28,7 +28,10 @@ func cors(origins []string) func(http.Handler) http.Handler {
 			w.Header().Add("Vary", "Origin")
 
 			origin := r.Header.Get("Origin")
-			if !slices.ContainsFunc(origins, func(o string) bool { return strings.EqualFold(o, origin) }) {
+			if !slices.ContainsFunc(
+				origins,
+				func(o string) bool { return strings.EqualFold(o, origin) },
+			) {
 				next.ServeHTTP(w, r)
 
 				return
@@ -36,7 +39,8 @@ func cors(origins []string) func(http.Handler) http.Handler {
 
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 
-			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+			if r.Method == http.MethodOptions &&
+				r.Header.Get("Access-Control-Request-Method") != "" {
 				w.Header().Set("Access-Control-Allow-Methods", corsAllowMethods)
 				w.Header().Set("Access-Control-Allow-Headers", corsAllowHeaders)
 				w.WriteHeader(http.StatusNoContent)

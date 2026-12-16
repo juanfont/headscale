@@ -13,10 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var listCols = append(Columns[row]{
-	{Name: "version", Field: "clientVersion", Kind: Version, Help: "Client version"},
-	{Name: "nodes", Field: "nodes", Help: "Nodes"},
-}, cols...)
+var listCols = append(
+	Columns[row]{
+		{Name: "version", Field: "clientVersion", Kind: Version, Help: "Client version"},
+		{Name: "nodes", Field: "nodes", Help: "Nodes"},
+	},
+	cols...)
 
 // listRows are rows() and a third, whose ID sorts before the others only
 // as a number.
@@ -699,12 +701,16 @@ func TestDeclaration(t *testing.T) {
 
 	var b bytes.Buffer
 	require.NoError(t, Declaration(&b, listCols[:4].Info()))
-	require.Equal(t, `COLUMN   FIELD          KIND     DEFAULT  DESCRIPTION
+	require.Equal(
+		t,
+		`COLUMN   FIELD          KIND     DEFAULT  DESCRIPTION
 version  clientVersion  version  no       Client version
 nodes    nodes          list     no       Nodes
 id       id             id       yes
 name     name           text     yes
-`, b.String())
+`,
+		b.String(),
+	)
 
 	require.Equal(
 		t,

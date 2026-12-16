@@ -117,14 +117,18 @@ func WithRef(ref string) Option {
 func (t *TailscaleRustInContainer) buildEntrypoint() []string {
 	var commands []string
 
-	commands = append(commands,
-		"while ! ip route show default >/dev/null 2>&1; do sleep 0.1; done")
+	commands = append(
+		commands,
+		"while ! ip route show default >/dev/null 2>&1; do sleep 0.1; done",
+	)
 
 	// CA certs are written by New after the container starts, so the
 	// entrypoint races with that write. Block until the first cert lands.
 	if len(t.caCerts) > 0 {
-		commands = append(commands,
-			fmt.Sprintf("while [ ! -f %s/user-0.crt ]; do sleep 0.1; done", caCertRoot))
+		commands = append(
+			commands,
+			fmt.Sprintf("while [ ! -f %s/user-0.crt ]; do sleep 0.1; done", caCertRoot),
+		)
 	}
 
 	commands = append(commands, "update-ca-certificates 2>/dev/null || true")
@@ -213,7 +217,10 @@ func New(
 		repo, tag, ok := strings.Cut(prebuiltImage, ":")
 		if !ok {
 			//nolint:err113
-			return nil, fmt.Errorf("tsric: invalid image format %q, expected repository:tag", prebuiltImage)
+			return nil, fmt.Errorf(
+				"tsric: invalid image format %q, expected repository:tag",
+				prebuiltImage,
+			)
 		}
 
 		runOptions.Repository = repo
@@ -228,7 +235,8 @@ func New(
 		if err != nil {
 			return nil, fmt.Errorf(
 				"tsric: could not start pre-built tailscale-rs container %s: %w",
-				hostname, err,
+				hostname,
+				err,
 			)
 		}
 	} else {
@@ -237,11 +245,17 @@ func New(
 		var buildArgs []docker.BuildArg
 
 		if t.repo != "" {
-			buildArgs = append(buildArgs, docker.BuildArg{Name: buildArgRepo, Value: t.repo})
+			buildArgs = append(
+				buildArgs,
+				docker.BuildArg{Name: buildArgRepo, Value: t.repo},
+			)
 		}
 
 		if t.ref != "" {
-			buildArgs = append(buildArgs, docker.BuildArg{Name: buildArgRef, Value: t.ref})
+			buildArgs = append(
+				buildArgs,
+				docker.BuildArg{Name: buildArgRef, Value: t.ref},
+			)
 		}
 
 		buildOptions := &dockertest.BuildOptions{
@@ -250,7 +264,10 @@ func New(
 			BuildArgs:  buildArgs,
 		}
 
-		log.Printf("Building tailscale-rs container %s from upstream (this may take a while for the first build)...", hostname)
+		log.Printf(
+			"Building tailscale-rs container %s from upstream (this may take a while for the first build)...",
+			hostname,
+		)
 
 		container, err = pool.BuildAndRunWithBuildOptions(
 			buildOptions,
@@ -262,7 +279,8 @@ func New(
 		if err != nil {
 			return nil, fmt.Errorf(
 				"tsric: could not build and start tailscale-rs container %s: %w",
-				hostname, err,
+				hostname,
+				err,
 			)
 		}
 	}

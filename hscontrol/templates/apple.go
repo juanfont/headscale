@@ -15,7 +15,10 @@ func Apple(url string) *elem.Element {
 			elem.Li(
 				nil,
 				elem.Text("Install the official Tailscale iOS client from the "),
-				externalLink("https://apps.apple.com/app/tailscale/id1470499037", "App Store"),
+				externalLink(
+					"https://apps.apple.com/app/tailscale/id1470499037",
+					"App Store",
+				),
 			),
 			elem.Li(
 				nil,
@@ -87,7 +90,12 @@ func Apple(url string) *elem.Element {
 			),
 		),
 		elem.Div(
-			attrs.Props{attrs.Style: styles.Props{styles.MarginTop: spaceL, styles.MarginBottom: spaceL}.ToInline()},
+			attrs.Props{
+				attrs.Style: styles.Props{
+					styles.MarginTop:    spaceL,
+					styles.MarginBottom: spaceL,
+				}.ToInline(),
+			},
 			downloadButton("/apple/macos-app-store", "macOS AppStore profile"),
 			downloadButton("/apple/macos-standalone", "macOS Standalone profile"),
 		),
@@ -133,7 +141,10 @@ func Apple(url string) *elem.Element {
 			elem.Strong(nil, elem.Text("Tailscale.app")),
 			elem.Text(" and log in."),
 		),
-		warningBox("Caution", "You should always download and inspect the profile before installing it."),
+		warningBox(
+			"Caution",
+			"You should always download and inspect the profile before installing it.",
+		),
 		P(elem.Text("For app store client:")),
 		codeBlockText("curl "+url+"/apple/macos-app-store"),
 		P(elem.Text("For standalone client:")),
@@ -144,7 +155,10 @@ func Apple(url string) *elem.Element {
 			elem.Li(
 				nil,
 				elem.Text("Install the official Tailscale tvOS client from the "),
-				externalLink("https://apps.apple.com/app/tailscale/id1470499037", "App Store"),
+				externalLink(
+					"https://apps.apple.com/app/tailscale/id1470499037",
+					"App Store",
+				),
 			),
 			elem.Li(
 				nil,

@@ -33,7 +33,12 @@ type apiError struct {
 // the Tailscale error shape.
 func RateLimited(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost && r.URL.Path == oauthPath {
-		writeOAuthError(w, http.StatusTooManyRequests, "temporarily_unavailable", "too many requests; wait and try again")
+		writeOAuthError(
+			w,
+			http.StatusTooManyRequests,
+			"temporarily_unavailable",
+			"too many requests; wait and try again",
+		)
 
 		return
 	}
@@ -53,7 +58,13 @@ func errorResponse(api huma.API, description string) *huma.Response {
 	return &huma.Response{
 		Description: description,
 		Content: map[string]*huma.MediaType{
-			"application/json": {Schema: api.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[apiError](), true, "")},
+			"application/json": {
+				Schema: api.OpenAPI().Components.Schemas.Schema(
+					reflect.TypeFor[apiError](),
+					true,
+					"",
+				),
+			},
 		},
 	}
 }
@@ -145,11 +156,17 @@ func policyRefusal(err error) (string, []apiErrorData) {
 
 	for _, f := range listed {
 		// A policy writes a user known only by name as name@.
-		data = append(data, apiErrorData{User: strings.TrimSuffix(f.Src, "@"), Errors: f.Errors})
+		data = append(
+			data,
+			apiErrorData{User: strings.TrimSuffix(f.Src, "@"), Errors: f.Errors},
+		)
 	}
 
 	if more := len(failures) - len(listed); more > 0 {
-		data = append(data, apiErrorData{Errors: []string{"and " + strconv.Itoa(more) + " more"}})
+		data = append(
+			data,
+			apiErrorData{Errors: []string{"and " + strconv.Itoa(more) + " more"}},
+		)
 	}
 
 	return "test(s) failed", data
@@ -221,7 +238,10 @@ func mapError(msg string, err error) error {
 
 	// The device kept changing between a check and its write.
 	case errors.Is(err, state.ErrNodeRevisionChanged):
-		return huma.Error409Conflict("the device changed while its tags were set; send the request again", err)
+		return huma.Error409Conflict(
+			"the device changed while its tags were set; send the request again",
+			err,
+		)
 
 	case errors.Is(err, state.ErrPolicyCheckBusy):
 		return huma.ErrorWithHeaders(

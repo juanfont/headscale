@@ -48,9 +48,13 @@ var debugUseDERPIP = envknob.Bool("HEADSCALE_DEBUG_DERP_USE_IP")
 // clients that cannot be handed a CA (tailscale-rs, Android) still get TLS
 // DERP, and Go clients get the :443 noise fallback they switch to after a
 // recent dial.
-var DebugInsecureTLSListenAddr = envknob.RegisterString("HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR")
+var DebugInsecureTLSListenAddr = envknob.RegisterString(
+	"HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR",
+)
 
-var errInsecureTLSPortZero = errors.New("HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR needs a fixed port: DERP clients cannot follow :0")
+var errInsecureTLSPortZero = errors.New(
+	"HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR needs a fixed port: DERP clients cannot follow :0",
+)
 
 type DERPServer struct {
 	serverURL     string
@@ -117,7 +121,10 @@ func (d *DERPServer) GenerateRegion() (tailcfg.DERPRegion, error) {
 	if addr := DebugInsecureTLSListenAddr(); addr != "" {
 		port, err = types.PortFromAddr(addr)
 		if err != nil {
-			return tailcfg.DERPRegion{}, fmt.Errorf("parsing HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR: %w", err)
+			return tailcfg.DERPRegion{}, fmt.Errorf(
+				"parsing HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR: %w",
+				err,
+			)
 		}
 
 		// Clients read DERPPort 0 as 443, not as the random port :0 binds.
@@ -132,11 +139,16 @@ func (d *DERPServer) GenerateRegion() (tailcfg.DERPRegion, error) {
 	if debugUseDERPIP {
 		ips, err := new(net.Resolver).LookupIPAddr(context.Background(), host)
 		if err != nil {
-			log.Error().Caller().Err(err).Msgf("failed to resolve DERP hostname %s to IP, using hostname", host)
+			log.Error().
+				Caller().
+				Err(err).
+				Msgf("failed to resolve DERP hostname %s to IP, using hostname", host)
 		} else if len(ips) > 0 {
 			// Use the first IP address
 			ipStr := ips[0].IP.String()
-			log.Info().Caller().Msgf("HEADSCALE_DEBUG_DERP_USE_IP: resolved %s to %s", host, ipStr)
+			log.Info().
+				Caller().
+				Msgf("HEADSCALE_DEBUG_DERP_USE_IP: resolved %s to %s", host, ipStr)
 			host = ipStr
 		}
 	}
@@ -245,12 +257,20 @@ func (d *DERPServer) serveWebsocket(writer http.ResponseWriter, req *http.Reques
 	defer websocketConn.Close(websocket.StatusInternalError, "closing")
 
 	if websocketConn.Subprotocol() != "derp" {
-		websocketConn.Close(websocket.StatusPolicyViolation, "client must speak the derp subprotocol")
+		websocketConn.Close(
+			websocket.StatusPolicyViolation,
+			"client must speak the derp subprotocol",
+		)
 
 		return
 	}
 
-	wc := wsconn.NetConn(req.Context(), websocketConn, websocket.MessageBinary, req.RemoteAddr)
+	wc := wsconn.NetConn(
+		req.Context(),
+		websocketConn,
+		websocket.MessageBinary,
+		req.RemoteAddr,
+	)
 	brw := bufio.NewReadWriter(bufio.NewReader(wc), bufio.NewWriter(wc))
 	d.tailscaleDERP.Accept(req.Context(), wc, brw, req.RemoteAddr)
 }
@@ -297,13 +317,16 @@ func (d *DERPServer) servePlain(writer http.ResponseWriter, req *http.Request) {
 	if !fastStart {
 		pubKey := d.key.Public()
 		pubKeyStr, _ := pubKey.MarshalText() //nolint
-		fmt.Fprintf(conn, "HTTP/1.1 101 Switching Protocols\r\n"+
-			"Upgrade: DERP\r\n"+
-			"Connection: Upgrade\r\n"+
-			"Derp-Version: %v\r\n"+
-			"Derp-Public-Key: %s\r\n\r\n",
+		fmt.Fprintf(
+			conn,
+			"HTTP/1.1 101 Switching Protocols\r\n"+
+				"Upgrade: DERP\r\n"+
+				"Connection: Upgrade\r\n"+
+				"Derp-Version: %v\r\n"+
+				"Derp-Public-Key: %s\r\n\r\n",
 			derp.ProtocolVersion,
-			string(pubKeyStr))
+			string(pubKeyStr),
+		)
 	}
 
 	d.tailscaleDERP.Accept(req.Context(), netConn, conn, netConn.RemoteAddr().String())
@@ -403,7 +426,9 @@ func (d *DERPServer) ListenSTUN(ctx context.Context) (*stunserver.STUNServer, er
 	return srv, nil
 }
 
-func NewDERPVerifyTransport(handleVerifyRequest func(*http.Request, io.Writer) error) *DERPVerifyTransport {
+func NewDERPVerifyTransport(
+	handleVerifyRequest func(*http.Request, io.Writer) error,
+) *DERPVerifyTransport {
 	return &DERPVerifyTransport{
 		handleVerifyRequest: handleVerifyRequest,
 	}

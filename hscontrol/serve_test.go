@@ -55,8 +55,19 @@ func TestLogNoConfigFile(t *testing.T) {
 		file string
 		want []line
 	}{
-		{name: "no file", want: []line{{Level: "info", Message: "no configuration file, using defaults and the environment"}}},
-		{name: "file", file: "/x/config.yaml"},
+		{
+			name: "no file",
+			want: []line{
+				{
+					Level:   "info",
+					Message: "no configuration file, using defaults and the environment",
+				},
+			},
+		},
+		{
+			name: "file",
+			file: "/x/config.yaml",
+		},
 	}
 
 	for _, tt := range tests {
@@ -95,10 +106,21 @@ func TestRunServerDropsTheCLIKey(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(short) })
 
 	derp := filepath.Join(dir, "derp.yaml")
-	require.NoError(t, os.WriteFile(derp, []byte("regions:\n  900:\n    regionid: 900\n    regioncode: test\n    nodes:\n      - name: 900a\n        regionid: 900\n        hostname: derp.example.com\n"), 0o600))
+	require.NoError(
+		t,
+		os.WriteFile(
+			derp,
+			[]byte(
+				"regions:\n  900:\n    regionid: 900\n    regioncode: test\n    nodes:\n      - name: 900a\n        regionid: 900\n        hostname: derp.example.com\n",
+			),
+			0o600,
+		),
+	)
 
 	file := filepath.Join(dir, "config.yaml")
-	require.NoError(t, os.WriteFile(file, []byte(`server_url: http://127.0.0.1:8080
+	require.NoError(t, os.WriteFile(
+		file,
+		[]byte(`server_url: http://127.0.0.1:8080
 listen_addr: 127.0.0.1:0
 metrics_listen_addr: ""
 unix_socket: `+short+`/s
@@ -116,12 +138,18 @@ auto_update:
   check_client_versions: false
 cli:
   api_key: file:/run/secrets/headscale_api_key
-`), 0o600))
+`),
+		0o600,
+	))
 
 	l, err := config.Load(file, true, nil)
 	require.NoError(t, err)
 	// Else the empty key at the end proves nothing.
-	require.Equal(t, types.Secret("file:/run/secrets/headscale_api_key"), l.Config.CLI.APIKey)
+	require.Equal(
+		t,
+		types.Secret("file:/run/secrets/headscale_api_key"),
+		l.Config.CLI.APIKey,
+	)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -254,7 +282,12 @@ func TestServeStopsOnContextCancel(t *testing.T) {
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		// TODO(0.33): remove with /api/v1: ask v0's /health.
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix/api/v1/health", nil)
+		req, err := http.NewRequestWithContext(
+			ctx,
+			http.MethodGet,
+			"http://unix/api/v1/health",
+			nil,
+		)
 		require.NoError(c, err)
 
 		res, err := client.Do(req)
@@ -275,7 +308,11 @@ func TestServeStopsOnContextCancel(t *testing.T) {
 	}
 
 	assert.NoFileExists(t, cfg.UnixSocket)
-	assert.Empty(t, goroutinesIn("hscontrol/db.(*EphemeralGarbageCollector).Start"), "the GC loop outlived Serve")
+	assert.Empty(
+		t,
+		goroutinesIn("hscontrol/db.(*EphemeralGarbageCollector).Start"),
+		"the GC loop outlived Serve",
+	)
 
 	// The main listener is closed: its address binds again.
 	ln, err := new(net.ListenConfig).Listen(t.Context(), "tcp", string(cfg.Addr))
@@ -288,15 +325,20 @@ func TestServeStopsOnContextCancel(t *testing.T) {
 // A log hook holds the task, in its own goroutine, as it stops.
 func TestServeWaitsForScheduledTasks(t *testing.T) {
 	held, release := make(chan struct{}), make(chan struct{})
-	heldOnce, releaseOnce := sync.OnceFunc(func() { close(held) }), sync.OnceFunc(func() { close(release) })
+	heldOnce, releaseOnce := sync.OnceFunc(
+		func() { close(held) },
+	), sync.OnceFunc(
+		func() { close(release) },
+	)
 
 	old, oldLevel := log.Logger, zerolog.GlobalLevel()
-	log.Logger = zerolog.New(io.Discard).Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
-		if msg == "scheduled task worker is shutting down." {
-			heldOnce()
-			<-release
-		}
-	}))
+	log.Logger = zerolog.New(io.Discard).
+		Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
+			if msg == "scheduled task worker is shutting down." {
+				heldOnce()
+				<-release
+			}
+		}))
 
 	zerolog.SetGlobalLevel(zerolog.InfoLevel)
 
@@ -328,7 +370,12 @@ func TestServeWaitsForScheduledTasks(t *testing.T) {
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		// TODO(0.33): remove with /api/v1: ask v0's /health.
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix/api/v1/health", nil)
+		req, err := http.NewRequestWithContext(
+			ctx,
+			http.MethodGet,
+			"http://unix/api/v1/health",
+			nil,
+		)
 		require.NoError(c, err)
 
 		res, err := client.Do(req)
@@ -366,7 +413,11 @@ func TestServeWaitsForScheduledTasks(t *testing.T) {
 	default:
 	}
 
-	require.NoError(t, app.state.PingDB(t.Context()), "the database closed while a scheduled task was running")
+	require.NoError(
+		t,
+		app.state.PingDB(t.Context()),
+		"the database closed while a scheduled task was running",
+	)
 
 	releaseOnce()
 
@@ -394,7 +445,11 @@ func serveParkedInWait() bool {
 
 		// Skip the rest of the Wait line and its file line.
 		frames := strings.SplitN(after, "\n", 3)
-		if len(frames) == 3 && strings.HasPrefix(frames[2], "github.com/juanfont/headscale/hscontrol.(*Headscale).startTasks") {
+		if len(frames) == 3 &&
+			strings.HasPrefix(
+				frames[2],
+				"github.com/juanfont/headscale/hscontrol.(*Headscale).startTasks",
+			) {
 			return true
 		}
 	}
@@ -412,23 +467,27 @@ func TestServeStopsAHeldDERPRefresh(t *testing.T) {
 
 	var firstRequests, secondRequests atomic.Int32
 
-	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The first request is Serve's startup fetch.
-		if firstRequests.Add(1) == 1 {
-			w.WriteHeader(http.StatusServiceUnavailable)
+	first := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// The first request is Serve's startup fetch.
+			if firstRequests.Add(1) == 1 {
+				w.WriteHeader(http.StatusServiceUnavailable)
 
-			return
-		}
+				return
+			}
 
-		heldOnce()
-		<-r.Context().Done()
-	}))
+			heldOnce()
+			<-r.Context().Done()
+		}),
+	)
 	t.Cleanup(first.Close)
 
-	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		secondRequests.Add(1)
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}))
+	second := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			secondRequests.Add(1)
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}),
+	)
 	t.Cleanup(second.Close)
 
 	cfg := serveTestConfig(t, "127.0.0.1:0")
@@ -460,7 +519,12 @@ func TestServeStopsAHeldDERPRefresh(t *testing.T) {
 		t.Fatal("Serve did not return promptly while a DERP source held its refresh")
 	}
 
-	assert.Equal(t, int32(1), secondRequests.Load(), "the refresh read the source after the held one")
+	assert.Equal(
+		t,
+		int32(1),
+		secondRequests.Load(),
+		"the refresh read the source after the held one",
+	)
 }
 
 // TestServeRefusesADERPPipe: a pipe in derp.paths is refused at every read,
@@ -473,11 +537,12 @@ func TestServeRefusesADERPPipe(t *testing.T) {
 	fetchingOnce := sync.OnceFunc(func() { close(fetching) })
 
 	old, oldLevel := log.Logger, zerolog.GlobalLevel()
-	log.Logger = zerolog.New(io.Discard).Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
-		if msg == "fetching DERPMap updates" {
-			fetchingOnce()
-		}
-	}))
+	log.Logger = zerolog.New(io.Discard).
+		Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
+			if msg == "fetching DERPMap updates" {
+				fetchingOnce()
+			}
+		}))
 
 	zerolog.SetGlobalLevel(zerolog.InfoLevel)
 
@@ -541,7 +606,12 @@ func startServe(t *testing.T, cfg *types.Config) (*Headscale, func() error) {
 	}}
 
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix/api/v1/health", nil)
+		req, err := http.NewRequestWithContext(
+			ctx,
+			http.MethodGet,
+			"http://unix/api/v1/health",
+			nil,
+		)
 		require.NoError(c, err)
 
 		res, err := client.Do(req)
@@ -601,11 +671,12 @@ func logged(t *testing.T, prefix string) <-chan struct{} {
 	once := sync.OnceFunc(func() { close(seen) })
 
 	old, oldLevel := log.Logger, zerolog.GlobalLevel()
-	log.Logger = zerolog.New(io.Discard).Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
-		if strings.HasPrefix(msg, prefix) {
-			once()
-		}
-	}))
+	log.Logger = zerolog.New(io.Discard).
+		Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
+			if strings.HasPrefix(msg, prefix) {
+				once()
+			}
+		}))
 
 	zerolog.SetGlobalLevel(zerolog.InfoLevel)
 
@@ -647,7 +718,11 @@ func TestServeSignals(t *testing.T) {
 		t.Helper()
 
 		//nolint:gosec // this test binary
-		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestServeSignalsProcess$")
+		cmd := exec.CommandContext(
+			t.Context(),
+			os.Args[0],
+			"-test.run=^TestServeSignalsProcess$",
+		)
 
 		cmd.Env = append(os.Environ(), "HEADSCALE_TEST_SIGNALS="+mode)
 
@@ -822,7 +897,12 @@ func TestServeDisconnectsDERPClients(t *testing.T) {
 
 	_, stop := startServe(t, cfg)
 
-	c, err := derphttp.NewClient(key.NewNode(), "http://"+string(cfg.Addr)+"/derp", t.Logf, netmon.NewStatic())
+	c, err := derphttp.NewClient(
+		key.NewNode(),
+		"http://"+string(cfg.Addr)+"/derp",
+		t.Logf,
+		netmon.NewStatic(),
+	)
 	require.NoError(t, err)
 
 	defer c.Close()
@@ -879,7 +959,13 @@ func TestServeClosesNoiseTunnels(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
 
-		resp, err := client.DoWithBody(ctx, http.MethodGet, "/machine/whoami", key.NodePublic{}, nil)
+		resp, err := client.DoWithBody(
+			ctx,
+			http.MethodGet,
+			"/machine/whoami",
+			key.NodePublic{},
+			nil,
+		)
 		if err != nil {
 			return err
 		}
@@ -939,7 +1025,10 @@ func TestServeRefusesASocketInUse(t *testing.T) {
 func TestServeNotifiesSystemd(t *testing.T) {
 	sock := filepath.Join(t.TempDir(), "notify")
 
-	conn, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: sock, Net: "unixgram"})
+	conn, err := net.ListenUnixgram(
+		"unixgram",
+		&net.UnixAddr{Name: sock, Net: "unixgram"},
+	)
 	require.NoError(t, err)
 
 	defer conn.Close()
@@ -993,5 +1082,11 @@ func TestServeStopsThePolicyWatch(t *testing.T) {
 	_, stop := startServe(t, cfg)
 
 	require.NoError(t, stop())
-	assert.Empty(t, goroutinesIn("hscontrol/util.watchFile", "hscontrol.(*Headscale).startPolicyWatch"))
+	assert.Empty(
+		t,
+		goroutinesIn(
+			"hscontrol/util.watchFile",
+			"hscontrol.(*Headscale).startPolicyWatch",
+		),
+	)
 }

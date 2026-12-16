@@ -541,27 +541,31 @@ func checkDispatch(tb interface {
 func TestRapidDispatch(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		// Independent chunks let Rapid shrink one token or a meaningful pair.
-		chunks := rapid.SliceOfN(rapid.SampledFrom([][]string{
-			{"set"},
-			{"change"},
-			{"show"},
-			{"--"},
-			{""},
-			{"-"},
-			{"x"},
-			{"bad"},
-			{"--label"},
-			{"-l"},
-			{"--label="},
-			{"-l=x"},
-			{"--id"},
-			{"--id=x"},
-			{"--id=bad"},
-			{"--id", "2"},
-			{"--label", "--"},
-			{"set", "x"},
-			{"change", "--id=x"},
-		}), 0, 12).Draw(rt, "chunks")
+		chunks := rapid.SliceOfN(
+			rapid.SampledFrom([][]string{
+				{"set"},
+				{"change"},
+				{"show"},
+				{"--"},
+				{""},
+				{"-"},
+				{"x"},
+				{"bad"},
+				{"--label"},
+				{"-l"},
+				{"--label="},
+				{"-l=x"},
+				{"--id"},
+				{"--id=x"},
+				{"--id=bad"},
+				{"--id", "2"},
+				{"--label", "--"},
+				{"set", "x"},
+				{"change", "--id=x"},
+			}),
+			0,
+			12,
+		).Draw(rt, "chunks")
 		checkDispatch(stable{rt}, slices.Concat(chunks...))
 	})
 }

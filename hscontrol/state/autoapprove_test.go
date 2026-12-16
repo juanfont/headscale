@@ -62,8 +62,12 @@ func TestRouteApprovalWaitsForAnnouncement(t *testing.T) {
 	assert.Empty(t, approved(), "a report that keeps the routes approves nothing")
 
 	report("router-renamed", route, added)
-	assert.ElementsMatch(t, []netip.Prefix{route, added}, approved(),
-		"a new announcement runs approvers over every announced route")
+	assert.ElementsMatch(
+		t,
+		[]netip.Prefix{route, added},
+		approved(),
+		"a new announcement runs approvers over every announced route",
+	)
 }
 
 // TestAutoApproveKeepsCurrentManualRoutes: registration approval runs on
@@ -93,7 +97,9 @@ func TestAutoApproveKeepsCurrentManualRoutes(t *testing.T) {
 			require.NoError(t, err)
 
 			_, ok := s.nodeStore.UpdateNode(nodeID, func(n *types.Node) {
-				n.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{manual, automatic}}
+				n.Hostinfo = &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{manual, automatic},
+				}
 			})
 			require.True(t, ok)
 
@@ -136,9 +142,12 @@ func TestRegistrationApprovesOnlyWithNewNodeKey(t *testing.T) {
 	route := netip.MustParsePrefix("10.0.1.0/24")
 	machineKey := key.NewMachine().Public()
 	req := tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
-		NodeKey:  key.NewNode().Public(),
-		Hostinfo: &tailcfg.Hostinfo{Hostname: "router", RoutableIPs: []netip.Prefix{route}},
+		Auth:    &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+		NodeKey: key.NewNode().Public(),
+		Hostinfo: &tailcfg.Hostinfo{
+			Hostname:    "router",
+			RoutableIPs: []netip.Prefix{route},
+		},
 	}
 
 	node, _, err := s.HandleNodeFromPreAuthKey(req, machineKey)
@@ -153,10 +162,18 @@ func TestRegistrationApprovesOnlyWithNewNodeKey(t *testing.T) {
 	assert.Empty(t, approvedRoutes(t, s, node.ID()), "the same node key")
 
 	added := netip.MustParsePrefix("10.0.2.0/24")
-	req.Hostinfo = &tailcfg.Hostinfo{Hostname: "router", RoutableIPs: []netip.Prefix{route, added}}
+	req.Hostinfo = &tailcfg.Hostinfo{
+		Hostname:    "router",
+		RoutableIPs: []netip.Prefix{route, added},
+	}
 	_, _, err = s.HandleNodeFromPreAuthKey(req, machineKey)
 	require.NoError(t, err)
-	assert.Equal(t, []netip.Prefix{route, added}, approvedRoutes(t, s, node.ID()), "a new announced route")
+	assert.Equal(
+		t,
+		[]netip.Prefix{route, added},
+		approvedRoutes(t, s, node.ID()),
+		"a new announced route",
+	)
 
 	_, _, err = s.SetApprovedRoutes(node.ID(), nil)
 	require.NoError(t, err)
@@ -164,7 +181,12 @@ func TestRegistrationApprovesOnlyWithNewNodeKey(t *testing.T) {
 	req.NodeKey = key.NewNode().Public()
 	_, _, err = s.HandleNodeFromPreAuthKey(req, machineKey)
 	require.NoError(t, err)
-	assert.Equal(t, []netip.Prefix{route, added}, approvedRoutes(t, s, node.ID()), "a new node key")
+	assert.Equal(
+		t,
+		[]netip.Prefix{route, added},
+		approvedRoutes(t, s, node.ID()),
+		"a new node key",
+	)
 }
 
 // TestRegistrationApprovalComparesReplacedNode: registration approval compares
@@ -190,16 +212,32 @@ func TestRegistrationApprovalComparesReplacedNode(t *testing.T) {
 	route := netip.MustParsePrefix("10.0.1.0/24")
 	hi := &tailcfg.Hostinfo{Hostname: "h0", RoutableIPs: []netip.Prefix{route}}
 
-	_, err = s.UpdateNodeFromMapRequest(c.node.ID(), tailcfg.MapRequest{NodeKey: c.regReq.NodeKey, Hostinfo: hi})
+	_, err = s.UpdateNodeFromMapRequest(
+		c.node.ID(),
+		tailcfg.MapRequest{NodeKey: c.regReq.NodeKey, Hostinfo: hi},
+	)
 	require.NoError(t, err)
-	require.Equal(t, []netip.Prefix{route}, approvedRoutes(t, s, c.node.ID()), "the announcement approves")
+	require.Equal(
+		t,
+		[]netip.Prefix{route},
+		approvedRoutes(t, s, c.node.ID()),
+		"the announcement approves",
+	)
 
 	_, _, err = s.SetApprovedRoutes(c.node.ID(), nil)
 	require.NoError(t, err)
 
 	req := c.regReq
 	req.Hostinfo = hi.Clone()
-	node, replaced, err := s.reregisterNodeWithPAK(stale, stalePAK, nil, req, c.machineKey, hi.Hostname, req.Hostinfo)
+	node, replaced, err := s.reregisterNodeWithPAK(
+		stale,
+		stalePAK,
+		nil,
+		req,
+		c.machineKey,
+		hi.Hostname,
+		req.Hostinfo,
+	)
 	require.NoError(t, err)
 
 	_, _, err = s.approveRoutesAfterRegistration(replaced, node, change.Change{})
@@ -229,7 +267,10 @@ func TestWithdrawnRouteKeepsOnlyAdminApprovals(t *testing.T) {
 		setup func(t *testing.T, s *State, id types.NodeID) // after announcing both routes
 		want  []netip.Prefix                                // approved after the withdrawal
 	}{
-		{name: "auto only", want: nil},
+		{
+			name: "auto only",
+			want: nil,
+		},
 		{
 			name: "admin overlap",
 			setup: func(t *testing.T, s *State, id types.NodeID) {
@@ -254,7 +295,11 @@ func TestWithdrawnRouteKeepsOnlyAdminApprovals(t *testing.T) {
 			require.NoError(t, err)
 
 			announce(t, s, id, auto, admin)
-			require.ElementsMatch(t, []netip.Prefix{auto, admin}, approvedRoutes(t, s, id))
+			require.ElementsMatch(
+				t,
+				[]netip.Prefix{auto, admin},
+				approvedRoutes(t, s, id),
+			)
 
 			if tt.setup != nil {
 				tt.setup(t, s, id)
@@ -265,14 +310,24 @@ func TestWithdrawnRouteKeepsOnlyAdminApprovals(t *testing.T) {
 			s = persistTestReopen(t, dbPath)
 
 			announce(t, s, id)
-			assert.ElementsMatch(t, tt.want, approvedRoutes(t, s, id), "after the withdrawal")
+			assert.ElementsMatch(
+				t,
+				tt.want,
+				approvedRoutes(t, s, id),
+				"after the withdrawal",
+			)
 
 			stored, err := s.db.GetNodeByID(id)
 			require.NoError(t, err)
 			assert.ElementsMatch(t, tt.want, stored.ApprovedRoutes.List())
 
 			announce(t, s, id, auto, admin)
-			assert.ElementsMatch(t, []netip.Prefix{auto, admin}, approvedRoutes(t, s, id), "announced again")
+			assert.ElementsMatch(
+				t,
+				[]netip.Prefix{auto, admin},
+				approvedRoutes(t, s, id),
+				"announced again",
+			)
 		})
 	}
 
@@ -285,7 +340,10 @@ func TestWithdrawnRouteKeepsOnlyAdminApprovals(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, database.DB.Exec(
 			`UPDATE nodes SET approved_routes = ?, auto_approved_routes = NULL, host_info = ? WHERE id = ?`,
-			`["10.0.1.0/24"]`, `{"RoutableIPs":["10.0.1.0/24"]}`, id).Error)
+			`["10.0.1.0/24"]`,
+			`{"RoutableIPs":["10.0.1.0/24"]}`,
+			id,
+		).Error)
 		require.NoError(t, database.Close())
 
 		s = persistTestReopen(t, dbPath)
@@ -335,16 +393,22 @@ func TestRegistrationDropsWithdrawnAutoApprovals(t *testing.T) {
 	withdrawn := netip.MustParsePrefix("10.0.2.0/24")
 	machineKey := key.NewMachine().Public()
 	req := tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
-		NodeKey:  key.NewNode().Public(),
-		Hostinfo: &tailcfg.Hostinfo{Hostname: "router", RoutableIPs: []netip.Prefix{kept, withdrawn}},
+		Auth:    &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+		NodeKey: key.NewNode().Public(),
+		Hostinfo: &tailcfg.Hostinfo{
+			Hostname:    "router",
+			RoutableIPs: []netip.Prefix{kept, withdrawn},
+		},
 	}
 
 	node, _, err := s.HandleNodeFromPreAuthKey(req, machineKey)
 	require.NoError(t, err)
 	require.Equal(t, []netip.Prefix{kept, withdrawn}, approvedRoutes(t, s, node.ID()))
 
-	req.Hostinfo = &tailcfg.Hostinfo{Hostname: "router", RoutableIPs: []netip.Prefix{kept}}
+	req.Hostinfo = &tailcfg.Hostinfo{
+		Hostname:    "router",
+		RoutableIPs: []netip.Prefix{kept},
+	}
 	_, _, err = s.HandleNodeFromPreAuthKey(req, machineKey)
 	require.NoError(t, err)
 	assert.Equal(t, []netip.Prefix{kept}, approvedRoutes(t, s, node.ID()))

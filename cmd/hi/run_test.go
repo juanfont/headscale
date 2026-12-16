@@ -114,41 +114,60 @@ func TestCompiledTestContainer(t *testing.T) {
 	}
 
 	requests := make(chan createRequest, 1)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var request createRequest
+	server := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var request createRequest
 
-		err := json.NewDecoder(r.Body).Decode(&request)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
+			err := json.NewDecoder(r.Body).Decode(&request)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
 
-		requests <- request
+			requests <- request
 
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"Id":"test-runner","Warnings":[]}`))
-	}))
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"Id":"test-runner","Warnings":[]}`))
+		}),
+	)
 	t.Cleanup(server.Close)
-	cli, err := client.NewClientWithOpts(client.WithHost(server.URL), client.WithVersion("1.44"))
+	cli, err := client.NewClientWithOpts(
+		client.WithHost(server.URL),
+		client.WithVersion("1.44"),
+	)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, cli.Close()) })
 
 	const runID = "20261007-120000-abcdef"
 
 	logs := t.TempDir()
-	_, err = createTestContainer(t.Context(), cli, &config,
-		"headscale-test-suite-"+runID, logs, buildTestCommand(&config))
+	_, err = createTestContainer(
+		t.Context(),
+		cli,
+		&config,
+		"headscale-test-suite-"+runID,
+		logs,
+		buildTestCommand(&config),
+	)
 	require.NoError(t, err)
 
 	request := <-requests
 	assert.Equal(t, "headscale:ci-test", request.Image)
 	// A custom server image may already have a headscale entrypoint.
-	assert.Equal(t, []string{"/integration.test"}, []string(request.Entrypoint))
-	assert.Equal(t, []string{
-		"-test.run", config.TestPattern,
-		"-test.failfast", "-test.timeout", "15m0s", "-test.v",
-	}, []string(request.Cmd))
+	assert.Equal(
+		t,
+		[]string{"/integration.test"},
+		[]string(request.Entrypoint),
+	)
+	assert.Equal(
+		t,
+		[]string{
+			"-test.run", config.TestPattern,
+			"-test.failfast", "-test.timeout", "15m0s", "-test.v",
+		},
+		[]string(request.Cmd),
+	)
 	assert.Contains(t, request.Env, "HEADSCALE_INTEGRATION_POSTGRES=1")
 	assert.NotContains(t, request.Env, "HEADSCALE_INTEGRATION_POSTGRES=0")
 	assert.Contains(t, request.Env, "HEADSCALE_INTEGRATION_RUN_ID="+runID)
@@ -157,9 +176,18 @@ func TestCompiledTestContainer(t *testing.T) {
 	assert.Equal(t, "integration", filepath.Base(request.WorkingDir))
 	assert.Contains(t, request.HostConfig.Binds, logs+":/tmp/control")
 	assert.NotContains(t, request.HostConfig.Binds, "/unused/go:/go")
-	assert.Equal(t, []mount.Mount{{
-		Type: mount.TypeBind, Source: binary, Target: "/integration.test", ReadOnly: true,
-	}}, request.HostConfig.Mounts)
+	assert.Equal(
+		t,
+		[]mount.Mount{
+			{
+				Type:     mount.TypeBind,
+				Source:   binary,
+				Target:   "/integration.test",
+				ReadOnly: true,
+			},
+		},
+		request.HostConfig.Mounts,
+	)
 }
 
 func TestSourceTestCommand(t *testing.T) {
@@ -168,8 +196,25 @@ func TestSourceTestCommand(t *testing.T) {
 	config := RunConfig{
 		TestPattern: "^TestHeadscale$", GoVersion: "1.27.0", Timeout: time.Minute,
 	}
-	assert.Equal(t, []string{"go", "test", "./...", "-run", "^TestHeadscale$", "-timeout", "1m0s", "-v"}, buildTestCommand(&config))
-	assert.Equal(t, "golang:1.27.0", testRunnerImage(&config))
+	assert.Equal(
+		t,
+		[]string{
+			"go",
+			"test",
+			"./...",
+			"-run",
+			"^TestHeadscale$",
+			"-timeout",
+			"1m0s",
+			"-v",
+		},
+		buildTestCommand(&config),
+	)
+	assert.Equal(
+		t,
+		"golang:1.27.0",
+		testRunnerImage(&config),
+	)
 
 	config.TestBinary = "/integration.test"
 
@@ -189,30 +234,35 @@ func TestStreamAndWaitDrainsFinalOutput(t *testing.T) {
 
 	waitSent := make(chan struct{})
 	releaseLogs := make(chan struct{})
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.HasSuffix(r.URL.Path, "/logs"):
-			w.Header().Set("Content-Type", "application/vnd.docker.raw-stream")
-			w.WriteHeader(http.StatusOK)
-			_ = http.NewResponseController(w).Flush()
+	server := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case strings.HasSuffix(r.URL.Path, "/logs"):
+				w.Header().Set("Content-Type", "application/vnd.docker.raw-stream")
+				w.WriteHeader(http.StatusOK)
+				_ = http.NewResponseController(w).Flush()
 
-			select {
-			case <-releaseLogs:
-				_, _ = w.Write([]byte("--- PASS: TestExample (0.01s)\nPASS\n"))
-			case <-r.Context().Done():
+				select {
+				case <-releaseLogs:
+					_, _ = w.Write([]byte("--- PASS: TestExample (0.01s)\nPASS\n"))
+				case <-r.Context().Done():
+				}
+			case strings.HasSuffix(r.URL.Path, "/wait"):
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"StatusCode":0}`))
+				_ = http.NewResponseController(w).Flush()
+
+				close(waitSent)
+			default:
+				http.NotFound(w, r)
 			}
-		case strings.HasSuffix(r.URL.Path, "/wait"):
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"StatusCode":0}`))
-			_ = http.NewResponseController(w).Flush()
-
-			close(waitSent)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
+		}),
+	)
 	t.Cleanup(server.Close)
-	cli, err := client.NewClientWithOpts(client.WithHost(server.URL), client.WithVersion("1.44"))
+	cli, err := client.NewClientWithOpts(
+		client.WithHost(server.URL),
+		client.WithVersion("1.44"),
+	)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, cli.Close()) })
 

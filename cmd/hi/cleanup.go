@@ -33,7 +33,11 @@ func cleanupBeforeTest(ctx context.Context) error {
 }
 
 // cleanupAfterTest removes the test container and all associated integration test containers for the run.
-func cleanupAfterTest(ctx context.Context, cli *client.Client, containerID, runID string) error {
+func cleanupAfterTest(
+	ctx context.Context,
+	cli *client.Client,
+	containerID, runID string,
+) error {
 	// Remove the main test container
 	err := cli.ContainerRemove(ctx, containerID, container.RemoveOptions{
 		Force: true,
@@ -169,7 +173,11 @@ const (
 )
 
 // removeContainerWithRetry attempts to remove a container with exponential backoff retry logic.
-func removeContainerWithRetry(ctx context.Context, cli *client.Client, containerID string) bool {
+func removeContainerWithRetry(
+	ctx context.Context,
+	cli *client.Client,
+	containerID string,
+) bool {
 	expBackoff := backoff.NewExponentialBackOff()
 	expBackoff.InitialInterval = containerRemoveInitialInterval
 
@@ -278,7 +286,8 @@ func cleanOldImages(ctx context.Context) error {
 			}
 		}
 
-		if len(img.RepoTags) == 0 && time.Unix(img.Created, 0).Before(time.Now().Add(-7*24*time.Hour)) {
+		if len(img.RepoTags) == 0 &&
+			time.Unix(img.Created, 0).Before(time.Now().Add(-7*24*time.Hour)) {
 			shouldRemove = true
 		}
 
@@ -317,9 +326,16 @@ func cleanCacheVolume(ctx context.Context) error {
 		if errdefs.IsNotFound(err) {
 			fmt.Printf("Go module cache volume not found: %s\n", volumeName)
 		} else if errdefs.IsConflict(err) {
-			fmt.Printf("Go module cache volume is in use and cannot be removed: %s\n", volumeName)
+			fmt.Printf(
+				"Go module cache volume is in use and cannot be removed: %s\n",
+				volumeName,
+			)
 		} else {
-			fmt.Printf("Failed to remove Go module cache volume %s: %v\n", volumeName, err)
+			fmt.Printf(
+				"Failed to remove Go module cache volume %s: %v\n",
+				volumeName,
+				err,
+			)
 		}
 	} else {
 		fmt.Printf("Removed Go module cache volume: %s\n", volumeName)
@@ -364,7 +380,11 @@ func cleanupSuccessfulTestArtifacts(logsDir string, verbose bool) error {
 				err := os.RemoveAll(fullPath)
 				if err != nil {
 					if verbose {
-						log.Printf("Warning: failed to remove directory %s: %v", name, err)
+						log.Printf(
+							"Warning: failed to remove directory %s: %v",
+							name,
+							err,
+						)
 					}
 				} else {
 					removedDirs++
@@ -409,8 +429,12 @@ func cleanupSuccessfulTestArtifacts(logsDir string, verbose bool) error {
 
 	if removedFiles > 0 || removedDirs > 0 {
 		const bytesPerMB = 1024 * 1024
-		log.Printf("Cleaned up %d files and %d directories (freed ~%.2f MB)",
-			removedFiles, removedDirs, float64(totalSize)/bytesPerMB)
+		log.Printf(
+			"Cleaned up %d files and %d directories (freed ~%.2f MB)",
+			removedFiles,
+			removedDirs,
+			float64(totalSize)/bytesPerMB,
+		)
 	}
 
 	return nil

@@ -615,10 +615,13 @@ func TestFromClaimReplacesEmail(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			user := User{Name: "alice", Email: "previous@example.com"}
-			user.FromClaim(&OIDCClaims{
-				Iss: "https://idp.example.com", Sub: "alice",
-				Email: tt.email, EmailVerified: tt.verified,
-			}, tt.required)
+			user.FromClaim(
+				&OIDCClaims{
+					Iss: "https://idp.example.com", Sub: "alice",
+					Email: tt.email, EmailVerified: tt.verified,
+				},
+				tt.required,
+			)
 			assert.Equal(t, tt.want, user.Email)
 			assert.Equal(t, "alice", user.Name)
 		})

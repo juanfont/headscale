@@ -47,23 +47,36 @@ func TestNewHeadscaleDNSProvider(t *testing.T) {
 		wantErr      string
 	}{
 		{
-			name:      "built from settings",
-			challenge: types.DNSChallengeConfig{ProviderSettings: map[string]any{"name": "cloudflare", "api_token": "file:" + token}},
+			name: "built from settings",
+			challenge: types.DNSChallengeConfig{
+				ProviderSettings: map[string]any{
+					"name":      "cloudflare",
+					"api_token": "file:" + token,
+				},
+			},
 			wantToken: "from-file",
 		},
 		{
 			name: "go-only provider wins",
 			challenge: types.DNSChallengeConfig{
-				ProviderSettings: map[string]any{"name": "cloudflare", "api_token": "settings"},
-				Provider:         goOnly,
+				ProviderSettings: map[string]any{
+					"name":      "cloudflare",
+					"api_token": "settings",
+				},
+				Provider: goOnly,
 			},
 			wantToken: "go-only",
 		},
 		{
 			name: "unreadable secret",
 			//nolint:gosec // a missing file, not a credential
-			challenge: types.DNSChallengeConfig{ProviderSettings: map[string]any{"name": "cloudflare", "api_token": "file:/nonexistent"}},
-			wantErr:   "dns.challenge.provider.api_token: ",
+			challenge: types.DNSChallengeConfig{
+				ProviderSettings: map[string]any{
+					"name":      "cloudflare",
+					"api_token": "file:/nonexistent",
+				},
+			},
+			wantErr: "dns.challenge.provider.api_token: ",
 		},
 		{
 			name:         "one acme-dns account for node certificates",
@@ -144,7 +157,12 @@ func TestNewHeadscaleSecrets(t *testing.T) {
 			name: "postgres pass file missing",
 			set: func(c *types.Config) {
 				c.Database.Type = types.DatabasePostgres
-				c.Database.Postgres = types.PostgresConfig{Host: "127.0.0.1", Port: 1, Name: "headscale", Pass: missing}
+				c.Database.Postgres = types.PostgresConfig{
+					Host: "127.0.0.1",
+					Port: 1,
+					Name: "headscale",
+					Pass: missing,
+				}
 			},
 			wantErr: "database.postgres.pass: ",
 		},
@@ -173,7 +191,11 @@ func TestNewHeadscaleSecrets(t *testing.T) {
 				if tt.noFiles {
 					entries, err := os.ReadDir(tmpDir)
 					require.NoError(t, err)
-					assert.Empty(t, entries, "no noise key or database before the secret is read")
+					assert.Empty(
+						t,
+						entries,
+						"no noise key or database before the secret is read",
+					)
 				}
 
 				return
@@ -265,7 +287,11 @@ func TestNewHeadscaleRejectsSharedKey(t *testing.T) {
 		cfg, dir := shared(t)
 
 		_, err := NewHeadscale(t.Context(), &cfg)
-		require.ErrorContains(t, err, "derp.server.private_key_path must differ from noise.private_key_path")
+		require.ErrorContains(
+			t,
+			err,
+			"derp.server.private_key_path must differ from noise.private_key_path",
+		)
 
 		entries, err := os.ReadDir(dir)
 		require.NoError(t, err)
@@ -279,7 +305,11 @@ func TestNewHeadscaleRejectsSharedKey(t *testing.T) {
 		t.Chdir(dir)
 
 		_, err := NewHeadscale(t.Context(), &cfg)
-		require.ErrorContains(t, err, "derp.server.private_key_path must differ from noise.private_key_path")
+		require.ErrorContains(
+			t,
+			err,
+			"derp.server.private_key_path must differ from noise.private_key_path",
+		)
 
 		entries, err := os.ReadDir(dir)
 		require.NoError(t, err)
@@ -297,7 +327,11 @@ func TestNewHeadscaleRejectsSharedKey(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = NewHeadscale(t.Context(), l.Config)
-		require.ErrorContains(t, err, "derp.server.private_key_path must differ from noise.private_key_path")
+		require.ErrorContains(
+			t,
+			err,
+			"derp.server.private_key_path must differ from noise.private_key_path",
+		)
 
 		entries, err := os.ReadDir(dir)
 		require.NoError(t, err)
@@ -380,7 +414,10 @@ func TestNewHeadscaleClosesTheDatabaseOnError(t *testing.T) {
 				t.Helper()
 
 				path := filepath.Join(t.TempDir(), "policy.hujson")
-				require.NoError(t, os.WriteFile(path, []byte(`{"acls": [{"action": "nope"}]}`), 0o600))
+				require.NoError(
+					t,
+					os.WriteFile(path, []byte(`{"acls": [{"action": "nope"}]}`), 0o600),
+				)
 
 				cfg.Policy.Mode = types.PolicyModeFile
 				cfg.Policy.Path = path
@@ -435,9 +472,11 @@ func TestNewHeadscaleTwiceWithVerifyClients(t *testing.T) {
 // OIDC discovery at once, rather than after its timeout or by falling back
 // to CLI login and starting anyway.
 func TestNewHeadscaleStopsOnCancel(t *testing.T) {
-	issuer := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done()
-	}))
+	issuer := httptest.NewServer(
+		http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			<-r.Context().Done()
+		}),
+	)
 	t.Cleanup(issuer.Close)
 
 	cfg := validConfig(t)

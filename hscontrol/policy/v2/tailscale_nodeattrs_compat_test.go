@@ -69,9 +69,17 @@ func buildNodeAttrsNodesFromCapture(
 			IPv6:      ptrAddr(nodeDef.IPv6),
 			Tags:      nodeDef.Tags,
 			Hostinfo: &tailcfg.Hostinfo{
-				RoutableIPs: parsePrefixes(t, nodeDef.Hostname+".RoutableIPs", nodeDef.RoutableIPs),
+				RoutableIPs: parsePrefixes(
+					t,
+					nodeDef.Hostname+".RoutableIPs",
+					nodeDef.RoutableIPs,
+				),
 			},
-			ApprovedRoutes: parsePrefixes(t, nodeDef.Hostname+".ApprovedRoutes", nodeDef.ApprovedRoutes),
+			ApprovedRoutes: parsePrefixes(
+				t,
+				nodeDef.Hostname+".ApprovedRoutes",
+				nodeDef.ApprovedRoutes,
+			),
 		}
 		autoID++
 
@@ -221,7 +229,10 @@ func testNodeAttrsError(t *testing.T, policyJSON []byte, tf *testcapture.Capture
 	t.Errorf(
 		"%s: expected error (api_code=%d capture_error=%t msg=%q) "+
 			"but policy parsed and validated successfully",
-		tf.TestID, tf.Input.APIResponseCode, tf.Error, wantMsg,
+		tf.TestID,
+		tf.Input.APIResponseCode,
+		tf.Error,
+		wantMsg,
 	)
 }
 
@@ -259,10 +270,16 @@ func testNodeAttrsSuccess(
 
 		t.Run(nodeName, func(t *testing.T) {
 			node := findNodeByGivenName(nodes, nodeName)
-			require.NotNilf(t, node,
-				"node %q from capture not found in test setup", nodeName)
+			require.NotNilf(
+				t,
+				node,
+				"node %q from capture not found in test setup",
+				nodeName,
+			)
 
-			gotSelf := stripUnmodelledTailnetStateCaps(selfCapMap(t, node))
+			gotSelf := stripUnmodelledTailnetStateCaps(
+				selfCapMap(t, node),
+			)
 			wantSelf := stripUnmodelledTailnetStateCaps(
 				capMapFromView(capture.Netmap.SelfNode.CapMap()),
 			)
@@ -270,7 +287,9 @@ func testNodeAttrsSuccess(
 			if diff := cmp.Diff(wantSelf, gotSelf, cmpopts.EquateEmpty()); diff != "" {
 				t.Errorf(
 					"%s/%s: SelfNode.CapMap mismatch (-tailscale +headscale):\n%s",
-					tf.TestID, nodeName, diff,
+					tf.TestID,
+					nodeName,
+					diff,
 				)
 			}
 
@@ -283,8 +302,12 @@ func testNodeAttrsSuccess(
 					// constructed topology is almost always topology
 					// drift — fail loud so the gap is visible instead
 					// of silently dropping the comparison.
-					t.Errorf("%s/%s: capture peer %q not found in topology",
-						tf.TestID, nodeName, peerName)
+					t.Errorf(
+						"%s/%s: capture peer %q not found in topology",
+						tf.TestID,
+						nodeName,
+						peerName,
+					)
 
 					continue
 				}
@@ -296,10 +319,17 @@ func testNodeAttrsSuccess(
 					capMapFromView(peer.CapMap()),
 				)
 
-				if diff := cmp.Diff(wantPeer, gotPeer, cmpopts.EquateEmpty()); diff != "" {
+				if diff := cmp.Diff(
+					wantPeer,
+					gotPeer,
+					cmpopts.EquateEmpty(),
+				); diff != "" {
 					t.Errorf(
 						"%s/%s/peer=%s: Peer.CapMap mismatch (-tailscale +headscale):\n%s",
-						tf.TestID, nodeName, peerName, diff,
+						tf.TestID,
+						nodeName,
+						peerName,
+						diff,
 					)
 				}
 			}
@@ -333,7 +363,9 @@ func noRoutes(types.NodeID) []netip.Prefix { return nil }
 // capMapFromView materialises a captured CapMap view into the
 // [tailcfg.NodeCapMap] shape headscale renders, so both sides of the
 // diff have the same concrete type.
-func capMapFromView(view views.MapSlice[nodecap.Cap, tailcfg.RawMessage]) tailcfg.NodeCapMap {
+func capMapFromView(
+	view views.MapSlice[nodecap.Cap, tailcfg.RawMessage],
+) tailcfg.NodeCapMap {
 	if view.Len() == 0 {
 		return nil
 	}

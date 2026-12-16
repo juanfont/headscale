@@ -19,14 +19,16 @@ import (
 // env is the environment the CLI would give a new server in dir, whose
 // config file is empty, so no file of the machine is read.
 func env(dir string, more ...string) []string {
-	return append([]string{
-		"HEADSCALE_CONFIG=" + filepath.Join(dir, "config.yaml"),
-		"HEADSCALE_DATABASE_SQLITE_PATH=" + filepath.Join(dir, "db.sqlite"),
-		"HEADSCALE_NOISE_PRIVATE_KEY_PATH=" + filepath.Join(dir, "noise.key"),
-		"HEADSCALE_UNIX_SOCKET=" + filepath.Join(dir, "headscale.sock"),
-		"HEADSCALE_POLICY_MODE=database",
-		"HEADSCALE_SERVER_URL=https://hs.example.com",
-	}, more...)
+	return append(
+		[]string{
+			"HEADSCALE_CONFIG=" + filepath.Join(dir, "config.yaml"),
+			"HEADSCALE_DATABASE_SQLITE_PATH=" + filepath.Join(dir, "db.sqlite"),
+			"HEADSCALE_NOISE_PRIVATE_KEY_PATH=" + filepath.Join(dir, "noise.key"),
+			"HEADSCALE_UNIX_SOCKET=" + filepath.Join(dir, "headscale.sock"),
+			"HEADSCALE_POLICY_MODE=database",
+			"HEADSCALE_SERVER_URL=https://hs.example.com",
+		},
+		more...)
 }
 
 // open is the database of a new server in a directory of its own, as a
@@ -103,14 +105,20 @@ func TestOpen(t *testing.T) {
 	require.NoError(t, d.Close())
 
 	d, err = Open(t.Context(), filepath.Join(dir, "config.yaml"), env(dir), true)
-	require.NoError(t, err)
+	require.NoError(
+		t,
+		err,
+	)
 	require.NoError(
 		t,
 		d.db.DB.Exec(
 			"INSERT INTO migrations (id) VALUES ('999912312359-from-the-future')",
 		).Error,
 	)
-	require.NoError(t, d.Close())
+	require.NoError(
+		t,
+		d.Close(),
+	)
 
 	_, err = Open(t.Context(), filepath.Join(dir, "config.yaml"), env(dir), false)
 	require.EqualError(

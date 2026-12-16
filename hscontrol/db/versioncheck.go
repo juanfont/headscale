@@ -198,7 +198,8 @@ func checkMinimumMigration(db *gorm.DB) error {
 		return fmt.Errorf(
 			"database has the machines table of a release before v0.23.0, "+
 				"if a later release has started on it, restore the backup taken before that, then %s: %w",
-			upgradePath, errDatabaseTooOld,
+			upgradePath,
+			errDatabaseTooOld,
 		)
 	}
 
@@ -300,7 +301,9 @@ func checkVersionUpgradePath(db *gorm.DB) error {
 	if current.Major != stored.Major {
 		return fmt.Errorf(
 			"headscale version %s cannot be used with a database last used by %s: %w",
-			currentVersion, storedVersion, errVersionMajorChange,
+			currentVersion,
+			storedVersion,
+			errVersionMajorChange,
 		)
 	}
 
@@ -322,8 +325,10 @@ func checkVersionUpgradePath(db *gorm.DB) error {
 				"upgrading more than one minor version at a time is not supported, "+
 				"please upgrade to the latest v%d.%d.x release first, then to %s, "+
 				"release page: https://github.com/juanfont/headscale/releases: %w",
-			currentVersion, storedVersion,
-			stored.Major, stored.Minor+1,
+			currentVersion,
+			storedVersion,
+			stored.Major,
+			stored.Minor+1,
 			current.String(),
 			errVersionUpgrade,
 		)
@@ -334,7 +339,8 @@ func checkVersionUpgradePath(db *gorm.DB) error {
 			"headscale version %s cannot be used with a database last used by %s, "+
 				"downgrading to a previous minor version is not supported, "+
 				"release page: https://github.com/juanfont/headscale/releases: %w",
-			currentVersion, storedVersion,
+			currentVersion,
+			storedVersion,
 			errVersionDowngrade,
 		)
 	}

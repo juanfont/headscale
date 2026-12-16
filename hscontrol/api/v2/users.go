@@ -67,32 +67,48 @@ type (
 func registerUsers(api huma.API, b Backend) {
 	usersTags := []string{"Users", tagTailscaleCompat}
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID: "getUser",
-		Method:      http.MethodGet,
-		Path:        "/api/v2/users/{id}",
-		Summary:     "Get a user",
-		Tags:        usersTags,
-		Security:    security,
-		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.UsersRead), func(ctx context.Context, in *userByIDInput) (*userOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID: "getUser",
+			Method:      http.MethodGet,
+			Path:        "/api/v2/users/{id}",
+			Summary:     "Get a user",
+			Tags:        usersTags,
+			Security:    security,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.UsersRead,
+	), func(ctx context.Context, in *userByIDInput) (*userOutput, error) {
 		view, err := lookupUser(b, in.UserID)
 		if err != nil {
 			return nil, err
 		}
 
-		return &userOutput{Body: userFromView(view, b.State.ListNodesByUser(types.UserID(view.ID())))}, nil
+		return &userOutput{
+			Body: userFromView(view, b.State.ListNodesByUser(types.UserID(view.ID()))),
+		}, nil
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID: "listUsers",
-		Method:      http.MethodGet,
-		Path:        "/api/v2/tailnet/{tailnet}/users",
-		Summary:     "List users",
-		Tags:        usersTags,
-		Security:    security,
-		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.UsersRead), func(ctx context.Context, in *listUsersInput) (*listUsersOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID: "listUsers",
+			Method:      http.MethodGet,
+			Path:        "/api/v2/tailnet/{tailnet}/users",
+			Summary:     "List users",
+			Tags:        usersTags,
+			Security:    security,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.UsersRead,
+	), func(ctx context.Context, in *listUsersInput) (*listUsersOutput, error) {
 		err := requireDefaultTailnet(in.Tailnet)
 		if err != nil {
 			return nil, err
@@ -122,7 +138,10 @@ func registerUsers(api huma.API, b Backend) {
 
 		out.Body.Users = make([]User, 0, len(users))
 		for i := range users {
-			out.Body.Users = append(out.Body.Users, userFromView(users[i].View(), owned[ids[i]]))
+			out.Body.Users = append(
+				out.Body.Users,
+				userFromView(users[i].View(), owned[ids[i]]),
+			)
 		}
 
 		return out, nil

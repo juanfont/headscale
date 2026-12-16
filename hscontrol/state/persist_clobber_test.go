@@ -43,8 +43,12 @@ func TestPersistNodeDoesNotClobberConcurrentAdminWrite(t *testing.T) {
 
 	dbAfterAdmin, err := s.DB().GetNodeByID(nodeID)
 	require.NoError(t, err)
-	require.Equal(t, []string{"tag:foo"}, dbAfterAdmin.Tags.List(),
-		"precondition: admin SetNodeTags must have written the tag to the DB")
+	require.Equal(
+		t,
+		[]string{"tag:foo"},
+		dbAfterAdmin.Tags.List(),
+		"precondition: admin SetNodeTags must have written the tag to the DB",
+	)
 
 	// (3) Map-request persists its stale snapshot.
 	_, _, err = s.persistNodeAndRefreshPolicy(staleView, s.polMan.NodesGeneration())
@@ -53,10 +57,17 @@ func TestPersistNodeDoesNotClobberConcurrentAdminWrite(t *testing.T) {
 	// The admin write must survive.
 	dbFinal, err := s.DB().GetNodeByID(nodeID)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"tag:foo"}, dbFinal.Tags.List(),
-		"DB tags must reflect the admin SetNodeTags, not the stale persist")
-	assert.Nil(t, dbFinal.UserID,
-		"DB UserID must stay nil after tagging (tags XOR user ownership)")
+	assert.Equal(
+		t,
+		[]string{"tag:foo"},
+		dbFinal.Tags.List(),
+		"DB tags must reflect the admin SetNodeTags, not the stale persist",
+	)
+	assert.Nil(
+		t,
+		dbFinal.UserID,
+		"DB UserID must stay nil after tagging (tags XOR user ownership)",
+	)
 
 	// Restart: the divergence would surface here in production.
 	require.NoError(t, s.Close())
@@ -64,8 +75,11 @@ func TestPersistNodeDoesNotClobberConcurrentAdminWrite(t *testing.T) {
 
 	reloaded, ok := s2.GetNodeByID(nodeID)
 	require.True(t, ok, "node should reload from DB after restart")
-	assert.True(t, reloaded.IsTagged(),
-		"after restart the node must still be tagged")
-	assert.Equal(t, []string{"tag:foo"}, reloaded.AsStruct().Tags.List(),
-		"after restart the node must still carry tag:foo")
+	assert.True(t, reloaded.IsTagged(), "after restart the node must still be tagged")
+	assert.Equal(
+		t,
+		[]string{"tag:foo"},
+		reloaded.AsStruct().Tags.List(),
+		"after restart the node must still carry tag:foo",
+	)
 }

@@ -21,17 +21,19 @@ import (
 func TestDERPRefreshDoesNotBlockScheduledTasks(t *testing.T) {
 	requested := make(chan struct{}, 1)
 	release := make(chan struct{})
-	stuck := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		select {
-		case requested <- struct{}{}:
-		default:
-		}
+	stuck := httptest.NewServer(
+		http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			select {
+			case requested <- struct{}{}:
+			default:
+			}
 
-		select {
-		case <-release:
-		case <-r.Context().Done():
-		}
-	}))
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		}),
+	)
 	t.Cleanup(stuck.Close)
 
 	app := createTestApp(t, func(c *types.Config) {
@@ -69,8 +71,20 @@ func TestDERPRefreshDoesNotBlockScheduledTasks(t *testing.T) {
 		t.Fatal("no DERP refresh started")
 	}
 
-	require.NoError(t, os.WriteFile(records, []byte(`[{"name":"a.example.com","type":"A","value":"100.64.0.1"}]`), 0o600))
+	require.NoError(
+		t,
+		os.WriteFile(
+			records,
+			[]byte(`[{"name":"a.example.com","type":"A","value":"100.64.0.1"}]`),
+			0o600,
+		),
+	)
 
-	assert.Eventually(t, func() bool { return app.cfg.HasExtraRecord("a.example.com") }, 10*time.Second, 50*time.Millisecond,
-		"extra records not reloaded while the DERP refresh is stuck")
+	assert.Eventually(
+		t,
+		func() bool { return app.cfg.HasExtraRecord("a.example.com") },
+		10*time.Second,
+		50*time.Millisecond,
+		"extra records not reloaded while the DERP refresh is stuck",
+	)
 }

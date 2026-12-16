@@ -1289,8 +1289,18 @@ func TestSecretOnce(t *testing.T) {
 
 			for _, args := range slices.Concat(lines, spelt) {
 				r := f.run(t, cliCase{args: args})
-				require.NotContains(t, r.stdout, secret, args)
-				require.NotContains(t, r.stderr, secret, args)
+				require.NotContains(
+					t,
+					r.stdout,
+					secret,
+					args,
+				)
+				require.NotContains(
+					t,
+					r.stderr,
+					secret,
+					args,
+				)
 				require.NotContains(
 					t,
 					strings.ToLower(r.stdout+r.stderr),

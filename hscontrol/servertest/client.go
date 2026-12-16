@@ -196,7 +196,12 @@ func WithUser(user *types.User) ClientOption {
 // using a pre-auth key, starts long-polling for map updates, and returns
 // once the first map arrives. That map is still queued for
 // [TestClient.WaitForUpdate].
-func NewClient(tb testing.TB, server *TestServer, name string, opts ...ClientOption) *TestClient {
+func NewClient(
+	tb testing.TB,
+	server *TestServer,
+	name string,
+	opts ...ClientOption,
+) *TestClient {
 	tb.Helper()
 
 	tc, err := TryNewClient(tb, server, name, opts...)
@@ -210,7 +215,12 @@ func NewClient(tb testing.TB, server *TestServer, name string, opts ...ClientOpt
 // TryNewClient is [NewClient] for a registration that may be refused: it
 // returns the login error, and a client that holds no node and does not
 // poll.
-func TryNewClient(tb testing.TB, server *TestServer, name string, opts ...ClientOption) (*TestClient, error) {
+func TryNewClient(
+	tb testing.TB,
+	server *TestServer,
+	name string,
+	opts ...ClientOption,
+) (*TestClient, error) {
 	tb.Helper()
 
 	cc := &clientConfig{
@@ -383,7 +393,11 @@ func (c *TestClient) register(tb testing.TB) {
 // tryLogin logs the current Direct in. An auth URL is completed through
 // approve, and is an error without it. A failed login is recorded in
 // [TestClient.RegisterAttempts], as tailscaled logs it.
-func (c *TestClient) tryLogin(ctx context.Context, flags controlclient.LoginFlags, approve func(string) error) error {
+func (c *TestClient) tryLogin(
+	ctx context.Context,
+	flags controlclient.LoginFlags,
+	approve func(string) error,
+) error {
 	url, err := c.direct.TryLogin(ctx, flags|c.loginFlags)
 
 	switch {
@@ -392,7 +406,10 @@ func (c *TestClient) tryLogin(ctx context.Context, flags controlclient.LoginFlag
 		err = c.waitLogin(ctx, url, approve)
 	case url != "":
 		//nolint:err113
-		err = fmt.Errorf("unexpected auth URL %q (expected auto-auth with preauth key)", url)
+		err = fmt.Errorf(
+			"unexpected auth URL %q (expected auto-auth with preauth key)",
+			url,
+		)
 	}
 
 	if err != nil {
@@ -405,7 +422,11 @@ func (c *TestClient) tryLogin(ctx context.Context, flags controlclient.LoginFlag
 }
 
 // waitLogin waits on the auth URL while approve completes the login it names.
-func (c *TestClient) waitLogin(ctx context.Context, url string, approve func(string) error) error {
+func (c *TestClient) waitLogin(
+	ctx context.Context,
+	url string,
+	approve func(string) error,
+) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -526,11 +547,16 @@ func (c *TestClient) UpdateFullNetmap(nm *netmap.NetworkMap) {
 // full netmap is still delivered and the client's peer state stays exact.
 type deltaRecorder struct{ *TestClient }
 
-func (d deltaRecorder) UpdatePacketFilter(views.Slice[tailcfg.FilterRule], []filter.Match) bool {
+func (d deltaRecorder) UpdatePacketFilter(
+	views.Slice[tailcfg.FilterRule],
+	[]filter.Match,
+) bool {
 	return true
 }
 
-func (d deltaRecorder) UpdateUserProfiles(map[tailcfg.UserID]tailcfg.UserProfileView) bool {
+func (d deltaRecorder) UpdateUserProfiles(
+	map[tailcfg.UserID]tailcfg.UserProfileView,
+) bool {
 	return true
 }
 
@@ -660,7 +686,11 @@ func (c *TestClient) LogoutAndDisconnect(ctx context.Context) error {
 		select {
 		case <-c.pollDone:
 		case <-ctx.Done():
-			return fmt.Errorf("servertest: LogoutAndDisconnect(%s): poll did not exit: %w", c.Name, ctx.Err())
+			return fmt.Errorf(
+				"servertest: LogoutAndDisconnect(%s): poll did not exit: %w",
+				c.Name,
+				ctx.Err(),
+			)
 		}
 	}
 
@@ -682,7 +712,11 @@ func (c *TestClient) ReloginAndPoll(ctx context.Context) error {
 
 	if url != "" {
 		//nolint:err113
-		return fmt.Errorf("servertest: TryLogin(%s): unexpected auth URL %q (expected auto-auth with preauth key)", c.Name, url)
+		return fmt.Errorf(
+			"servertest: TryLogin(%s): unexpected auth URL %q (expected auto-auth with preauth key)",
+			c.Name,
+			url,
+		)
 	}
 
 	c.resetNetmapState()
@@ -698,7 +732,12 @@ func (c *TestClient) ReloginAndPoll(ctx context.Context) error {
 // restated.
 //
 // Safe to call from non-test goroutines.
-func (c *TestClient) Relogin(ctx context.Context, authKey string, force bool, hi *tailcfg.Hostinfo) error {
+func (c *TestClient) Relogin(
+	ctx context.Context,
+	authKey string,
+	force bool,
+	hi *tailcfg.Hostinfo,
+) error {
 	flags := controlclient.LoginDefault
 	if force {
 		flags = controlclient.LoginInteractive
@@ -734,7 +773,11 @@ func (c *TestClient) Login(
 		select {
 		case <-c.pollDone:
 		case <-ctx.Done():
-			return fmt.Errorf("servertest: Login(%s): poll did not exit: %w", c.Name, ctx.Err())
+			return fmt.Errorf(
+				"servertest: Login(%s): poll did not exit: %w",
+				c.Name,
+				ctx.Err(),
+			)
 		}
 	}
 
@@ -771,7 +814,11 @@ func (c *TestClient) Restart(ctx context.Context, hi *tailcfg.Hostinfo) error {
 // key goes out under the node key the client already has.
 //
 // Safe to call from non-test goroutines.
-func (c *TestClient) RestartWithKey(ctx context.Context, authKey string, hi *tailcfg.Hostinfo) error {
+func (c *TestClient) RestartWithKey(
+	ctx context.Context,
+	authKey string,
+	hi *tailcfg.Hostinfo,
+) error {
 	c.discoKey = key.NewDisco().Public()
 
 	return c.Login(ctx, c.Persist(), authKey, controlclient.LoginDefault, hi, nil)
@@ -854,7 +901,11 @@ func (c *TestClient) RestartPoll(ctx context.Context) error {
 		select {
 		case <-c.pollDone:
 		case <-ctx.Done():
-			return fmt.Errorf("servertest: RestartPoll(%s): old poll did not exit: %w", c.Name, ctx.Err())
+			return fmt.Errorf(
+				"servertest: RestartPoll(%s): old poll did not exit: %w",
+				c.Name,
+				ctx.Err(),
+			)
 		}
 	}
 
@@ -925,13 +976,23 @@ func (c *TestClient) waitForPeers(
 				got = len(nm.Peers)
 			}
 
-			tb.Fatalf("servertest: %s(%s, %d): timeout after %v (got %d peers)", op, c.Name, n, timeout, got)
+			tb.Fatalf(
+				"servertest: %s(%s, %d): timeout after %v (got %d peers)",
+				op,
+				c.Name,
+				n,
+				timeout,
+				got,
+			)
 		}
 	}
 }
 
 // WaitForUpdate blocks until the next netmap update arrives or timeout.
-func (c *TestClient) WaitForUpdate(tb testing.TB, timeout time.Duration) *netmap.NetworkMap {
+func (c *TestClient) WaitForUpdate(
+	tb testing.TB,
+	timeout time.Duration,
+) *netmap.NetworkMap {
 	tb.Helper()
 
 	select {
@@ -1051,13 +1112,24 @@ func (c *TestClient) SelfName() string {
 func (c *TestClient) WaitForPeerCount(tb testing.TB, n int, timeout time.Duration) {
 	tb.Helper()
 
-	c.waitForPeers(tb, n, timeout, "WaitForPeerCount", func(got int) bool { return got == n })
+	c.waitForPeers(
+		tb,
+		n,
+		timeout,
+		"WaitForPeerCount",
+		func(got int) bool { return got == n },
+	)
 }
 
 // WaitForCondition blocks until condFn returns true on the latest
 // netmap, or until timeout expires. This is useful for waiting for
 // specific state changes (e.g., peer going offline).
-func (c *TestClient) WaitForCondition(tb testing.TB, desc string, timeout time.Duration, condFn func(*netmap.NetworkMap) bool) {
+func (c *TestClient) WaitForCondition(
+	tb testing.TB,
+	desc string,
+	timeout time.Duration,
+	condFn func(*netmap.NetworkMap) bool,
+) {
 	tb.Helper()
 
 	deadline := time.After(timeout)
@@ -1071,7 +1143,12 @@ func (c *TestClient) WaitForCondition(tb testing.TB, desc string, timeout time.D
 		case <-c.updates:
 			// Check again.
 		case <-deadline:
-			tb.Fatalf("servertest: WaitForCondition(%s, %q): timeout after %v", c.Name, desc, timeout)
+			tb.Fatalf(
+				"servertest: WaitForCondition(%s, %q): timeout after %v",
+				c.Name,
+				desc,
+				timeout,
+			)
 		}
 	}
 }

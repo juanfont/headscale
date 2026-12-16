@@ -77,15 +77,18 @@ func NewAPI(router chi.Router, backend Backend) huma.API {
 	// Frozen, and removed in 0.33: the docs page and a generated client show
 	// the mark on each operation, and oapi-codegen puts the reason in its
 	// Deprecated comment.
-	config.OnAddOperation = append(config.OnAddOperation, func(_ *huma.OpenAPI, op *huma.Operation) {
-		op.Deprecated = true
+	config.OnAddOperation = append(
+		config.OnAddOperation,
+		func(_ *huma.OpenAPI, op *huma.Operation) {
+			op.Deprecated = true
 
-		if op.Extensions == nil {
-			op.Extensions = map[string]any{}
-		}
+			if op.Extensions == nil {
+				op.Extensions = map[string]any{}
+			}
 
-		op.Extensions["x-deprecated-reason"] = "Headscale 0.33 removes /api/v1; use /api/headscale/v0, see " + MigrationGuide
-	})
+			op.Extensions["x-deprecated-reason"] = "Headscale 0.33 removes /api/v1; use /api/headscale/v0, see " + MigrationGuide
+		},
+	)
 
 	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		"bearer": {
@@ -104,10 +107,23 @@ func NewAPI(router chi.Router, backend Backend) huma.API {
 		"application/json": huma.DefaultJSONFormat,
 		"json":             huma.DefaultJSONFormat,
 	}
-	config.OnAddOperation = append(config.OnAddOperation, documentStatus, documentOpenBodies)
+	config.OnAddOperation = append(
+		config.OnAddOperation,
+		documentStatus,
+		documentOpenBodies,
+	)
 
-	router.NotFound(routingError(backend, http.StatusNotFound, http.StatusNotFound, codeNotFound))
-	router.MethodNotAllowed(routingError(backend, http.StatusMethodNotAllowed, http.StatusNotImplemented, codeUnimplemented))
+	router.NotFound(
+		routingError(backend, http.StatusNotFound, http.StatusNotFound, codeNotFound),
+	)
+	router.MethodNotAllowed(
+		routingError(
+			backend,
+			http.StatusMethodNotAllowed,
+			http.StatusNotImplemented,
+			codeUnimplemented,
+		),
+	)
 
 	api := humachi.New(router, config)
 	api.UseMiddleware(statusMiddleware)
@@ -234,7 +250,8 @@ func WithLocalTrust(next http.Handler) http.Handler {
 func authMiddleware(b Backend) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		local := ctx.Context().Value(localTrustKey{}) != nil
-		if len(ctx.Operation().Security) == 0 || authorized(local, ctx.Header("Authorization"), b) {
+		if len(ctx.Operation().Security) == 0 ||
+			authorized(local, ctx.Header("Authorization"), b) {
 			next(ctx)
 
 			return
@@ -341,10 +358,15 @@ func gatewayQueryError(op *huma.Operation, key string, values []string) string {
 			}
 
 			if len(values) > 1 {
-				return fmt.Sprintf("too many values for field %q: %s", p.Name, strings.Join(values, ", "))
+				return fmt.Sprintf(
+					"too many values for field %q: %s",
+					p.Name,
+					strings.Join(values, ", "),
+				)
 			}
 
-			plainString := p.Schema != nil && p.Schema.Type == huma.TypeString && p.Schema.Format == ""
+			plainString := p.Schema != nil && p.Schema.Type == huma.TypeString &&
+				p.Schema.Format == ""
 			if values[0] == "" && !plainString {
 				return fmt.Sprintf("parsing field %q: empty value", p.Name)
 			}
@@ -377,7 +399,10 @@ func protoName(jsonName string) string {
 }
 
 func takesQuery(op *huma.Operation) bool {
-	return slices.ContainsFunc(op.Parameters, func(p *huma.Param) bool { return p.In == "query" })
+	return slices.ContainsFunc(
+		op.Parameters,
+		func(p *huma.Param) bool { return p.In == "query" },
+	)
 }
 
 // authorized reports whether a request may reach the API: it arrived over a
@@ -529,7 +554,11 @@ func bodyMembers(api huma.API, op *huma.Operation) map[string]bodyMember {
 // gatewayBody rewrites a JSON object to the declared members under their JSON
 // names, or returns why the gateway would have refused it. A body that is
 // empty or null is left for Huma: it was no request message.
-func gatewayBody(raw []byte, members map[string]bodyMember, param func(string) string) ([]byte, string) {
+func gatewayBody(
+	raw []byte,
+	members map[string]bodyMember,
+	param func(string) string,
+) ([]byte, string) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return raw, ""
 	}
@@ -582,7 +611,12 @@ func gatewayBody(raw []byte, members map[string]bodyMember, param func(string) s
 			}
 
 			if strconv.FormatUint(id, 10) != param(m.name) {
-				return nil, fmt.Sprintf("field %q is %d, the path names %s", key, id, param(m.name))
+				return nil, fmt.Sprintf(
+					"field %q is %d, the path names %s",
+					key,
+					id,
+					param(m.name),
+				)
 			}
 
 			continue

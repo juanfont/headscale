@@ -475,7 +475,10 @@ func TestReduceFilterRules(t *testing.T) {
 							IP:    "100.64.0.100",
 							Ports: tailcfg.PortRangeAny,
 						},
-						{IP: "64.0.0.0/2", Ports: tailcfg.PortRangeAny},
+						{
+							IP:    "64.0.0.0/2",
+							Ports: tailcfg.PortRangeAny,
+						},
 					},
 				},
 			},
@@ -524,9 +527,15 @@ func TestReduceFilterRules(t *testing.T) {
 				IPv6: ap("fd7a:115c:a1e0::100"),
 				User: new(users[3]),
 				Hostinfo: &tailcfg.Hostinfo{
-					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("8.0.0.0/16"), netip.MustParsePrefix("16.0.0.0/16")},
+					RoutableIPs: []netip.Prefix{
+						netip.MustParsePrefix("8.0.0.0/16"),
+						netip.MustParsePrefix("16.0.0.0/16"),
+					},
 				},
-				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("8.0.0.0/16"), netip.MustParsePrefix("16.0.0.0/16")},
+				ApprovedRoutes: []netip.Prefix{
+					netip.MustParsePrefix("8.0.0.0/16"),
+					netip.MustParsePrefix("16.0.0.0/16"),
+				},
 			},
 			peers: types.Nodes{
 				&types.Node{
@@ -610,9 +619,15 @@ func TestReduceFilterRules(t *testing.T) {
 				IPv6: ap("fd7a:115c:a1e0::100"),
 				User: new(users[3]),
 				Hostinfo: &tailcfg.Hostinfo{
-					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("8.0.0.0/8"), netip.MustParsePrefix("16.0.0.0/8")},
+					RoutableIPs: []netip.Prefix{
+						netip.MustParsePrefix("8.0.0.0/8"),
+						netip.MustParsePrefix("16.0.0.0/8"),
+					},
 				},
-				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("8.0.0.0/8"), netip.MustParsePrefix("16.0.0.0/8")},
+				ApprovedRoutes: []netip.Prefix{
+					netip.MustParsePrefix("8.0.0.0/8"),
+					netip.MustParsePrefix("16.0.0.0/8"),
+				},
 			},
 			peers: types.Nodes{
 				&types.Node{
@@ -764,9 +779,17 @@ func TestReduceFilterRules(t *testing.T) {
 					IPv6: ap("fd7a:115c:a1e0::1"),
 					User: new(users[1]),
 					Hostinfo: &tailcfg.Hostinfo{
-						RoutableIPs: []netip.Prefix{p("172.16.0.0/24"), p("10.10.11.0/24"), p("10.10.12.0/24")},
+						RoutableIPs: []netip.Prefix{
+							p("172.16.0.0/24"),
+							p("10.10.11.0/24"),
+							p("10.10.12.0/24"),
+						},
 					},
-					ApprovedRoutes: []netip.Prefix{p("172.16.0.0/24"), p("10.10.11.0/24"), p("10.10.12.0/24")},
+					ApprovedRoutes: []netip.Prefix{
+						p("172.16.0.0/24"),
+						p("10.10.11.0/24"),
+						p("10.10.12.0/24"),
+					},
 				},
 			},
 			want: []tailcfg.FilterRule{},
@@ -792,7 +815,10 @@ func TestReduceFilterRules(t *testing.T) {
 
 				if diff := cmp.Diff(tt.want, got); diff != "" {
 					log.Trace().Interface("got", got).Msg("result")
-					t.Errorf("TestReduceFilterRules() unexpected result (-want +got):\n%s", diff)
+					t.Errorf(
+						"TestReduceFilterRules() unexpected result (-want +got):\n%s",
+						diff,
+					)
 				}
 			})
 		}
@@ -911,8 +937,14 @@ func TestReduceFilterRulesPartialApproval(t *testing.T) {
 				{
 					SrcIPs: []string{"100.64.0.17"},
 					DstPorts: []tailcfg.NetPortRange{
-						{IP: "100.64.0.16", Ports: tailcfg.PortRange{First: 53, Last: 53}},
-						{IP: "fd7a:115c:a1e0::10", Ports: tailcfg.PortRange{First: 53, Last: 53}},
+						{
+							IP:    "100.64.0.16",
+							Ports: tailcfg.PortRange{First: 53, Last: 53},
+						},
+						{
+							IP:    "fd7a:115c:a1e0::10",
+							Ports: tailcfg.PortRange{First: 53, Last: 53},
+						},
 					},
 				},
 			},
@@ -960,11 +992,8 @@ func TestReduceFilterRulesPartialApproval(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := policyutil.ReduceFilterRules(
-				tt.node.View(), tt.rules,
-			)
-			require.Len(t, got, tt.wantCount,
-				"rule count mismatch")
+			got := policyutil.ReduceFilterRules(tt.node.View(), tt.rules)
+			require.Len(t, got, tt.wantCount, "rule count mismatch")
 
 			if tt.wantCount > 0 {
 				var gotRoutes []string
@@ -1310,22 +1339,33 @@ func TestReduceFilterRulesCapGrant(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := policyutil.ReduceFilterRules(tt.node.View(), tt.rules)
 
-			require.Len(t, got, len(tt.want),
-				"rule count mismatch")
+			require.Len(t, got, len(tt.want), "rule count mismatch")
 
 			for i := range tt.want {
-				require.Equal(t, tt.want[i].SrcIPs, got[i].SrcIPs,
-					"rule[%d] SrcIPs", i)
-				require.Len(t, got[i].DstPorts, len(tt.want[i].DstPorts),
-					"rule[%d] DstPorts count", i)
-				require.Len(t, got[i].CapGrant, len(tt.want[i].CapGrant),
-					"rule[%d] CapGrant count", i)
+				require.Equal(t, tt.want[i].SrcIPs, got[i].SrcIPs, "rule[%d] SrcIPs", i)
+				require.Len(
+					t,
+					got[i].DstPorts,
+					len(tt.want[i].DstPorts),
+					"rule[%d] DstPorts count",
+					i,
+				)
+				require.Len(
+					t,
+					got[i].CapGrant,
+					len(tt.want[i].CapGrant),
+					"rule[%d] CapGrant count",
+					i,
+				)
 
 				for j := range tt.want[i].CapGrant {
-					require.ElementsMatch(t,
+					require.ElementsMatch(
+						t,
 						tt.want[i].CapGrant[j].Dsts,
 						got[i].CapGrant[j].Dsts,
-						"rule[%d].CapGrant[%d] Dsts", i, j,
+						"rule[%d].CapGrant[%d] Dsts",
+						i,
+						j,
 					)
 				}
 			}
@@ -1367,7 +1407,10 @@ func TestReduceFilterRulesDestForms(t *testing.T) {
 
 	rule := tailcfg.FilterRule{SrcIPs: []string{"*"}}
 	for dst := range dsts {
-		rule.DstPorts = append(rule.DstPorts, tailcfg.NetPortRange{IP: dst, Ports: tailcfg.PortRangeAny})
+		rule.DstPorts = append(
+			rule.DstPorts,
+			tailcfg.NetPortRange{IP: dst, Ports: tailcfg.PortRangeAny},
+		)
 	}
 
 	got := policyutil.ReduceFilterRules(node.View(), []tailcfg.FilterRule{rule})
@@ -1401,11 +1444,20 @@ func TestReduceFilterRulesAllocsIndependentOfDests(t *testing.T) {
 
 		rules := []tailcfg.FilterRule{rule}
 
-		return int(testing.AllocsPerRun(10, func() { policyutil.ReduceFilterRules(node, rules) }))
+		return int(
+			testing.AllocsPerRun(
+				10,
+				func() { policyutil.ReduceFilterRules(node, rules) },
+			),
+		)
 	}
 
-	require.Equal(t, allocs(10), allocs(1000),
-		"reducing a filter must not allocate per DstPorts entry")
+	require.Equal(
+		t,
+		allocs(10),
+		allocs(1000),
+		"reducing a filter must not allocate per DstPorts entry",
+	)
 }
 
 // TestReduceFilterRulesKeepsDestsAsWritten checks that a node keeps the
@@ -1425,11 +1477,15 @@ func TestReduceFilterRulesKeepsDestsAsWritten(t *testing.T) {
 	}}
 
 	got := policyutil.ReduceFilterRules(node.View(), rules)
-	require.Equal(t, []tailcfg.NetPortRange{
-		{IP: "100.64.0.6", Ports: tailcfg.PortRange{First: 22, Last: 22}},
-		{IP: "fd7a:115c:a1e0::6", Ports: tailcfg.PortRange{First: 22, Last: 22}},
-		{IP: "100.64.0.0/12", Ports: tailcfg.PortRangeAny},
-	}, got[0].DstPorts)
+	require.Equal(
+		t,
+		[]tailcfg.NetPortRange{
+			{IP: "100.64.0.6", Ports: tailcfg.PortRange{First: 22, Last: 22}},
+			{IP: "fd7a:115c:a1e0::6", Ports: tailcfg.PortRange{First: 22, Last: 22}},
+			{IP: "100.64.0.0/12", Ports: tailcfg.PortRangeAny},
+		},
+		got[0].DstPorts,
+	)
 
 	// An exit node forwards to every destination, so it keeps them all.
 	node.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: tsaddr.ExitRoutes()}

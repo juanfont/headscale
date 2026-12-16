@@ -132,14 +132,23 @@ func TestAPIV1NodeGet(t *testing.T) {
 			machineKey := key.NewMachine()
 
 			for _, ephemeral := range []bool{created, !created} {
-				pak, err := h.app.state.CreatePreAuthKey(user.TypedID(), false, ephemeral, nil, nil)
+				pak, err := h.app.state.CreatePreAuthKey(
+					user.TypedID(),
+					false,
+					ephemeral,
+					nil,
+					nil,
+				)
 				require.NoError(t, err)
 
-				_, err = h.app.handleRegisterWithAuthKey(tailcfg.RegisterRequest{
-					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
-					NodeKey:  key.NewNode().Public(),
-					Hostinfo: &tailcfg.Hostinfo{Hostname: "node-d"},
-				}, machineKey.Public())
+				_, err = h.app.handleRegisterWithAuthKey(
+					tailcfg.RegisterRequest{
+						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+						NodeKey:  key.NewNode().Public(),
+						Hostinfo: &tailcfg.Hostinfo{Hostname: "node-d"},
+					},
+					machineKey.Public(),
+				)
 				require.NoError(t, err)
 			}
 
@@ -155,8 +164,20 @@ func TestAPIV1NodeGet(t *testing.T) {
 				} `json:"node"`
 			}
 			require.NoError(t, json.Unmarshal(res.body, &got))
-			assert.Equal(t, created, got.Node.Ephemeral, "node created ephemeral=%v", created)
-			assert.Equal(t, !created, got.Node.PreAuthKey.Ephemeral, "node created ephemeral=%v", created)
+			assert.Equal(
+				t,
+				created,
+				got.Node.Ephemeral,
+				"node created ephemeral=%v",
+				created,
+			)
+			assert.Equal(
+				t,
+				!created,
+				got.Node.PreAuthKey.Ephemeral,
+				"node created ephemeral=%v",
+				created,
+			)
 		}
 	})
 }
@@ -203,8 +224,13 @@ func TestAPIV1NodeList(t *testing.T) {
 
 func TestAPIV1NodeDelete(t *testing.T) {
 	t.Run("happy parity", func(t *testing.T) {
-		assertParityIsolated(t, seedNodes(newNodeSeed("alice", "node-a")),
-			http.MethodDelete, "/api/v1/node/1", nil)
+		assertParityIsolated(
+			t,
+			seedNodes(newNodeSeed("alice", "node-a")),
+			http.MethodDelete,
+			"/api/v1/node/1",
+			nil,
+		)
 	})
 
 	t.Run("not found parity", func(t *testing.T) {
@@ -286,7 +312,11 @@ func TestAPIV1NodeExpire(t *testing.T) {
 		_, _, err := h.app.state.ExpireNodeAt(1, future)
 		require.NoError(t, err)
 
-		res := h.callHuma(http.MethodPost, "/api/v1/node/1/expire", []byte(`{"disableExpiry":true}`))
+		res := h.callHuma(
+			http.MethodPost,
+			"/api/v1/node/1/expire",
+			[]byte(`{"disableExpiry":true}`),
+		)
 		require.Equal(t, http.StatusOK, res.status)
 
 		var got struct {
@@ -312,8 +342,11 @@ func TestAPIV1NodeExpire(t *testing.T) {
 		h := newAPIV1Harness(t)
 		seedNodes(newNodeSeed("alice", "node-a"))(t, h.app)
 
-		res := h.callHuma(http.MethodPost, "/api/v1/node/1/expire",
-			[]byte(`{"expiry":"9999-12-31T23:59:59-23:59"}`))
+		res := h.callHuma(
+			http.MethodPost,
+			"/api/v1/node/1/expire",
+			[]byte(`{"expiry":"9999-12-31T23:59:59-23:59"}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
@@ -347,57 +380,295 @@ func TestAPIV1NodeExpire(t *testing.T) {
 			at     *time.Time
 		}{
 			// The reviewer's thirteen, against the tagged parser.
-			{name: "disableExpiry=true", query: "disableExpiry=true", status: http.StatusOK, want: off},
-			{name: "disable_expiry=true", query: "disable_expiry=true", status: http.StatusOK, want: off},
-			{name: "disableExpiry empty", query: "disableExpiry=", status: http.StatusBadRequest, want: keep},
-			{name: "disableExpiry twice", query: "disableExpiry=true&disableExpiry=false", status: http.StatusBadRequest, want: keep},
-			{name: "expiry empty", query: "expiry=", status: http.StatusBadRequest, want: keep},
-			{name: "expiry date only", query: "expiry=2030-01-02", status: http.StatusBadRequest, want: keep},
-			{name: "expiry", query: "expiry=2030-01-02T00:00:00Z", status: http.StatusOK, want: set, at: at("2030-01-02T00:00:00Z")},
-			{name: "expiry year 1", query: "expiry=0001-01-01T00:00:00Z", status: http.StatusOK, want: set, at: at("0001-01-01T00:00:00Z")},
-			{name: "expiry.seconds", query: "expiry.seconds=1893456000", status: http.StatusOK, want: set, at: at("2030-01-01T00:00:00Z")},
-			{name: "expiry twice", query: "expiry=2030-01-02T00:00:00Z&expiry=2040-01-02T00:00:00Z", status: http.StatusBadRequest, want: keep},
-			{name: "expiry year 0", query: "expiry=0000-01-01T00:00:00Z", status: http.StatusBadRequest, want: keep},
-			{name: "expiry offset and nanos", query: "expiry=2030-01-02T03:04:05.123456789%2B01:30", status: http.StatusOK, want: set, at: at("2030-01-02T01:34:05.123456789Z")},
-			{name: "semicolon", query: "expiry=invalid;other=x", status: http.StatusBadRequest, want: keep},
+			{
+				name:   "disableExpiry=true",
+				query:  "disableExpiry=true",
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "disable_expiry=true",
+				query:  "disable_expiry=true",
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "disableExpiry empty",
+				query:  "disableExpiry=",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "disableExpiry twice",
+				query:  "disableExpiry=true&disableExpiry=false",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "expiry empty",
+				query:  "expiry=",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "expiry date only",
+				query:  "expiry=2030-01-02",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "expiry",
+				query:  "expiry=2030-01-02T00:00:00Z",
+				status: http.StatusOK,
+				want:   set,
+				at:     at("2030-01-02T00:00:00Z"),
+			},
+			{
+				name:   "expiry year 1",
+				query:  "expiry=0001-01-01T00:00:00Z",
+				status: http.StatusOK,
+				want:   set,
+				at:     at("0001-01-01T00:00:00Z"),
+			},
+			{
+				name:   "expiry.seconds",
+				query:  "expiry.seconds=1893456000",
+				status: http.StatusOK,
+				want:   set,
+				at:     at("2030-01-01T00:00:00Z"),
+			},
+			{
+				name:   "expiry twice",
+				query:  "expiry=2030-01-02T00:00:00Z&expiry=2040-01-02T00:00:00Z",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "expiry year 0",
+				query:  "expiry=0000-01-01T00:00:00Z",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "expiry offset and nanos",
+				query:  "expiry=2030-01-02T03:04:05.123456789%2B01:30",
+				status: http.StatusOK,
+				want:   set,
+				at:     at("2030-01-02T01:34:05.123456789Z"),
+			},
+			{
+				name:   "semicolon",
+				query:  "expiry=invalid;other=x",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
 
 			// 0.29 ignored a parameter it did not know and expired the node:
 			// the caller asked for something, so it is refused.
-			{name: "unknown parameter", query: "unrelated=1", status: http.StatusBadRequest, want: keep},
-			{name: "unknown spelling", query: "DisableExpiry=true", status: http.StatusBadRequest, want: keep},
-			{name: "unknown subfield", query: "expiry.foo=1", status: http.StatusBadRequest, want: keep},
+			{
+				name:   "unknown parameter",
+				query:  "unrelated=1",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "unknown spelling",
+				query:  "DisableExpiry=true",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "unknown subfield",
+				query:  "expiry.foo=1",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
 			// The path's field in the query was filtered out, by either name.
-			{name: "path field by proto name", query: "node_id=2&disableExpiry=true", status: http.StatusOK, want: off},
-			{name: "path field by JSON name", query: "nodeId=2&disableExpiry=true", status: http.StatusOK, want: off},
-			{name: "path field by JSON name, dotted", query: "nodeId.x=2&disableExpiry=true", status: http.StatusBadRequest, want: keep},
-			{name: "path field by JSON name, bracketed", query: "nodeId[x]=2&disableExpiry=true", status: http.StatusOK, want: off},
+			{
+				name:   "path field by proto name",
+				query:  "node_id=2&disableExpiry=true",
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "path field by JSON name",
+				query:  "nodeId=2&disableExpiry=true",
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "path field by JSON name, dotted",
+				query:  "nodeId.x=2&disableExpiry=true",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "path field by JSON name, bracketed",
+				query:  "nodeId[x]=2&disableExpiry=true",
+				status: http.StatusOK,
+				want:   off,
+			},
 			// Without its closing bracket the key is one unknown name.
-			{name: "unclosed bracket after nodeId", query: "nodeId[old=2&expiry=2031-01-01T00:00:00Z", status: http.StatusBadRequest, want: keep},
-			{name: "bracket form", query: "disableExpiry[true]=", status: http.StatusBadRequest, want: keep},
-			{name: "both names agree", query: "disableExpiry=true&disable_expiry=1", status: http.StatusOK, want: off},
-			{name: "both names differ", query: "disableExpiry=true&disable_expiry=false", status: http.StatusBadRequest, want: keep},
-			{name: "expiry whole and by fields", query: "expiry=2030-01-02T00:00:00Z&expiry.seconds=1", status: http.StatusBadRequest, want: keep},
-			{name: "expiry and disableExpiry", query: "expiry=2030-01-02T00:00:00Z&disableExpiry=true", status: http.StatusBadRequest, want: keep},
-			{name: "disableExpiry=false", query: "disableExpiry=false", status: http.StatusOK, want: expired},
-			{name: "bare call", status: http.StatusOK, want: expired},
+			{
+				name:   "unclosed bracket after nodeId",
+				query:  "nodeId[old=2&expiry=2031-01-01T00:00:00Z",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "bracket form",
+				query:  "disableExpiry[true]=",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "both names agree",
+				query:  "disableExpiry=true&disable_expiry=1",
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "both names differ",
+				query:  "disableExpiry=true&disable_expiry=false",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "expiry whole and by fields",
+				query:  "expiry=2030-01-02T00:00:00Z&expiry.seconds=1",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "expiry and disableExpiry",
+				query:  "expiry=2030-01-02T00:00:00Z&disableExpiry=true",
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "disableExpiry=false",
+				query:  "disableExpiry=false",
+				status: http.StatusOK,
+				want:   expired,
+			},
+			{
+				name:   "bare call",
+				status: http.StatusOK,
+				want:   expired,
+			},
 
 			// The body the CLI sends, and the body against the query.
-			{name: "body expiry", body: `{"expiry":"2030-01-02T00:00:00Z"}`, status: http.StatusOK, want: set, at: at("2030-01-02T00:00:00Z")},
-			{name: "body disableExpiry", body: `{"disableExpiry":true}`, status: http.StatusOK, want: off},
-			{name: "body proto name", body: `{"disable_expiry":true}`, status: http.StatusOK, want: off},
-			{name: "same expiry in both", query: "expiry=2030-01-02T00:00:00Z", body: `{"expiry":"2030-01-02T00:00:00Z"}`, status: http.StatusOK, want: set, at: at("2030-01-02T00:00:00Z")},
-			{name: "different expiry in both", query: "expiry=2030-01-02T00:00:00Z", body: `{"expiry":"2040-01-02T00:00:00Z"}`, status: http.StatusBadRequest, want: keep},
-			{name: "query expiry and body disableExpiry", query: "expiry=2030-01-02T00:00:00Z", body: `{"disableExpiry":true}`, status: http.StatusBadRequest, want: keep},
-			{name: "query false and body true", query: "disableExpiry=false", body: `{"disableExpiry":true}`, status: http.StatusBadRequest, want: keep},
-			{name: "query true and body false", query: "disableExpiry=true", body: `{"disableExpiry":false}`, status: http.StatusBadRequest, want: keep},
-			{name: "query true and body true", query: "disableExpiry=true", body: `{"disableExpiry":true}`, status: http.StatusOK, want: off},
-			{name: "query true and body null", query: "disableExpiry=true", body: `{"disableExpiry":null}`, status: http.StatusOK, want: off},
-			{name: "query true and body empty", query: "disableExpiry=true", body: `{}`, status: http.StatusOK, want: off},
-			{name: "body false alone", body: `{"disableExpiry":false}`, status: http.StatusOK, want: expired},
-			{name: "query expiry and body null expiry", query: "expiry=2030-01-02T00:00:00Z", body: `{"expiry":null}`, status: http.StatusOK, want: set, at: at("2030-01-02T00:00:00Z")},
-			{name: "query expiry and body zero expiry", query: "expiry=2030-01-02T00:00:00Z", body: `{"expiry":"0001-01-01T00:00:00Z"}`, status: http.StatusBadRequest, want: keep},
-			{name: "query zero expiry and body expiry", query: "expiry=0001-01-01T00:00:00Z", body: `{"expiry":"2030-01-02T00:00:00Z"}`, status: http.StatusBadRequest, want: keep},
-			{name: "body zero expiry", body: `{"expiry":"0001-01-01T00:00:00Z"}`, status: http.StatusOK, want: set, at: at("0001-01-01T00:00:00Z")},
+			{
+				name:   "body expiry",
+				body:   `{"expiry":"2030-01-02T00:00:00Z"}`,
+				status: http.StatusOK,
+				want:   set,
+				at:     at("2030-01-02T00:00:00Z"),
+			},
+			{
+				name:   "body disableExpiry",
+				body:   `{"disableExpiry":true}`,
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "body proto name",
+				body:   `{"disable_expiry":true}`,
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "same expiry in both",
+				query:  "expiry=2030-01-02T00:00:00Z",
+				body:   `{"expiry":"2030-01-02T00:00:00Z"}`,
+				status: http.StatusOK,
+				want:   set,
+				at:     at("2030-01-02T00:00:00Z"),
+			},
+			{
+				name:   "different expiry in both",
+				query:  "expiry=2030-01-02T00:00:00Z",
+				body:   `{"expiry":"2040-01-02T00:00:00Z"}`,
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "query expiry and body disableExpiry",
+				query:  "expiry=2030-01-02T00:00:00Z",
+				body:   `{"disableExpiry":true}`,
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "query false and body true",
+				query:  "disableExpiry=false",
+				body:   `{"disableExpiry":true}`,
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "query true and body false",
+				query:  "disableExpiry=true",
+				body:   `{"disableExpiry":false}`,
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "query true and body true",
+				query:  "disableExpiry=true",
+				body:   `{"disableExpiry":true}`,
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "query true and body null",
+				query:  "disableExpiry=true",
+				body:   `{"disableExpiry":null}`,
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "query true and body empty",
+				query:  "disableExpiry=true",
+				body:   `{}`,
+				status: http.StatusOK,
+				want:   off,
+			},
+			{
+				name:   "body false alone",
+				body:   `{"disableExpiry":false}`,
+				status: http.StatusOK,
+				want:   expired,
+			},
+			{
+				name:   "query expiry and body null expiry",
+				query:  "expiry=2030-01-02T00:00:00Z",
+				body:   `{"expiry":null}`,
+				status: http.StatusOK,
+				want:   set,
+				at:     at("2030-01-02T00:00:00Z"),
+			},
+			{
+				name:   "query expiry and body zero expiry",
+				query:  "expiry=2030-01-02T00:00:00Z",
+				body:   `{"expiry":"0001-01-01T00:00:00Z"}`,
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "query zero expiry and body expiry",
+				query:  "expiry=0001-01-01T00:00:00Z",
+				body:   `{"expiry":"2030-01-02T00:00:00Z"}`,
+				status: http.StatusBadRequest,
+				want:   keep,
+			},
+			{
+				name:   "body zero expiry",
+				body:   `{"expiry":"0001-01-01T00:00:00Z"}`,
+				status: http.StatusOK,
+				want:   set,
+				at:     at("0001-01-01T00:00:00Z"),
+			},
 		}
 
 		// One server; each row starts from the same stored node.
@@ -431,15 +702,30 @@ func TestAPIV1NodeExpire(t *testing.T) {
 				switch tt.want {
 				case keep:
 					require.True(t, node.Expiry().Valid())
-					assert.True(t, start.Equal(node.Expiry().Get()), "stored %v", node.Expiry().Get())
+					assert.True(
+						t,
+						start.Equal(node.Expiry().Get()),
+						"stored %v",
+						node.Expiry().Get(),
+					)
 				case off:
 					// Key expiry off keeps the stored time (#3735); v1 shows none.
 					assert.True(t, node.KeyExpiryDisabled(), "key expiry off")
 					require.True(t, node.Expiry().Valid())
-					assert.True(t, start.Equal(node.Expiry().Get()), "stored %v", node.Expiry().Get())
+					assert.True(
+						t,
+						start.Equal(node.Expiry().Get()),
+						"stored %v",
+						node.Expiry().Get(),
+					)
 				case set:
 					require.True(t, node.Expiry().Valid())
-					assert.True(t, tt.at.Equal(node.Expiry().Get()), "stored %v", node.Expiry().Get())
+					assert.True(
+						t,
+						tt.at.Equal(node.Expiry().Get()),
+						"stored %v",
+						node.Expiry().Get(),
+					)
 				case expired:
 					assert.True(t, node.IsExpired())
 
@@ -482,7 +768,12 @@ func TestAPIV1NodeRename(t *testing.T) {
 
 	t.Run("not found parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/node/99999/rename/whatever", nil)
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/node/99999/rename/whatever",
+			nil,
+		)
 		assertStatus(t, res, http.StatusNotFound)
 	})
 
@@ -496,15 +787,24 @@ func TestAPIV1NodeRename(t *testing.T) {
 func TestAPIV1NodeSetTags(t *testing.T) {
 	t.Run("not found parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/node/99999/tags",
-			[]byte(`{"tags":["tag:foo"]}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/node/99999/tags",
+			[]byte(`{"tags":["tag:foo"]}`),
+		)
 		assertStatus(t, res, http.StatusNotFound)
 	})
 
 	t.Run("empty tags parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
 		seedNodes(newNodeSeed("alice", "node-a"))(t, h.app)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/node/1/tags", []byte(`{"tags":[]}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/node/1/tags",
+			[]byte(`{"tags":[]}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
@@ -512,15 +812,23 @@ func TestAPIV1NodeSetTags(t *testing.T) {
 		h := newAPIV1Harness(t)
 		seedNodes(newNodeSeed("alice", "node-a"))(t, h.app)
 		// No tagOwners in policy → SetNodeTags rejects with InvalidArgument (400).
-		res := h.assertParity(t, http.MethodPost, "/api/v1/node/1/tags",
-			[]byte(`{"tags":["tag:server"]}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/node/1/tags",
+			[]byte(`{"tags":["tag:server"]}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
 	t.Run("invalid id parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/node/abc/tags",
-			[]byte(`{"tags":["tag:foo"]}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/node/abc/tags",
+			[]byte(`{"tags":["tag:foo"]}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 }
@@ -530,8 +838,11 @@ func TestAPIV1NodeSetApprovedRoutes(t *testing.T) {
 		h := newAPIV1Harness(t)
 		seedNodes(newNodeSeed("alice", "node-a"))(t, h.app)
 
-		res := h.callHuma(http.MethodPost, "/api/v1/node/1/approve_routes",
-			[]byte(`{"routes":[]}`))
+		res := h.callHuma(
+			http.MethodPost,
+			"/api/v1/node/1/approve_routes",
+			[]byte(`{"routes":[]}`),
+		)
 		require.Equal(t, http.StatusOK, res.status)
 
 		var got struct {
@@ -547,15 +858,23 @@ func TestAPIV1NodeSetApprovedRoutes(t *testing.T) {
 
 	t.Run("not found parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/node/99999/approve_routes",
-			[]byte(`{"routes":["10.0.0.0/24"]}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/node/99999/approve_routes",
+			[]byte(`{"routes":["10.0.0.0/24"]}`),
+		)
 		assertStatus(t, res, http.StatusNotFound)
 	})
 
 	t.Run("invalid id parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/node/abc/approve_routes",
-			[]byte(`{"routes":[]}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/node/abc/approve_routes",
+			[]byte(`{"routes":[]}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
@@ -584,7 +903,12 @@ func TestAPIV1NodeSetApprovedRoutes(t *testing.T) {
 			}
 			require.NoErrorf(t, json.Unmarshal(res.body, &body), "body: %s", res.body)
 
-			return routeCall{res.status, body.Node.Available, body.Node.Approved, body.Message}
+			return routeCall{
+				res.status,
+				body.Node.Available,
+				body.Node.Approved,
+				body.Message,
+			}
 		})
 	})
 }
@@ -605,33 +929,57 @@ func TestAPIV1NodeRegister(t *testing.T) {
 				MachineKey: mk.Public(),
 				Hostname:   "registered-node",
 			}
-			require.NoError(t, app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(regData)))
+			require.NoError(
+				t,
+				app.state.SetAuthCacheEntry(
+					authID,
+					types.NewRegisterAuthRequest(regData),
+				),
+			)
 		}
 
-		assertParityIsolated(t, seed, http.MethodPost,
-			"/api/v1/node/register?user=alice&key="+authID.Raw(), nil)
+		assertParityIsolated(
+			t,
+			seed,
+			http.MethodPost,
+			"/api/v1/node/register?user=alice&key="+authID.Raw(),
+			nil,
+		)
 	})
 
 	t.Run("invalid key parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
 		seedNodes(newNodeSeed("alice", "node-a"))(t, h.app)
-		res := h.assertParity(t, http.MethodPost,
-			"/api/v1/node/register?user=alice&key=invalidkey", nil)
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/node/register?user=alice&key=invalidkey",
+			nil,
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
 	t.Run("unknown user parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost,
-			"/api/v1/node/register?user=nope&key="+types.MustAuthID().Raw(), nil)
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/node/register?user=nope&key="+types.MustAuthID().Raw(),
+			nil,
+		)
 		assertStatus(t, res, http.StatusNotFound)
 	})
 }
 
 func TestAPIV1NodeBackfillIPs(t *testing.T) {
 	t.Run("confirmed empty parity", func(t *testing.T) {
-		assertParityIsolated(t, nil, http.MethodPost,
-			"/api/v1/node/backfillips?confirmed=true", nil)
+		assertParityIsolated(
+			t,
+			nil,
+			http.MethodPost,
+			"/api/v1/node/backfillips?confirmed=true",
+			nil,
+		)
 	})
 
 	t.Run("confirmed returns empty array", func(t *testing.T) {
@@ -702,11 +1050,19 @@ func TestAPIV1NodeDebugCreateAdmissionFailure(t *testing.T) {
 	defer func() { require.NoError(t, app.state.Close()) }()
 
 	app.state.CreateUserForTest("alice")
-	require.NoError(t, app.state.SetAuthCacheEntry(types.MustAuthID(), types.NewAuthRequest()))
+	require.NoError(
+		t,
+		app.state.SetAuthCacheEntry(types.MustAuthID(), types.NewAuthRequest()),
+	)
 
 	id := types.MustAuthID()
 	body := []byte(`{"user":"alice","key":"` + id.Raw() + `","name":"node","routes":[]}`)
-	res := callHandler(newHumaTestHandler(app), http.MethodPost, "/api/v1/debug/node", body)
+	res := callHandler(
+		newHumaTestHandler(app),
+		http.MethodPost,
+		"/api/v1/debug/node",
+		body,
+	)
 	require.Equal(t, http.StatusServiceUnavailable, res.status)
 
 	_, ok := app.state.GetAuthCacheEntry(id)

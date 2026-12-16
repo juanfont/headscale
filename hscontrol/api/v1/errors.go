@@ -114,7 +114,11 @@ func grpcStatusTransformer(ctx huma.Context, _ string, v any) (any, error) {
 
 	ctx.SetHeader("Content-Type", "application/json")
 
-	return Status{Code: grpcCode(em.Status), Message: statusMessage(em), Details: []any{}}, nil
+	return Status{
+		Code:    grpcCode(em.Status),
+		Message: statusMessage(em),
+		Details: []any{},
+	}, nil
 }
 
 // statusContext writes Huma's 422 as 400: 0.29 refused every malformed
@@ -140,7 +144,12 @@ func statusMiddleware(ctx huma.Context, next func(huma.Context)) {
 // method the path does not take. The message is the routing status's text.
 func routingError(b Backend, routing, status int, code int32) http.HandlerFunc {
 	// Status texts are ASCII, so %q quotes them as JSON does.
-	body := fmt.Appendf(nil, `{"code":%d,"message":%q,"details":[]}`, code, http.StatusText(routing))
+	body := fmt.Appendf(
+		nil,
+		`{"code":%d,"message":%q,"details":[]}`,
+		code,
+		http.StatusText(routing),
+	)
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		local := r.Context().Value(localTrustKey{}) != nil
@@ -163,7 +172,12 @@ func routingError(b Backend, routing, status int, code int32) http.HandlerFunc {
 func RateLimited(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusTooManyRequests)
-	_, _ = fmt.Fprintf(w, `{"code":%d,"message":%q,"details":[]}`, codeResourceExhaust, http.StatusText(http.StatusTooManyRequests))
+	_, _ = fmt.Fprintf(
+		w,
+		`{"code":%d,"message":%q,"details":[]}`,
+		codeResourceExhaust,
+		http.StatusText(http.StatusTooManyRequests),
+	)
 }
 
 // writeUnauthorized is the 401 of 0.29's HTTP auth middleware, which ran

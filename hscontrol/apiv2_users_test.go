@@ -95,7 +95,12 @@ func TestAPIv2User_Get_DeviceCount(t *testing.T) {
 	}
 
 	got := getUserByID(t, api, userID(user))
-	assert.Equal(t, wantDevices, got.DeviceCount, "deviceCount aggregates the user's nodes")
+	assert.Equal(
+		t,
+		wantDevices,
+		got.DeviceCount,
+		"deviceCount aggregates the user's nodes",
+	)
 }
 
 func TestAPIv2User_Get_NotFound(t *testing.T) {
@@ -132,8 +137,11 @@ func TestAPIv2User_List(t *testing.T) {
 	assert.Contains(t, body, `"users"`, "list is enveloped under users")
 	assert.True(t, containsUserID(users, userID(u1)))
 	assert.True(t, containsUserID(users, userID(u2)))
-	assert.False(t, containsUserID(users, strconv.Itoa(types.TaggedDevicesUserID)),
-		"tagged-devices pseudo-user is not listed")
+	assert.False(
+		t,
+		containsUserID(users, strconv.Itoa(types.TaggedDevicesUserID)),
+		"tagged-devices pseudo-user is not listed",
+	)
 
 	for _, u := range users {
 		assert.NotEmpty(t, u.ID, "every user has an id")

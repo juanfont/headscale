@@ -46,7 +46,10 @@ func CommentHeader(c *Capture) string {
 	// Only step files get the line, so rewriting a single-shot file keeps
 	// its header unchanged.
 	if len(c.Steps) > 0 {
-		stats = strings.TrimPrefix(fmt.Sprintf("%s\nSteps: %d", stats, len(c.Steps)), "\n")
+		stats = strings.TrimPrefix(
+			fmt.Sprintf("%s\nSteps: %d", stats, len(c.Steps)),
+			"\n",
+		)
 	}
 
 	if stats != "" {
@@ -56,7 +59,11 @@ func CommentHeader(c *Capture) string {
 	}
 
 	if !c.CapturedAt.IsZero() {
-		fmt.Fprintf(&b, "Captured at:    %s\n", c.CapturedAt.UTC().Format("2006-01-02T15:04:05Z"))
+		fmt.Fprintf(
+			&b,
+			"Captured at:    %s\n",
+			c.CapturedAt.UTC().Format("2006-01-02T15:04:05Z"),
+		)
 	}
 
 	if c.ToolVersion != "" {

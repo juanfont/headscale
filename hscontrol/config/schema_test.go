@@ -70,42 +70,139 @@ func TestSchemaTypes(t *testing.T) {
 		mapKey  string
 		defText string
 	}{
-		{path: "node.expiry", want: typeInfo{Label: "duration", Anchor: "#type-duration", Nix: "t.duration"}, def: "0s"},
-		{path: "unix_socket_permission", want: typeInfo{Label: "file mode", Anchor: "#type-file-mode", Nix: "t.fileMode"}, def: "0770"},
+		{
+			path: "node.expiry",
+			want: typeInfo{
+				Label:  "duration",
+				Anchor: "#type-duration",
+				Nix:    "t.duration",
+			},
+			def: "0s",
+		},
+		{
+			path: "unix_socket_permission",
+			want: typeInfo{
+				Label:  "file mode",
+				Anchor: "#type-file-mode",
+				Nix:    "t.fileMode",
+			},
+			def: "0770",
+		},
 		{
 			path: "trusted_proxies",
-			want: typeInfo{Label: "list of prefixes", Anchor: "#type-list", Env: "space-separated or JSON array", Nix: "lib.types.listOf t.prefix"},
-			def:  []any{},
+			want: typeInfo{
+				Label:  "list of prefixes",
+				Anchor: "#type-list",
+				Env:    "space-separated or JSON array",
+				Nix:    "lib.types.listOf t.prefix",
+			},
+			def: []any{},
 		},
-		{path: "prefixes.v4", want: typeInfo{Label: "prefix", Anchor: "#type-prefix", Nix: "t.prefix"}, def: "100.64.0.0/10"},
 		{
-			path:   "dns.nameservers.split",
-			want:   typeInfo{Label: "map of `<domain>` → list of strings", Anchor: "#type-map", Env: "JSON object", Nix: "lib.types.attrsOf (lib.types.listOf lib.types.str)"},
+			path: "prefixes.v4",
+			want: typeInfo{Label: "prefix", Anchor: "#type-prefix", Nix: "t.prefix"},
+			def:  "100.64.0.0/10",
+		},
+		{
+			path: "dns.nameservers.split",
+			want: typeInfo{
+				Label:  "map of `<domain>` → list of strings",
+				Anchor: "#type-map",
+				Env:    "JSON object",
+				Nix:    "lib.types.attrsOf (lib.types.listOf lib.types.str)",
+			},
 			def:    map[string]any{},
 			mapKey: "domain",
 		},
 		{
-			path:   "oidc.extra_params",
-			want:   typeInfo{Label: "map of `<param>` → string", Anchor: "#type-map", Env: "JSON object", Nix: "lib.types.attrsOf lib.types.str"},
+			path: "oidc.extra_params",
+			want: typeInfo{
+				Label:  "map of `<param>` → string",
+				Anchor: "#type-map",
+				Env:    "JSON object",
+				Nix:    "lib.types.attrsOf lib.types.str",
+			},
 			def:    map[string]any{},
 			mapKey: "param",
 		},
 		{
-			path:   "dns.challenge.provider",
-			want:   typeInfo{Label: "map of `<setting>` → value", Anchor: "#type-map", Env: "JSON object", Nix: "lib.types.attrsOf lib.types.anything"},
+			path: "dns.challenge.provider",
+			want: typeInfo{
+				Label:  "map of `<setting>` → value",
+				Anchor: "#type-map",
+				Env:    "JSON object",
+				Nix:    "lib.types.attrsOf lib.types.anything",
+			},
 			def:    map[string]any{},
 			mapKey: "setting",
 		},
-		{path: "database.postgres.pass", want: typeInfo{Label: "secret", Anchor: "#secrets", Nix: "t.secretFile"}, def: ""},
-		{path: "database.type", want: typeInfo{Label: "enum", Anchor: "#type-enum", Enum: types.DatabaseType("").Allowed()}, def: "sqlite"},
-		{path: "dns.extra_records", want: typeInfo{Label: "list of DNS records", Anchor: "#type-list", Env: "JSON array"}, def: []any{}},
-		{path: "derp.urls", want: typeInfo{Label: "list of URLs", Anchor: "#type-list", Env: "space-separated or JSON array", Nix: "lib.types.listOf t.httpURL"}, def: []any{"https://controlplane.tailscale.com/derpmap/default"}},
-		{path: "derp.server.region_id", want: typeInfo{Label: "integer", Anchor: "#type-integer", Nix: "lib.types.int"}, def: 0},
-		{path: "listen_addr", want: typeInfo{Label: "listen address", Anchor: "#type-listen-address", Nix: "t.listenAddr"}, def: "0.0.0.0:8080"},
-		{path: "dns.magic_dns", want: typeInfo{Label: "boolean", Anchor: "#type-boolean", Nix: "lib.types.bool"}, def: true},
 		{
-			path:    "tuning.batcher_workers",
-			want:    typeInfo{Label: "integer", Anchor: "#type-integer", Nix: "lib.types.int"},
+			path: "database.postgres.pass",
+			want: typeInfo{Label: "secret", Anchor: "#secrets", Nix: "t.secretFile"},
+			def:  "",
+		},
+		{
+			path: "database.type",
+			want: typeInfo{
+				Label:  "enum",
+				Anchor: "#type-enum",
+				Enum:   types.DatabaseType("").Allowed(),
+			},
+			def: "sqlite",
+		},
+		{
+			path: "dns.extra_records",
+			want: typeInfo{
+				Label:  "list of DNS records",
+				Anchor: "#type-list",
+				Env:    "JSON array",
+			},
+			def: []any{},
+		},
+		{
+			path: "derp.urls",
+			want: typeInfo{
+				Label:  "list of URLs",
+				Anchor: "#type-list",
+				Env:    "space-separated or JSON array",
+				Nix:    "lib.types.listOf t.httpURL",
+			},
+			def: []any{"https://controlplane.tailscale.com/derpmap/default"},
+		},
+		{
+			path: "derp.server.region_id",
+			want: typeInfo{
+				Label:  "integer",
+				Anchor: "#type-integer",
+				Nix:    "lib.types.int",
+			},
+			def: 0,
+		},
+		{
+			path: "listen_addr",
+			want: typeInfo{
+				Label:  "listen address",
+				Anchor: "#type-listen-address",
+				Nix:    "t.listenAddr",
+			},
+			def: "0.0.0.0:8080",
+		},
+		{
+			path: "dns.magic_dns",
+			want: typeInfo{
+				Label:  "boolean",
+				Anchor: "#type-boolean",
+				Nix:    "lib.types.bool",
+			},
+			def: true,
+		},
+		{
+			path: "tuning.batcher_workers",
+			want: typeInfo{
+				Label:  "integer",
+				Anchor: "#type-integer",
+				Nix:    "lib.types.int",
+			},
 			def:     0,
 			defText: "three quarters of the CPU cores, at least one",
 		},
@@ -138,7 +235,10 @@ func TestSchemaTypes(t *testing.T) {
 
 func TestLoadExample(t *testing.T) {
 	field := func(path string, typ reflect.Type, tag string) types.ConfigField {
-		return types.ConfigField{Path: path, Field: reflect.StructField{Type: typ, Tag: reflect.StructTag(tag)}}
+		return types.ConfigField{
+			Path:  path,
+			Field: reflect.StructField{Type: typ, Tag: reflect.StructTag(tag)},
+		}
 	}
 	duration := reflect.TypeFor[time.Duration]()
 	boolean := reflect.TypeFor[bool]()
@@ -150,13 +250,48 @@ func TestLoadExample(t *testing.T) {
 		want    any
 		wantErr bool
 	}{
-		{name: "duration", field: field("node.expiry", duration, `example:"\"5m\""`), def: "0s", want: "5m"},
-		{name: "not as printed", field: field("node.expiry", duration, `example:"\"90d\""`), def: "0s", wantErr: true},
-		{name: "does not load", field: field("node.expiry", duration, `example:"\"soon\""`), def: "0s", wantErr: true},
-		{name: "not JSON", field: field("node.expiry", duration, `example:"5m"`), def: "0s", wantErr: true},
-		{name: "untagged", field: field("node.expiry", duration, ""), def: "0s", wantErr: true},
-		{name: "bool", field: field("taildrop.enabled", boolean, ""), def: true, want: false},
-		{name: "tagged bool", field: field("taildrop.enabled", boolean, `example:"false"`), def: true, wantErr: true},
+		{
+			name:  "duration",
+			field: field("node.expiry", duration, `example:"\"5m\""`),
+			def:   "0s",
+			want:  "5m",
+		},
+		{
+			name:    "not as printed",
+			field:   field("node.expiry", duration, `example:"\"90d\""`),
+			def:     "0s",
+			wantErr: true,
+		},
+		{
+			name:    "does not load",
+			field:   field("node.expiry", duration, `example:"\"soon\""`),
+			def:     "0s",
+			wantErr: true,
+		},
+		{
+			name:    "not JSON",
+			field:   field("node.expiry", duration, `example:"5m"`),
+			def:     "0s",
+			wantErr: true,
+		},
+		{
+			name:    "untagged",
+			field:   field("node.expiry", duration, ""),
+			def:     "0s",
+			wantErr: true,
+		},
+		{
+			name:  "bool",
+			field: field("taildrop.enabled", boolean, ""),
+			def:   true,
+			want:  false,
+		},
+		{
+			name:    "tagged bool",
+			field:   field("taildrop.enabled", boolean, `example:"false"`),
+			def:     true,
+			wantErr: true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -188,19 +323,70 @@ func TestDescribeLeafNixTag(t *testing.T) {
 		want    string // Type.Nix
 		wantErr bool
 	}{
-		{name: "path", path: "policy.path", typ: str, tag: `example:"\"/p\"" nix:"path"`, want: "t.readFile"},
-		{name: "path list", path: "derp.paths", typ: list, tag: `example:"[\"/d\"]" nix:"path"`, want: "lib.types.listOf lib.types.path"},
-		{name: "external", path: "noise.private_key_path", typ: str, tag: `example:"\"/k\"" nix:"external"`, want: "t.stateFile"},
-		{name: "untagged", path: "policy.path", typ: str, tag: `example:"\"/p\""`, want: nixStr},
-		{name: "unknown value", path: "policy.path", typ: str, tag: `nix:"file"`, wantErr: true},
-		{name: "path on a secret", path: "oidc.client_secret", typ: reflect.TypeFor[types.Secret](), tag: `nix:"path"`, wantErr: true},
-		{name: "path on an int", path: "database.postgres.port", typ: reflect.TypeFor[int](), tag: `nix:"path"`, wantErr: true},
-		{name: "external list", path: "derp.paths", typ: list, tag: `nix:"external"`, wantErr: true},
+		{
+			name: "path",
+			path: "policy.path",
+			typ:  str,
+			tag:  `example:"\"/p\"" nix:"path"`,
+			want: "t.readFile",
+		},
+		{
+			name: "path list",
+			path: "derp.paths",
+			typ:  list,
+			tag:  `example:"[\"/d\"]" nix:"path"`,
+			want: "lib.types.listOf lib.types.path",
+		},
+		{
+			name: "external",
+			path: "noise.private_key_path",
+			typ:  str,
+			tag:  `example:"\"/k\"" nix:"external"`,
+			want: "t.stateFile",
+		},
+		{
+			name: "untagged",
+			path: "policy.path",
+			typ:  str,
+			tag:  `example:"\"/p\""`,
+			want: nixStr,
+		},
+		{
+			name:    "unknown value",
+			path:    "policy.path",
+			typ:     str,
+			tag:     `nix:"file"`,
+			wantErr: true,
+		},
+		{
+			name:    "path on a secret",
+			path:    "oidc.client_secret",
+			typ:     reflect.TypeFor[types.Secret](),
+			tag:     `nix:"path"`,
+			wantErr: true,
+		},
+		{
+			name:    "path on an int",
+			path:    "database.postgres.port",
+			typ:     reflect.TypeFor[int](),
+			tag:     `nix:"path"`,
+			wantErr: true,
+		},
+		{
+			name:    "external list",
+			path:    "derp.paths",
+			typ:     list,
+			tag:     `nix:"external"`,
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			k := keyInfo{Path: tt.path, Field: reflect.StructField{Type: tt.typ, Tag: reflect.StructTag(tt.tag)}}
+			k := keyInfo{
+				Path:  tt.path,
+				Field: reflect.StructField{Type: tt.typ, Tag: reflect.StructTag(tt.tag)},
+			}
 
 			err := k.describeLeaf(nil, nil)
 			if tt.wantErr {
@@ -246,12 +432,21 @@ func TestExamples(t *testing.T) {
 			require.JSONEq(t, tag, example)
 			// Any other backend as the example would recommend postgres.
 			if k.Path != "database.type" {
-				require.NotEqual(t, jsonText(t, k.Default), example, "example equals the default")
+				require.NotEqual(
+					t,
+					jsonText(t, k.Default),
+					example,
+					"example equals the default",
+				)
 			}
 
 			if k.Field.Type == reflect.TypeFor[types.Secret]() {
 				//nolint:forcetypeassert // a secret is text
-				require.True(t, strings.HasPrefix(k.Example.(string), "file:/run/secrets/"), k.Example)
+				require.True(
+					t,
+					strings.HasPrefix(k.Example.(string), "file:/run/secrets/"),
+					k.Example,
+				)
 			}
 
 			if k.Open {
@@ -264,14 +459,26 @@ func TestExamples(t *testing.T) {
 			l, err := Load(writeConfig(t, string(file)), true, nil)
 			require.NoError(t, err)
 			require.Empty(t, l.Warnings)
-			require.JSONEq(t, example, jsonText(t, plainFields(l.Config, false)[k.Path]), "file layer:\n%s", file)
+			require.JSONEq(
+				t,
+				example,
+				jsonText(t, plainFields(l.Config, false)[k.Path]),
+				"file layer:\n%s",
+				file,
+			)
 
 			env := k.Env + "=" + envValue(k.Example)
 
 			l, err = Load(empty, true, []string{env})
 			require.NoError(t, err)
 			require.Empty(t, l.Warnings)
-			require.JSONEq(t, example, jsonText(t, plainFields(l.Config, false)[k.Path]), "env layer: %s", env)
+			require.JSONEq(
+				t,
+				example,
+				jsonText(t, plainFields(l.Config, false)[k.Path]),
+				"env layer: %s",
+				env,
+			)
 		})
 	}
 
@@ -284,9 +491,13 @@ func TestExamples(t *testing.T) {
 		}
 	}
 
-	_, err = types.DNSChallengeConfig{ProviderSettings: provider}.NewProvider(func(_, value string) (string, error) {
-		return value, hsdns.ErrSecretUnread
-	})
+	_, err = types.DNSChallengeConfig{
+		ProviderSettings: provider,
+	}.NewProvider(
+		func(_, value string) (string, error) {
+			return value, hsdns.ErrSecretUnread
+		},
+	)
 	require.NoError(t, err)
 }
 
@@ -316,15 +527,60 @@ func TestEnvValue(t *testing.T) {
 		want string
 		keys []string
 	}{
-		{name: "list", v: []any{"a", "b"}, want: `["a","b"]`, keys: lists},
-		{name: "empty element", v: []any{""}, want: `[""]`, keys: lists},
-		{name: "empty and name", v: []any{"", "example.com"}, want: `["","example.com"]`, keys: lists},
-		{name: "leading bracket", v: []any{"[prompt]"}, want: `["[prompt]"]`, keys: lists},
-		{name: "IPv6 with port", v: []any{"[2001:db8::53]:53"}, want: `["[2001:db8::53]:53"]`, keys: lists},
-		{name: "empty list", v: []any{}, want: `[]`, keys: lists},
-		{name: "map", v: map[string]any{"b": "y", "a": "x"}, want: `{"a":"x","b":"y"}`, keys: []string{"oidc.extra_params"}},
-		{name: "bool", v: true, want: "true", keys: []string{"logtail.enabled"}},
-		{name: "int", v: 5, want: "5", keys: []string{"tuning.batcher_workers"}},
+		{
+			name: "list",
+			v:    []any{"a", "b"},
+			want: `["a","b"]`,
+			keys: lists,
+		},
+		{
+			name: "empty element",
+			v:    []any{""},
+			want: `[""]`,
+			keys: lists,
+		},
+		{
+			name: "empty and name",
+			v:    []any{"", "example.com"},
+			want: `["","example.com"]`,
+			keys: lists,
+		},
+		{
+			name: "leading bracket",
+			v:    []any{"[prompt]"},
+			want: `["[prompt]"]`,
+			keys: lists,
+		},
+		{
+			name: "IPv6 with port",
+			v:    []any{"[2001:db8::53]:53"},
+			want: `["[2001:db8::53]:53"]`,
+			keys: lists,
+		},
+		{
+			name: "empty list",
+			v:    []any{},
+			want: `[]`,
+			keys: lists,
+		},
+		{
+			name: "map",
+			v:    map[string]any{"b": "y", "a": "x"},
+			want: `{"a":"x","b":"y"}`,
+			keys: []string{"oidc.extra_params"},
+		},
+		{
+			name: "bool",
+			v:    true,
+			want: "true",
+			keys: []string{"logtail.enabled"},
+		},
+		{
+			name: "int",
+			v:    5,
+			want: "5",
+			keys: []string{"tuning.batcher_workers"},
+		},
 	}
 
 	empty := writeConfig(t, "")
@@ -338,7 +594,12 @@ func TestEnvValue(t *testing.T) {
 				l, err := Load(empty, true, []string{configEnvName(key) + "=" + got})
 				require.NoError(t, err)
 				require.Empty(t, l.Warnings)
-				require.JSONEq(t, jsonText(t, tt.v), jsonText(t, plainFields(l.Config, false)[key]), key)
+				require.JSONEq(
+					t,
+					jsonText(t, tt.v),
+					jsonText(t, plainFields(l.Config, false)[key]),
+					key,
+				)
 			}
 		})
 	}
@@ -370,13 +631,33 @@ func TestReplaces(t *testing.T) {
 		path string
 		want []string
 	}{
-		{path: "tls.cert_path", want: []string{"tls_cert_path"}},
-		{path: "prefixes.v4", want: []string{"ip_prefixes"}},
-		{path: "prefixes.v6", want: []string{"ip_prefixes"}},
-		{path: "dns", want: []string{"dns_config"}},
-		{path: "log.format", want: []string{"json_logs"}},
-		{path: "noise.private_key_path", want: []string{"private_key_path", "noise_private_key_path"}},
-		{path: "server_url"},
+		{
+			path: "tls.cert_path",
+			want: []string{"tls_cert_path"},
+		},
+		{
+			path: "prefixes.v4",
+			want: []string{"ip_prefixes"},
+		},
+		{
+			path: "prefixes.v6",
+			want: []string{"ip_prefixes"},
+		},
+		{
+			path: "dns",
+			want: []string{"dns_config"},
+		},
+		{
+			path: "log.format",
+			want: []string{"json_logs"},
+		},
+		{
+			path: "noise.private_key_path",
+			want: []string{"private_key_path", "noise_private_key_path"},
+		},
+		{
+			path: "server_url",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
@@ -392,7 +673,16 @@ func TestReplaces(t *testing.T) {
 	// Every removed key that names a replacement lands on one.
 	for _, r := range removedKeys {
 		for n := range strings.FieldsSeq(r.New) {
-			require.True(t, slices.ContainsFunc(byPath[n].Replaces, func(x removedKey) bool { return x == r }), "%s → %s", r.Old, n)
+			require.True(
+				t,
+				slices.ContainsFunc(
+					byPath[n].Replaces,
+					func(x removedKey) bool { return x == r },
+				),
+				"%s → %s",
+				r.Old,
+				n,
+			)
 		}
 	}
 }

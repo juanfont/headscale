@@ -25,10 +25,13 @@ func TestOAuthClientCommand(t *testing.T) {
 	defer scenario.ShutdownAssertNoPanics(t)
 
 	// A client may only carry tags the policy defines, as on Tailscale.
-	err = scenario.CreateHeadscaleEnv([]tsic.Option{},
+	err = scenario.CreateHeadscaleEnv(
+		[]tsic.Option{},
 		hsic.WithTestName("cli-oauthclient"),
 		hsic.WithACLPolicy(&policyv2.Policy{
-			TagOwners: policyv2.TagOwners{policyv2.Tag("tag:k8s-operator"): policyv2.Owners{}},
+			TagOwners: policyv2.TagOwners{
+				policyv2.Tag("tag:k8s-operator"): policyv2.Owners{},
+			},
 		}),
 	)
 	require.NoError(t, err)
@@ -53,8 +56,18 @@ func TestOAuthClientCommand(t *testing.T) {
 	var listed []clientv0.OAuthClient
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		err := executeAndUnmarshal(headscale,
-			[]string{"headscale", "api", "oauth-clients", "list", "--output", "json"}, &listed)
+		err := executeAndUnmarshal(
+			headscale,
+			[]string{
+				"headscale",
+				"api",
+				"oauth-clients",
+				"list",
+				"--output",
+				"json",
+			},
+			&listed,
+		)
 		assert.NoError(c, err)
 		assert.Len(c, listed, 1)
 	}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "waiting for oauth client list")
@@ -65,26 +78,60 @@ func TestOAuthClientCommand(t *testing.T) {
 	assert.Equal(t, "operator", listed[0].Description)
 
 	var got clientv0.OAuthClient
-	require.NoError(t, executeAndUnmarshal(headscale,
-		[]string{"headscale", "api", "oauth-clients", "get", created.Id, "--output", "json"}, &got))
+	require.NoError(t, executeAndUnmarshal(
+		headscale,
+		[]string{
+			"headscale",
+			"api",
+			"oauth-clients",
+			"get",
+			created.Id,
+			"--output",
+			"json",
+		},
+		&got,
+	))
 	assert.Equal(t, []string{"tag:k8s-operator"}, got.Tags)
 
 	// Delete it: it is revoked, and only the list with --all shows it.
-	_, err = headscale.Execute([]string{"headscale", "api", "oauth-clients", "delete", created.Id, "--force"})
+	_, err = headscale.Execute(
+		[]string{"headscale", "api", "oauth-clients", "delete", created.Id, "--force"},
+	)
 	require.NoError(t, err)
 
 	var afterDelete []clientv0.OAuthClient
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		err := executeAndUnmarshal(headscale,
-			[]string{"headscale", "api", "oauth-clients", "list", "--output", "json"}, &afterDelete)
+		err := executeAndUnmarshal(
+			headscale,
+			[]string{
+				"headscale",
+				"api",
+				"oauth-clients",
+				"list",
+				"--output",
+				"json",
+			},
+			&afterDelete,
+		)
 		assert.NoError(c, err)
 		assert.Empty(c, afterDelete)
 	}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "waiting for oauth client list after delete")
 
 	var all []clientv0.OAuthClient
-	require.NoError(t, executeAndUnmarshal(headscale,
-		[]string{"headscale", "api", "oauth-clients", "list", "--all", "--output", "json"}, &all))
+	require.NoError(t, executeAndUnmarshal(
+		headscale,
+		[]string{
+			"headscale",
+			"api",
+			"oauth-clients",
+			"list",
+			"--all",
+			"--output",
+			"json",
+		},
+		&all,
+	))
 	require.Len(t, all, 1)
 	assert.Equal(t, clientv0.OAuthClientStateRevoked, all[0].State)
 }
@@ -99,7 +146,10 @@ func TestOAuthClientCommandValidation(t *testing.T) {
 
 	defer scenario.ShutdownAssertNoPanics(t)
 
-	err = scenario.CreateHeadscaleEnv([]tsic.Option{}, hsic.WithTestName("cli-oauthclientval"))
+	err = scenario.CreateHeadscaleEnv(
+		[]tsic.Option{},
+		hsic.WithTestName("cli-oauthclientval"),
+	)
 	require.NoError(t, err)
 
 	headscale, err := scenario.Headscale()
@@ -110,10 +160,32 @@ func TestOAuthClientCommandValidation(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{name: "no scope", args: []string{"api", "oauth-clients", "create"}, wantErr: "`api oauth-clients create` needs 1 argument, got 0."},
-		{name: "devices:core needs tag", args: []string{"api", "oauth-clients", "create", "devices:core"}, wantErr: "scope devices:core needs at least one tag (--tags)."},
-		{name: "delete no id", args: []string{"api", "oauth-clients", "delete", "--force"}, wantErr: "`api oauth-clients delete` needs 1 argument, got 0."},
-		{name: "delete nonexistent id", args: []string{"api", "oauth-clients", "delete", "doesnotexist", "--force"}, wantErr: `no OAuth client matches "doesnotexist"`},
+		{
+			name:    "no scope",
+			args:    []string{"api", "oauth-clients", "create"},
+			wantErr: "`api oauth-clients create` needs 1 argument, got 0.",
+		},
+		{
+			name:    "devices:core needs tag",
+			args:    []string{"api", "oauth-clients", "create", "devices:core"},
+			wantErr: "scope devices:core needs at least one tag (--tags).",
+		},
+		{
+			name:    "delete no id",
+			args:    []string{"api", "oauth-clients", "delete", "--force"},
+			wantErr: "`api oauth-clients delete` needs 1 argument, got 0.",
+		},
+		{
+			name: "delete nonexistent id",
+			args: []string{
+				"api",
+				"oauth-clients",
+				"delete",
+				"doesnotexist",
+				"--force",
+			},
+			wantErr: `no OAuth client matches "doesnotexist"`,
+		},
 	}
 
 	for _, tt := range tests {

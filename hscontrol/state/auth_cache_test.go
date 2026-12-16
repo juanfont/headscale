@@ -21,7 +21,11 @@ import (
 	"tailscale.com/types/key"
 )
 
-func newTestAuthCache(t *testing.T, maxEntries int, ttl time.Duration) *expirable.LRU[types.AuthID, *types.AuthRequest] {
+func newTestAuthCache(
+	t *testing.T,
+	maxEntries int,
+	ttl time.Duration,
+) *expirable.LRU[types.AuthID, *types.AuthRequest] {
 	t.Helper()
 
 	cache := expirable.NewLRU[types.AuthID, *types.AuthRequest](
@@ -43,8 +47,10 @@ func requireExpiredVerdict(t *testing.T, entry *types.AuthRequest) {
 	case <-entry.WaitForAuth():
 		verdict := entry.Verdict()
 		require.False(t, verdict.Accept(), "evicted entry must not signal Accept")
-		require.ErrorIs(t,
-			verdict.Err, ErrRegistrationExpired,
+		require.ErrorIs(
+			t,
+			verdict.Err,
+			ErrRegistrationExpired,
 			"evicted entry must surface ErrRegistrationExpired, got: %v",
 			verdict.Err,
 		)
@@ -73,7 +79,12 @@ func TestAuthCacheBoundedLRU(t *testing.T) {
 	}
 
 	// Cap should be respected.
-	assert.Equal(t, maxEntries, cache.Len(), "cache must not exceed the configured maxEntries")
+	assert.Equal(
+		t,
+		maxEntries,
+		cache.Len(),
+		"cache must not exceed the configured maxEntries",
+	)
 
 	// The oldest entry must have been evicted.
 	_, ok := cache.Get(ids[0])
@@ -115,7 +126,11 @@ func TestAuthCacheAdmissionPreservesPending(t *testing.T) {
 	require.NoError(t, s.SetAuthCacheEntry(id, pending))
 
 	otherID := types.MustAuthID()
-	require.ErrorIs(t, s.SetAuthCacheEntry(otherID, types.NewAuthRequest()), ErrAuthCacheFull)
+	require.ErrorIs(
+		t,
+		s.SetAuthCacheEntry(otherID, types.NewAuthRequest()),
+		ErrAuthCacheFull,
+	)
 
 	got, ok := s.GetAuthCacheEntry(id)
 	require.True(t, ok, "new work must not displace an admitted authentication")
@@ -141,11 +156,20 @@ func TestAuthCacheAdmissionPreservesIdentity(t *testing.T) {
 	pending := types.NewAuthRequest()
 	require.NoError(t, s.SetAuthCacheEntry(id, pending))
 	require.NoError(t, s.SetAuthCacheEntry(id, pending))
-	require.ErrorIs(t, s.SetAuthCacheEntry(id, types.NewAuthRequest()), ErrAuthCacheEntryExists)
+	require.ErrorIs(
+		t,
+		s.SetAuthCacheEntry(id, types.NewAuthRequest()),
+		ErrAuthCacheEntryExists,
+	)
 
 	got, ok := s.GetAuthCacheEntry(id)
 	require.True(t, ok)
-	require.Same(t, pending, got, "an existing auth ID must keep its original request and waiter")
+	require.Same(
+		t,
+		pending,
+		got,
+		"an existing auth ID must keep its original request and waiter",
+	)
 }
 
 func TestAuthCacheAdmissionConcurrent(t *testing.T) {
@@ -201,9 +225,16 @@ func TestAuthCacheAdmissionReservesSSHCapacity(t *testing.T) {
 	require.NoError(t, s.SetAuthCacheEntry(registrationID, types.NewAuthRequest()))
 
 	sshID := types.MustAuthID()
-	require.NoError(t, s.SetAuthCacheEntry(sshID, types.NewSSHCheckAuthRequest(1, 2)),
-		"registration capacity must not consume the SSH reservation")
-	require.ErrorIs(t, s.SetAuthCacheEntry(types.MustAuthID(), types.NewAuthRequest()), ErrAuthCacheFull)
+	require.NoError(
+		t,
+		s.SetAuthCacheEntry(sshID, types.NewSSHCheckAuthRequest(1, 2)),
+		"registration capacity must not consume the SSH reservation",
+	)
+	require.ErrorIs(
+		t,
+		s.SetAuthCacheEntry(types.MustAuthID(), types.NewAuthRequest()),
+		ErrAuthCacheFull,
+	)
 	_, ok := s.GetAuthCacheEntry(registrationID)
 	require.True(t, ok)
 	_, ok = s.GetAuthCacheEntry(sshID)
@@ -220,7 +251,11 @@ func TestAuthCacheAdmissionBoundsRegistrationPayload(t *testing.T) {
 	request := types.NewRegisterAuthRequest(&types.RegistrationData{
 		Hostname: strings.Repeat("x", types.MaxRegistrationPayloadBytes),
 	})
-	require.ErrorIs(t, s.SetAuthCacheEntry(id, request), types.ErrRegistrationPayloadTooLarge)
+	require.ErrorIs(
+		t,
+		s.SetAuthCacheEntry(id, request),
+		types.ErrRegistrationPayloadTooLarge,
+	)
 	_, ok := s.GetAuthCacheEntry(id)
 	require.False(t, ok)
 	require.Zero(t, s.authCache.Len())
@@ -238,7 +273,11 @@ func TestAuthCacheAdmissionDoesNotReuseExpiredRequest(t *testing.T) {
 	request := types.NewAuthRequest()
 	require.NoError(t, s.SetAuthCacheEntry(id, request))
 	requireExpiredVerdict(t, request)
-	require.Error(t, s.SetAuthCacheEntry(id, request), "expired waiters cannot be reused as new pending requests")
+	require.Error(
+		t,
+		s.SetAuthCacheEntry(id, request),
+		"expired waiters cannot be reused as new pending requests",
+	)
 }
 
 func TestAuthCacheAdmissionReleasesCapacity(t *testing.T) {
@@ -262,7 +301,10 @@ func TestAuthCacheAdmissionReleasesCapacity(t *testing.T) {
 				requireExpiredVerdict(t, pending)
 			}
 
-			require.NoError(t, s.SetAuthCacheEntry(types.MustAuthID(), types.NewAuthRequest()))
+			require.NoError(
+				t,
+				s.SetAuthCacheEntry(types.MustAuthID(), types.NewAuthRequest()),
+			)
 			require.Equal(t, int64(1), s.authCacheRegularEntries.Load())
 		})
 	}
@@ -314,7 +356,11 @@ func TestStateCloseStopsAuthCacheSweeper(t *testing.T) {
 	require.NoError(t, s.Close())
 
 	requireExpiredVerdict(t, pending)
-	require.ErrorIs(t, s.SetAuthCacheEntry(types.MustAuthID(), types.NewAuthRequest()), ErrAuthCacheClosed)
+	require.ErrorIs(
+		t,
+		s.SetAuthCacheEntry(types.MustAuthID(), types.NewAuthRequest()),
+		ErrAuthCacheClosed,
+	)
 
 	assert.Eventually(t, func() bool {
 		return authCacheSweepers(t, gid) == 0
@@ -326,13 +372,16 @@ func TestStateCloseStopsAuthCacheSweeper(t *testing.T) {
 func registrationsAt(s *State, machineKey key.MachinePublic) int {
 	var n int
 
-	s.registerLocks.Compute(machineKey, func(l *registerLock, loaded bool) (*registerLock, xsync.ComputeOp) {
-		if loaded {
-			n = l.refs
-		}
+	s.registerLocks.Compute(
+		machineKey,
+		func(l *registerLock, loaded bool) (*registerLock, xsync.ComputeOp) {
+			if loaded {
+				n = l.refs
+			}
 
-		return l, xsync.CancelOp
-	})
+			return l, xsync.CancelOp
+		},
+	)
 
 	return n
 }
@@ -358,7 +407,10 @@ func TestConcurrentApprovalsOfOneLoginRegisterOnce(t *testing.T) {
 
 	reg.SetWaitHookForTesting(func() { waiting.Add(1) })
 
-	users := []*types.User{s.CreateUserForTest("first-approver"), s.CreateUserForTest("second-approver")}
+	users := []*types.User{
+		s.CreateUserForTest("first-approver"),
+		s.CreateUserForTest("second-approver"),
+	}
 
 	unlock := sync.OnceFunc(s.lockRegistration(machineKey))
 	// A failed assertion before the unlock must not leave the approval waiting.
@@ -368,7 +420,12 @@ func TestConcurrentApprovalsOfOneLoginRegisterOnce(t *testing.T) {
 
 	for _, u := range users {
 		go func() {
-			_, _, err := s.HandleNodeFromAuthPath(authID, types.UserID(u.ID), nil, util.RegisterMethodCLI)
+			_, _, err := s.HandleNodeFromAuthPath(
+				authID,
+				types.UserID(u.ID),
+				nil,
+				util.RegisterMethodCLI,
+			)
 			errs <- err
 		}()
 	}
@@ -399,13 +456,24 @@ func TestConcurrentApprovalsOfOneLoginRegisterOnce(t *testing.T) {
 // approveUnderLock starts an approval of authID and returns once it has
 // looked the login up and waits for the registration lock, which the
 // caller holds. The approval's result arrives on the returned channel.
-func approveUnderLock(t *testing.T, s *State, authID types.AuthID, machineKey key.MachinePublic, user *types.User) <-chan error {
+func approveUnderLock(
+	t *testing.T,
+	s *State,
+	authID types.AuthID,
+	machineKey key.MachinePublic,
+	user *types.User,
+) <-chan error {
 	t.Helper()
 
 	done := make(chan error, 1)
 
 	go func() {
-		_, _, err := s.HandleNodeFromAuthPath(authID, types.UserID(user.ID), nil, util.RegisterMethodCLI)
+		_, _, err := s.HandleNodeFromAuthPath(
+			authID,
+			types.UserID(user.ID),
+			nil,
+			util.RegisterMethodCLI,
+		)
 		done <- err
 	}()
 
@@ -468,7 +536,10 @@ func TestFailedApprovalHandsOnExpiry(t *testing.T) {
 			Hostname:   "refused-tags",
 			// No policy owns the tag, so the approval fails once it
 			// holds the lock.
-			Hostinfo: &tailcfg.Hostinfo{Hostname: "refused-tags", RequestTags: []string{"tag:unowned"}},
+			Hostinfo: &tailcfg.Hostinfo{
+				Hostname:    "refused-tags",
+				RequestTags: []string{"tag:unowned"},
+			},
 		})
 		require.NoError(t, s.SetAuthCacheEntry(authID, reg))
 

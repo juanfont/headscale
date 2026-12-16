@@ -32,8 +32,11 @@ func TestDatabaseRefusesASecondServer(t *testing.T) {
 	t.Run("sqlite", func(t *testing.T) {
 		check(t, &types.Config{
 			Database: types.DatabaseConfig{
-				Type:   types.DatabaseSqlite,
-				Sqlite: types.SqliteConfig{Path: t.TempDir() + "/headscale.db", WriteAheadLog: true},
+				Type: types.DatabaseSqlite,
+				Sqlite: types.SqliteConfig{
+					Path:          t.TempDir() + "/headscale.db",
+					WriteAheadLog: true,
+				},
 			},
 			Policy: types.PolicyConfig{Mode: types.PolicyModeDB},
 		})

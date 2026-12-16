@@ -108,7 +108,11 @@ func getDevice(t *testing.T, api humatest.TestAPI, deviceID string) apiv2.Device
 	return dev
 }
 
-func getDeviceRoutes(t *testing.T, api humatest.TestAPI, deviceID string) apiv2.DeviceRoutes {
+func getDeviceRoutes(
+	t *testing.T,
+	api humatest.TestAPI,
+	deviceID string,
+) apiv2.DeviceRoutes {
 	t.Helper()
 
 	resp := api.Get("/api/v2/device/" + deviceID + "/routes")
@@ -189,7 +193,11 @@ func TestAPIv2Device_NameIsFQDN(t *testing.T) {
 	e := newDeviceTestEnv(t)
 	e.app.cfg.DNSConfig.BaseDomain = "tailnet.example.com"
 
-	assert.Equal(t, "contract-dut.tailnet.example.com", getDevice(t, e.api, e.deviceID).Name)
+	assert.Equal(
+		t,
+		"contract-dut.tailnet.example.com",
+		getDevice(t, e.api, e.deviceID).Name,
+	)
 
 	resp := e.api.Get("/api/v2/tailnet/-/devices")
 	require.Equalf(t, http.StatusOK, resp.Code, "body: %s", resp.Body)
@@ -231,7 +239,11 @@ func TestAPIv2Device_GetPostureAttributes(t *testing.T) {
 			))
 
 			attrs := getDevicePostureAttributes(t, e.api, e.deviceID)
-			assert.Equal(t, map[string]any{"type": "IpAddr", "value": test.addr}, attrs.Attributes["ip:publicAddress"])
+			assert.Equal(
+				t,
+				map[string]any{"type": "IpAddr", "value": test.addr},
+				attrs.Attributes["ip:publicAddress"],
+			)
 			assert.Empty(t, attrs.Expiries)
 		})
 	}
@@ -240,10 +252,16 @@ func TestAPIv2Device_GetPostureAttributes(t *testing.T) {
 func TestAPIv2Device_GetPostureAttributes_UnknownID_404(t *testing.T) {
 	e := newDeviceTestEnv(t)
 
-	assert.Equal(t, http.StatusNotFound,
-		e.api.Get("/api/v2/device/999999/attributes").Code)
-	assert.Equal(t, http.StatusNotFound,
-		e.api.Get("/api/v2/device/not-a-number/attributes").Code)
+	assert.Equal(
+		t,
+		http.StatusNotFound,
+		e.api.Get("/api/v2/device/999999/attributes").Code,
+	)
+	assert.Equal(
+		t,
+		http.StatusNotFound,
+		e.api.Get("/api/v2/device/not-a-number/attributes").Code,
+	)
 }
 
 func TestAPIv2Device_List(t *testing.T) {
@@ -279,25 +297,44 @@ func TestAPIv2Device_List(t *testing.T) {
 	_, ok := e.app.state.GetNodeByID(view2.ID())
 	assert.False(t, ok)
 
-	assert.Equal(t, http.StatusNotFound, e.api.Get("/api/v2/tailnet/example.com/devices").Code)
+	assert.Equal(
+		t,
+		http.StatusNotFound,
+		e.api.Get("/api/v2/tailnet/example.com/devices").Code,
+	)
 }
 
 func TestAPIv2Device_SetName(t *testing.T) {
 	e := newDeviceTestEnv(t)
 
-	require.Equal(t, http.StatusOK,
-		e.api.Post("/api/v2/device/"+e.deviceID+"/name", map[string]any{"name": "renamed-dut"}).Code)
+	require.Equal(
+		t,
+		http.StatusOK,
+		e.api.Post(
+			"/api/v2/device/"+e.deviceID+"/name",
+			map[string]any{"name": "renamed-dut"},
+		).Code,
+	)
 	assert.Equal(t, "renamed-dut", getDevice(t, e.api, e.deviceID).Name)
 	assert.Equal(t, "renamed-dut", e.srvNode(t).GivenName())
 
 	// Rename again.
-	require.Equal(t, http.StatusOK,
-		e.api.Post("/api/v2/device/"+e.deviceID+"/name", map[string]any{"name": "renamed-again"}).Code)
+	require.Equal(
+		t,
+		http.StatusOK,
+		e.api.Post(
+			"/api/v2/device/"+e.deviceID+"/name",
+			map[string]any{"name": "renamed-again"},
+		).Code,
+	)
 	assert.Equal(t, "renamed-again", getDevice(t, e.api, e.deviceID).Name)
 	assert.Equal(t, "renamed-again", e.srvNode(t).GivenName())
 
 	// Invalid DNS label is rejected; the name is unchanged.
-	bad := e.api.Post("/api/v2/device/"+e.deviceID+"/name", map[string]any{"name": "Invalid_Name!"})
+	bad := e.api.Post(
+		"/api/v2/device/"+e.deviceID+"/name",
+		map[string]any{"name": "Invalid_Name!"},
+	)
 	assert.Equal(t, http.StatusBadRequest, bad.Code)
 	assert.Contains(t, bad.Body.String(), `"message"`)
 	assert.Equal(t, "renamed-again", e.srvNode(t).GivenName())
@@ -307,7 +344,10 @@ func TestAPIv2Device_SetTags(t *testing.T) {
 	e := newDeviceTestEnv(t)
 
 	setTags := func(tags []string) int {
-		return e.api.Post("/api/v2/device/"+e.deviceID+"/tags", map[string]any{"tags": tags}).Code
+		return e.api.Post(
+			"/api/v2/device/"+e.deviceID+"/tags",
+			map[string]any{"tags": tags},
+		).Code
 	}
 
 	// One tag flips the node to tag-owned.
@@ -317,8 +357,12 @@ func TestAPIv2Device_SetTags(t *testing.T) {
 	assert.True(t, n.IsTagged())
 	assert.Equal(t, []string{"tag:ci"}, n.Tags().AsSlice())
 	assert.False(t, n.User().Valid())
-	assert.Equal(t, e.user.Username(), getDevice(t, e.api, e.deviceID).User,
-		"a tagged device shows the login that made its key")
+	assert.Equal(
+		t,
+		e.user.Username(),
+		getDevice(t, e.api, e.deviceID).User,
+		"a tagged device shows the login that made its key",
+	)
 
 	// Two tags (sorted).
 	require.Equal(t, http.StatusOK, setTags([]string{"tag:ci", "tag:prod"}))
@@ -349,8 +393,14 @@ func TestAPIv2Device_SetKey(t *testing.T) {
 
 	setKey := func(disabled bool) {
 		t.Helper()
-		require.Equal(t, http.StatusOK,
-			e.api.Post("/api/v2/device/"+e.deviceID+"/key", map[string]any{"keyExpiryDisabled": disabled}).Code)
+		require.Equal(
+			t,
+			http.StatusOK,
+			e.api.Post(
+				"/api/v2/device/"+e.deviceID+"/key",
+				map[string]any{"keyExpiryDisabled": disabled},
+			).Code,
+		)
 	}
 
 	assert.False(t, getDevice(t, e.api, e.deviceID).KeyExpiryDisabled)
@@ -363,9 +413,16 @@ func TestAPIv2Device_SetKey(t *testing.T) {
 	assert.True(t, at.Equal(*d.Expires), "the time is kept")
 
 	// Expire writes the time; the switch keeps the node logged in.
-	require.Equal(t, http.StatusOK, e.api.Post("/api/v2/device/"+e.deviceID+"/expire", map[string]any{}).Code)
+	require.Equal(
+		t,
+		http.StatusOK,
+		e.api.Post("/api/v2/device/"+e.deviceID+"/expire", map[string]any{}).Code,
+	)
 	assert.False(t, e.srvNode(t).IsExpired(), "a node with key expiry off stays")
-	assert.True(t, getDevice(t, e.api, e.deviceID).Expires.Before(time.Now().Add(time.Second)))
+	assert.True(
+		t,
+		getDevice(t, e.api, e.deviceID).Expires.Before(time.Now().Add(time.Second)),
+	)
 
 	// Turning the switch off lets the past time count.
 	setKey(false)
@@ -379,7 +436,10 @@ func TestAPIv2Device_SetRoutes(t *testing.T) {
 	setRoutes := func(routes []string) apiv2.DeviceRoutes {
 		t.Helper()
 
-		resp := e.api.Post("/api/v2/device/"+e.deviceID+"/routes", map[string]any{"routes": routes})
+		resp := e.api.Post(
+			"/api/v2/device/"+e.deviceID+"/routes",
+			map[string]any{"routes": routes},
+		)
 		require.Equalf(t, http.StatusOK, resp.Code, "body: %s", resp.Body)
 
 		var dr apiv2.DeviceRoutes
@@ -416,7 +476,10 @@ func TestAPIv2Device_SetRoutes(t *testing.T) {
 	assert.Empty(t, approvedRouteStrings(e.srvNode(t)))
 
 	// Malformed prefix is rejected; routes unchanged.
-	bad := e.api.Post("/api/v2/device/"+e.deviceID+"/routes", map[string]any{"routes": []string{"not-a-cidr"}})
+	bad := e.api.Post(
+		"/api/v2/device/"+e.deviceID+"/routes",
+		map[string]any{"routes": []string{"not-a-cidr"}},
+	)
 	assert.Equal(t, http.StatusBadRequest, bad.Code)
 	assert.Empty(t, approvedRouteStrings(e.srvNode(t)))
 }
@@ -424,8 +487,14 @@ func TestAPIv2Device_SetRoutes(t *testing.T) {
 func TestAPIv2Device_SetAuthorized(t *testing.T) {
 	e := newDeviceTestEnv(t)
 
-	require.Equal(t, http.StatusOK,
-		e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", map[string]any{"authorized": true}).Code)
+	require.Equal(
+		t,
+		http.StatusOK,
+		e.api.Post(
+			"/api/v2/device/"+e.deviceID+"/authorized",
+			map[string]any{"authorized": true},
+		).Code,
+	)
 	assert.True(t, getDevice(t, e.api, e.deviceID).Authorized)
 
 	for body, want := range map[string]int{
@@ -435,13 +504,20 @@ func TestAPIv2Device_SetAuthorized(t *testing.T) {
 		`{"authorized":null}`:    http.StatusUnprocessableEntity,
 		`{"authorized":"false"}`: http.StatusUnprocessableEntity,
 	} {
-		resp := e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", "Content-Type: application/json", strings.NewReader(body))
+		resp := e.api.Post(
+			"/api/v2/device/"+e.deviceID+"/authorized",
+			"Content-Type: application/json",
+			strings.NewReader(body),
+		)
 		assert.Equal(t, want, resp.Code, body)
 		require.True(t, getDevice(t, e.api, e.deviceID).Authorized, body)
 	}
 
 	for _, approved := range []bool{false, false, true, true} {
-		resp := e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", map[string]any{"authorized": approved})
+		resp := e.api.Post(
+			"/api/v2/device/"+e.deviceID+"/authorized",
+			map[string]any{"authorized": approved},
+		)
 		require.Equal(t, http.StatusOK, resp.Code)
 		assert.Equal(t, "null", strings.TrimSpace(resp.Body.String()))
 		assert.Equal(t, "application/json", resp.Header().Get("Content-Type"))
@@ -463,8 +539,14 @@ func TestAPIv2Device_Delete(t *testing.T) {
 
 	// So is an approval decision for it.
 	for _, authorized := range []bool{true, false} {
-		assert.Equal(t, http.StatusNotFound,
-			e.api.Post("/api/v2/device/"+e.deviceID+"/authorized", map[string]any{"authorized": authorized}).Code)
+		assert.Equal(
+			t,
+			http.StatusNotFound,
+			e.api.Post(
+				"/api/v2/device/"+e.deviceID+"/authorized",
+				map[string]any{"authorized": authorized},
+			).Code,
+		)
 	}
 }
 
@@ -519,7 +601,9 @@ func TestAPIv2Device_SetRoutesCompat(t *testing.T) {
 func readRoutesCapture(t *testing.T, id string) *testcapture.Capture {
 	t.Helper()
 
-	c, err := testcapture.Read(filepath.Join("policy", "v2", "testdata", "routes_results", id+".hujson"))
+	c, err := testcapture.Read(
+		filepath.Join("policy", "v2", "testdata", "routes_results", id+".hujson"),
+	)
 	require.NoError(t, err)
 
 	return c
@@ -528,7 +612,11 @@ func readRoutesCapture(t *testing.T, id string) *testcapture.Capture {
 // seedCaptureRouters puts every topology node that announces routes into the
 // NodeStore with its tags, announcing them, and returns the device IDs by
 // alias.
-func seedCaptureRouters(t *testing.T, app *Headscale, c *testcapture.Capture) map[string]string {
+func seedCaptureRouters(
+	t *testing.T,
+	app *Headscale,
+	c *testcapture.Capture,
+) map[string]string {
 	t.Helper()
 
 	user := app.state.CreateUserForTest("capture-owner")
@@ -552,7 +640,13 @@ func seedCaptureRouters(t *testing.T, app *Headscale, c *testcapture.Capture) ma
 
 		// Who may set a router's routes can hang on its owner.
 		nv := app.state.PutNodeInStoreForTest(*node)
-		require.Equalf(t, len(topo.Tags) > 0, nv.IsTagged(), "%s: tagged as captured", alias)
+		require.Equalf(
+			t,
+			len(topo.Tags) > 0,
+			nv.IsTagged(),
+			"%s: tagged as captured",
+			alias,
+		)
 
 		devices[alias] = nv.StringID()
 	}
@@ -588,11 +682,26 @@ func replayRouteCalls(
 			t.Run(fmt.Sprintf("%s/%d", step.Name, i), func(t *testing.T) {
 				want, got := saasRouteCall(t, a), call(a, alias)
 
-				compatCheck(t, key+"status", strconv.Itoa(want.status), strconv.Itoa(got.status))
+				compatCheck(
+					t,
+					key+"status",
+					strconv.Itoa(want.status),
+					strconv.Itoa(got.status),
+				)
 
 				if want.status == http.StatusOK && got.status == http.StatusOK {
-					compatCheck(t, key+"advertised", sortedStrings(want.advertised), sortedStrings(got.advertised))
-					compatCheck(t, key+"enabled", sortedStrings(want.enabled), sortedStrings(got.enabled))
+					compatCheck(
+						t,
+						key+"advertised",
+						sortedStrings(want.advertised),
+						sortedStrings(got.advertised),
+					)
+					compatCheck(
+						t,
+						key+"enabled",
+						sortedStrings(want.enabled),
+						sortedStrings(got.enabled),
+					)
 				} else {
 					compatChecksNotRun(t, key+"advertised", key+"enabled")
 				}
@@ -653,7 +762,11 @@ func compatCheck(t *testing.T, key, want, got string) {
 
 		switch {
 		case listed && want == got:
-			t.Errorf("matches SaaS; delete routesAPICompatSkipReasons[%q] (%s)", key, reason)
+			t.Errorf(
+				"matches SaaS; delete routesAPICompatSkipReasons[%q] (%s)",
+				key,
+				reason,
+			)
 		case listed:
 			t.Skip(reason)
 		default:

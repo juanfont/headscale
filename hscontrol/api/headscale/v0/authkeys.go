@@ -276,10 +276,18 @@ func registerAuthKeys(api huma.API, b Backend) {
 		{
 			code: CodeOwnerConflict,
 		},
-		{code: CodeTagsRequired},
-		{code: CodeExpiryRequired},
-		{code: CodeExpiryInPast},
-		{code: CodeTagsNotPermitted},
+		{
+			code: CodeTagsRequired,
+		},
+		{
+			code: CodeExpiryRequired,
+		},
+		{
+			code: CodeExpiryInPast,
+		},
+		{
+			code: CodeTagsNotPermitted,
+		},
 	}, func(ctx context.Context, in *createAuthKeyInput) (*createdAuthKeyOutput, error) {
 		return b.createAuthKey(ctx, in.Body)
 	})

@@ -25,13 +25,17 @@ const (
 
 var (
 	// preCommitRev matches the pinned revision of the upstream hook repository.
-	preCommitRev = regexp.MustCompile(`(?m)^(\s*- repo: https://github\.com/pre-commit/pre-commit-hooks\n\s*rev: )(\S+)`)
+	preCommitRev = regexp.MustCompile(
+		`(?m)^(\s*- repo: https://github\.com/pre-commit/pre-commit-hooks\n\s*rev: )(\S+)`,
+	)
 
 	// pyRequirement splits "mkdocs-materialx[imaging]~=10.1" into its parts.
 	pyRequirement = regexp.MustCompile(`^([A-Za-z0-9._-]+)(\[[^\]]*\])?~=(\d+)\.(\d+)$`)
 
 	// providerPin captures the body of the tested provider release list.
-	providerPin   = regexp.MustCompile(`(?m)^(var terraformProviderVersions = \[\]string\{)([^}]*)\}`)
+	providerPin = regexp.MustCompile(
+		`(?m)^(var terraformProviderVersions = \[\]string\{)([^}]*)\}`,
+	)
 	quotedVersion = regexp.MustCompile(`"([^"]+)"`)
 )
 
@@ -57,14 +61,19 @@ func applyPreCommit(ctx context.Context, r *repo) (change, error) {
 		return change{Empty: true}, nil
 	}
 
-	err = r.writeFile(".pre-commit-config.yaml", preCommitRev.ReplaceAllString(content, "${1}"+want))
+	err = r.writeFile(
+		".pre-commit-config.yaml",
+		preCommitRev.ReplaceAllString(content, "${1}"+want),
+	)
 	if err != nil {
 		return change{}, err
 	}
 
 	return change{
 		Summary: fmt.Sprintf("pre-commit-hooks %s to %s", m[2], want),
-		Detail:  []string{fmt.Sprintf(".pre-commit-config.yaml rev %s -> %s", m[2], want)},
+		Detail: []string{
+			fmt.Sprintf(".pre-commit-config.yaml rev %s -> %s", m[2], want),
+		},
 	}, nil
 }
 
@@ -187,7 +196,10 @@ func newestProviders(ctx context.Context) ([]string, error) {
 
 	newest := newestReleases(versions, testedProviders)
 	if len(newest) == 0 {
-		return nil, fmt.Errorf("%w: tailscale/tailscale provider release", errNoMatchingTag)
+		return nil, fmt.Errorf(
+			"%w: tailscale/tailscale provider release",
+			errNoMatchingTag,
+		)
 	}
 
 	return newest, nil
@@ -214,7 +226,11 @@ func currentProviders(r *repo) ([]string, error) {
 
 	m := providerPin.FindStringSubmatch(content)
 	if m == nil {
-		return nil, fmt.Errorf("%w: terraformProviderVersions in %s", errNoMatchingTag, providerPinFile)
+		return nil, fmt.Errorf(
+			"%w: terraformProviderVersions in %s",
+			errNoMatchingTag,
+			providerPinFile,
+		)
 	}
 
 	var versions []string
@@ -250,15 +266,22 @@ func applyProviders(ctx context.Context, r *repo) (change, error) {
 
 	list := `"` + strings.Join(want, `", "`) + `"`
 
-	err = r.writeFile(providerPinFile, providerPin.ReplaceAllString(content, "${1}"+list+"}"))
+	err = r.writeFile(
+		providerPinFile,
+		providerPin.ReplaceAllString(content, "${1}"+list+"}"),
+	)
 	if err != nil {
 		return change{}, err
 	}
 
 	return change{
 		Summary: "Terraform provider " + strings.Join(want, ", "),
-		Detail: []string{fmt.Sprintf("%s terraformProviderVersions %s -> %s",
-			providerPinFile, strings.Join(have, ", "), strings.Join(want, ", "))},
+		Detail: []string{fmt.Sprintf(
+			"%s terraformProviderVersions %s -> %s",
+			providerPinFile,
+			strings.Join(have, ", "),
+			strings.Join(want, ", "),
+		)},
 	}, nil
 }
 

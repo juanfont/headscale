@@ -51,7 +51,12 @@ func oauthTokenHandler(b Backend) http.HandlerFunc {
 
 		err := r.ParseForm()
 		if err != nil {
-			writeOAuthError(w, http.StatusBadRequest, "invalid_request", "could not parse request body")
+			writeOAuthError(
+				w,
+				http.StatusBadRequest,
+				"invalid_request",
+				"could not parse request body",
+			)
 
 			return
 		}
@@ -59,8 +64,12 @@ func oauthTokenHandler(b Backend) http.HandlerFunc {
 		// grant_type defaults to client_credentials: Tailscale's documented curl
 		// omits it, and the x/oauth2 client always sends it.
 		if gt := r.PostForm.Get("grant_type"); gt != "" && gt != "client_credentials" {
-			writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type",
-				"only the client_credentials grant is supported")
+			writeOAuthError(
+				w,
+				http.StatusBadRequest,
+				"unsupported_grant_type",
+				"only the client_credentials grant is supported",
+			)
 
 			return
 		}
@@ -76,41 +85,72 @@ func oauthTokenHandler(b Backend) http.HandlerFunc {
 		}
 
 		if secret == "" {
-			writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "missing client credentials")
+			writeOAuthError(
+				w,
+				http.StatusUnauthorized,
+				"invalid_client",
+				"missing client credentials",
+			)
 
 			return
 		}
 
 		client, err := b.State.AuthenticateOAuthClient(secret)
 		if err != nil {
-			writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "invalid client credentials")
+			writeOAuthError(
+				w,
+				http.StatusUnauthorized,
+				"invalid_client",
+				"invalid client credentials",
+			)
 
 			return
 		}
 
 		// Optional space-delimited scope/tags narrow the token to a subset of the
 		// client's grant.
-		scopes, badScope, ok := narrowScopes(client.Scopes, strings.Fields(r.PostForm.Get("scope")))
+		scopes, badScope, ok := narrowScopes(
+			client.Scopes,
+			strings.Fields(r.PostForm.Get("scope")),
+		)
 		if !ok {
-			writeOAuthError(w, http.StatusBadRequest, "invalid_scope",
-				"scope "+badScope+" is not granted to this client")
+			writeOAuthError(
+				w,
+				http.StatusBadRequest,
+				"invalid_scope",
+				"scope "+badScope+" is not granted to this client",
+			)
 
 			return
 		}
 
 		tags, badTag, ok := narrowTags(client, strings.Fields(r.PostForm.Get("tags")))
 		if !ok {
-			writeOAuthError(w, http.StatusBadRequest, "invalid_target",
-				"requested tags ["+badTag+"] are invalid or not permitted")
+			writeOAuthError(
+				w,
+				http.StatusBadRequest,
+				"invalid_target",
+				"requested tags ["+badTag+"] are invalid or not permitted",
+			)
 
 			return
 		}
 
 		expiry := time.Now().Add(accessTokenTTL)
 
-		tokenStr, token, err := b.State.MintAccessToken(client.ClientID, scopes, tags, &expiry)
+		tokenStr, token, err := b.State.MintAccessToken(
+			client.ClientID,
+			scopes,
+			tags,
+			&expiry,
+		)
 		if err != nil {
-			writeOAuthError(w, http.StatusInternalServerError, "server_error", "could not mint access token")
+			writeOAuthError(
+				w,
+				http.StatusInternalServerError,
+				"server_error",
+				"could not mint access token",
+			)
 
 			return
 		}

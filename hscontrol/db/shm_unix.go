@@ -30,7 +30,12 @@ func othersHoldWAL(path string) (bool, error) {
 
 	defer f.Close()
 
-	lk := syscall.Flock_t{Type: syscall.F_WRLCK, Whence: io.SeekStart, Start: shmDMS, Len: 1}
+	lk := syscall.Flock_t{
+		Type:   syscall.F_WRLCK,
+		Whence: io.SeekStart,
+		Start:  shmDMS,
+		Len:    1,
+	}
 
 	err = syscall.FcntlFlock(f.Fd(), syscall.F_GETLK, &lk)
 	if err != nil {

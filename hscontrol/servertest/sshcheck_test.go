@@ -53,7 +53,12 @@ func TestSSHCheckReDelegatesWhenSessionMissing(t *testing.T) {
 	// The dst node's first poll yields a real HoldAndDelegate carrying a real,
 	// cached auth_id — nothing is fabricated.
 	initial := pollSSHAction(t, h.Server.URL, h.Client(1), srcID, dstID, "")
-	require.NotEmpty(t, initial.HoldAndDelegate, "initial poll must hold and delegate, got %+v", initial)
+	require.NotEmpty(
+		t,
+		initial.HoldAndDelegate,
+		"initial poll must hold and delegate, got %+v",
+		initial,
+	)
 
 	authID := authIDFromHoldURL(t, initial.HoldAndDelegate)
 	_, ok := h.Server.State().GetAuthCacheEntry(authID)
@@ -67,11 +72,19 @@ func TestSSHCheckReDelegatesWhenSessionMissing(t *testing.T) {
 	// The follow-up poll carries the real auth_id whose session is now missing.
 	// With an active check the server must re-delegate a fresh session.
 	followUp := pollSSHAction(t, h.Server.URL, h.Client(1), srcID, dstID, authID.Raw())
-	require.NotEmpty(t, followUp.HoldAndDelegate,
-		"a missing session under an active check must re-delegate, got %+v", followUp)
+	require.NotEmpty(
+		t,
+		followUp.HoldAndDelegate,
+		"a missing session under an active check must re-delegate, got %+v",
+		followUp,
+	)
 
-	require.NotEqual(t, authID, authIDFromHoldURL(t, followUp.HoldAndDelegate),
-		"re-delegation must mint a fresh auth_id")
+	require.NotEqual(
+		t,
+		authID,
+		authIDFromHoldURL(t, followUp.HoldAndDelegate),
+		"re-delegation must mint a fresh auth_id",
+	)
 }
 
 // sshCheckLocalUser is the non-root local user the SSH-check polls log in as.
@@ -89,8 +102,13 @@ func pollSSHAction(
 ) tailcfg.SSHAction {
 	t.Helper()
 
-	actionURL := fmt.Sprintf("%s/machine/ssh/action/%d/to/%d?local_user=%s",
-		serverURL, srcID, dstID, sshCheckLocalUser)
+	actionURL := fmt.Sprintf(
+		"%s/machine/ssh/action/%d/to/%d?local_user=%s",
+		serverURL,
+		srcID,
+		dstID,
+		sshCheckLocalUser,
+	)
 	if authID != "" {
 		actionURL += "&auth_id=" + authID
 	}
@@ -100,7 +118,11 @@ func pollSSHAction(
 
 // pollSSHActionURL polls actionURL from the given node over its real Noise
 // connection.
-func pollSSHActionURL(t *testing.T, node *servertest.TestClient, actionURL string) tailcfg.SSHAction {
+func pollSSHActionURL(
+	t *testing.T,
+	node *servertest.TestClient,
+	actionURL string,
+) tailcfg.SSHAction {
 	t.Helper()
 
 	// Noise requests are addressed with the https scheme; the control client
@@ -171,18 +193,30 @@ func TestSSHCheckRejectedAfterRuleRemoved(t *testing.T) {
 			h.ChangePolicy(t, []byte(check))
 
 			initial := pollSSHAction(t, h.Server.URL, h.Client(1), srcID, dstID, "")
-			require.NotEmpty(t, initial.HoldAndDelegate, "check must hold, got %+v", initial)
+			require.NotEmpty(
+				t,
+				initial.HoldAndDelegate,
+				"check must hold, got %+v",
+				initial,
+			)
 
 			authID := authIDFromHoldURL(t, initial.HoldAndDelegate)
 
 			h.ChangePolicy(t, []byte(after))
 
-			_, checkFound := h.Server.State().SSHCheckParams(srcID, dstID, sshCheckLocalUser)
+			_, checkFound := h.Server.State().
+				SSHCheckParams(srcID, dstID, sshCheckLocalUser)
 			require.False(t, checkFound, "test setup: check must be gone")
 
 			for poll, id := range map[string]string{"initial": "", "follow-up": authID.Raw()} {
 				action := pollSSHAction(t, h.Server.URL, h.Client(1), srcID, dstID, id)
-				assert.True(t, action.Reject, "%s poll must reject, got %+v", poll, action)
+				assert.True(
+					t,
+					action.Reject,
+					"%s poll must reject, got %+v",
+					poll,
+					action,
+				)
 				assert.Empty(t, action.HoldAndDelegate, "%s poll must not delegate", poll)
 			}
 		})
@@ -193,10 +227,14 @@ func TestSSHCheckRejectedAfterRuleRemoved(t *testing.T) {
 // tailssh does before polling it.
 func expandHoldURL(holdURL string, srcID, dstID types.NodeID, localUser string) string {
 	return strings.NewReplacer(
-		"$SRC_NODE_ID", strconv.FormatUint(srcID.Uint64(), 10),
-		"$DST_NODE_ID", strconv.FormatUint(dstID.Uint64(), 10),
-		"$SSH_USER", url.QueryEscape(localUser),
-		"$LOCAL_USER", url.QueryEscape(localUser),
+		"$SRC_NODE_ID",
+		strconv.FormatUint(srcID.Uint64(), 10),
+		"$DST_NODE_ID",
+		strconv.FormatUint(dstID.Uint64(), 10),
+		"$SSH_USER",
+		url.QueryEscape(localUser),
+		"$LOCAL_USER",
+		url.QueryEscape(localUser),
 	).Replace(holdURL)
 }
 
@@ -234,16 +272,29 @@ func TestSSHCheckFollowsReturnedHoldURL(t *testing.T) {
 			return ruleURL != ""
 		})
 
-	initial := pollSSHActionURL(t, h.Client(1), expandHoldURL(ruleURL, srcID, dstID, "root"))
+	initial := pollSSHActionURL(
+		t,
+		h.Client(1),
+		expandHoldURL(ruleURL, srcID, dstID, "root"),
+	)
 	require.NotEmpty(t, initial.HoldAndDelegate, "check must hold, got %+v", initial)
 
-	auth, ok := h.Server.State().GetAuthCacheEntry(authIDFromHoldURL(t, initial.HoldAndDelegate))
+	auth, ok := h.Server.State().
+		GetAuthCacheEntry(authIDFromHoldURL(t, initial.HoldAndDelegate))
 	require.True(t, ok)
 	auth.FinishAuth(types.AuthVerdict{})
 
-	followUp := pollSSHActionURL(t, h.Client(1),
-		expandHoldURL(initial.HoldAndDelegate, srcID, dstID, "root"))
-	assert.True(t, followUp.Accept, "authenticated root login must be accepted, got %+v", followUp)
+	followUp := pollSSHActionURL(
+		t,
+		h.Client(1),
+		expandHoldURL(initial.HoldAndDelegate, srcID, dstID, "root"),
+	)
+	assert.True(
+		t,
+		followUp.Accept,
+		"authenticated root login must be accepted, got %+v",
+		followUp,
+	)
 }
 
 // TestSSHCheckApprovalDroppedAfterSourceTagConversion: an approval does not

@@ -49,8 +49,20 @@ var wholeAuthID = regexp.MustCompile(`hskey-authreq-[0-9a-f]{24}`)
 
 // sshPoll is one /machine/ssh/action poll of node, over its Noise
 // connection; authID "" is the first poll.
-func sshPoll(ctx context.Context, srv *servertest.TestServer, node *servertest.TestClient, src, dst types.NodeID, authID string) (tailcfg.SSHAction, error) {
-	u := fmt.Sprintf("%s/machine/ssh/action/%d/to/%d?local_user=%s", strings.Replace(srv.URL, "http://", "https://", 1), src, dst, sshCheckLocalUser)
+func sshPoll(
+	ctx context.Context,
+	srv *servertest.TestServer,
+	node *servertest.TestClient,
+	src, dst types.NodeID,
+	authID string,
+) (tailcfg.SSHAction, error) {
+	u := fmt.Sprintf(
+		"%s/machine/ssh/action/%d/to/%d?local_user=%s",
+		strings.Replace(srv.URL, "http://", "https://", 1),
+		src,
+		dst,
+		sshCheckLocalUser,
+	)
 	if authID != "" {
 		u += "&auth_id=" + authID
 	}
@@ -87,7 +99,13 @@ func sshPoll(ctx context.Context, srv *servertest.TestServer, node *servertest.T
 func TestAPIv0AuthRequests(t *testing.T) {
 	if os.Getenv("HEADSCALE_TEST_OWN_LOGGER") == "" {
 		//nolint:gosec // this test binary
-		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestAPIv0AuthRequests$", "-test.count=1", "-test.v")
+		cmd := exec.CommandContext(
+			t.Context(),
+			os.Args[0],
+			"-test.run=^TestAPIv0AuthRequests$",
+			"-test.count=1",
+			"-test.v",
+		)
 
 		cmd.Env = append(os.Environ(), "HEADSCALE_TEST_OWN_LOGGER=1")
 
@@ -122,50 +140,84 @@ func TestAPIv0AuthRequests(t *testing.T) {
 	t.Run("a registration an admin registers", func(t *testing.T) {
 		var created *clientv0.Node
 
-		laptop := servertest.NewClient(t, srv, "laptop", servertest.WithUser(alice), servertest.WithInteractiveLogin(func(id string) error {
-			got, err := c.GetAuthRequestWithResponse(t.Context(), id)
-			require.NoError(t, err)
-			require.Equal(t, http.StatusOK, got.StatusCode(), string(got.Body))
-			assert.Equal(t, clientv0.AuthRequestKindRegistration, got.JSON200.Kind)
-			assert.Equal(t, "laptop", got.JSON200.Hostname)
-			assert.True(t, got.JSON200.Source.IsNull())
+		laptop := servertest.NewClient(
+			t,
+			srv,
+			"laptop",
+			servertest.WithUser(alice),
+			servertest.WithInteractiveLogin(func(id string) error {
+				got, err := c.GetAuthRequestWithResponse(t.Context(), id)
+				require.NoError(t, err)
+				require.Equal(t, http.StatusOK, got.StatusCode(), string(got.Body))
+				assert.Equal(t, clientv0.AuthRequestKindRegistration, got.JSON200.Kind)
+				assert.Equal(t, "laptop", got.JSON200.Hostname)
+				assert.True(t, got.JSON200.Source.IsNull())
 
-			kind, err := c.ApproveAuthRequestWithResponse(t.Context(), id)
-			require.NoError(t, err)
+				kind, err := c.ApproveAuthRequestWithResponse(t.Context(), id)
+				require.NoError(t, err)
 
-			p := problem(kind.ApplicationproblemJSON409, kind.Body)
-			assert.Equal(t, clientv0.ProblemCodeAuthRequestKind, p.Code)
-			assert.Equal(t, "registration", p.Details["kind"])
+				p := problem(kind.ApplicationproblemJSON409, kind.Body)
+				assert.Equal(t, clientv0.ProblemCodeAuthRequestKind, p.Code)
+				assert.Equal(t, "registration", p.Details["kind"])
 
-			reg, err := c.RegisterAuthRequestWithResponse(t.Context(), id, clientv0.RegisterAuthRequestJSONRequestBody{UserId: userID(alice)})
-			require.NoError(t, err)
-			require.Equal(t, http.StatusCreated, reg.StatusCode(), string(reg.Body))
-			assert.Equal(t, "/api/headscale/v0/nodes/"+reg.JSON201.Id, reg.HTTPResponse.Header.Get("Location"))
-			created = reg.JSON201
+				reg, err := c.RegisterAuthRequestWithResponse(
+					t.Context(),
+					id,
+					clientv0.RegisterAuthRequestJSONRequestBody{UserId: userID(alice)},
+				)
+				require.NoError(t, err)
+				require.Equal(t, http.StatusCreated, reg.StatusCode(), string(reg.Body))
+				assert.Equal(
+					t,
+					"/api/headscale/v0/nodes/"+reg.JSON201.Id,
+					reg.HTTPResponse.Header.Get("Location"),
+				)
+				created = reg.JSON201
 
-			again, err := c.RejectAuthRequestWithResponse(t.Context(), id)
-			require.NoError(t, err)
-			assert.Equal(t, clientv0.ProblemCodeNotFound, problem(again.ApplicationproblemJSON404, again.Body).Code)
+				again, err := c.RejectAuthRequestWithResponse(t.Context(), id)
+				require.NoError(t, err)
+				assert.Equal(
+					t,
+					clientv0.ProblemCodeNotFound,
+					problem(again.ApplicationproblemJSON404, again.Body).Code,
+				)
 
-			return nil
-		}))
+				return nil
+			}),
+		)
 
-		require.Equal(t, created.Id, strconv.FormatInt(int64(laptop.Netmap().SelfNode.ID()), 10), "the client is the node")
-		require.Equal(t, clientv0.NodeRegisterMethodCli, created.RegisterMethod)
+		require.Equal(
+			t,
+			created.Id,
+			strconv.FormatInt(int64(laptop.Netmap().SelfNode.ID()), 10),
+			"the client is the node",
+		)
+		require.Equal(
+			t,
+			clientv0.NodeRegisterMethodCli,
+			created.RegisterMethod,
+		)
 	})
 
 	t.Run("a debug node", func(t *testing.T) {
 		id := "hskey-authreq-" + strings.Repeat("0a", 12)
 
-		made, err := c.CreateDebugNodeWithResponse(t.Context(), clientv0.CreateDebugNodeJSONRequestBody{
-			AuthId: id, Hostname: "made-up", Routes: []string{"10.9.0.0/16"},
-		})
+		made, err := c.CreateDebugNodeWithResponse(
+			t.Context(),
+			clientv0.CreateDebugNodeJSONRequestBody{
+				AuthId: id, Hostname: "made-up", Routes: []string{"10.9.0.0/16"},
+			},
+		)
 		require.NoError(t, err)
 		require.Equal(t, http.StatusCreated, made.StatusCode(), string(made.Body))
 		require.NotNil(t, made.JSON201)
 		assert.Equal(t, clientv0.AuthRequestKindRegistration, made.JSON201.Kind)
 		assert.Equal(t, "made-up", made.JSON201.Hostname)
-		assert.Empty(t, made.HTTPResponse.Header.Get("Location"), "the auth ID is a secret")
+		assert.Empty(
+			t,
+			made.HTTPResponse.Header.Get("Location"),
+			"the auth ID is a secret",
+		)
 
 		got, err := c.GetAuthRequestWithResponse(t.Context(), id)
 		require.NoError(t, err)
@@ -177,14 +229,30 @@ func TestAPIv0AuthRequests(t *testing.T) {
 		// The client is told no: its follow-up is answered with the
 		// rejection, which ends the login attempt, instead of a new auth ID
 		// that waits on an answer already given.
-		rejected, err := servertest.TryNewClient(t, srv, "rejected", servertest.WithUser(alice), servertest.WithInteractiveLogin(func(id string) error {
-			resp, err := c.RejectAuthRequestWithResponse(t.Context(), id)
-			require.NoError(t, err)
-			require.Equal(t, http.StatusNoContent, resp.StatusCode(), string(resp.Body))
+		rejected, err := servertest.TryNewClient(
+			t,
+			srv,
+			"rejected",
+			servertest.WithUser(alice),
+			servertest.WithInteractiveLogin(func(id string) error {
+				resp, err := c.RejectAuthRequestWithResponse(t.Context(), id)
+				require.NoError(t, err)
+				require.Equal(
+					t,
+					http.StatusNoContent,
+					resp.StatusCode(),
+					string(resp.Body),
+				)
 
-			return nil
-		}))
-		require.ErrorContains(t, err, "auth request rejected", "the client learns the verdict")
+				return nil
+			}),
+		)
+		require.ErrorContains(
+			t,
+			err,
+			"auth request rejected",
+			"the client learns the verdict",
+		)
 		require.Nil(t, rejected.Netmap(), "the client is not in the tailnet")
 
 		for _, n := range srv.State().ListNodes().All() {
@@ -195,42 +263,54 @@ func TestAPIv0AuthRequests(t *testing.T) {
 	t.Run("answers at once", func(t *testing.T) {
 		var winner string
 
-		servertest.NewClient(t, srv, "contested", servertest.WithUser(alice), servertest.WithInteractiveLogin(func(id string) error {
-			var (
-				wg   sync.WaitGroup
-				mu   sync.Mutex
-				wins []string
-			)
+		servertest.NewClient(
+			t,
+			srv,
+			"contested",
+			servertest.WithUser(alice),
+			servertest.WithInteractiveLogin(func(id string) error {
+				var (
+					wg   sync.WaitGroup
+					mu   sync.Mutex
+					wins []string
+				)
 
-			for _, u := range []*types.User{alice, bob} {
-				wg.Go(func() {
-					reg, err := c.RegisterAuthRequestWithResponse(t.Context(), id, clientv0.RegisterAuthRequestJSONRequestBody{UserId: userID(u)})
-					if err != nil {
-						t.Error(err)
+				for _, u := range []*types.User{alice, bob} {
+					wg.Go(func() {
+						reg, err := c.RegisterAuthRequestWithResponse(
+							t.Context(),
+							id,
+							clientv0.RegisterAuthRequestJSONRequestBody{
+								UserId: userID(u),
+							},
+						)
+						if err != nil {
+							t.Error(err)
 
-						return
-					}
+							return
+						}
 
-					mu.Lock()
-					defer mu.Unlock()
+						mu.Lock()
+						defer mu.Unlock()
 
-					switch reg.StatusCode() {
-					case http.StatusCreated:
-						wins = append(wins, u.Name)
-					case http.StatusNotFound:
-						problems = append(problems, string(reg.Body))
-					default:
-						t.Errorf("register: %d %s", reg.StatusCode(), reg.Body)
-					}
-				})
-			}
+						switch reg.StatusCode() {
+						case http.StatusCreated:
+							wins = append(wins, u.Name)
+						case http.StatusNotFound:
+							problems = append(problems, string(reg.Body))
+						default:
+							t.Errorf("register: %d %s", reg.StatusCode(), reg.Body)
+						}
+					})
+				}
 
-			wg.Wait()
-			require.Len(t, wins, 1, "one answer, one not_found")
-			winner = wins[0]
+				wg.Wait()
+				require.Len(t, wins, 1, "one answer, one not_found")
+				winner = wins[0]
 
-			return nil
-		}))
+				return nil
+			}),
+		)
 
 		var owners []string
 
@@ -246,49 +326,85 @@ func TestAPIv0AuthRequests(t *testing.T) {
 	t.Run("a register for a user being deleted", func(t *testing.T) {
 		doomed := srv.CreateUser(t, "doomed")
 
-		_, _ = servertest.TryNewClient(t, srv, "orphan", servertest.WithUser(alice), servertest.WithInteractiveLogin(func(id string) error {
-			var (
-				wg  sync.WaitGroup
-				reg *clientv0.RegisterAuthRequestResponse
-				del *clientv0.DeleteUserResponse
-			)
+		_, _ = servertest.TryNewClient(
+			t,
+			srv,
+			"orphan",
+			servertest.WithUser(alice),
+			servertest.WithInteractiveLogin(func(id string) error {
+				var (
+					wg  sync.WaitGroup
+					reg *clientv0.RegisterAuthRequestResponse
+					del *clientv0.DeleteUserResponse
+				)
 
-			wg.Go(func() {
-				var err error
+				wg.Go(func() {
+					var err error
 
-				reg, err = c.RegisterAuthRequestWithResponse(t.Context(), id, clientv0.RegisterAuthRequestJSONRequestBody{UserId: userID(doomed)})
-				assert.NoError(t, err)
-			})
-			wg.Go(func() {
-				var err error
+					reg, err = c.RegisterAuthRequestWithResponse(
+						t.Context(),
+						id,
+						clientv0.RegisterAuthRequestJSONRequestBody{
+							UserId: userID(doomed),
+						},
+					)
+					assert.NoError(t, err)
+				})
+				wg.Go(func() {
+					var err error
 
-				del, err = c.DeleteUserWithResponse(t.Context(), userID(doomed), &clientv0.DeleteUserParams{WithNodes: new(true)})
-				assert.NoError(t, err)
-			})
-			wg.Wait()
+					del, err = c.DeleteUserWithResponse(
+						t.Context(),
+						userID(doomed),
+						&clientv0.DeleteUserParams{WithNodes: new(true)},
+					)
+					assert.NoError(t, err)
+				})
+				wg.Wait()
 
-			require.Equal(t, http.StatusOK, del.StatusCode(), string(del.Body))
+				require.Equal(t, http.StatusOK, del.StatusCode(), string(del.Body))
 
-			if reg.StatusCode() == http.StatusCreated {
-				require.Equal(t, []clientv0.NodeReference{{Id: reg.JSON201.Id, Name: reg.JSON201.Name}}, del.JSON200.Nodes, "the delete took the node")
+				if reg.StatusCode() == http.StatusCreated {
+					require.Equal(
+						t,
+						[]clientv0.NodeReference{
+							{Id: reg.JSON201.Id, Name: reg.JSON201.Name},
+						},
+						del.JSON200.Nodes,
+						"the delete took the node",
+					)
+
+					return nil
+				}
+
+				p := problem(reg.ApplicationproblemJSON422, reg.Body)
+				require.Equal(t, "body.userId", p.Errors[0].Location)
+				require.Empty(t, del.JSON200.Nodes)
+
+				// The request still waits: it goes to another user.
+				again, err := c.RegisterAuthRequestWithResponse(
+					t.Context(),
+					id,
+					clientv0.RegisterAuthRequestJSONRequestBody{UserId: userID(bob)},
+				)
+				require.NoError(t, err)
+				require.Equal(
+					t,
+					http.StatusCreated,
+					again.StatusCode(),
+					string(again.Body),
+				)
 
 				return nil
-			}
-
-			p := problem(reg.ApplicationproblemJSON422, reg.Body)
-			require.Equal(t, "body.userId", p.Errors[0].Location)
-			require.Empty(t, del.JSON200.Nodes)
-
-			// The request still waits: it goes to another user.
-			again, err := c.RegisterAuthRequestWithResponse(t.Context(), id, clientv0.RegisterAuthRequestJSONRequestBody{UserId: userID(bob)})
-			require.NoError(t, err)
-			require.Equal(t, http.StatusCreated, again.StatusCode(), string(again.Body))
-
-			return nil
-		}))
+			}),
+		)
 
 		for _, n := range srv.State().ListNodes().All() {
-			require.False(t, n.UserID().Valid() && n.UserID().Get() == doomed.ID, "no node of the deleted user")
+			require.False(
+				t,
+				n.UserID().Valid() && n.UserID().Get() == doomed.ID,
+				"no node of the deleted user",
+			)
 		}
 	})
 
@@ -312,14 +428,39 @@ func TestAPIv0AuthRequests(t *testing.T) {
 
 			got, err := hc.GetAuthRequestWithResponse(t.Context(), id)
 			require.NoError(t, err)
-			require.Equal(t, http.StatusOK, got.StatusCode(), string(got.Body))
-			require.Equal(t, clientv0.AuthRequestKindSshCheck, got.JSON200.Kind)
-			require.Equal(t, strconv.FormatUint(uint64(src), 10), got.JSON200.Source.MustGet().Id)
-			require.Equal(t, strconv.FormatUint(uint64(dst), 10), got.JSON200.Destination.MustGet().Id)
+			require.Equal(
+				t,
+				http.StatusOK,
+				got.StatusCode(),
+				string(got.Body),
+			)
+			require.Equal(
+				t,
+				clientv0.AuthRequestKindSshCheck,
+				got.JSON200.Kind,
+			)
+			require.Equal(
+				t,
+				strconv.FormatUint(uint64(src), 10),
+				got.JSON200.Source.MustGet().Id,
+			)
+			require.Equal(
+				t,
+				strconv.FormatUint(uint64(dst), 10),
+				got.JSON200.Destination.MustGet().Id,
+			)
 
-			kind, err := hc.RegisterAuthRequestWithResponse(t.Context(), id, clientv0.RegisterAuthRequestJSONRequestBody{UserId: "1"})
+			kind, err := hc.RegisterAuthRequestWithResponse(
+				t.Context(),
+				id,
+				clientv0.RegisterAuthRequestJSONRequestBody{UserId: "1"},
+			)
 			require.NoError(t, err)
-			require.Equal(t, "sshCheck", problem(kind.ApplicationproblemJSON409, kind.Body).Details["kind"])
+			require.Equal(
+				t,
+				"sshCheck",
+				problem(kind.ApplicationproblemJSON409, kind.Body).Details["kind"],
+			)
 
 			verdict := make(chan tailcfg.SSHAction, 1)
 
@@ -359,43 +500,69 @@ func TestAPIv0AuthRequests(t *testing.T) {
 
 			gone, err := hc.ApproveAuthRequestWithResponse(t.Context(), id)
 			require.NoError(t, err)
-			require.Equal(t, clientv0.ProblemCodeNotFound, problem(gone.ApplicationproblemJSON404, gone.Body).Code)
+			require.Equal(
+				t,
+				clientv0.ProblemCodeNotFound,
+				problem(gone.ApplicationproblemJSON404, gone.Body).Code,
+			)
 		}
 	})
 
 	t.Run("a request that timed out", func(t *testing.T) {
-		short := servertest.NewServer(t, servertest.WithRegisterCacheExpiration(200*time.Millisecond))
+		short := servertest.NewServer(
+			t,
+			servertest.WithRegisterCacheExpiration(200*time.Millisecond),
+		)
 		sc := v0Client(t, short)
 		user := short.CreateUser(t, "late")
 
-		_, _ = servertest.TryNewClient(t, short, "late", servertest.WithUser(user), servertest.WithInteractiveLogin(func(id string) error {
-			require.Eventually(t, func() bool {
-				got, err := sc.GetAuthRequestWithResponse(t.Context(), id)
+		_, _ = servertest.TryNewClient(
+			t,
+			short,
+			"late",
+			servertest.WithUser(user),
+			servertest.WithInteractiveLogin(func(id string) error {
+				require.Eventually(t, func() bool {
+					got, err := sc.GetAuthRequestWithResponse(t.Context(), id)
 
-				return err == nil && got.StatusCode() == http.StatusNotFound
-			}, 10*time.Second, 20*time.Millisecond)
+					return err == nil && got.StatusCode() == http.StatusNotFound
+				}, 10*time.Second, 20*time.Millisecond)
 
-			reg, err := sc.RegisterAuthRequestWithResponse(t.Context(), id, clientv0.RegisterAuthRequestJSONRequestBody{UserId: userID(user)})
-			require.NoError(t, err)
-			require.Equal(t, clientv0.ProblemCodeNotFound, problem(reg.ApplicationproblemJSON404, reg.Body).Code)
-
-			for _, answer := range []func(context.Context, string, ...clientv0.RequestEditorFn) (*http.Response, error){
-				sc.ApproveAuthRequest, sc.RejectAuthRequest,
-			} {
-				resp, err := answer(t.Context(), id)
+				reg, err := sc.RegisterAuthRequestWithResponse(
+					t.Context(),
+					id,
+					clientv0.RegisterAuthRequestJSONRequestBody{UserId: userID(user)},
+				)
 				require.NoError(t, err)
-				resp.Body.Close()
-				require.Equal(t, http.StatusNotFound, resp.StatusCode)
-			}
+				require.Equal(
+					t,
+					clientv0.ProblemCodeNotFound,
+					problem(reg.ApplicationproblemJSON404, reg.Body).Code,
+				)
 
-			return nil
-		}))
+				for _, answer := range []func(context.Context, string, ...clientv0.RequestEditorFn) (*http.Response, error){
+					sc.ApproveAuthRequest, sc.RejectAuthRequest,
+				} {
+					resp, err := answer(t.Context(), id)
+					require.NoError(t, err)
+					resp.Body.Close()
+					require.Equal(t, http.StatusNotFound, resp.StatusCode)
+				}
+
+				return nil
+			}),
+		)
 	})
 
 	for _, p := range problems {
 		require.NotRegexp(t, wholeAuthID, p, "a problem names no auth ID")
 	}
 
-	require.Contains(t, logged.String(), "starting node registration", "the log was captured")
+	require.Contains(
+		t,
+		logged.String(),
+		"starting node registration",
+		"the log was captured",
+	)
 	require.NotRegexp(t, wholeAuthID, logged.String(), "the log names no auth ID")
 }

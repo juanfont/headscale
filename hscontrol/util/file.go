@@ -33,7 +33,9 @@ var ErrInvalidFileMode = errors.New("not an octal file mode between 0 and 0777")
 
 // ErrUnknownFileFormat is returned for a file whose extension names no format
 // [UnmarshalByExt] reads.
-var ErrUnknownFileFormat = errors.New("unknown file format, want .json, .hujson, .yaml or .yml")
+var ErrUnknownFileFormat = errors.New(
+	"unknown file format, want .json, .hujson, .yaml or .yml",
+)
 
 // UnmarshalByExt decodes data into a T in the format name's extension picks:
 // .json or .hujson, both read as HuJSON (JSON with comments and trailing
@@ -115,7 +117,11 @@ func AbsolutePath(configDir, path string) string {
 // Bits above [fs.ModePerm] are rejected: [os.Chmod] drops them, so "17777"
 // would silently become 0777.
 func ParseFileMode(s string) (fs.FileMode, error) {
-	mode, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(s), "0o"), Base8, BitSize64)
+	mode, err := strconv.ParseUint(
+		strings.TrimPrefix(strings.ToLower(s), "0o"),
+		Base8,
+		BitSize64,
+	)
 	if err != nil || mode > uint64(fs.ModePerm) {
 		return 0, fmt.Errorf("%w: %q", ErrInvalidFileMode, s)
 	}

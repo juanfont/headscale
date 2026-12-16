@@ -194,14 +194,26 @@ func TestListAPIKeys(t *testing.T) {
 
 	// The key of the request, bob's, comes first.
 	require.Len(t, all, 4)
-	require.Equal(t, 2, pages)
-	require.Equal(t, map[string]APIKeyState{
-		all[0].ID:                          APIKeyValid,
-		valid.ID:                           APIKeyValid,
-		revoked.ID:                         APIKeyRevoked,
-		strconv.FormatUint(expired.ID, 10): APIKeyExpired,
-	}, states)
-	require.Equal(t, "bob", all[0].Owner.User.LoginName)
+	require.Equal(
+		t,
+		2,
+		pages,
+	)
+	require.Equal(
+		t,
+		map[string]APIKeyState{
+			all[0].ID:                          APIKeyValid,
+			valid.ID:                           APIKeyValid,
+			revoked.ID:                         APIKeyRevoked,
+			strconv.FormatUint(expired.ID, 10): APIKeyExpired,
+		},
+		states,
+	)
+	require.Equal(
+		t,
+		"bob",
+		all[0].Owner.User.LoginName,
+	)
 
 	t.Run("user matches the owner", func(t *testing.T) {
 		got, _ := listAllAPIKeys(t, api, auth, "user="+aliceID)
@@ -304,7 +316,11 @@ func TestDeleteAPIKey(t *testing.T) {
 			http.StatusNoContent,
 			api.Delete(Prefix+"/api-keys/"+k.ID, auth).Code,
 		)
-		require.Equal(t, got, getAPIKey(t, api, auth, k.ID))
+		require.Equal(
+			t,
+			got,
+			getAPIKey(t, api, auth, k.ID),
+		)
 	})
 
 	t.Run("a key deletes itself", func(t *testing.T) {
@@ -317,7 +333,11 @@ func TestDeleteAPIKey(t *testing.T) {
 		rec := api.Delete(Prefix+"/api-keys/"+self.ID, bearer)
 		require.Equal(t, http.StatusNoContent, rec.Code)
 		require.Empty(t, rec.Body.String())
-		decodeProblem(t, api.Get(Prefix+"/me", bearer), CodeUnauthorized)
+		decodeProblem(
+			t,
+			api.Get(Prefix+"/me", bearer),
+			CodeUnauthorized,
+		)
 		decodeProblem(
 			t,
 			api.Delete(Prefix+"/api-keys/"+self.ID, bearer),

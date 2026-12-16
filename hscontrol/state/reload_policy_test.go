@@ -27,8 +27,16 @@ func TestReloadPolicyRebuildsPeerMapOnChangeOnly(t *testing.T) {
 
 	// Two users: a user's own devices stay peers under any policy.
 	nodes := append(
-		database.CreateRegisteredNodesForTest(database.CreateUserForTest("reload-user"), 1, "reload-node"),
-		database.CreateRegisteredNodesForTest(database.CreateUserForTest("reload-other"), 1, "reload-other")...,
+		database.CreateRegisteredNodesForTest(
+			database.CreateUserForTest("reload-user"),
+			1,
+			"reload-node",
+		),
+		database.CreateRegisteredNodesForTest(
+			database.CreateUserForTest("reload-other"),
+			1,
+			"reload-other",
+		)...,
 	)
 	require.NoError(t, database.Close())
 
@@ -66,7 +74,12 @@ func TestReloadPolicyRebuildsPeerMapOnChangeOnly(t *testing.T) {
 	require.Equal(t, 1, peers(), "no policy: allow all")
 
 	write(denyAll)
-	require.EqualValues(t, 1, builds.Swap(0), "a changed policy is rebuilt once per write")
+	require.EqualValues(
+		t,
+		1,
+		builds.Swap(0),
+		"a changed policy is rebuilt once per write",
+	)
 	require.Zero(t, peers())
 
 	write(denyAll)

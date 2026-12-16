@@ -69,8 +69,14 @@ func lockDiff(before, after tackLock) ([]string, []string) {
 			continue
 		}
 
-		detail = append(detail, fmt.Sprintf("%s %s -> %s", name, short(pre.id()), short(post.id())))
-		names = append(names, name)
+		detail = append(
+			detail,
+			fmt.Sprintf("%s %s -> %s", name, short(pre.id()), short(post.id())),
+		)
+		names = append(
+			names,
+			name,
+		)
 	}
 
 	sort.Strings(detail)
@@ -138,7 +144,11 @@ func shortList(names []string) string {
 		return strings.Join(names, ", ")
 	}
 
-	return fmt.Sprintf("%s and %d more", strings.Join(names[:maxNamed], ", "), len(names)-maxNamed)
+	return fmt.Sprintf(
+		"%s and %d more",
+		strings.Join(names[:maxNamed], ", "),
+		len(names)-maxNamed,
+	)
 }
 
 // gateFlake proves the flake still evaluates before anything expensive runs.

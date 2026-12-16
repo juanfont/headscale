@@ -69,7 +69,17 @@ func startTestACME(t *testing.T, httpPort, tlsPort int) *testACME {
 		"default": {Description: "default"},
 	})
 	validator := va.New(logger, httpPort, tlsPort, false, resolver, store)
-	acme := wfe.New(logger, store, validator, authority, []string{"pebble.letsencrypt.org"}, false, false, 0, 0)
+	acme := wfe.New(
+		logger,
+		store,
+		validator,
+		authority,
+		[]string{"pebble.letsencrypt.org"},
+		false,
+		false,
+		0,
+		0,
+	)
 
 	srv := httptest.NewTLSServer(acme.Handler())
 	t.Cleanup(srv.Close)
@@ -110,10 +120,18 @@ func startZoneServer(t *testing.T, provider *dnstest.Provider) string {
 		case !strings.HasSuffix(strings.ToLower(q.Name), acmeTestZone):
 			m.Rcode = dns.RcodeRefused
 		case q.Qtype == dns.TypeSOA && strings.EqualFold(q.Name, acmeTestZone):
-			m.Answer = []dns.RR{&dns.SOA{
-				Hdr: hdr, Ns: "ns." + acmeTestZone, Mbox: "hostmaster." + acmeTestZone,
-				Serial: 1, Refresh: 60, Retry: 60, Expire: 60, Minttl: 60,
-			}}
+			m.Answer = []dns.RR{
+				&dns.SOA{
+					Hdr:     hdr,
+					Ns:      "ns." + acmeTestZone,
+					Mbox:    "hostmaster." + acmeTestZone,
+					Serial:  1,
+					Refresh: 60,
+					Retry:   60,
+					Expire:  60,
+					Minttl:  60,
+				},
+			}
 		case q.Qtype == dns.TypeA:
 			m.Answer = []dns.RR{&dns.A{Hdr: hdr, A: net.IPv4(127, 0, 0, 1)}}
 		case q.Qtype == dns.TypeTXT:
@@ -233,13 +251,17 @@ func TestACMETLSSettings(t *testing.T) {
 
 			h := &Headscale{cfg: &types.Config{
 				ServerURL: "https://" + acmeTestHost,
-				Addr:      types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(tlsPort))),
+				Addr: types.ListenAddr(
+					net.JoinHostPort("127.0.0.1", strconv.Itoa(tlsPort)),
+				),
 				TLS: types.TLSConfig{ACME: types.ACMEConfig{
-					Hostname:       acmeTestHost,
-					ChallengeType:  challenge,
-					HTTPListenAddr: types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(httpPort))),
-					URL:            types.HTTPURL(acme.directory),
-					CacheDir:       t.TempDir(),
+					Hostname:      acmeTestHost,
+					ChallengeType: challenge,
+					HTTPListenAddr: types.ListenAddr(
+						net.JoinHostPort("127.0.0.1", strconv.Itoa(httpPort)),
+					),
+					URL:      types.HTTPURL(acme.directory),
+					CacheDir: t.TempDir(),
 				}},
 				DNSConfig: types.DNSConfig{Challenge: types.DNSChallengeConfig{
 					Provider:  acme.provider,
@@ -283,7 +305,11 @@ func TestACMETLSSettings(t *testing.T) {
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
 				var d tls.Dialer
 
-				d.Config = &tls.Config{ServerName: acmeTestHost, RootCAs: acme.roots, MinVersion: tls.VersionTLS12}
+				d.Config = &tls.Config{
+					ServerName: acmeTestHost,
+					RootCAs:    acme.roots,
+					MinVersion: tls.VersionTLS12,
+				}
 
 				conn, err := d.DialContext(t.Context(), "tcp", string(h.cfg.Addr))
 				if assert.NoError(c, err) {
@@ -292,9 +318,16 @@ func TestACMETLSSettings(t *testing.T) {
 			}, 30*time.Second, 200*time.Millisecond, "headscale should serve a certificate from the ACME CA")
 
 			if challenge == types.DNS01ChallengeType {
-				assert.NotEmpty(t, acme.provider.Calls(), "DNS-01 must publish through the DNS provider")
+				assert.NotEmpty(
+					t,
+					acme.provider.Calls(),
+					"DNS-01 must publish through the DNS provider",
+				)
 				assert.EventuallyWithT(t, func(c *assert.CollectT) {
-					assert.Empty(c, acme.provider.Values("_acme-challenge."+acmeTestHost+"."))
+					assert.Empty(
+						c,
+						acme.provider.Values("_acme-challenge."+acmeTestHost+"."),
+					)
 				}, 10*time.Second, 100*time.Millisecond, "challenge record should be removed")
 			}
 		})
@@ -316,16 +349,20 @@ func TestACMERetryStaysOnConfiguredCA(t *testing.T) {
 
 	var stagingHits atomic.Int32
 
-	staging := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		stagingHits.Add(1)
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}))
+	staging := httptest.NewTLSServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			stagingHits.Add(1)
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}),
+	)
 	t.Cleanup(staging.Close)
 
 	prevCA, prevTestCA := certmagic.DefaultACME.CA, certmagic.DefaultACME.TestCA
 	certmagic.DefaultACME.CA, certmagic.DefaultACME.TestCA = acme.directory, staging.URL
 
-	t.Cleanup(func() { certmagic.DefaultACME.CA, certmagic.DefaultACME.TestCA = prevCA, prevTestCA })
+	t.Cleanup(
+		func() { certmagic.DefaultACME.CA, certmagic.DefaultACME.TestCA = prevCA, prevTestCA },
+	)
 
 	// The CA resolves TXT from acme.provider, so records published here are
 	// never seen and every validation fails, like a mistyped DNS delegation.
@@ -333,7 +370,9 @@ func TestACMERetryStaysOnConfiguredCA(t *testing.T) {
 
 	h := &Headscale{cfg: &types.Config{
 		ServerURL: "https://" + acmeTestHost,
-		Addr:      types.ListenAddr(net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t)))),
+		Addr: types.ListenAddr(
+			net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t))),
+		),
 		TLS: types.TLSConfig{ACME: types.ACMEConfig{
 			Hostname:      acmeTestHost,
 			ChallengeType: types.DNS01ChallengeType,
@@ -379,9 +418,19 @@ func testKeypair(t *testing.T, notBefore, notAfter time.Time) ([]byte, []byte, [
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	template := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: notBefore, NotAfter: notAfter}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotBefore:    notBefore,
+		NotAfter:     notAfter,
+	}
 
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &priv.PublicKey, priv)
+	der, err := x509.CreateCertificate(
+		rand.Reader,
+		template,
+		template,
+		&priv.PublicKey,
+		priv,
+	)
 	require.NoError(t, err)
 
 	keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
@@ -404,7 +453,10 @@ func servedCertificate(t *testing.T, cfg *tls.Config, serverName string) []byte 
 	go func() { _ = tls.Server(serverEnd, cfg).HandshakeContext(t.Context()) }()
 
 	//nolint:gosec // reads the served certificate, trusts nothing
-	client := tls.Client(clientEnd, &tls.Config{ServerName: serverName, InsecureSkipVerify: true})
+	client := tls.Client(
+		clientEnd,
+		&tls.Config{ServerName: serverName, InsecureSkipVerify: true},
+	)
 	require.NoError(t, client.HandshakeContext(t.Context()))
 
 	return client.ConnectionState().PeerCertificates[0].Raw
@@ -421,14 +473,32 @@ func TestStaticTLSReload(t *testing.T) {
 	}
 
 	now := time.Now()
-	derA, certA, keyA := testKeypair(t, now.Add(-time.Hour), now.Add(time.Hour))
-	derB, certB, keyB := testKeypair(t, now.Add(-time.Hour), now.Add(time.Hour))
-	_, certExpired, keyExpired := testKeypair(t, now.Add(-2*time.Hour), now.Add(-time.Hour))
-	_, certFuture, keyFuture := testKeypair(t, now.Add(time.Hour), now.Add(2*time.Hour))
+	derA, certA, keyA := testKeypair(
+		t,
+		now.Add(-time.Hour),
+		now.Add(time.Hour),
+	)
+	derB, certB, keyB := testKeypair(
+		t,
+		now.Add(-time.Hour),
+		now.Add(time.Hour),
+	)
+	_, certExpired, keyExpired := testKeypair(
+		t,
+		now.Add(-2*time.Hour),
+		now.Add(-time.Hour),
+	)
+	_, certFuture, keyFuture := testKeypair(
+		t,
+		now.Add(time.Hour),
+		now.Add(2*time.Hour),
+	)
 
 	write(t, certA, keyA)
 
-	h := &Headscale{cfg: &types.Config{TLS: types.TLSConfig{CertPath: certPath, KeyPath: keyPath}}}
+	h := &Headscale{
+		cfg: &types.Config{TLS: types.TLSConfig{CertPath: certPath, KeyPath: keyPath}},
+	}
 
 	bundle, err := h.getTLSSettings(t.Context())
 	require.NoError(t, err)
@@ -440,7 +510,13 @@ func TestStaticTLSReload(t *testing.T) {
 		t.Helper()
 
 		for _, serverName := range []string{"", "headscale.example.com"} {
-			assert.Equal(t, want, servedCertificate(t, bundle.Config, serverName), "SNI %q", serverName)
+			assert.Equal(
+				t,
+				want,
+				servedCertificate(t, bundle.Config, serverName),
+				"SNI %q",
+				serverName,
+			)
 		}
 	}
 
@@ -458,7 +534,12 @@ func TestStaticTLSReload(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			write(t, pair[0], pair[1])
-			require.ErrorContains(t, bundle.Reload(), certPath, "the operator must see which file failed")
+			require.ErrorContains(
+				t,
+				bundle.Reload(),
+				certPath,
+				"the operator must see which file failed",
+			)
 			assertServed(t, derB)
 		})
 	}
@@ -492,7 +573,9 @@ func TestStaticTLSExpiredAtStartup(t *testing.T) {
 	require.NoError(t, os.WriteFile(certPath, certPEM, 0o600))
 	require.NoError(t, os.WriteFile(keyPath, keyPEM, 0o600))
 
-	h := &Headscale{cfg: &types.Config{TLS: types.TLSConfig{CertPath: certPath, KeyPath: keyPath}}}
+	h := &Headscale{
+		cfg: &types.Config{TLS: types.TLSConfig{CertPath: certPath, KeyPath: keyPath}},
+	}
 
 	bundle, err := h.getTLSSettings(t.Context())
 	require.NoError(t, err)
@@ -500,7 +583,14 @@ func TestStaticTLSExpiredAtStartup(t *testing.T) {
 }
 
 func TestStaticTLSLoadErrorNamesConfigKeys(t *testing.T) {
-	h := &Headscale{cfg: &types.Config{TLS: types.TLSConfig{CertPath: "/nonexistent/cert", KeyPath: "/nonexistent/key"}}}
+	h := &Headscale{
+		cfg: &types.Config{
+			TLS: types.TLSConfig{
+				CertPath: "/nonexistent/cert",
+				KeyPath:  "/nonexistent/key",
+			},
+		},
+	}
 
 	_, err := h.getTLSSettings(t.Context())
 	require.ErrorContains(t, err, "tls.cert_path")

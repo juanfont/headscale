@@ -134,11 +134,15 @@ func TestGetMe(t *testing.T) {
 
 		got, err := json.Marshal(me)
 		require.NoError(t, err)
-		require.JSONEq(t, `{
+		require.JSONEq(
+			t,
+			`{
 			"principal": {"kind": "local", "identity": null, "user": null},
 			"credential": null,
 			"authorization": {"scopes": ["all"], "tags": null, "resources": "all"}
-		}`, string(got))
+		}`,
+			string(got),
+		)
 	})
 
 	t.Run("a token with no tags may give none", func(t *testing.T) {
@@ -191,10 +195,14 @@ func TestGetHealth(t *testing.T) {
 
 	rec = api.Get(Prefix+"/health", auth)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	require.JSONEq(t, `{"healthy": true, "databaseConnectivity": true, "warnings": [
+	require.JSONEq(
+		t,
+		`{"healthy": true, "databaseConnectivity": true, "warnings": [
 		{"code": "node_name_invalid", "message": "2 nodes have a name that is not valid.", "details": {"count": 2}},
 		{"code": "node_expiry_invalid", "message": "1 node has a key expiry that is not valid.", "details": {"count": 1}}
-	]}`, rec.Body.String())
+	]}`,
+		rec.Body.String(),
+	)
 
 	t.Run("a database that does not answer is unhealthy", func(t *testing.T) {
 		down := newBackend(t)
@@ -207,13 +215,17 @@ func TestGetHealth(t *testing.T) {
 		).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, Prefix+"/health", nil))
 
 		p := decodeProblem(t, rec, CodeUnhealthy)
-		require.Equal(t, map[string]any{"reasons": []any{
-			map[string]any{
-				"code":    "database_unreachable",
-				"message": "The database does not answer.",
-				"details": map[string]any{},
-			},
-		}}, p.Details)
+		require.Equal(
+			t,
+			map[string]any{"reasons": []any{
+				map[string]any{
+					"code":    "database_unreachable",
+					"message": "The database does not answer.",
+					"details": map[string]any{},
+				},
+			}},
+			p.Details,
+		)
 	})
 }
 

@@ -31,8 +31,10 @@ func TestURLKeys(t *testing.T) {
 		// url, urls or address, and keys whose example holds a URL; not maps
 		// or pointers without one. List any other URL key in URLKeys by hand.
 		name := f.Path[strings.LastIndex(f.Path, ".")+1:]
-		if typ == reflect.TypeFor[HTTPURL]() || strings.HasSuffix(name, "url") || strings.HasSuffix(name, "urls") ||
-			strings.HasSuffix(name, "address") || strings.Contains(f.Field.Tag.Get("example"), "://") {
+		if typ == reflect.TypeFor[HTTPURL]() || strings.HasSuffix(name, "url") ||
+			strings.HasSuffix(name, "urls") ||
+			strings.HasSuffix(name, "address") ||
+			strings.Contains(f.Field.Tag.Get("example"), "://") {
 			assert.Contains(t, URLKeys, f.Path)
 		}
 	}
@@ -153,7 +155,11 @@ func TestConfigFields(t *testing.T) {
 		"tuning.node_store_batch_timeout",
 	}
 	// dns.extra_records is a list, a leaf like any other.
-	wantOpen := []string{"dns.nameservers.split", "dns.challenge.provider", "oidc.extra_params"}
+	wantOpen := []string{
+		"dns.nameservers.split",
+		"dns.challenge.provider",
+		"oidc.extra_params",
+	}
 
 	var cfg Config
 
@@ -304,7 +310,8 @@ func newDocSchema(tree []ConfigField) docSchema {
 		first, _, nested := strings.Cut(f.Path, ".")
 		s.top[first] = true
 
-		if last := f.Path[strings.LastIndex(f.Path, ".")+1:]; nested && snakeCase.MatchString(last) {
+		if last := f.Path[strings.LastIndex(f.Path, ".")+1:]; nested &&
+			snakeCase.MatchString(last) {
 			s.lastSegments[last] = true
 		}
 
@@ -388,7 +395,10 @@ func (s docSchema) unknownKeys(text string) []string {
 }
 
 func (s docSchema) goFieldNames(text string) []string {
-	return slices.DeleteFunc(bareWords(text), func(w string) bool { return !s.goNames[w] })
+	return slices.DeleteFunc(
+		bareWords(text),
+		func(w string) bool { return !s.goNames[w] },
+	)
 }
 
 // markup is what Markdown swallows as HTML, or a template engine runs.
@@ -415,9 +425,13 @@ func undocumentedValues(tree []ConfigField) []string {
 		e, ok := reflect.TypeAssert[enum](f.Value)
 		prefix := f.Field.Type.Name() + "="
 
-		if !ok || !slices.ContainsFunc(slices.Collect(maps.Keys(configValueDocs)), func(k string) bool {
-			return strings.HasPrefix(k, prefix)
-		}) {
+		if !ok ||
+			!slices.ContainsFunc(
+				slices.Collect(maps.Keys(configValueDocs)),
+				func(k string) bool {
+					return strings.HasPrefix(k, prefix)
+				},
+			) {
 			continue
 		}
 
@@ -463,16 +477,23 @@ func TestConfigDocsStyle(t *testing.T) {
 			accepts: []string{"See [DNS](https://headscale.net/stable/ref/dns/)."},
 		},
 		{
-			name:    "keys in backticks",
-			check:   schema.bareKeys,
-			rejects: []string{"Requires dns.base_domain.", "Applied only when write_ahead_log is true."},
-			accepts: []string{"Each node below `dns.base_domain`, as the policy allows; see [DNS](https://headscale.net/stable/ref/dns/)."},
+			name:  "keys in backticks",
+			check: schema.bareKeys,
+			rejects: []string{
+				"Requires dns.base_domain.",
+				"Applied only when write_ahead_log is true.",
+			},
+			accepts: []string{
+				"Each node below `dns.base_domain`, as the policy allows; see [DNS](https://headscale.net/stable/ref/dns/).",
+			},
 		},
 		{
 			name:    "backticked keys exist",
 			check:   schema.unknownKeys,
 			rejects: []string{"Set `dns.challenge.provider.name`."},
-			accepts: []string{"Set `dns.challenge.provider.<setting>` or `dns.base_domain`, e.g. `1.1.1.1:53` in `config.yaml`."},
+			accepts: []string{
+				"Set `dns.challenge.provider.<setting>` or `dns.base_domain`, e.g. `1.1.1.1:53` in `config.yaml`.",
+			},
 		},
 		{
 			name:    "no Go field names",
@@ -481,9 +502,14 @@ func TestConfigDocsStyle(t *testing.T) {
 			accepts: []string{"Requires MagicDNS and an IPv4 address."},
 		},
 		{
-			name:    "no markup Markdown or templates eat",
-			check:   schema.markup,
-			rejects: []string{"Reads file:<path>.", "Shows {{ .Name }}.", "Shows {% raw %}.", "Shows {# note #}."},
+			name:  "no markup Markdown or templates eat",
+			check: schema.markup,
+			rejects: []string{
+				"Reads file:<path>.",
+				"Shows {{ .Name }}.",
+				"Shows {% raw %}.",
+				"Shows {# note #}.",
+			},
 			accepts: []string{"Reads `file:<path>`; shows `<redacted>`."},
 		},
 	}
@@ -541,7 +567,12 @@ func TestConfigKeyNaming(t *testing.T) {
 		case reflect.TypeFor[time.Duration]():
 			assert.NotRegexp(t, badDuration, name, "%s: duration", f.Path)
 		case reflect.TypeFor[ListenAddr]():
-			assert.Truef(t, strings.HasSuffix(name, "listen_addr"), "%s: listen address", f.Path)
+			assert.Truef(
+				t,
+				strings.HasSuffix(name, "listen_addr"),
+				"%s: listen address",
+				f.Path,
+			)
 		}
 	}
 }

@@ -34,7 +34,9 @@ var (
 	nodeRef       = regexp.MustCompile(`(?m)^(FROM\s+node:)(\S+)`)
 	rustRef       = regexp.MustCompile(`(?m)^(FROM\s+rust:)(\S+)`)
 	distrolessRef = regexp.MustCompile(`(gcr\.io/distroless/base-debian)(\d+)`)
-	temurinRef    = regexp.MustCompile(`(?m)^(FROM\s+(?:--platform=\S+\s+)?eclipse-temurin:)(\S+)`)
+	temurinRef    = regexp.MustCompile(
+		`(?m)^(FROM\s+(?:--platform=\S+\s+)?eclipse-temurin:)(\S+)`,
+	)
 
 	alpineTag = regexp.MustCompile(`^(\d+\.\d+)$`)
 	nodeTag   = regexp.MustCompile(`^(\d+)-alpine$`)
@@ -63,8 +65,12 @@ func imageBumps() []imageBump {
 		{
 			Name:   "debian",
 			Prefix: dockerfilePrefix,
-			Files:  []string{"Dockerfile.integration", "Dockerfile.integration-ci", "Dockerfile.tailscale-rs"},
-			Ref:    debianRef,
+			Files: []string{
+				"Dockerfile.integration",
+				"Dockerfile.integration-ci",
+				"Dockerfile.tailscale-rs",
+			},
+			Ref: debianRef,
 			Resolve: func(ctx context.Context, _ string) (string, error) {
 				code, err := debianStableCodename(ctx)
 				if err != nil {
@@ -133,7 +139,11 @@ func imageBumps() []imageBump {
 			Resolve: func(ctx context.Context, have string) (string, error) {
 				m := temurinTag.FindStringSubmatch(have)
 				if m == nil {
-					return "", fmt.Errorf("%w: eclipse-temurin %s", errNoMatchingTag, have)
+					return "", fmt.Errorf(
+						"%w: eclipse-temurin %s",
+						errNoMatchingTag,
+						have,
+					)
 				}
 
 				pattern := regexp.MustCompile(`^(\d+)` + regexp.QuoteMeta(m[2]) + `$`)
@@ -213,7 +223,12 @@ func currentImageRef(r *repo, def imageBump) (string, error) {
 		}
 	}
 
-	return "", fmt.Errorf("%w: %s in %s", errNoMatchingTag, def.Name, strings.Join(def.Files, ", "))
+	return "", fmt.Errorf(
+		"%w: %s in %s",
+		errNoMatchingTag,
+		def.Name,
+		strings.Join(def.Files, ", "),
+	)
 }
 
 func applyImage(def imageBump) func(context.Context, *repo) (change, error) {
@@ -264,7 +279,15 @@ func applyImage(def imageBump) func(context.Context, *repo) (change, error) {
 
 		return change{
 			Summary: fmt.Sprintf("%s %s to %s", def.Name, have, want),
-			Detail:  []string{fmt.Sprintf("%s %s -> %s in %s", def.Name, have, want, strings.Join(touched, ", "))},
+			Detail: []string{
+				fmt.Sprintf(
+					"%s %s -> %s in %s",
+					def.Name,
+					have,
+					want,
+					strings.Join(touched, ", "),
+				),
+			},
 		}, nil
 	}
 }

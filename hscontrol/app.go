@@ -32,10 +32,16 @@ import (
 )
 
 var (
-	errSTUNAddressNotSet                   = errors.New("STUN address not set")
-	errSocketInUse                         = errors.New("another headscale is serving unix_socket")
-	errSocketNotASocket                    = errors.New("unix_socket exists and is not a socket")
-	errTLSCertificateNotValidNow           = errors.New("TLS certificate is not valid now")
+	errSTUNAddressNotSet = errors.New("STUN address not set")
+	errSocketInUse       = errors.New(
+		"another headscale is serving unix_socket",
+	)
+	errSocketNotASocket = errors.New(
+		"unix_socket exists and is not a socket",
+	)
+	errTLSCertificateNotValidNow = errors.New(
+		"TLS certificate is not valid now",
+	)
 	errUnsupportedLetsEncryptChallengeType = errors.New(
 		"unknown value for Lets Encrypt challenge type",
 	)
@@ -131,7 +137,10 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 	// require_provider_at_startup says.
 	var oidcClientSecret string
 	if cfg.OIDC.Issuer != "" {
-		oidcClientSecret, err = types.ResolveSecret("oidc.client_secret", string(cfg.OIDC.ClientSecret))
+		oidcClientSecret, err = types.ResolveSecret(
+			"oidc.client_secret",
+			string(cfg.OIDC.ClientSecret),
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -156,7 +165,10 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		err = iso.CheckIsolation()
 		if err != nil {
 			// A Go-only provider may have no name.
-			name := cmp.Or(cfg.DNSConfig.Challenge.ProviderName(), fmt.Sprintf("%T", provider))
+			name := cmp.Or(
+				cfg.DNSConfig.Challenge.ProviderName(),
+				fmt.Sprintf("%T", provider),
+			)
 
 			return nil, fmt.Errorf("%w for %s: %w", dns.ErrProviderConfig, name, err)
 		}
@@ -211,7 +223,9 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		node, ok := app.state.GetNodeByID(ni)
 		if !ok {
 			// A delete that raced this timer already did its job.
-			glog.Debug().Uint64(zf.NodeID, ni.Uint64()).Msg("node already deleted, skipping")
+			glog.Debug().
+				Uint64(zf.NodeID, ni.Uint64()).
+				Msg("node already deleted, skipping")
 
 			return
 		}
@@ -264,7 +278,9 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 	}
 
 	if cfg.DERP.Server.Enabled {
-		derpServerKey, err := readOrCreatePrivateKey(cfg.AbsPath(cfg.DERP.Server.PrivateKeyPath))
+		derpServerKey, err := readOrCreatePrivateKey(
+			cfg.AbsPath(cfg.DERP.Server.PrivateKeyPath),
+		)
 		if err != nil {
 			return nil, fmt.Errorf("reading or creating DERP server private key: %w", err)
 		}
@@ -393,7 +409,10 @@ func registerDERPVerify(handle func(*http.Request, io.Writer) error) {
 // newAuthProvider is OIDC when oidc.issuer is set and the provider answers,
 // web login otherwise. A stop during discovery, or an unavailable provider
 // with oidc.require_provider_at_startup, is an error.
-func (h *Headscale) newAuthProvider(ctx context.Context, oidcClientSecret string) (AuthProvider, error) {
+func (h *Headscale) newAuthProvider(
+	ctx context.Context,
+	oidcClientSecret string,
+) (AuthProvider, error) {
 	cfg := h.cfg
 
 	var authProvider AuthProvider
@@ -419,7 +438,9 @@ func (h *Headscale) newAuthProvider(ctx context.Context, oidcClientSecret string
 			if cfg.OIDC.RequireProviderAtStartup {
 				return nil, err
 			} else {
-				log.Warn().Err(err).Msg("failed to set up OIDC provider, falling back to CLI based authentication")
+				log.Warn().
+					Err(err).
+					Msg("failed to set up OIDC provider, falling back to CLI based authentication")
 			}
 		} else {
 			authProvider = oidcProvider

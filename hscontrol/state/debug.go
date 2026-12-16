@@ -137,8 +137,13 @@ func (s *State) DebugDERPMap() string {
 		fmt.Fprintf(&sb, "  - Nodes: %d\n", len(region.Nodes))
 
 		for _, node := range region.Nodes {
-			fmt.Fprintf(&sb, "    - %s (%s:%d)\n",
-				node.Name, node.HostName, node.DERPPort)
+			fmt.Fprintf(
+				&sb,
+				"    - %s (%s:%d)\n",
+				node.Name,
+				node.HostName,
+				node.DERPPort,
+			)
 
 			if node.STUNPort != 0 {
 				fmt.Fprintf(&sb, "      STUN: %d\n", node.STUNPort)
@@ -168,8 +173,12 @@ func (s *State) DebugSSHPolicies() map[string]*tailcfg.SSHPolicy {
 			continue
 		}
 
-		key := fmt.Sprintf("id:%d hostname:%s givenname:%s",
-			node.ID(), node.Hostname(), node.GivenName())
+		key := fmt.Sprintf(
+			"id:%d hostname:%s givenname:%s",
+			node.ID(),
+			node.Hostname(),
+			node.GivenName(),
+		)
 		sshPolicies[key] = pol
 	}
 

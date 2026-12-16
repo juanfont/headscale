@@ -36,7 +36,9 @@ func TestAuthIDNotLogged(t *testing.T) {
 			Interface("interface", id).
 			Interface("inside", struct{ ID types.AuthID }{id}).
 			Msgf("formatted %v %s %+v", id, id, struct{ ID types.AuthID }{id})
-		log.Error().Err(fmt.Errorf("%w: %v", types.ErrInvalidAuthIDChars, id)).Msg("lazy error")
+		log.Error().
+			Err(fmt.Errorf("%w: %v", types.ErrInvalidAuthIDChars, id)).
+			Msg("lazy error")
 	})
 
 	t.Run("registration", func(t *testing.T) {
@@ -63,11 +65,24 @@ func TestAuthIDNotLogged(t *testing.T) {
 		for _, name := range []string{"first", "second"} {
 			user := app.state.CreateUserForTest(name)
 			authID := types.MustAuthID()
-			require.NoError(t, app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
-				MachineKey: machine, NodeKey: key.NewNode().Public(), Hostname: "moved",
-			})))
+			require.NoError(
+				t,
+				app.state.SetAuthCacheEntry(
+					authID,
+					types.NewRegisterAuthRequest(&types.RegistrationData{
+						MachineKey: machine,
+						NodeKey:    key.NewNode().Public(),
+						Hostname:   "moved",
+					}),
+				),
+			)
 
-			_, _, err := app.state.HandleNodeFromAuthPath(authID, types.UserID(user.ID), nil, util.RegisterMethodCLI)
+			_, _, err := app.state.HandleNodeFromAuthPath(
+				authID,
+				types.UserID(user.ID),
+				nil,
+				util.RegisterMethodCLI,
+			)
 			require.NoError(t, err)
 		}
 	})
@@ -79,9 +94,18 @@ func TestAuthIDNotLogged(t *testing.T) {
 		f.followUp(t, types.MustAuthID())
 
 		registration := types.MustAuthID()
-		require.NoError(t, f.ns.headscale.state.SetAuthCacheEntry(registration, types.NewRegisterAuthRequest(&types.RegistrationData{
-			MachineKey: key.NewMachine().Public(), NodeKey: key.NewNode().Public(), Hostname: "node",
-		})))
+		require.NoError(
+			t,
+			f.ns.headscale.state.SetAuthCacheEntry(
+				registration,
+				types.NewRegisterAuthRequest(&types.RegistrationData{
+					MachineKey: key.NewMachine().
+						Public(),
+					NodeKey:  key.NewNode().Public(),
+					Hostname: "node",
+				}),
+			),
+		)
 
 		rec := f.followUp(t, registration)
 		require.Equal(t, http.StatusBadRequest, rec.Code)
@@ -93,7 +117,9 @@ func TestAuthIDNotLogged(t *testing.T) {
 		require.True(t, ok)
 
 		sshID, nodes := b.pendingSSHCheck(t)
-		b.idp.QueueUser(&mockoidc.MockUser{Subject: "other-ssh-user", PreferredUsername: "other"})
+		b.idp.QueueUser(
+			&mockoidc.MockUser{Subject: "other-ssh-user", PreferredUsername: "other"},
+		)
 		status, _, _ := b.get(t, b.publicURL+"/auth/"+sshID.Raw())
 		require.Equal(t, http.StatusForbidden, status)
 
@@ -108,8 +134,22 @@ func TestAuthIDNotLogged(t *testing.T) {
 		_, err := provider.sshCheckSource(regID, regReq, owner)
 		require.Error(t, err)
 
-		provider.beginConfirmation(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), sshID, true, owner, nil)
-		provider.beginConfirmation(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), types.MustAuthID(), true, owner, nil)
+		provider.beginConfirmation(
+			httptest.NewRecorder(),
+			httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil),
+			sshID,
+			true,
+			owner,
+			nil,
+		)
+		provider.beginConfirmation(
+			httptest.NewRecorder(),
+			httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil),
+			types.MustAuthID(),
+			true,
+			owner,
+			nil,
+		)
 
 		tagged := nodes[0].Clone()
 		tagged.Tags = []string{"tag:changed"}

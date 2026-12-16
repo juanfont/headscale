@@ -84,7 +84,15 @@ func TestAPIv2(t *testing.T) {
 			})
 
 			node := srv.CreateRegisteredNode(t, owner, "dut-tf")
-			apiv2DevicesACLTerraform(t, version, srv, srv.URL, apiKey, node.Hostname(), node.ID())
+			apiv2DevicesACLTerraform(
+				t,
+				version,
+				srv,
+				srv.URL,
+				apiKey,
+				node.Hostname(),
+				node.ID(),
+			)
 		})
 	})
 }
@@ -92,7 +100,12 @@ func TestAPIv2(t *testing.T) {
 // apiv2GoClient exercises the official SDK with untagged (user-owned) keys — the
 // default Terraform/tscli path — validating each operation against the server's
 // stored PreAuthKey, plus ephemeral and default-expiry permutations.
-func apiv2GoClient(t *testing.T, srv *servertest.TestServer, baseURL, apiKey string, owner *types.User) {
+func apiv2GoClient(
+	t *testing.T,
+	srv *servertest.TestServer,
+	baseURL, apiKey string,
+	owner *types.User,
+) {
 	t.Helper()
 
 	ctx := t.Context()
@@ -144,7 +157,11 @@ func apiv2GoClient(t *testing.T, srv *servertest.TestServer, baseURL, apiKey str
 	revoked, err := keys.Get(ctx, created.ID)
 	require.NoError(t, err, "revoked key stays retrievable")
 	assert.True(t, revoked.Invalid, "revoked key reports invalid")
-	require.NotNil(t, srvPreAuthKey(t, srv, created.ID).Revoked, "key soft-revoked server-side")
+	require.NotNil(
+		t,
+		srvPreAuthKey(t, srv, created.ID).Revoked,
+		"key soft-revoked server-side",
+	)
 
 	// Permutation — ephemeral key.
 	var ephReq tsclient.CreateKeyRequest
@@ -198,7 +215,12 @@ func srvUserCount(t *testing.T, srv *servertest.TestServer) int {
 // apiv2UsersGoClient exercises the Users data sources through the official SDK:
 // get-by-id, list, the type/role filters (member matches all, anything else
 // matches nothing), and a typed 404 — each cross-checked against server truth.
-func apiv2UsersGoClient(t *testing.T, srv *servertest.TestServer, baseURL, apiKey string, owner *types.User) {
+func apiv2UsersGoClient(
+	t *testing.T,
+	srv *servertest.TestServer,
+	baseURL, apiKey string,
+	owner *types.User,
+) {
 	t.Helper()
 
 	ctx := t.Context()
@@ -207,12 +229,32 @@ func apiv2UsersGoClient(t *testing.T, srv *servertest.TestServer, baseURL, apiKe
 
 	got, err := ur.Get(ctx, ownerID)
 	require.NoError(t, err)
-	assert.Equal(t, ownerID, got.ID)
-	assert.Equal(t, owner.Username(), got.LoginName)
-	assert.Equal(t, tsclient.UserTypeMember, got.Type)
-	assert.Equal(t, tsclient.UserStatusActive, got.Status)
-	assert.Equal(t, srv.State().ListNodesByUser(types.UserID(owner.ID)).Len(), got.DeviceCount,
-		"deviceCount matches the server's node count for the user")
+	assert.Equal(
+		t,
+		ownerID,
+		got.ID,
+	)
+	assert.Equal(
+		t,
+		owner.Username(),
+		got.LoginName,
+	)
+	assert.Equal(
+		t,
+		tsclient.UserTypeMember,
+		got.Type,
+	)
+	assert.Equal(
+		t,
+		tsclient.UserStatusActive,
+		got.Status,
+	)
+	assert.Equal(
+		t,
+		srv.State().ListNodesByUser(types.UserID(owner.ID)).Len(),
+		got.DeviceCount,
+		"deviceCount matches the server's node count for the user",
+	)
 
 	all, err := ur.List(ctx, nil, nil)
 	require.NoError(t, err)
@@ -292,20 +334,31 @@ func apiv2TSCLI(t *testing.T, srv *servertest.TestServer, baseURL, apiKey string
 	run, _ := tscliRunner(t, baseURL, apiKey)
 
 	out := run(
-		"create", "key",
-		"--type", "authkey",
-		"--description", "tscli",
-		"--expiry", "1h",
+		"create",
+		"key",
+		"--type",
+		"authkey",
+		"--description",
+		"tscli",
+		"--expiry",
+		"1h",
 		"--reusable",
-		"--tags", "tag:ci",
-		"-o", "json",
+		"--tags",
+		"tag:ci",
+		"-o",
+		"json",
 	)
 
 	var created struct {
 		ID  string `json:"id"`
 		Key string `json:"key"`
 	}
-	require.NoErrorf(t, json.Unmarshal([]byte(out), &created), "tscli create output: %s", out)
+	require.NoErrorf(
+		t,
+		json.Unmarshal([]byte(out), &created),
+		"tscli create output: %s",
+		out,
+	)
 	assert.NotEmpty(t, created.ID)
 	assert.NotEmpty(t, created.Key, "secret returned on create")
 
@@ -330,8 +383,16 @@ func apiv2TSCLI(t *testing.T, srv *servertest.TestServer, baseURL, apiKey string
 	// DELETE soft-revokes: the key stays retrievable (invalid) server-side until
 	// the collector reaps it.
 	run("delete", "key", "--key", created.ID)
-	assert.Contains(t, run("get", "key", "--key", created.ID, "-o", "json"), `"invalid": true`)
-	require.NotNil(t, srvPreAuthKey(t, srv, created.ID).Revoked, "key soft-revoked server-side")
+	assert.Contains(
+		t,
+		run("get", "key", "--key", created.ID, "-o", "json"),
+		`"invalid": true`,
+	)
+	require.NotNil(
+		t,
+		srvPreAuthKey(t, srv, created.ID).Revoked,
+		"key soft-revoked server-side",
+	)
 }
 
 // terraformConfig drives the tailscale_tailnet_key resource against the local
@@ -355,7 +416,13 @@ output "key_description" { value = tailscale_tailnet_key.test.description }
 
 // apiv2Terraform runs a tofu init→apply→(no-drift)→destroy roundtrip on a
 // tailnet key, cross-checking the provider outputs and the server's stored key.
-func apiv2Terraform(t *testing.T, version string, srv *servertest.TestServer, baseURL, apiKey string, owner *types.User) {
+func apiv2Terraform(
+	t *testing.T,
+	version string,
+	srv *servertest.TestServer,
+	baseURL, apiKey string,
+	owner *types.User,
+) {
 	t.Helper()
 
 	tf := newTofu(t, version, baseURL, apiKey, terraformConfig)
@@ -420,21 +487,52 @@ output "via6"              { value = data.tailscale_4via6.site.ipv6 }
 // tailscale_user + tailscale_users data sources (and the provider-local
 // tailscale_4via6), cross-checking the data-source outputs against the server's
 // stored users.
-func apiv2UsersTerraform(t *testing.T, version string, srv *servertest.TestServer, baseURL, apiKey string, owner *types.User) {
+func apiv2UsersTerraform(
+	t *testing.T,
+	version string,
+	srv *servertest.TestServer,
+	baseURL, apiKey string,
+	owner *types.User,
+) {
 	t.Helper()
 
-	tf := newTofu(t, version, baseURL, apiKey, fmt.Sprintf(usersTFConfig, owner.Username()))
+	tf := newTofu(
+		t,
+		version,
+		baseURL,
+		apiKey,
+		fmt.Sprintf(usersTFConfig, owner.Username()),
+	)
 
 	tf.run("init", "-no-color", "-input=false")
 	tf.run("apply", "-auto-approve", "-no-color", "-input=false", "-parallelism=1")
 
 	outputs := tf.outputs()
-	assert.Equal(t, strconv.FormatUint(uint64(owner.ID), 10), outputs.str(t, "user_id"))
-	assert.Equal(t, owner.Username(), outputs.str(t, "user_login_name"))
-	assert.Equal(t, "member", outputs.str(t, "user_type"))
-	assert.Equal(t, srv.State().ListNodesByUser(types.UserID(owner.ID)).Len(),
-		int(outputs.num(t, "user_device_count")))
-	assert.Equal(t, srvUserCount(t, srv), int(outputs.num(t, "users_count")))
+	assert.Equal(
+		t,
+		strconv.FormatUint(uint64(owner.ID), 10),
+		outputs.str(t, "user_id"),
+	)
+	assert.Equal(
+		t,
+		owner.Username(),
+		outputs.str(t, "user_login_name"),
+	)
+	assert.Equal(
+		t,
+		"member",
+		outputs.str(t, "user_type"),
+	)
+	assert.Equal(
+		t,
+		srv.State().ListNodesByUser(types.UserID(owner.ID)).Len(),
+		int(outputs.num(t, "user_device_count")),
+	)
+	assert.Equal(
+		t,
+		srvUserCount(t, srv),
+		int(outputs.num(t, "users_count")),
+	)
 
 	// tailscale_4via6 is computed by the provider with no server call; assert it
 	// resolved to a Tailscale 4via6 address.
@@ -445,7 +543,12 @@ func apiv2UsersTerraform(t *testing.T, version string, srv *servertest.TestServe
 
 	// destroy removes only TF state; the users persist (they are data sources).
 	tf.run("destroy", "-auto-approve", "-no-color", "-input=false", "-parallelism=1")
-	assert.GreaterOrEqual(t, srvUserCount(t, srv), 1, "users persist across data-source destroy")
+	assert.GreaterOrEqual(
+		t,
+		srvUserCount(t, srv),
+		1,
+		"users persist across data-source destroy",
+	)
 }
 
 // aclValidateTFConfig is a policy whose own test fails: an allowed flow its
@@ -463,7 +566,12 @@ resource "tailscale_acl" "policy" {
 // apiv2ACLValidateTerraform proves the provider's plan-time check reaches
 // acl/validate: plan refuses a policy whose test fails, with headscale's
 // reason, and stores nothing.
-func apiv2ACLValidateTerraform(t *testing.T, version string, srv *servertest.TestServer, baseURL, apiKey string) {
+func apiv2ACLValidateTerraform(
+	t *testing.T,
+	version string,
+	srv *servertest.TestServer,
+	baseURL, apiKey string,
+) {
 	t.Helper()
 
 	before, err := srv.State().GetPolicy()
@@ -552,7 +660,13 @@ type tofu struct {
 func newTofu(t *testing.T, version, baseURL, apiKey, config string) *tofu {
 	t.Helper()
 
-	return newTofuEnv(t, version, config, "TAILSCALE_BASE_URL="+baseURL, "TAILSCALE_API_KEY="+apiKey)
+	return newTofuEnv(
+		t,
+		version,
+		config,
+		"TAILSCALE_BASE_URL="+baseURL,
+		"TAILSCALE_API_KEY="+apiKey,
+	)
 }
 
 // newTofuEnv writes a workspace for config on provider version. env carries
@@ -567,8 +681,18 @@ func newTofuEnv(t *testing.T, version, config string, env ...string) *tofu {
 	require.NoError(t, err)
 
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.tf"), []byte(config), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "provider.tf"), fmt.Appendf(nil, tofuProviderBlock, version), 0o600))
+	require.NoError(
+		t,
+		os.WriteFile(filepath.Join(dir, "main.tf"), []byte(config), 0o600),
+	)
+	require.NoError(
+		t,
+		os.WriteFile(
+			filepath.Join(dir, "provider.tf"),
+			fmt.Appendf(nil, tofuProviderBlock, version),
+			0o600,
+		),
+	)
 
 	env = append(os.Environ(), append(env,
 		"TAILSCALE_TAILNET=-",
@@ -603,15 +727,21 @@ func (tf *tofu) run(args ...string) string {
 func (tf *tofu) assertNoDrift() {
 	tf.t.Helper()
 
-	out, err := tf.cmd("plan", "-detailed-exitcode", "-no-color", "-input=false", "-parallelism=1").CombinedOutput()
+	out, err := tf.cmd("plan", "-detailed-exitcode", "-no-color", "-input=false", "-parallelism=1").
+		CombinedOutput()
 	if err == nil {
 		return
 	}
 
 	var exit *exec.ExitError
 	require.ErrorAsf(tf.t, err, &exit, "tofu plan\n%s", out)
-	require.Equalf(tf.t, 0, exit.ExitCode(),
-		"no-change plan after apply must be empty; drift means a provider read disagrees with desired state:\n%s", out)
+	require.Equalf(
+		tf.t,
+		0,
+		exit.ExitCode(),
+		"no-change plan after apply must be empty; drift means a provider read disagrees with desired state:\n%s",
+		out,
+	)
 }
 
 func (tf *tofu) outputs() tofuOutputs {
@@ -691,19 +821,21 @@ func TestAPIv2AuthKeyHoldsThePolicy(t *testing.T) {
 	srv := servertest.NewServer(t)
 	apiKey := srv.CreateAPIKey(t, srv.CreateUser(t, "apiv2-race"))
 
-	_, _, err := srv.State().UpdatePolicy([]byte(`{"tagOwners": {"tag:ci": [], "tag:gone": []}}`))
+	_, _, err := srv.State().
+		UpdatePolicy([]byte(`{"tagOwners": {"tag:ci": [], "tag:gone": []}}`))
 	require.NoError(t, err)
 
 	parked, release := make(chan struct{}), make(chan struct{})
 	installed := make(chan error, 1)
 
 	go func() {
-		_, _, err := srv.State().UpdatePolicyIf(t.Context(), []byte(`{"tagOwners": {"tag:ci": []}}`), func(state.PolicyDocument) bool {
-			close(parked)
-			<-release
+		_, _, err := srv.State().
+			UpdatePolicyIf(t.Context(), []byte(`{"tagOwners": {"tag:ci": []}}`), func(state.PolicyDocument) bool {
+				close(parked)
+				<-release
 
-			return true
-		})
+				return true
+			})
 		installed <- err
 	}()
 
@@ -717,8 +849,14 @@ func TestAPIv2AuthKeyHoldsThePolicy(t *testing.T) {
 	created := make(chan answer, 1)
 
 	go func() {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+"/api/v2/tailnet/-/keys", strings.NewReader(
-			`{"capabilities": {"devices": {"create": {"tags": ["tag:gone"], "reusable": false, "ephemeral": false, "preauthorized": true}}}, "expirySeconds": 3600}`))
+		req, err := http.NewRequestWithContext(
+			t.Context(),
+			http.MethodPost,
+			srv.URL+"/api/v2/tailnet/-/keys",
+			strings.NewReader(
+				`{"capabilities": {"devices": {"create": {"tags": ["tag:gone"], "reusable": false, "ephemeral": false, "preauthorized": true}}}, "expirySeconds": 3600}`,
+			),
+		)
 		if err != nil {
 			created <- answer{body: err.Error()}
 
@@ -759,6 +897,11 @@ func TestAPIv2AuthKeyHoldsThePolicy(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, k := range keys {
-		require.NotContains(t, k.Tags, "tag:gone", "no key was stored for a tag the policy dropped")
+		require.NotContains(
+			t,
+			k.Tags,
+			"tag:gone",
+			"no key was stored for a tag the policy dropped",
+		)
 	}
 }

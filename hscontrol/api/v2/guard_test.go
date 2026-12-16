@@ -45,9 +45,12 @@ func TestEveryAuthenticatedOperationDeclaresScope(t *testing.T) {
 			}
 
 			if _, ok := op.Metadata[scopeMetaKey].(scope.Scope); !ok {
-				t.Errorf("operation %q is authenticated but declares no required scope; "+
-					"wrap it in requireScope, or add it to selfEnforcedKeyOps if it "+
-					"authorizes inside the handler", key)
+				t.Errorf(
+					"operation %q is authenticated but declares no required scope; "+
+						"wrap it in requireScope, or add it to selfEnforcedKeyOps if it "+
+						"authorizes inside the handler",
+					key,
+				)
 			}
 		}
 	}
@@ -67,8 +70,13 @@ func TestEveryRequestBodyIsBounded(t *testing.T) {
 
 			if op.MaxBodyBytes <= 0 || op.BodyReadTimeout <= 0 ||
 				(!op.SkipValidateBody && op.MaxBodyBytes > maxBodyBytes) {
-				t.Errorf("%s %s: MaxBodyBytes=%d BodyReadTimeout=%s",
-					method, path, op.MaxBodyBytes, op.BodyReadTimeout)
+				t.Errorf(
+					"%s %s: MaxBodyBytes=%d BodyReadTimeout=%s",
+					method,
+					path,
+					op.MaxBodyBytes,
+					op.BodyReadTimeout,
+				)
 			}
 		}
 	}
@@ -95,7 +103,11 @@ func TestNoUncheckedUserWrite(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, files, "devices.go", "run from the directory of the package")
 
-	unchecked := map[string]bool{"CreateUser": true, "UpdateUser": true, "RenameUser": true}
+	unchecked := map[string]bool{
+		"CreateUser": true,
+		"UpdateUser": true,
+		"RenameUser": true,
+	}
 	fset := token.NewFileSet()
 
 	for _, name := range files {
@@ -108,7 +120,11 @@ func TestNoUncheckedUserWrite(t *testing.T) {
 
 		ast.Inspect(f, func(n ast.Node) bool {
 			if sel, ok := n.(*ast.SelectorExpr); ok && unchecked[sel.Sel.Name] {
-				t.Errorf("%s: %s skips the check of a local user's texts; use CreateLocalUser or UpdateLocalUser", fset.Position(sel.Pos()), sel.Sel.Name)
+				t.Errorf(
+					"%s: %s skips the check of a local user's texts; use CreateLocalUser or UpdateLocalUser",
+					fset.Position(sel.Pos()),
+					sel.Sel.Name,
+				)
 			}
 
 			return true

@@ -131,7 +131,11 @@ func (h *TestHarness) AddClient(tb testing.TB, opts ...ClientOption) *TestClient
 
 // newClient creates a [TestClient] on the harness server, prepending the
 // shared default user so caller options can override it.
-func (h *TestHarness) newClient(tb testing.TB, name string, opts ...ClientOption) *TestClient {
+func (h *TestHarness) newClient(
+	tb testing.TB,
+	name string,
+	opts ...ClientOption,
+) *TestClient {
 	tb.Helper()
 
 	copts := append([]ClientOption{WithUser(h.defaultUser)}, opts...)

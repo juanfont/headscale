@@ -17,7 +17,13 @@ import (
 // or runs first and AddNode recreates the entry — never leaving a live
 // connection orphaned outside b.nodes.
 func TestAddNodeReconnectNotOrphanedByCleanup(t *testing.T) {
-	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 1, normalBufferSize)
+	testData, cleanup := setupBatcherWithTestData(
+		t,
+		NewBatcherAndMapper,
+		1,
+		1,
+		normalBufferSize,
+	)
 	defer cleanup()
 
 	b := testData.Batcher.Batcher
@@ -54,6 +60,9 @@ func TestAddNodeReconnectNotOrphanedByCleanup(t *testing.T) {
 
 	wg.Wait()
 
-	assert.True(t, b.IsConnected(node.n.ID),
-		"reconnecting node was orphaned: live connection absent from b.nodes")
+	assert.True(
+		t,
+		b.IsConnected(node.n.ID),
+		"reconnecting node was orphaned: live connection absent from b.nodes",
+	)
 }

@@ -39,7 +39,13 @@ const (
 // configFileNames is the per-directory search order. TOML and .env are not
 // read, but still found, so an old file is rejected by name, not skipped.
 var configFileNames = []string{
-	"config.json", "config.toml", "config.yaml", "config.yml", "config.hujson", "config.dotenv", "config.env",
+	"config.json",
+	"config.toml",
+	"config.yaml",
+	"config.yml",
+	"config.hujson",
+	"config.dotenv",
+	"config.env",
 }
 
 // reservedEnvPrefixes name variables with the HEADSCALE_ prefix that are not
@@ -170,7 +176,10 @@ func configParser(file string) (koanf.Parser, error) {
 	}
 
 	//nolint:err113
-	return nil, fmt.Errorf("unsupported config file format %q: use .json, .yaml, .yml or .hujson", filepath.Ext(file))
+	return nil, fmt.Errorf(
+		"unsupported config file format %q: use .json, .yaml, .yml or .hujson",
+		filepath.Ext(file),
+	)
 }
 
 // caseSensitiveMaps are the open maps whose keys keep their case: OAuth
@@ -211,7 +220,11 @@ func entryCase(root, name string) string {
 // and drops nulls, list elements included, so null means unset. Two keys
 // spelled alike are passed to collide, the first kept: neither is meant
 // over the other.
-func normaliseConfigMap(m map[string]any, path string, collide func(path, a, b string)) map[string]any {
+func normaliseConfigMap(
+	m map[string]any,
+	path string,
+	collide func(path, a, b string),
+) map[string]any {
 	out := make(map[string]any, len(m))
 	written := make(map[string]string, len(m))
 
@@ -228,7 +241,11 @@ func normaliseConfigMap(m map[string]any, path string, collide func(path, a, b s
 		}
 
 		written[key] = k
-		out[key] = normaliseConfigValue(openMapObject(joinConfigPath(path, key), m[k]), joinConfigPath(path, key), collide)
+		out[key] = normaliseConfigValue(
+			openMapObject(joinConfigPath(path, key), m[k]),
+			joinConfigPath(path, key),
+			collide,
+		)
 	}
 
 	return out
@@ -287,8 +304,14 @@ func caseCollision(path, a, b, where string) error {
 	}
 
 	return &types.ConfigError{
-		Reason: fmt.Sprintf("configuration keys %q and %q%s differ only in case%s", a, b, in, where),
-		Hint:   "keep one: case is ignored there",
+		Reason: fmt.Sprintf(
+			"configuration keys %q and %q%s differ only in case%s",
+			a,
+			b,
+			in,
+			where,
+		),
+		Hint: "keep one: case is ignored there",
 	}
 }
 
@@ -495,7 +518,12 @@ func load(path string, isFile bool, r read, environ []string) (*Loaded, error) {
 // newConfigSource loads defaults, the config file found via path/isFile and
 // environ (os.Environ form), and rejects removed and unknown file keys. The
 // source is returned with what it found even on error.
-func newConfigSource(path string, isFile bool, r read, environ []string) (*configSource, error) {
+func newConfigSource(
+	path string,
+	isFile bool,
+	r read,
+	environ []string,
+) (*configSource, error) {
 	s := &configSource{k: koanf.New("."), envVars: map[string]string{}, read: r}
 	s.file = findConfigFile(path, isFile, environ)
 
@@ -626,7 +654,15 @@ func (s *configSource) nullWarnings() []string {
 			text = fmt.Sprint(def)
 		}
 
-		out = append(out, fmt.Sprintf("%s has no value in %s, so it takes its default %s", p, s.file, text))
+		out = append(
+			out,
+			fmt.Sprintf(
+				"%s has no value in %s, so it takes its default %s",
+				p,
+				s.file,
+				text,
+			),
+		)
 	}
 
 	return out
@@ -707,7 +743,12 @@ func removedProviderPath(path string) (removedKey, bool) {
 // whose contents are otherwise the user's, and deletes it from m, so a
 // caller that only warns loads the rest. labels says m's keys are names,
 // such as acme-dns's registrations: data, kept as written and not checked.
-func walkRemoved(path string, m map[string]any, labels bool, add func(path string, r removedKey)) {
+func walkRemoved(
+	path string,
+	m map[string]any,
+	labels bool,
+	add func(path string, r removedKey),
+) {
 	for _, name := range slices.Sorted(maps.Keys(m)) {
 		key := name
 		if !labels {
@@ -813,7 +854,13 @@ func (s *configSource) checkKeys(errs *[]error, m map[string]any) {
 				}
 
 				walkRemoved(root, below, false, func(p string, r removedKey) {
-					*errs = append(*errs, &types.ConfigError{Reason: r.reason("key", p) + s.position(p), Hint: r.hint()})
+					*errs = append(
+						*errs,
+						&types.ConfigError{
+							Reason: r.reason("key", p) + s.position(p),
+							Hint:   r.hint(),
+						},
+					)
 				})
 			case leaf[path] && !isMap:
 			case (leaf[path] || branch[path]) && isMap:
@@ -822,10 +869,23 @@ func (s *configSource) checkKeys(errs *[]error, m map[string]any) {
 			case branch[path]:
 				// The value is not shown: a misplaced block may hold secrets.
 				*errs = append(*errs, &types.ConfigError{
-					Reason: fmt.Sprintf("configuration key %s must be a mapping%s", path, s.position(path)),
+					Reason: fmt.Sprintf(
+						"configuration key %s must be a mapping%s",
+						path,
+						s.position(path),
+					),
 				})
 			default:
-				*errs = append(*errs, &types.ConfigError{Reason: fmt.Sprintf("unknown configuration key %s%s", path, s.position(path))})
+				*errs = append(
+					*errs,
+					&types.ConfigError{
+						Reason: fmt.Sprintf(
+							"unknown configuration key %s%s",
+							path,
+							s.position(path),
+						),
+					},
+				)
 			}
 		}
 	}
@@ -927,7 +987,10 @@ func (s *configSource) loadEnv(environ []string) error {
 			// The hint names keys: inside the JSON they are keys, not variables.
 			name := configEnvName(key)
 			walkRemoved(key, parsed, false, func(p string, r removedKey) {
-				s.warnings = append(s.warnings, r.reason("key", p+" in "+name)+"; "+r.hint())
+				s.warnings = append(
+					s.warnings,
+					r.reason("key", p+" in "+name)+"; "+r.hint(),
+				)
 			})
 
 			v = normaliseConfigMap(parsed, key, func(path, a, b string) {
@@ -1009,7 +1072,10 @@ func removedEnv(name string) (removedKey, bool) {
 		}
 	}
 
-	if field, ok := strings.CutPrefix(name, configEnvName("dns.challenge.provider")+"_"); ok {
+	if field, ok := strings.CutPrefix(
+		name,
+		configEnvName("dns.challenge.provider")+"_",
+	); ok {
 		return removedProviderPath("dns.challenge.provider." + strings.ToLower(field))
 	}
 
@@ -1083,7 +1149,8 @@ func (s *configSource) checkOverlaps(errs *[]error, m map[string]any) {
 			}
 
 			// Its parents already overlap: one report per overlap.
-			if reported[[2]int{entries[i].parent, j}] || reported[[2]int{i, entries[j].parent}] ||
+			if reported[[2]int{entries[i].parent, j}] ||
+				reported[[2]int{i, entries[j].parent}] ||
 				reported[[2]int{entries[i].parent, entries[j].parent}] {
 				continue
 			}
@@ -1095,8 +1162,14 @@ func (s *configSource) checkOverlaps(errs *[]error, m map[string]any) {
 			}
 
 			*errs = append(*errs, &types.ConfigError{
-				Reason: fmt.Sprintf("configuration key %s is set both as %q%s and as %q%s",
-					a.path, a.spelling(), s.positionOf(a.names), b.spelling(), s.positionOf(b.names)),
+				Reason: fmt.Sprintf(
+					"configuration key %s is set both as %q%s and as %q%s",
+					a.path,
+					a.spelling(),
+					s.positionOf(a.names),
+					b.spelling(),
+					s.positionOf(b.names),
+				),
 				Hint: "use one form, either the dotted key or nested mappings",
 			})
 		}
@@ -1261,7 +1334,8 @@ func (s *configSource) origin(key string) string {
 // hiddenValue reports whether key's value may be a credential, which errors
 // do not show: a secret, a URL (its userinfo) or a DNS provider setting.
 func hiddenValue(key string) bool {
-	if key == providerKey || strings.HasPrefix(key, providerKey+".") || slices.Contains(types.URLKeys, key) {
+	if key == providerKey || strings.HasPrefix(key, providerKey+".") ||
+		slices.Contains(types.URLKeys, key) {
 		return true
 	}
 
@@ -1310,7 +1384,10 @@ func textOnly(from reflect.Value) *types.ConfigError {
 		}
 	}
 
-	return &types.ConfigError{Reason: "takes text, not " + from.Type().String(), Hint: "quote the value"}
+	return &types.ConfigError{
+		Reason: "takes text, not " + from.Type().String(),
+		Hint:   "quote the value",
+	}
 }
 
 // scalarHook converts a value as written into what its field's type takes,
@@ -1322,7 +1399,10 @@ func scalarHook(from, to reflect.Value) (any, error) {
 
 	// A number or a bool written for a field read from text is that text;
 	// a file mode keeps its own rule below.
-	if text, ok := util.ScalarText(from); ok && !isString && readsText(to.Type()) && to.Type() != fileModeType {
+	if text, ok := util.ScalarText(
+		from,
+	); ok && !isString && readsText(to.Type()) &&
+		to.Type() != fileModeType {
 		data, s, isString = text, text, true
 	}
 
@@ -1426,7 +1506,11 @@ func toBool(v reflect.Value) (any, error) {
 
 	b, err := strconv.ParseBool(text)
 	if err != nil {
-		return nil, &types.ConfigError{Reason: "is not a boolean", Hint: "use true or false", Cause: err}
+		return nil, &types.ConfigError{
+			Reason: "is not a boolean",
+			Hint:   "use true or false",
+			Cause:  err,
+		}
 	}
 
 	return b, nil
@@ -1480,7 +1564,8 @@ func toInt(v reflect.Value, t reflect.Type) (any, error) {
 // toList splits a list written as one string: as JSON when it starts with
 // "[", as a list of objects must, else on whitespace.
 func toList(s string, elem reflect.Type) (any, error) {
-	object := elem.Kind() == reflect.Struct && !reflect.PointerTo(elem).Implements(textUnmarshalerType)
+	object := elem.Kind() == reflect.Struct &&
+		!reflect.PointerTo(elem).Implements(textUnmarshalerType)
 
 	if !object && !strings.HasPrefix(strings.TrimSpace(s), "[") {
 		fields := strings.Fields(s)
@@ -1502,7 +1587,11 @@ func toList(s string, elem reflect.Type) (any, error) {
 			hint = `write the list as JSON, e.g. [{"name": "a.example.com", "type": "A", "value": "100.64.0.1"}]`
 		}
 
-		return nil, &types.ConfigError{Reason: "is not a JSON list", Hint: hint, Cause: err}
+		return nil, &types.ConfigError{
+			Reason: "is not a JSON list",
+			Hint:   hint,
+			Cause:  err,
+		}
 	}
 
 	return dropNulls(list), nil
@@ -1671,7 +1760,10 @@ func plainValue(v reflect.Value, redact bool) any {
 
 		for f, fv := range v.Fields() {
 			if f.IsExported() {
-				m[cmp.Or(f.Tag.Get("koanf"), strings.ToLower(f.Name))] = plainValue(fv, redact)
+				m[cmp.Or(f.Tag.Get("koanf"), strings.ToLower(f.Name))] = plainValue(
+					fv,
+					redact,
+				)
 			}
 		}
 
@@ -1705,7 +1797,8 @@ func redactProvider(settings map[string]any) map[string]any {
 	// A name that is a map or list stays hidden: it is no name, and its
 	// ProviderName is "", as an empty name's is.
 	name, set := settings["name"]
-	if set && (name == nil || name == "" || (types.DNSChallengeConfig{ProviderSettings: settings}).ProviderName() != "") {
+	if set &&
+		(name == nil || name == "" || (types.DNSChallengeConfig{ProviderSettings: settings}).ProviderName() != "") {
 		out["name"] = name
 	}
 

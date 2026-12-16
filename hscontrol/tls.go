@@ -59,9 +59,14 @@ func (b *tlsBundle) acmeListener() *httpListener {
 		return nil
 	}
 
-	log.Info().Msgf("listening and serving ACME HTTP-01 challenge on: %s", b.ACMEListener.Addr())
+	log.Info().
+		Msgf("listening and serving ACME HTTP-01 challenge on: %s", b.ACMEListener.Addr())
 
-	return &httpListener{name: "ACME HTTP-01 challenge server", srv: b.ACMEServer, ln: b.ACMEListener}
+	return &httpListener{
+		name: "ACME HTTP-01 challenge server",
+		srv:  b.ACMEServer,
+		ln:   b.ACMEListener,
+	}
 }
 
 // acmeTrustedRoots verifies the ACME directory; nil means the system roots.
@@ -150,7 +155,9 @@ func (h *Headscale) acmeTLSSettings(ctx context.Context) (*tlsBundle, error) {
 	magic.Issuers = []certmagic.Issuer{acmeIssuer}
 
 	bundle.Config = magic.TLSConfig()
-	bundle.Config.NextProtos = append([]string{"h2", "http/1.1"}, bundle.Config.NextProtos...)
+	bundle.Config.NextProtos = append(
+		[]string{"h2", "http/1.1"},
+		bundle.Config.NextProtos...)
 	bundle.Config.MinVersion = tls.VersionTLS12
 
 	if acmeCfg.ChallengeType == types.HTTP01ChallengeType {
@@ -160,7 +167,11 @@ func (h *Headscale) acmeTLSSettings(ctx context.Context) (*tlsBundle, error) {
 			ReadTimeout: types.HTTPTimeout,
 		}
 
-		bundle.ACMEListener, err = (&net.ListenConfig{}).Listen(ctx, "tcp", string(acmeCfg.HTTPListenAddr))
+		bundle.ACMEListener, err = (&net.ListenConfig{}).Listen(
+			ctx,
+			"tcp",
+			string(acmeCfg.HTTPListenAddr),
+		)
 		if err != nil {
 			cache.Stop()
 
@@ -207,13 +218,21 @@ func (h *Headscale) getTLSSettings(ctx context.Context) (*tlsBundle, error) {
 		return &tlsBundle{}, nil
 	}
 
-	certPath, keyPath := h.cfg.AbsPath(h.cfg.TLS.CertPath), h.cfg.AbsPath(h.cfg.TLS.KeyPath)
+	certPath, keyPath := h.cfg.AbsPath(
+		h.cfg.TLS.CertPath,
+	), h.cfg.AbsPath(
+		h.cfg.TLS.KeyPath,
+	)
 
 	load := func() (*tls.Certificate, error) {
 		cert, err := tls.LoadX509KeyPair(certPath, keyPath)
 		if err != nil {
-			return nil, fmt.Errorf("loading TLS keypair (tls.cert_path=%q, tls.key_path=%q): %w",
-				certPath, keyPath, err)
+			return nil, fmt.Errorf(
+				"loading TLS keypair (tls.cert_path=%q, tls.key_path=%q): %w",
+				certPath,
+				keyPath,
+				err,
+			)
 		}
 
 		return &cert, nil
@@ -246,9 +265,13 @@ func (h *Headscale) getTLSSettings(ctx context.Context) (*tlsBundle, error) {
 		// accepts would turn a bad deploy into an outage.
 		now, leaf := time.Now(), cert.Leaf
 		if now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) {
-			return fmt.Errorf("%w (tls.cert_path=%q): valid from %s until %s",
-				errTLSCertificateNotValidNow, certPath,
-				leaf.NotBefore.Format(time.RFC3339), leaf.NotAfter.Format(time.RFC3339))
+			return fmt.Errorf(
+				"%w (tls.cert_path=%q): valid from %s until %s",
+				errTLSCertificateNotValidNow,
+				certPath,
+				leaf.NotBefore.Format(time.RFC3339),
+				leaf.NotAfter.Format(time.RFC3339),
+			)
 		}
 
 		current.Store(cert)
@@ -282,7 +305,13 @@ func selfSignedTLSConfig() (*tls.Config, error) {
 		NotAfter:     now.AddDate(10, 0, 0),
 	}
 
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &priv.PublicKey, priv)
+	der, err := x509.CreateCertificate(
+		rand.Reader,
+		template,
+		template,
+		&priv.PublicKey,
+		priv,
+	)
 	if err != nil {
 		return nil, err
 	}

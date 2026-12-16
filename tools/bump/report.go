@@ -84,7 +84,9 @@ func renderBody(results []result, m marker, gate string, carried []string) strin
 	writeDropped(&sb, results)
 
 	if len(carried) > 0 {
-		sb.WriteString("\n### Carried\n\nPushed by hand, rebased onto the base, and built on:\n\n")
+		sb.WriteString(
+			"\n### Carried\n\nPushed by hand, rebased onto the base, and built on:\n\n",
+		)
 
 		for _, s := range carried {
 			fmt.Fprintf(&sb, "- %s\n", s)

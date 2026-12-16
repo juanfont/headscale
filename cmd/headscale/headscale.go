@@ -18,7 +18,9 @@ func main() {
 	consoleLog(zerolog.InfoLevel)
 
 	env := command.OSEnv()
-	env.Releases = releases("https://api.github.com/repos/juanfont/headscale/tags?per_page=100")
+	env.Releases = releases(
+		"https://api.github.com/repos/juanfont/headscale/tags?per_page=100",
+	)
 
 	os.Exit(command.Run(cli.Tree(), os.Args[1:], env))
 }

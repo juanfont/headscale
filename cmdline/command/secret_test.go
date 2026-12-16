@@ -192,7 +192,11 @@ func TestSecret(t *testing.T) {
 				Env{Stdout: ordered{"stdout", &log}, Stderr: ordered{"stderr", &log}},
 			),
 		)
-		require.Equal(t, []string{"stderr", "stdout"}, log)
+		require.Equal(
+			t,
+			[]string{"stderr", "stdout"},
+			log,
+		)
 	})
 
 	t.Run("a stdout that fails", func(t *testing.T) {
@@ -321,7 +325,12 @@ func TestNotRead(t *testing.T) {
 			Run(tree, words(line), Env{Stdout: &stdout, Stderr: &stderr}),
 			line,
 		)
-		require.Equal(t, want, stdout.String(), line)
+		require.Equal(
+			t,
+			want,
+			stdout.String(),
+			line,
+		)
 		require.Empty(t, stderr.String(), line)
 	}
 }

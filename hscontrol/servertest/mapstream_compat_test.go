@@ -168,9 +168,15 @@ func TestPeerHostinfoCompat(t *testing.T) {
 	t.Run("map-delivery", func(t *testing.T) {
 		t.Parallel()
 
-		replayMapDelivery(t, "map-delivery", hostinfoStep, hostinfoChecks, func(key string) bool {
-			return strings.Contains(key, "hostinfo")
-		})
+		replayMapDelivery(
+			t,
+			"map-delivery",
+			hostinfoStep,
+			hostinfoChecks,
+			func(key string) bool {
+				return strings.Contains(key, "hostinfo")
+			},
+		)
 	})
 }
 
@@ -218,7 +224,11 @@ func TestPeerExitNodeIDCompat(t *testing.T) {
 				require.Empty(t, n.Netmap.SelfNode.Hostinfo().ExitNodeID(), at+" self")
 
 				for _, p := range n.Netmap.Peers {
-					require.Empty(t, p.Hostinfo().ExitNodeID(), at+" peer "+p.Hostinfo().Hostname())
+					require.Empty(
+						t,
+						p.Hostinfo().ExitNodeID(),
+						at+" peer "+p.Hostinfo().Hostname(),
+					)
 				}
 			}
 		}
@@ -285,14 +295,31 @@ func TestPeerExitNodeIDCompat(t *testing.T) {
 					// picker's own update is answered once outside its
 					// stream, which the capture does not record.
 					if cl != pick {
-						require.Equal(c, before[i], cl.Frames(), "%s was sent a frame", cl.Name)
+						require.Equal(
+							c,
+							before[i],
+							cl.Frames(),
+							"%s was sent a frame",
+							cl.Name,
+						)
 					}
 
 					nm := cl.Netmap()
-					require.Empty(c, nm.SelfNode.Hostinfo().ExitNodeID(), "%s self", cl.Name)
+					require.Empty(
+						c,
+						nm.SelfNode.Hostinfo().ExitNodeID(),
+						"%s self",
+						cl.Name,
+					)
 
 					for _, p := range nm.Peers {
-						require.Empty(c, p.Hostinfo().ExitNodeID(), "%s peer %s", cl.Name, p.Hostinfo().Hostname())
+						require.Empty(
+							c,
+							p.Hostinfo().ExitNodeID(),
+							"%s peer %s",
+							cl.Name,
+							p.Hostinfo().Hostname(),
+						)
 					}
 				}
 			})
@@ -338,9 +365,15 @@ func TestMapEntryFieldsCompat(t *testing.T) {
 	t.Run("map-delivery", func(t *testing.T) {
 		t.Parallel()
 
-		replayMapDelivery(t, "map-delivery", hostinfoStep, entryFieldChecks, func(key string) bool {
-			return strings.Contains(key, "-entry/")
-		})
+		replayMapDelivery(
+			t,
+			"map-delivery",
+			hostinfoStep,
+			entryFieldChecks,
+			func(key string) bool {
+				return strings.Contains(key, "-entry/")
+			},
+		)
 	})
 }
 
@@ -364,12 +397,26 @@ func requireWireEntries(t *testing.T, at string, resp *tailcfg.MapResponse) {
 		require.False(t, p.MachineAuthorized, "%s: peer MachineAuthorized", at)
 		require.NotZero(t, p.Cap, "%s: peer Cap", at)
 		require.NotNil(t, p.Online, "%s: peer Online", at)
-		require.Equal(t, !*p.Online, p.LastSeen != nil, "%s: peer LastSeen, online %t", at, *p.Online)
+		require.Equal(
+			t,
+			!*p.Online,
+			p.LastSeen != nil,
+			"%s: peer LastSeen, online %t",
+			at,
+			*p.Online,
+		)
 	}
 
 	for _, p := range resp.PeersChangedPatch {
 		if p.Online != nil {
-			require.Equal(t, !*p.Online, p.LastSeen != nil, "%s: patch LastSeen, online %t", at, *p.Online)
+			require.Equal(
+				t,
+				!*p.Online,
+				p.LastSeen != nil,
+				"%s: patch LastSeen, online %t",
+				at,
+				*p.Online,
+			)
 		}
 	}
 }
@@ -400,7 +447,11 @@ func TestExitNodeFilteredSetCompat(t *testing.T) {
 	t.Run("headscale", func(t *testing.T) {
 		t.Parallel()
 
-		h := servertest.NewHarness(t, 2, servertest.WithServerOptions(servertest.WithMagicDNS("Tail.Example.com")))
+		h := servertest.NewHarness(
+			t,
+			2,
+			servertest.WithServerOptions(servertest.WithMagicDNS("Tail.Example.com")),
+		)
 
 		holdsUnlessListed(t, "exit-node-filtered-set", func(c require.TestingT) {
 			nm := h.Client(0).Netmap()
@@ -419,13 +470,19 @@ func requireNamesFiltered(t require.TestingT, nm *netmap.NetworkMap) {
 	filtered := func(name string) {
 		name = strings.ToLower(name)
 
-		require.True(t, slices.ContainsFunc(nm.DNS.ExitNodeFilteredSet, func(entry string) bool {
-			if strings.HasPrefix(entry, ".") {
-				return dnsname.HasSuffix(name, entry)
-			}
+		require.True(
+			t,
+			slices.ContainsFunc(nm.DNS.ExitNodeFilteredSet, func(entry string) bool {
+				if strings.HasPrefix(entry, ".") {
+					return dnsname.HasSuffix(name, entry)
+				}
 
-			return name == entry
-		}), "%q is not under %v", name, nm.DNS.ExitNodeFilteredSet)
+				return name == entry
+			}),
+			"%q is not under %v",
+			name,
+			nm.DNS.ExitNodeFilteredSet,
+		)
 	}
 
 	filtered(nm.SelfNode.Name())
@@ -462,9 +519,18 @@ func entryFieldChecks(d *deliveryStep) []stepCheck {
 	var checks []stepCheck
 
 	for _, f := range mapEntryFields {
-		checks = append(checks,
-			stepCheck{"own-entry/" + f.name, entryPresence(saas, false, f.has), func() string { return entryPresence(hs(), false, f.has) }},
-			stepCheck{"peer-entry/" + f.name, entryPresence(saas, true, f.has), func() string { return entryPresence(hs(), true, f.has) }},
+		checks = append(
+			checks,
+			stepCheck{
+				"own-entry/" + f.name,
+				entryPresence(saas, false, f.has),
+				func() string { return entryPresence(hs(), false, f.has) },
+			},
+			stepCheck{
+				"peer-entry/" + f.name,
+				entryPresence(saas, true, f.has),
+				func() string { return entryPresence(hs(), true, f.has) },
+			},
 		)
 	}
 
@@ -473,7 +539,11 @@ func entryFieldChecks(d *deliveryStep) []stepCheck {
 
 // entryPresence says whether all, some or none of the netmaps' own or peer
 // entries pass has.
-func entryPresence(nms []*netmap.NetworkMap, peers bool, has func(tailcfg.NodeView) bool) string {
+func entryPresence(
+	nms []*netmap.NetworkMap,
+	peers bool,
+	has func(tailcfg.NodeView) bool,
+) string {
 	var with, without int
 
 	count := func(n tailcfg.NodeView) {
@@ -534,7 +604,13 @@ func replayMapDelivery(
 	}
 
 	for _, step := range c.Steps {
-		require.Equal(t, "observed", step.Result, "%s: the replay follows every step", step.Name)
+		require.Equal(
+			t,
+			"observed",
+			step.Result,
+			"%s: the replay follows every step",
+			step.Name,
+		)
 
 		r.settle(t)
 
@@ -623,7 +699,12 @@ func (r *stepReplay) replayDelivery(t *testing.T, step testcapture.Step) {
 
 // deliveryDaemon replays what a node's tailscaled did around its reports: a
 // restart, a disco key rotation, or its stream going down and coming back.
-func (r *stepReplay) deliveryDaemon(ctx context.Context, t *testing.T, step testcapture.Step, a testcapture.Action) {
+func (r *stepReplay) deliveryDaemon(
+	ctx context.Context,
+	t *testing.T,
+	step testcapture.Step,
+	a testcapture.Action,
+) {
 	t.Helper()
 
 	cl := r.clients[a.Node]
@@ -657,7 +738,9 @@ func (r *stepReplay) deliveryDaemon(ctx context.Context, t *testing.T, step test
 			return maps > 0
 		}, 10*time.Second, 10*time.Millisecond, "%s: new stream answered", step.Name)
 
-	case args == "debug pick-new-derp", args == "set --ssh", args == "set --advertise-connector",
+	case args == "debug pick-new-derp",
+		args == "set --ssh",
+		args == "set --advertise-connector",
 		strings.HasPrefix(args, "set --hostname="):
 		// Only what the node reports changes.
 
@@ -676,7 +759,9 @@ func stepReports(t *testing.T, step testcapture.Step) map[int][]*tailcfg.MapRequ
 
 	for i, a := range step.Actions {
 		switch {
-		case a.Kind == "join", a.Kind == "restart", a.Kind == "cli" && strings.Join(a.Args, " ") != "down":
+		case a.Kind == "join",
+			a.Kind == "restart",
+			a.Kind == "cli" && strings.Join(a.Args, " ") != "down":
 			actions[a.Node] = append(actions[a.Node], i)
 		}
 	}
@@ -700,7 +785,13 @@ func stepReports(t *testing.T, step testcapture.Step) map[int][]*tailcfg.MapRequ
 				out[i] = reqs[k : k+1]
 			}
 		default:
-			t.Fatalf("%s: %d reporting actions on %s, %d requests", step.Name, len(idx), node, len(reqs))
+			t.Fatalf(
+				"%s: %d reporting actions on %s, %d requests",
+				step.Name,
+				len(idx),
+				node,
+				len(reqs),
+			)
 		}
 	}
 
@@ -710,7 +801,12 @@ func stepReports(t *testing.T, step testcapture.Step) map[int][]*tailcfg.MapRequ
 // report sends what the node told SaaS, request by request: its Hostinfo, and
 // its DERP home and endpoints where the request carried them. A request that
 // changes nothing is not sent.
-func (r *stepReplay) report(ctx context.Context, t *testing.T, alias string, reqs []*tailcfg.MapRequest) {
+func (r *stepReplay) report(
+	ctx context.Context,
+	t *testing.T,
+	alias string,
+	reqs []*tailcfg.MapRequest,
+) {
 	t.Helper()
 
 	d := r.clients[alias].Direct()
@@ -814,13 +910,16 @@ func deliveryChecks(d *deliveryStep) []stepCheck {
 
 		// A client without delta handling rebuilds its netmap, so its update
 		// count moves, on every map response but a keep-alive.
-		checks = append(checks, stepCheck{x + "/frames", saasDelivered(d.step.Frames[x]), func() string {
-			if cl.UpdateCount() > d.updates[x] {
-				return "frame"
-			}
+		checks = append(
+			checks,
+			stepCheck{x + "/frames", saasDelivered(d.step.Frames[x]), func() string {
+				if cl.UpdateCount() > d.updates[x] {
+					return "frame"
+				}
 
-			return "silent"
-		}})
+				return "silent"
+			}},
+		)
 	}
 
 	captured := slices.Sorted(maps.Keys(d.caps))
@@ -831,11 +930,28 @@ func deliveryChecks(d *deliveryStep) []stepCheck {
 			continue
 		}
 
-		checks = append(checks,
-			stepCheck{x + "/peers", peerAliases(saas, r.saasAlias), func() string { return peerAliases(cl.Netmap(), r.hsAlias) }},
-			stepCheck{x + "/filter", renderMatches(saas, saasNames), func() string { return renderMatches(cl.Netmap(), r.addrNames()) }},
-			stepCheck{x + "/tags", selfTags(saas), func() string { return selfTags(cl.Netmap()) }},
-			stepCheck{x + "/self-endpoints", selfEndpoints(saas), func() string { return selfEndpoints(cl.Netmap()) }},
+		checks = append(
+			checks,
+			stepCheck{
+				x + "/peers",
+				peerAliases(saas, r.saasAlias),
+				func() string { return peerAliases(cl.Netmap(), r.hsAlias) },
+			},
+			stepCheck{
+				x + "/filter",
+				renderMatches(saas, saasNames),
+				func() string { return renderMatches(cl.Netmap(), r.addrNames()) },
+			},
+			stepCheck{
+				x + "/tags",
+				selfTags(saas),
+				func() string { return selfTags(cl.Netmap()) },
+			},
+			stepCheck{
+				x + "/self-endpoints",
+				selfEndpoints(saas),
+				func() string { return selfEndpoints(cl.Netmap()) },
+			},
 		)
 	}
 
@@ -881,14 +997,37 @@ func (d *deliveryStep) subjectChecks(x, v string) []stepCheck {
 	}
 
 	checks := []stepCheck{
-		{x + "/online-" + v, peerOnline(saasPeer, saasMissing), func() string { return peerOnline(hsPeer()) }},
-		{x + "/derp-" + v, peerDERP(saasPeer, saasMissing), func() string { return peerDERP(hsPeer()) }},
-		{x + "/endpoints-" + v, peerEndpoints(saasPeer, saasMissing), func() string { return peerEndpoints(hsPeer()) }},
-		{x + "/name-" + v, peerLabel(saasPeer, saasMissing), func() string { return peerLabel(hsPeer()) }},
-		{x + "/routes-" + v, servedRoutes(saasPeer, saasMissing), func() string { return servedRoutes(hsPeer()) }},
+		{
+			x + "/online-" + v,
+			peerOnline(saasPeer, saasMissing),
+			func() string { return peerOnline(hsPeer()) },
+		},
+		{
+			x + "/derp-" + v,
+			peerDERP(saasPeer, saasMissing),
+			func() string { return peerDERP(hsPeer()) },
+		},
+		{
+			x + "/endpoints-" + v,
+			peerEndpoints(saasPeer, saasMissing),
+			func() string { return peerEndpoints(hsPeer()) },
+		},
+		{
+			x + "/name-" + v,
+			peerLabel(saasPeer, saasMissing),
+			func() string { return peerLabel(hsPeer()) },
+		},
+		{
+			x + "/routes-" + v,
+			servedRoutes(saasPeer, saasMissing),
+			func() string { return servedRoutes(hsPeer()) },
+		},
 		{
 			x + "/disco-" + v,
-			discoState(peerDisco(d.saasBefore[v], saasID), peerDisco(d.caps[v].Netmap, saasID)),
+			discoState(
+				peerDisco(d.saasBefore[v], saasID),
+				peerDisco(d.caps[v].Netmap, saasID),
+			),
 			func() string {
 				p, missing := hsPeer()
 				if missing != "" {
@@ -898,20 +1037,31 @@ func (d *deliveryStep) subjectChecks(x, v string) []stepCheck {
 				return discoState(hsBefore, p.DiscoKey().String())
 			},
 		},
-		{x + "/endpoints-gap-" + v, saasEndpointsCleared(d.step.Frames[v], saasID), func() string {
-			id, missing := hsID()
-			if missing != "" {
-				return missing
-			}
+		{
+			x + "/endpoints-gap-" + v,
+			saasEndpointsCleared(d.step.Frames[v], saasID),
+			func() string {
+				id, missing := hsID()
+				if missing != "" {
+					return missing
+				}
 
-			return hsEndpointsCleared(r.clients[v].History()[d.updates[v]:], id)
-		}},
+				return hsEndpointsCleared(r.clients[v].History()[d.updates[v]:], id)
+			},
+		},
 	}
 
 	// A client can keep an old last-seen time through an online patch, so only
 	// an offline peer's says anything.
 	if saasMissing == "" && !saasPeer.Online().Get() {
-		checks = append(checks, stepCheck{x + "/seen-" + v, peerSeen(saasPeer, saasMissing), func() string { return peerSeen(hsPeer()) }})
+		checks = append(
+			checks,
+			stepCheck{
+				x + "/seen-" + v,
+				peerSeen(saasPeer, saasMissing),
+				func() string { return peerSeen(hsPeer()) },
+			},
+		)
 	}
 
 	return checks
@@ -943,7 +1093,10 @@ func stepSubjects(step testcapture.Step) []string {
 		case a.Node != "":
 			set[a.Node] = true
 		case strings.HasPrefix(a.Path, "/device/{device:"):
-			alias, _, _ := strings.Cut(strings.TrimPrefix(a.Path, "/device/{device:"), "}")
+			alias, _, _ := strings.Cut(
+				strings.TrimPrefix(a.Path, "/device/{device:"),
+				"}",
+			)
 			set[alias] = true
 		}
 	}
@@ -979,7 +1132,8 @@ func saasEndpointsCleared(frames []testcapture.Frame, id tailcfg.NodeID) string 
 		}
 
 		for i, p := range resp.PeersChangedPatch {
-			if p.NodeID == id && f.Empty[fmt.Sprintf("PeersChangedPatch[%d].Endpoints", i)] != "" {
+			if p.NodeID == id &&
+				f.Empty[fmt.Sprintf("PeersChangedPatch[%d].Endpoints", i)] != "" {
 				return "cleared"
 			}
 		}
@@ -1066,7 +1220,10 @@ func renderMatches(nm *netmap.NetworkMap, names map[netip.Addr]string) string {
 				dst = name
 			}
 
-			out = append(out, filterLine(m.Srcs, names, d.Ports.First, d.Ports.Last)+" to "+dst)
+			out = append(
+				out,
+				filterLine(m.Srcs, names, d.Ports.First, d.Ports.Last)+" to "+dst,
+			)
 		}
 	}
 
@@ -1094,7 +1251,8 @@ func hostinfoChecks(d *deliveryStep) []stepCheck {
 		saasSelf := hostinfoFields(saas.SelfNode.Hostinfo())
 		saasPeers := peerHostinfos(saas, r.saasAlias)
 
-		checks = append(checks,
+		checks = append(
+			checks,
 			stepCheck{v + "/self-hostinfo-keys", fieldNames(saasSelf), func() string {
 				nm := cl.Netmap()
 				if nm == nil {
@@ -1103,20 +1261,35 @@ func hostinfoChecks(d *deliveryStep) []stepCheck {
 
 				return fieldNames(hostinfoFields(nm.SelfNode.Hostinfo()))
 			}},
-			stepCheck{v + "/self-hostinfo", fieldValues(saasSelf, saasSelf), func() string {
-				nm := cl.Netmap()
-				if nm == nil {
-					return "no netmap"
-				}
+			stepCheck{
+				v + "/self-hostinfo",
+				fieldValues(saasSelf, saasSelf),
+				func() string {
+					nm := cl.Netmap()
+					if nm == nil {
+						return "no netmap"
+					}
 
-				return fieldValues(hostinfoFields(nm.SelfNode.Hostinfo()), saasSelf)
-			}},
-			stepCheck{v + "/peer-hostinfo-keys", renderPeerFields(saasPeers, nil), func() string {
-				return renderPeerFields(peerHostinfos(cl.Netmap(), r.hsAlias), nil)
-			}},
-			stepCheck{v + "/peer-hostinfo", renderPeerFields(saasPeers, saasPeers), func() string {
-				return renderPeerFields(peerHostinfos(cl.Netmap(), r.hsAlias), saasPeers)
-			}},
+					return fieldValues(hostinfoFields(nm.SelfNode.Hostinfo()), saasSelf)
+				},
+			},
+			stepCheck{
+				v + "/peer-hostinfo-keys",
+				renderPeerFields(saasPeers, nil),
+				func() string {
+					return renderPeerFields(peerHostinfos(cl.Netmap(), r.hsAlias), nil)
+				},
+			},
+			stepCheck{
+				v + "/peer-hostinfo",
+				renderPeerFields(saasPeers, saasPeers),
+				func() string {
+					return renderPeerFields(
+						peerHostinfos(cl.Netmap(), r.hsAlias),
+						saasPeers,
+					)
+				},
+			},
 		)
 	}
 
@@ -1139,7 +1312,10 @@ func hostinfoFields(hi tailcfg.HostinfoView) map[string]json.RawMessage {
 }
 
 // peerHostinfos holds the Hostinfo fields of each peer alias names.
-func peerHostinfos(nm *netmap.NetworkMap, alias func(tailcfg.NodeID) (string, bool)) map[string]map[string]json.RawMessage {
+func peerHostinfos(
+	nm *netmap.NetworkMap,
+	alias func(tailcfg.NodeID) (string, bool),
+) map[string]map[string]json.RawMessage {
 	out := map[string]map[string]json.RawMessage{}
 	if nm == nil {
 		return out
@@ -1226,7 +1402,15 @@ func TestRouteAnnouncementCompat(t *testing.T) {
 func TestMapStreamSkipEntriesNameCaptures(t *testing.T) {
 	t.Parallel()
 
-	requireSkipCaptures(t, mapStreamSkipReasons, "map-delivery", "hidden-peers", "route-announce", "policy-generation", userRoleID)
+	requireSkipCaptures(
+		t,
+		mapStreamSkipReasons,
+		"map-delivery",
+		"hidden-peers",
+		"route-announce",
+		"policy-generation",
+		userRoleID,
+	)
 }
 
 // visibilityMark is what a client had been sent when a step began.
@@ -1254,7 +1438,13 @@ func replayVisibility(t *testing.T, id string) {
 	r.setPolicy(t, "setup", c.Input.FullPolicy)
 
 	for _, step := range c.Steps {
-		require.Equal(t, "observed", step.Result, "%s: the replay follows every step", step.Name)
+		require.Equal(
+			t,
+			"observed",
+			step.Result,
+			"%s: the replay follows every step",
+			step.Name,
+		)
 
 		r.settle(t)
 
@@ -1276,7 +1466,13 @@ func replayVisibility(t *testing.T, id string) {
 
 		t.Run(step.Name, func(t *testing.T) {
 			prefix := id + "/" + step.Name + "/"
-			holdChecks(t, mapStreamSkipReasons, prefix, compared(prefix, visibilityChecks(t, r, step, before)), evaluated)
+			holdChecks(
+				t,
+				mapStreamSkipReasons,
+				prefix,
+				compared(prefix, visibilityChecks(t, r, step, before)),
+				evaluated,
+			)
 		})
 	}
 
@@ -1292,7 +1488,12 @@ func replayVisibility(t *testing.T, id string) {
 // was told were removed and its peers.
 // After a step that read a router's routes, it also compares the routes
 // API, the router's own routes and how each captured node is served by it.
-func visibilityChecks(t *testing.T, r *stepReplay, step testcapture.Step, before map[string]visibilityMark) []stepCheck {
+func visibilityChecks(
+	t *testing.T,
+	r *stepReplay,
+	step testcapture.Step,
+	before map[string]visibilityMark,
+) []stepCheck {
 	t.Helper()
 
 	subjects := stepSubjects(step)
@@ -1308,17 +1509,26 @@ func visibilityChecks(t *testing.T, r *stepReplay, step testcapture.Step, before
 
 		mark := before[x]
 
-		checks = append(checks,
-			stepCheck{x + "/presence", saasPresence(step.Frames[x], slices.Contains(subjects, x)), func() string {
-				if cl.Frames() > mark.frames {
-					return "frame"
-				}
+		checks = append(
+			checks,
+			stepCheck{
+				x + "/presence",
+				saasPresence(step.Frames[x], slices.Contains(subjects, x)),
+				func() string {
+					if cl.Frames() > mark.frames {
+						return "frame"
+					}
 
-				return "silent"
-			}},
-			stepCheck{x + "/removed", saasRemovedPeers(step.Frames[x], r.saasAlias), func() string {
-				return r.hsRemovedPeers(cl, mark)
-			}},
+					return "silent"
+				},
+			},
+			stepCheck{
+				x + "/removed",
+				saasRemovedPeers(step.Frames[x], r.saasAlias),
+				func() string {
+					return r.hsRemovedPeers(cl, mark)
+				},
+			},
 			stepCheck{x + "/peers", peerAliases(saas, r.saasAlias), func() string {
 				return peerAliases(cl.Netmap(), r.hsAlias)
 			}},
@@ -1330,15 +1540,20 @@ func visibilityChecks(t *testing.T, r *stepReplay, step testcapture.Step, before
 		return checks
 	}
 
-	checks = append(checks,
-		stepCheck{router + "/advertised", sortedStrings(saasRoutes.Advertised), func() string {
-			got, ok := r.hsDeviceRoutes(t, router)
-			if !ok {
-				return "no single device"
-			}
+	checks = append(
+		checks,
+		stepCheck{
+			router + "/advertised",
+			sortedStrings(saasRoutes.Advertised),
+			func() string {
+				got, ok := r.hsDeviceRoutes(t, router)
+				if !ok {
+					return "no single device"
+				}
 
-			return sortedStrings(got.Advertised)
-		}},
+				return sortedStrings(got.Advertised)
+			},
+		},
 		stepCheck{router + "/enabled", sortedStrings(saasRoutes.Enabled), func() string {
 			got, ok := r.hsDeviceRoutes(t, router)
 			if !ok {
@@ -1350,14 +1565,17 @@ func visibilityChecks(t *testing.T, r *stepReplay, step testcapture.Step, before
 	)
 
 	if self := step.Captures[router].Netmap; self != nil && r.clients[router] != nil {
-		checks = append(checks, stepCheck{router + "/self-routes", selfRoutes(self), func() string {
-			nm := r.clients[router].Netmap()
-			if nm == nil {
-				return "no netmap"
-			}
+		checks = append(
+			checks,
+			stepCheck{router + "/self-routes", selfRoutes(self), func() string {
+				nm := r.clients[router].Netmap()
+				if nm == nil {
+					return "no netmap"
+				}
 
-			return selfRoutes(nm)
-		}})
+				return selfRoutes(nm)
+			}},
+		)
 	}
 
 	for _, v := range captured {
@@ -1366,14 +1584,23 @@ func visibilityChecks(t *testing.T, r *stepReplay, step testcapture.Step, before
 			continue
 		}
 
-		checks = append(checks, stepCheck{router + "/routes-" + v, servedRoutes(peerByID(saas, r.c.NodeIDs[router])), func() string {
-			nodes := r.machineNodes(router)
-			if len(nodes) != 1 {
-				return fmt.Sprintf("devices %d", len(nodes))
-			}
+		checks = append(
+			checks,
+			stepCheck{
+				router + "/routes-" + v,
+				servedRoutes(peerByID(saas, r.c.NodeIDs[router])),
+				func() string {
+					nodes := r.machineNodes(router)
+					if len(nodes) != 1 {
+						return fmt.Sprintf("devices %d", len(nodes))
+					}
 
-			return servedRoutes(peerByID(r.clients[v].Netmap(), nodes[0].ID().NodeID()))
-		}})
+					return servedRoutes(
+						peerByID(r.clients[v].Netmap(), nodes[0].ID().NodeID()),
+					)
+				},
+			},
+		)
 	}
 
 	return checks
@@ -1413,7 +1640,10 @@ func selfOnly(f testcapture.Frame) bool {
 }
 
 // saasRemovedPeers names the nodes the step's frames removed.
-func saasRemovedPeers(frames []testcapture.Frame, alias func(tailcfg.NodeID) (string, bool)) string {
+func saasRemovedPeers(
+	frames []testcapture.Frame,
+	alias func(tailcfg.NodeID) (string, bool),
+) string {
 	set := map[string]bool{}
 
 	for _, f := range frames {
@@ -1437,7 +1667,10 @@ func saasRemovedPeers(frames []testcapture.Frame, alias func(tailcfg.NodeID) (st
 // shortcut: a removal of a peer cl never held, sent with fields a delta
 // cannot carry (a policy response holds the self node and SSH policy), shows
 // in neither; record raw responses in the test client if a step needs it.
-func (r *stepReplay) hsRemovedPeers(cl *servertest.TestClient, mark visibilityMark) string {
+func (r *stepReplay) hsRemovedPeers(
+	cl *servertest.TestClient,
+	mark visibilityMark,
+) string {
 	set := map[string]bool{}
 
 	for _, id := range cl.DeltaRemovedPeers()[mark.removed:] {
@@ -1496,7 +1729,13 @@ func replayPolicySequence(t *testing.T, id string) {
 	}
 
 	for _, step := range c.Steps {
-		require.Equal(t, "observed", step.Result, "%s: the replay follows every step", step.Name)
+		require.Equal(
+			t,
+			"observed",
+			step.Result,
+			"%s: the replay follows every step",
+			step.Name,
+		)
 
 		// The probe let each action land before the next, and which router
 		// serves a route depends on join order.
@@ -1509,7 +1748,13 @@ func replayPolicySequence(t *testing.T, id string) {
 
 		t.Run(step.Name, func(t *testing.T) {
 			prefix := id + "/" + step.Name + "/"
-			holdChecks(t, mapStreamSkipReasons, prefix, compared(prefix, sequenceChecks(t, r, step, saasNames, names)), evaluated)
+			holdChecks(
+				t,
+				mapStreamSkipReasons,
+				prefix,
+				compared(prefix, sequenceChecks(t, r, step, saasNames, names)),
+				evaluated,
+			)
 		})
 	}
 
@@ -1540,22 +1785,51 @@ func sequenceChecks(
 		require.NotNil(t, saas, "%s: no netmap of %s", step.Name, x)
 		require.NotNil(t, cl, "%s: %s never joined", step.Name, x)
 
-		checks = append(checks,
-			stepCheck{x + "/peers", peerAliases(saas, r.saasAlias), func() string { return peerAliases(cl.Netmap(), r.hsAlias) }},
-			stepCheck{x + "/peer-owners", peerOwners(saas, r.saasAlias), func() string { return peerOwners(cl.Netmap(), r.hsAlias) }},
-			stepCheck{x + "/route-owner", routeOwners(saas, r.saasAlias), func() string { return routeOwners(cl.Netmap(), r.hsAlias) }},
-			stepCheck{x + "/filter", renderMatches(saas, saasNames), func() string { return renderMatches(cl.Netmap(), hsNames()) }},
-			stepCheck{x + "/ssh", renderSSHRules(saas, saasNames), func() string { return renderSSHRules(cl.Netmap(), hsNames()) }},
+		checks = append(
+			checks,
+			stepCheck{
+				x + "/peers",
+				peerAliases(saas, r.saasAlias),
+				func() string { return peerAliases(cl.Netmap(), r.hsAlias) },
+			},
+			stepCheck{
+				x + "/peer-owners",
+				peerOwners(saas, r.saasAlias),
+				func() string { return peerOwners(cl.Netmap(), r.hsAlias) },
+			},
+			stepCheck{
+				x + "/route-owner",
+				routeOwners(saas, r.saasAlias),
+				func() string { return routeOwners(cl.Netmap(), r.hsAlias) },
+			},
+			stepCheck{
+				x + "/filter",
+				renderMatches(saas, saasNames),
+				func() string { return renderMatches(cl.Netmap(), hsNames()) },
+			},
+			stepCheck{
+				x + "/ssh",
+				renderSSHRules(saas, saasNames),
+				func() string { return renderSSHRules(cl.Netmap(), hsNames()) },
+			},
 		)
 	}
 
 	for _, d := range stepDevices(t, step) {
 		x := deviceLabelAlias(d.ID)
-		checks = append(checks, stepCheck{x + "/owner", saasOwner(d), func() string { return renderOwners(r.hsViews(x)) }})
+		checks = append(
+			checks,
+			stepCheck{
+				x + "/owner",
+				saasOwner(d),
+				func() string { return renderOwners(r.hsViews(x)) },
+			},
+		)
 	}
 
 	for _, a := range step.Actions {
-		if a.Kind != "api" || a.Method != http.MethodGet || !strings.HasSuffix(a.Path, "/routes") {
+		if a.Kind != "api" || a.Method != http.MethodGet ||
+			!strings.HasSuffix(a.Path, "/routes") {
 			continue
 		}
 
@@ -1575,9 +1849,18 @@ func sequenceChecks(
 			}
 		}
 
-		checks = append(checks,
-			stepCheck{x + "/advertised", sortedStrings(want.Advertised), hs(func(d deviceRoutes) []string { return d.Advertised })},
-			stepCheck{x + "/enabled", sortedStrings(want.Enabled), hs(func(d deviceRoutes) []string { return d.Enabled })},
+		checks = append(
+			checks,
+			stepCheck{
+				x + "/advertised",
+				sortedStrings(want.Advertised),
+				hs(func(d deviceRoutes) []string { return d.Advertised }),
+			},
+			stepCheck{
+				x + "/enabled",
+				sortedStrings(want.Enabled),
+				hs(func(d deviceRoutes) []string { return d.Enabled }),
+			},
 		)
 	}
 
@@ -1607,7 +1890,10 @@ func peerOwners(nm *netmap.NetworkMap, alias func(tailcfg.NodeID) (string, bool)
 			}
 		}
 
-		out = append(out, fmt.Sprintf("%s %s as %s", name, sortedStrings(p.Tags().AsSlice()), login))
+		out = append(
+			out,
+			fmt.Sprintf("%s %s as %s", name, sortedStrings(p.Tags().AsSlice()), login),
+		)
 	}
 
 	slices.Sort(out)
@@ -1658,13 +1944,22 @@ func TestUserChangeDispatchCompat(t *testing.T) {
 
 			t.Run(step.Name, func(t *testing.T) {
 				prefix := userRoleID + "/" + step.Name + "/"
-				holdChecks(t, mapStreamSkipReasons, prefix,
-					compared(prefix, userRoleChecks(t, r, step, saasNames, updates)), evaluated)
+				holdChecks(
+					t,
+					mapStreamSkipReasons,
+					prefix,
+					compared(
+						prefix,
+						userRoleChecks(t, r, step, saasNames, updates),
+					),
+					evaluated,
+				)
 			})
 		}
 
 		for k := range mapStreamSkipReasons {
-			if strings.HasPrefix(k, userRoleID+"/") && !deviceListCheck(k) && !evaluated[k] {
+			if strings.HasPrefix(k, userRoleID+"/") && !deviceListCheck(k) &&
+				!evaluated[k] {
 				t.Errorf("skip entry %q names no check", k)
 			}
 		}
@@ -1679,12 +1974,24 @@ func requireUserRoleResult(t *testing.T, step testcapture.Step) {
 	t.Helper()
 
 	if step.Result == "timeout" {
-		require.True(t, strings.HasPrefix(step.Note, "never held:"), "%s: timeout without the links that never held: %q", step.Name, step.Note)
+		require.True(
+			t,
+			strings.HasPrefix(step.Note, "never held:"),
+			"%s: timeout without the links that never held: %q",
+			step.Name,
+			step.Note,
+		)
 
 		return
 	}
 
-	require.Equal(t, "observed", step.Result, "%s: the replay follows every step", step.Name)
+	require.Equal(
+		t,
+		"observed",
+		step.Result,
+		"%s: the replay follows every step",
+		step.Name,
+	)
 }
 
 // applyUserRole applies one user-role step, each action landing before the
@@ -1704,7 +2011,13 @@ func (r *stepReplay) applyUserRole(t *testing.T, step testcapture.Step) {
 	for _, a := range step.Actions {
 		switch a.Kind {
 		case "policy":
-			require.Equal(t, http.StatusOK, a.Status, "%s: replay of a refused policy", step.Name)
+			require.Equal(
+				t,
+				http.StatusOK,
+				a.Status,
+				"%s: replay of a refused policy",
+				step.Name,
+			)
 			r.setPolicy(t, step.Name, adminPolicy(r.c.Tailnet, string(a.Body)))
 
 		case "role":
@@ -1745,7 +2058,12 @@ func TestAdminRolePolicyRefusedCompat(t *testing.T) {
 		}
 
 		require.Contains(t, string(body), "autogroup:admin", a.Path)
-		require.ErrorContains(t, srv.State().ValidatePolicy(t.Context(), body), "autogroup", a.Path)
+		require.ErrorContains(
+			t,
+			srv.State().ValidatePolicy(t.Context(), body),
+			"autogroup",
+			a.Path,
+		)
 
 		refused++
 	}
@@ -1763,7 +2081,11 @@ func adminPolicy(owner, policy string) string {
 		admins = append(admins, strconv.Quote(name+adminSuffix+"@"))
 	}
 
-	return strings.ReplaceAll(policy, strconv.Quote("autogroup:admin"), strings.Join(admins, ", "))
+	return strings.ReplaceAll(
+		policy,
+		strconv.Quote("autogroup:admin"),
+		strings.Join(admins, ", "),
+	)
 }
 
 // roleRename mirrors a role call on "/users/{user:x}/role": admin renames x
@@ -1771,7 +2093,13 @@ func adminPolicy(owner, policy string) string {
 func (r *stepReplay) roleRename(t *testing.T, stepName string, a testcapture.Action) {
 	t.Helper()
 
-	require.Equal(t, http.StatusOK, a.Status, "%s: replay of a refused role call", stepName)
+	require.Equal(
+		t,
+		http.StatusOK,
+		a.Status,
+		"%s: replay of a refused role call",
+		stepName,
+	)
 
 	rest, ok := strings.CutPrefix(a.Path, "/users/{user:")
 	alias, _, found := strings.Cut(rest, "}")
@@ -1802,7 +2130,12 @@ func (r *stepReplay) roleRename(t *testing.T, stepName string, a testcapture.Act
 		return
 	}
 
-	status, resp := r.call(t, http.MethodPost, fmt.Sprintf("/api/v1/user/%d/rename/%s", user.ID, name), nil)
+	status, resp := r.call(
+		t,
+		http.MethodPost,
+		fmt.Sprintf("/api/v1/user/%d/rename/%s", user.ID, name),
+		nil,
+	)
 	require.Equal(t, http.StatusOK, status, "%s: rename %s: %s", stepName, alias, resp)
 }
 
@@ -1826,18 +2159,30 @@ func userRoleChecks(
 		require.NotNil(t, cl, "%s: %s never joined", step.Name, x)
 
 		if step.Name != userRoleSetup {
-			checks = append(checks, stepCheck{x + "/frames", saasDelivered(step.Frames[x]), func() string {
-				if cl.UpdateCount() > updates[x] {
-					return "frame"
-				}
+			checks = append(
+				checks,
+				stepCheck{x + "/frames", saasDelivered(step.Frames[x]), func() string {
+					if cl.UpdateCount() > updates[x] {
+						return "frame"
+					}
 
-				return "silent"
-			}})
+					return "silent"
+				}},
+			)
 		}
 
-		checks = append(checks,
-			stepCheck{x + "/peers", peerAliases(saas, r.saasAlias), func() string { return peerAliases(cl.Netmap(), r.hsAlias) }},
-			stepCheck{x + "/filter", renderMatches(saas, saasNames), func() string { return renderMatches(cl.Netmap(), r.addrNames()) }},
+		checks = append(
+			checks,
+			stepCheck{
+				x + "/peers",
+				peerAliases(saas, r.saasAlias),
+				func() string { return peerAliases(cl.Netmap(), r.hsAlias) },
+			},
+			stepCheck{
+				x + "/filter",
+				renderMatches(saas, saasNames),
+				func() string { return renderMatches(cl.Netmap(), r.addrNames()) },
+			},
 		)
 	}
 
@@ -1847,5 +2192,6 @@ func userRoleChecks(
 // deviceListCheck reports whether a user-role skip key names one of
 // [TestAPIV2TaggedDeviceUserCompat]'s checks.
 func deviceListCheck(key string) bool {
-	return strings.HasSuffix(key, "/device-user") || strings.HasSuffix(key, "/device-tags")
+	return strings.HasSuffix(key, "/device-user") ||
+		strings.HasSuffix(key, "/device-tags")
 }

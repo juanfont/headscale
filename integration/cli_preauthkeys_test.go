@@ -235,7 +235,10 @@ func TestPreAuthKeyCommandReusableEphemeral(t *testing.T) {
 	require.NoError(t, err)
 	defer scenario.ShutdownAssertNoPanics(t)
 
-	err = scenario.CreateHeadscaleEnv([]tsic.Option{}, hsic.WithTestName("clipakresueeph"))
+	err = scenario.CreateHeadscaleEnv(
+		[]tsic.Option{},
+		hsic.WithTestName("clipakresueeph"),
+	)
 	require.NoError(t, err)
 
 	headscale, err := scenario.Headscale()
@@ -321,7 +324,9 @@ func TestPreAuthKeyDeleteCommand(t *testing.T) {
 	require.NotEmpty(t, created.Id)
 
 	// delete with no key must be rejected.
-	_, err := headscale.Execute([]string{"headscale", "auth", "keys", "delete", "--force"})
+	_, err := headscale.Execute(
+		[]string{"headscale", "auth", "keys", "delete", "--force"},
+	)
 	require.ErrorContains(t, err, "`auth keys delete` needs 1 argument, got 0.")
 
 	// delete the created key by id; with -o json it prints the revoked record.
@@ -335,21 +340,31 @@ func TestPreAuthKeyDeleteCommand(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		var listed []clientv0.AuthKey
 
-		err := executeAndUnmarshal(headscale,
+		err := executeAndUnmarshal(
+			headscale,
 			[]string{"headscale", "auth", "keys", "list", "--output", "json"},
 			&listed,
 		)
 		assert.NoError(c, err)
 
 		for i := range listed {
-			assert.NotEqual(c, created.Id, listed[i].Id, "deleted key should not be listed")
+			assert.NotEqual(
+				c,
+				created.Id,
+				listed[i].Id,
+				"deleted key should not be listed",
+			)
 		}
 	}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "Waiting for preauth key list after delete")
 
 	// get still finds the revoked record, by its prefix.
 	var got clientv0.AuthKey
 
-	err = executeAndUnmarshal(headscale, []string{"headscale", "auth", "keys", "get", created.Prefix, "--output", "json"}, &got)
+	err = executeAndUnmarshal(
+		headscale,
+		[]string{"headscale", "auth", "keys", "get", created.Prefix, "--output", "json"},
+		&got,
+	)
 	require.NoError(t, err)
 	assert.Equal(t, clientv0.AuthKeyStateRevoked, got.State)
 }
@@ -369,10 +384,33 @@ func TestPreAuthKeyCommandValidation(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{name: "create tag not in policy", args: []string{"auth", "keys", "create", "tag:notinpolicy", "--output", "json"}, wantErr: "these tags are not in the policy: tag:notinpolicy."},
-		{name: "create nonexistent user", args: []string{"auth", "keys", "create", "99999", "--output", "json"}, wantErr: `no user matches "99999"`},
-		{name: "delete missing key", args: []string{"auth", "keys", "delete", "--force"}, wantErr: "`auth keys delete` needs 1 argument, got 0."},
-		{name: "delete nonexistent key", args: []string{"auth", "keys", "delete", "99999", "--force"}, wantErr: `no auth key matches "99999"`},
+		{
+			name: "create tag not in policy",
+			args: []string{
+				"auth",
+				"keys",
+				"create",
+				"tag:notinpolicy",
+				"--output",
+				"json",
+			},
+			wantErr: "these tags are not in the policy: tag:notinpolicy.",
+		},
+		{
+			name:    "create nonexistent user",
+			args:    []string{"auth", "keys", "create", "99999", "--output", "json"},
+			wantErr: `no user matches "99999"`,
+		},
+		{
+			name:    "delete missing key",
+			args:    []string{"auth", "keys", "delete", "--force"},
+			wantErr: "`auth keys delete` needs 1 argument, got 0.",
+		},
+		{
+			name:    "delete nonexistent key",
+			args:    []string{"auth", "keys", "delete", "99999", "--force"},
+			wantErr: `no auth key matches "99999"`,
+		},
 	}
 
 	for _, tt := range tests {

@@ -75,7 +75,8 @@ func Explain(b []byte, err error) Explanation {
 		problems []PolicyError
 		failed   []FailedTest
 		ast      *hujson.Value
-		notRun   = errors.Is(err, ErrPolicyEmpty) || errors.Is(err, ErrPolicyNotObject) || errors.Is(err, ErrPolicyNUL)
+		notRun   = errors.Is(err, ErrPolicyEmpty) || errors.Is(err, ErrPolicyNotObject) ||
+			errors.Is(err, ErrPolicyNUL)
 	)
 
 	if err == nil {
@@ -85,7 +86,10 @@ func Explain(b []byte, err error) Explanation {
 	// A blank text is refused by the parser before it is seen as empty; it
 	// reads as the empty policy does.
 	if len(bytes.TrimSpace(b)) == 0 {
-		return Explanation{Errors: []PolicyError{{Message: ErrPolicyEmpty.Error()}}, ErrorCount: 1}
+		return Explanation{
+			Errors:     []PolicyError{{Message: ErrPolicyEmpty.Error()}},
+			ErrorCount: 1,
+		}
 	}
 
 	// The text is read once, and only when a place is looked up: as the
@@ -128,7 +132,19 @@ func Explain(b []byte, err error) Explanation {
 
 			for _, te := range e.unevaluated {
 				line, col := place(te.block, te.index)
-				problems = append(problems, PolicyError{Message: fmt.Sprintf("%s[%d]: %s", te.block, te.index, te.message), Line: line, Column: col})
+				problems = append(
+					problems,
+					PolicyError{
+						Message: fmt.Sprintf(
+							"%s[%d]: %s",
+							te.block,
+							te.index,
+							te.message,
+						),
+						Line:   line,
+						Column: col,
+					},
+				)
 			}
 
 			return
@@ -137,7 +153,10 @@ func Explain(b []byte, err error) Explanation {
 			if !ambiguous[e.token] {
 				ambiguous[e.token] = true
 				line, col := text().namePlace("user", e.token, 0)
-				problems = append(problems, PolicyError{Message: e.explain(), Line: line, Column: col})
+				problems = append(
+					problems,
+					PolicyError{Message: e.explain(), Line: line, Column: col},
+				)
 			}
 
 			return
@@ -153,7 +172,14 @@ func Explain(b []byte, err error) Explanation {
 			}
 
 			line, col := place(e.block, e.index)
-			problems = append(problems, PolicyError{Message: fmt.Sprintf("%s[%d]: %s", e.block, e.index, message), Line: line, Column: col})
+			problems = append(
+				problems,
+				PolicyError{
+					Message: fmt.Sprintf("%s[%d]: %s", e.block, e.index, message),
+					Line:    line,
+					Column:  col,
+				},
+			)
 
 			return
 		case *placedError:
@@ -167,7 +193,10 @@ func Explain(b []byte, err error) Explanation {
 				}
 			}
 
-			problems = append(problems, PolicyError{Message: e.message, Line: line, Column: col})
+			problems = append(
+				problems,
+				PolicyError{Message: e.message, Line: line, Column: col},
+			)
 
 			return
 		}
@@ -200,7 +229,14 @@ func Explain(b []byte, err error) Explanation {
 			// Each use is its own problem, at its own place, in order.
 			line, col := text().namePlace(what, name, uses[name])
 			uses[name]++
-			problems = append(problems, PolicyError{Message: fmt.Sprintf("unknown %s %q", what, name), Line: line, Column: col})
+			problems = append(
+				problems,
+				PolicyError{
+					Message: fmt.Sprintf("unknown %s %q", what, name),
+					Line:    line,
+					Column:  col,
+				},
+			)
 
 			return
 		}
@@ -235,7 +271,11 @@ func Explain(b []byte, err error) Explanation {
 // finds not defined, with what it is. Those errors are the sentinel and the
 // quoted name, under whatever step wraps them.
 func undefinedName(err error) (string, string, bool) {
-	kinds := map[error]string{ErrTagNotDefined: "tag", ErrGroupNotDefined: "group", ErrHostNotDefined: "host"}
+	kinds := map[error]string{
+		ErrTagNotDefined:   "tag",
+		ErrGroupNotDefined: "group",
+		ErrHostNotDefined:  "host",
+	}
 
 	for ; err != nil; err = errors.Unwrap(err) {
 		inner := errors.Unwrap(err)
@@ -261,7 +301,11 @@ func undefinedName(err error) (string, string, bool) {
 func explained(err error) bool {
 	for ; err != nil; err = errors.Unwrap(err) {
 		switch err.(type) { //nolint:errorlint // the chain is walked here
-		case *TestsFailedError, *ambiguousUserError, *placedError, *testEntryError, interface{ Unwrap() []error }:
+		case *TestsFailedError,
+			*ambiguousUserError,
+			*placedError,
+			*testEntryError,
+			interface{ Unwrap() []error }:
 			return true
 		}
 	}
@@ -273,7 +317,10 @@ func explained(err error) bool {
 func lineColumn(b []byte, n int) (int, int) {
 	n = min(max(n, 0), len(b))
 
-	return 1 + bytes.Count(b[:n], []byte("\n")), 1 + n - (bytes.LastIndexByte(b[:n], '\n') + 1)
+	return 1 + bytes.Count(
+		b[:n],
+		[]byte("\n"),
+	), 1 + n - (bytes.LastIndexByte(b[:n], '\n') + 1)
 }
 
 // Where [Policy.validate] refuses each kind of undefined name, and where
@@ -283,10 +330,28 @@ func lineColumn(b []byte, n int) (int, int) {
 // refuses it in other words, is another thing, and counting it would place
 // the problem at the wrong line.
 var (
-	hostRefs  = []string{"acls/*/src/*", "acls/*/dst/*", "grants/*/src/*", "grants/*/dst/*", "nodeAttrs/*/target/*"}
-	tagRefs   = append(slices.Clone(hostRefs), "ssh/*/src/*", "ssh/*/dst/*", "autoApprovers/routes/*/*", "autoApprovers/exitNode/*")
-	groupRefs = append(slices.Clone(hostRefs), "ssh/*/src/*", "tagOwners/*/*", "autoApprovers/routes/*/*", "autoApprovers/exitNode/*")
-	userRefs  = append(slices.Clone(tagRefs), "tagOwners/*/*", "groups/*/*")
+	hostRefs = []string{
+		"acls/*/src/*",
+		"acls/*/dst/*",
+		"grants/*/src/*",
+		"grants/*/dst/*",
+		"nodeAttrs/*/target/*",
+	}
+	tagRefs = append(
+		slices.Clone(hostRefs),
+		"ssh/*/src/*",
+		"ssh/*/dst/*",
+		"autoApprovers/routes/*/*",
+		"autoApprovers/exitNode/*",
+	)
+	groupRefs = append(
+		slices.Clone(hostRefs),
+		"ssh/*/src/*",
+		"tagOwners/*/*",
+		"autoApprovers/routes/*/*",
+		"autoApprovers/exitNode/*",
+	)
+	userRefs = append(slices.Clone(tagRefs), "tagOwners/*/*", "groups/*/*")
 )
 
 // placedAt is every path at which [Explain] places what it finds by
@@ -349,7 +414,10 @@ func readPolicyText(b []byte) *policyText {
 			t = t.Elem()
 		}
 
-		pt.values = append(pt.values, textValue{path: slices.Clone(path), v: v, t: t, list: list})
+		pt.values = append(
+			pt.values,
+			textValue{path: slices.Clone(path), v: v, t: t, list: list},
+		)
 
 		switch x := v.Value.(type) {
 		case *hujson.Object:
@@ -429,7 +497,11 @@ func (pt *policyText) namePlace(what, name string, n int) (int, int) {
 
 	for _, tv := range pt.values {
 		lit, ok := tv.v.Value.(hujson.Literal)
-		if !ok || lit.Kind() != '"' || !slices.ContainsFunc(refs, func(ref string) bool { return pathIs(tv.path, ref) }) {
+		if !ok || lit.Kind() != '"' ||
+			!slices.ContainsFunc(
+				refs,
+				func(ref string) bool { return pathIs(tv.path, ref) },
+			) {
 			continue
 		}
 
@@ -459,7 +531,11 @@ func decodedName(list reflect.Type, lit hujson.Literal) (string, bool) {
 	}
 
 	v := reflect.New(list)
-	if json.Unmarshal(append(append([]byte{'['}, lit...), ']'), v.Interface(), policyJSONOpts...) != nil || v.Elem().Len() != 1 {
+	if json.Unmarshal(
+		append(append([]byte{'['}, lit...), ']'),
+		v.Interface(),
+		policyJSONOpts...) != nil ||
+		v.Elem().Len() != 1 {
 		return "", false
 	}
 
@@ -495,8 +571,18 @@ func memberOf(t reflect.Type, name string) (string, reflect.Type, bool) {
 
 	for i := range t.NumField() {
 		if f := t.Field(i); f.IsExported() && !f.Anonymous {
-			fields = append(fields, reflect.StructField{Name: f.Name, Type: reflect.TypeFor[jsontext.Value](), Tag: f.Tag})
-			of = append(of, i)
+			fields = append(
+				fields,
+				reflect.StructField{
+					Name: f.Name,
+					Type: reflect.TypeFor[jsontext.Value](),
+					Tag:  f.Tag,
+				},
+			)
+			of = append(
+				of,
+				i,
+			)
 		}
 	}
 
@@ -612,7 +698,13 @@ func atPointer(err error, ptr jsontext.Pointer) error {
 // name is found by its place among the members of its object that the
 // stripping keeps, ptr's parent: the k-th there is the k-th kept in b.
 func duplicatePlaced(b []byte, err error, ptr jsontext.Pointer, off int64) error {
-	placed := &placedError{err: err, message: fmt.Sprintf("%q is named twice in the same object; name it once", ptr.LastToken())}
+	placed := &placedError{
+		err: err,
+		message: fmt.Sprintf(
+			"%q is named twice in the same object; name it once",
+			ptr.LastToken(),
+		),
+	}
 
 	// Each parsed anew: a clone drops the trailing commas that the offsets
 	// of the decoded text count.
@@ -639,7 +731,10 @@ func duplicatePlaced(b []byte, err error, ptr jsontext.Pointer, off int64) error
 		return placed
 	}
 
-	k := slices.IndexFunc(inDecoded.Members, func(m hujson.ObjectMember) bool { return int64(m.Name.StartOffset) == off })
+	k := slices.IndexFunc(
+		inDecoded.Members,
+		func(m hujson.ObjectMember) bool { return int64(m.Name.StartOffset) == off },
+	)
 
 	inText, ok := objectAt(&text, ptr.Parent())
 	if k < 0 || !ok {
@@ -696,7 +791,12 @@ func semanticPlaced(err error) error {
 
 	ptr, _ := decoderPlace(err)
 	if ptr == "" {
-		return &placedError{err: err, message: "the policy must be an object, such as {}", line: 1, column: 1}
+		return &placedError{
+			err:     err,
+			message: "the policy must be an object, such as {}",
+			line:    1,
+			column:  1,
+		}
 	}
 
 	message := "has a value of the wrong type"
@@ -779,6 +879,9 @@ func (e *ambiguousUserError) explain() string {
 		names[i] = fmt.Sprintf("%d (%s)", u.ID, u.Name)
 	}
 
-	return fmt.Sprintf("%q matches more than one user, so it matches none: %s; give the users different names or emails, or name one by its provider identifier",
-		e.token, strings.Join(names, ", "))
+	return fmt.Sprintf(
+		"%q matches more than one user, so it matches none: %s; give the users different names or emails, or name one by its provider identifier",
+		e.token,
+		strings.Join(names, ", "),
+	)
 }

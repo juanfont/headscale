@@ -41,13 +41,21 @@ func TestDeviceHostDetail(t *testing.T) {
 
 	all := deviceFromView(node.View(), true, "")
 	assert.True(t, *all.SSHEnabled)
-	assert.Equal(t, Distro{Name: "nixos", Version: "26.05", CodeName: "yarara"}, *all.Distro)
-	assert.Equal(t, ClientConnectivity{
-		Endpoints:             []string{"192.0.2.1:41641"},
-		MappingVariesByDestIP: true,
-		Latency:               map[string]any{},
-		ClientSupports:        ClientSupports{UDP: true, UPnP: true},
-	}, *all.ClientConnectivity)
+	assert.Equal(
+		t,
+		Distro{Name: "nixos", Version: "26.05", CodeName: "yarara"},
+		*all.Distro,
+	)
+	assert.Equal(
+		t,
+		ClientConnectivity{
+			Endpoints:             []string{"192.0.2.1:41641"},
+			MappingVariesByDestIP: true,
+			Latency:               map[string]any{},
+			ClientSupports:        ClientSupports{UDP: true, UPnP: true},
+		},
+		*all.ClientConnectivity,
+	)
 
 	// A node that has reported nothing still has the fields=all shape.
 	bare := deviceFromView((&types.Node{GivenName: "bare"}).View(), true, "")

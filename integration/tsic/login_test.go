@@ -28,25 +28,34 @@ func TestLoginReturnsURLBeforeCLIExit(t *testing.T) {
 
 			t.Cleanup(func() { close(authenticate) })
 
-			login := startLogin([]string{"tailscale", "up"}, func(_ []string, opts dockertest.ExecOptions) (int, error) {
-				output := opts.StdErr
-				if stream == "stdout" {
-					output = opts.StdOut
-				}
+			login := startLogin(
+				[]string{"tailscale", "up"},
+				func(_ []string, opts dockertest.ExecOptions) (int, error) {
+					output := opts.StdErr
+					if stream == "stdout" {
+						output = opts.StdOut
+					}
 
-				_, _ = io.WriteString(output, "To authenticate, visit:\n\thttps://headscale.test/reg")
+					_, _ = io.WriteString(
+						output,
+						"To authenticate, visit:\n\thttps://headscale.test/reg",
+					)
 
-				close(partialWritten)
-				<-completeURL
+					close(partialWritten)
+					<-completeURL
 
-				_, _ = io.WriteString(output, "ister/complete-token\n\n")
+					_, _ = io.WriteString(output, "ister/complete-token\n\n")
 
-				<-authenticate
-				// A later URL must not block output draining or replace the first.
-				_, _ = io.WriteString(output, "https://headscale.test/register/another-token\nSuccess.\n")
+					<-authenticate
+					// A later URL must not block output draining or replace the first.
+					_, _ = io.WriteString(
+						output,
+						"https://headscale.test/register/another-token\nSuccess.\n",
+					)
 
-				return 0, nil
-			})
+					return 0, nil
+				},
+			)
 
 			<-partialWritten
 
@@ -98,10 +107,13 @@ func TestLoginCommandFailure(t *testing.T) {
 		{name: "incomplete URL", output: "https://headscale.test/register/incomplete", wantErr: util.ErrNoURLFound},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			login := startLogin(nil, func(_ []string, opts dockertest.ExecOptions) (int, error) {
-				_, _ = io.WriteString(opts.StdErr, tt.output)
-				return tt.exitCode, tt.err
-			})
+			login := startLogin(
+				nil,
+				func(_ []string, opts dockertest.ExecOptions) (int, error) {
+					_, _ = io.WriteString(opts.StdErr, tt.output)
+					return tt.exitCode, tt.err
+				},
+			)
 			_, err := login.waitForURL(time.Second)
 			require.ErrorIs(t, err, tt.wantErr)
 			assert.Contains(t, err.Error(), tt.output)
@@ -185,11 +197,14 @@ func TestLoginFailureHidesAuthKey(t *testing.T) {
 	log.SetOutput(&logs)
 	t.Cleanup(func() { log.SetOutput(orig) })
 
-	login := startLogin([]string{"tailscale", "up", "--authkey=" + authKey}, func(_ []string, opts dockertest.ExecOptions) (int, error) {
-		_, _ = io.WriteString(opts.StdErr, "invalid key: "+authKey)
+	login := startLogin(
+		[]string{"tailscale", "up", "--authkey=" + authKey},
+		func(_ []string, opts dockertest.ExecOptions) (int, error) {
+			_, _ = io.WriteString(opts.StdErr, "invalid key: "+authKey)
 
-		return 1, nil
-	})
+			return 1, nil
+		},
+	)
 
 	_, err := login.waitForURL(time.Second)
 	require.ErrorIs(t, err, dockertestutil.ErrDockertestCommandFailed)

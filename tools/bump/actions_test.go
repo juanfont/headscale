@@ -16,21 +16,25 @@ func TestActionRefMatch(t *testing.T) {
 		{
 			name:  "release tag",
 			line:  "      - uses: actions/checkout@v7.0.1\n",
-			owner: "actions", repo: "checkout",
+			owner: "actions",
+			repo:  "checkout",
 			ref:   "v7.0.1",
 			match: true,
 		},
 		{
 			name:  "action in a subdirectory",
 			line:  "        uses: mitchellh/vouch/action/check-pr@v1.5.0\n",
-			owner: "mitchellh", repo: "vouch", sub: "/action/check-pr",
+			owner: "mitchellh",
+			repo:  "vouch",
+			sub:   "/action/check-pr",
 			ref:   "v1.5.0",
 			match: true,
 		},
 		{
 			name:  "branch",
 			line:  "        uses: self-actuated/block-with-tmux@master\n",
-			owner: "self-actuated", repo: "block-with-tmux",
+			owner: "self-actuated",
+			repo:  "block-with-tmux",
 			ref:   "master",
 			match: true,
 		},
@@ -96,7 +100,8 @@ func TestRewriteActions(t *testing.T) {
 		t.Errorf("rewrite =\n%s\nwant\n%s", got, want)
 	}
 
-	if len(moved) != 1 || moved["actions/checkout"] != "actions/checkout v7.0.1 -> v7.1.0" {
+	if len(moved) != 1 ||
+		moved["actions/checkout"] != "actions/checkout v7.0.1 -> v7.1.0" {
 		t.Errorf("moved = %v", moved)
 	}
 }

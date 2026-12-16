@@ -145,7 +145,11 @@ func TestVersion(t *testing.T) {
 			t,
 			clientv0.Done(c.DeleteNodeWithResponse(t.Context(), "2", nil)),
 		)
-		require.Equal(t, []string{"devaaaaaaa devbbbbbbbbb"}, warns)
+		require.Equal(
+			t,
+			[]string{"devaaaaaaa devbbbbbbbbb"},
+			warns,
+		)
 		require.Equal(
 			t,
 			[]string{
@@ -312,7 +316,9 @@ func TestImports(t *testing.T) {
 					"github.com/juanfont/headscale/client/shape",
 				},
 				imp,
-				"%s imports %s", dir, imp,
+				"%s imports %s",
+				dir,
+				imp,
 			)
 		}
 	}

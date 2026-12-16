@@ -43,7 +43,13 @@ func TestPingNode(t *testing.T) {
 	select {
 	case latency := <-responseCh:
 		assert.Positive(t, latency, "latency should be positive, got %v", latency)
-		assert.Less(t, latency, 10*time.Second, "latency should be reasonable, got %v", latency)
+		assert.Less(
+			t,
+			latency,
+			10*time.Second,
+			"latency should be reasonable, got %v",
+			latency,
+		)
 	case <-time.After(15 * time.Second):
 		t.Fatal("ping response not received within 15s")
 	}
@@ -240,7 +246,12 @@ func TestPingResponseHandlerRejectsNonHEAD(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 
-			req, err := http.NewRequestWithContext(ctx, method, h.Server.URL+"/machine/ping-response?id=x", nil)
+			req, err := http.NewRequestWithContext(
+				ctx,
+				method,
+				h.Server.URL+"/machine/ping-response?id=x",
+				nil,
+			)
 			require.NoError(t, err)
 
 			resp, err := http.DefaultClient.Do(req)

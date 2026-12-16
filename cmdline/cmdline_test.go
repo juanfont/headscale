@@ -937,34 +937,41 @@ func TestNew(t *testing.T) {
 	}
 	// K19: one problem a line: the readers, then the structs and commands in
 	// the order declared, then the names and spellings in the same order.
-	_, err = New(Group{Name: "prog", Flags: []any{common{}}, Commands: []Node{
-		Command[noTag]{
-			Name:    "a",
-			Aliases: []string{"a"},
-			Run:     record[noTag],
-		},
-		Group{
-			Name:     "g",
-			Flags:    []any{7},
-			Commands: []Node{Command[unknown]{Name: "b"}},
-		},
-		Command[ok]{
-			Name:  "-c",
-			Flags: []any{other{}},
-			Run:   nop,
-		},
-	}}, Reader(time.ParseDuration), Reader(time.ParseDuration))
+	_, err = New(
+		Group{Name: "prog", Flags: []any{common{}}, Commands: []Node{
+			Command[noTag]{
+				Name:    "a",
+				Aliases: []string{"a"},
+				Run:     record[noTag],
+			},
+			Group{
+				Name:     "g",
+				Flags:    []any{7},
+				Commands: []Node{Command[unknown]{Name: "b"}},
+			},
+			Command[ok]{
+				Name:  "-c",
+				Flags: []any{other{}},
+				Run:   nop,
+			},
+		}},
+		Reader(time.ParseDuration),
+		Reader(time.ParseDuration),
+	)
 
-	want := strings.Join([]string{
-		`time.Duration has two readers`,
-		`prog a: cmdline.noTag.X: has no arg or flag tag`,
-		`prog g: Flags holds int, which is no struct`,
-		`prog g b: cmdline.unknown.X: unknown tag "hlep"`,
-		`prog g b: Run is missing`,
-		`prog: "a" names two commands`,
-		`prog: "-c" cannot be typed as a command word`,
-		`prog -c: --help and --help: one spelling, two flags`,
-	}, "\n")
+	want := strings.Join(
+		[]string{
+			`time.Duration has two readers`,
+			`prog a: cmdline.noTag.X: has no arg or flag tag`,
+			`prog g: Flags holds int, which is no struct`,
+			`prog g b: cmdline.unknown.X: unknown tag "hlep"`,
+			`prog g b: Run is missing`,
+			`prog: "a" names two commands`,
+			`prog: "-c" cannot be typed as a command word`,
+			`prog -c: --help and --help: one spelling, two flags`,
+		},
+		"\n",
+	)
 	if err == nil || err.Error() != want {
 		t.Errorf("K19:\n got %v\nwant %s", err, want)
 	}

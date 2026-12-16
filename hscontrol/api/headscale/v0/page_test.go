@@ -25,9 +25,13 @@ func TestCutPage(t *testing.T) {
 
 		// The rows after the page's start, as a query reads them.
 		all := []uint64{1, 2, 3, 5, 8}
-		rows, next := cutPage(pg, slices.DeleteFunc(all, func(n uint64) bool {
-			return pg.started && n <= pg.after
-		}), id)
+		rows, next := cutPage(
+			pg,
+			slices.DeleteFunc(all, func(n uint64) bool {
+				return pg.started && n <= pg.after
+			}),
+			id,
+		)
 		walked = append(walked, rows...)
 		pages++
 

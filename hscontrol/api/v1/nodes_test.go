@@ -81,7 +81,12 @@ func TestListNodesOnePrimaryPerPrefix(t *testing.T) {
 	}()
 
 	for range 2000 {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/node", nil)
+		req := httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			"/api/v1/node",
+			nil,
+		)
 		req.Header.Set("Authorization", "Bearer "+key)
 
 		rec := httptest.NewRecorder()

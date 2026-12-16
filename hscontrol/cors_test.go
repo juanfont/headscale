@@ -27,7 +27,9 @@ func TestCORS(t *testing.T) {
 	newRouter := func(origins ...string) http.Handler {
 		noise := key.NewMachine()
 		app := &Headscale{
-			cfg:             &types.Config{API: types.APIConfig{CORS: types.CORSConfig{AllowedOrigins: origins}}},
+			cfg: &types.Config{
+				API: types.APIConfig{CORS: types.CORSConfig{AllowedOrigins: origins}},
+			},
 			authProvider:    NewAuthProviderWeb(""),
 			noisePrivateKey: &noise,
 		}
@@ -65,15 +67,27 @@ func TestCORS(t *testing.T) {
 			assert.Equal(t, http.StatusNoContent, rec.Code)
 
 			if strings.HasPrefix(path, apiv0.Prefix) {
-				assert.NotEmpty(t, rec.Header().Get("Headscale-Version"), "the CLI reads it before any body")
+				assert.NotEmpty(
+					t,
+					rec.Header().Get("Headscale-Version"),
+					"the CLI reads it before any body",
+				)
 			}
 
 			assert.Equal(t, allowed, rec.Header().Get("Access-Control-Allow-Origin"))
 			assert.Contains(t, rec.Header().Get("Access-Control-Allow-Methods"), "PATCH")
-			assert.Equal(t, "Authorization, Content-Type, If-Match", rec.Header().Get("Access-Control-Allow-Headers"))
+			assert.Equal(
+				t,
+				"Authorization, Content-Type, If-Match",
+				rec.Header().Get("Access-Control-Allow-Headers"),
+			)
 
 			rec = do(router, http.MethodGet, path, "https://evil.example.com", false)
-			assert.Empty(t, rec.Header().Get("Access-Control-Allow-Origin"), "an origin not listed gets nothing")
+			assert.Empty(
+				t,
+				rec.Header().Get("Access-Control-Allow-Origin"),
+				"an origin not listed gets nothing",
+			)
 		})
 	}
 
@@ -86,12 +100,23 @@ func TestCORS(t *testing.T) {
 	t.Run("only /key is open to every origin, with no setting", func(t *testing.T) {
 		router := newRouter()
 
-		rec := do(router, http.MethodGet, fmt.Sprintf("/key?v=%d", capver.MinSupportedCapabilityVersion), "https://other.example.com", false)
+		rec := do(
+			router,
+			http.MethodGet,
+			fmt.Sprintf("/key?v=%d", capver.MinSupportedCapabilityVersion),
+			"https://other.example.com",
+			false,
+		)
 		require.Equal(t, http.StatusOK, rec.Code)
 		require.Equal(t, "*", rec.Header().Get("Access-Control-Allow-Origin"))
 
 		rec = do(router, http.MethodGet, "/key?v=1", "https://other.example.com", false)
-		require.Equal(t, "*", rec.Header().Get("Access-Control-Allow-Origin"), "a refusal is readable too")
+		require.Equal(
+			t,
+			"*",
+			rec.Header().Get("Access-Control-Allow-Origin"),
+			"a refusal is readable too",
+		)
 
 		rec = do(router, http.MethodGet, "/version", "https://other.example.com", false)
 		require.Empty(t, rec.Header().Get("Access-Control-Allow-Origin"))

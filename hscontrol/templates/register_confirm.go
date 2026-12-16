@@ -60,13 +60,26 @@ type RegisterConfirmInfo struct {
 // IdP allows silent SSO.
 func RegisterConfirm(info RegisterConfirmInfo) *elem.Element {
 	rows := []deviceRow{
-		{"Hostname", elem.Text(info.Hostname)},
-		{"OS", elem.Text(cmp.Or(info.OS, "(unknown)"))},
-		{"Machine key", Code(elem.Text(info.MachineKey))},
-		{"Existing node", elem.Text(cmp.Or(info.ExistingNode, "None, this is a new device"))},
+		{
+			"Hostname",
+			elem.Text(info.Hostname),
+		},
+		{
+			"OS",
+			elem.Text(cmp.Or(info.OS, "(unknown)")),
+		},
+		{
+			"Machine key",
+			Code(elem.Text(info.MachineKey)),
+		},
+		{
+			"Existing node",
+			elem.Text(cmp.Or(info.ExistingNode, "None, this is a new device")),
+		},
 	}
 	if len(info.Tags) > 0 {
-		rows = append(rows,
+		rows = append(
+			rows,
 			deviceRow{"Registered to", elem.Text(strings.Join(info.Tags, ", "))},
 			deviceRow{"Approved by", elem.Text(info.User)},
 		)
@@ -149,30 +162,38 @@ func deviceTable(rows []deviceRow) *elem.Element {
 	for _, row := range rows {
 		tableRows = append(tableRows, elem.Tr(
 			nil,
-			elem.Td(attrs.Props{
-				attrs.Style: styles.Props{
-					styles.Padding:      "0.5rem 1rem 0.5rem 0",
-					styles.FontWeight:   "600",
-					styles.WhiteSpace:   "nowrap",
-					styles.Color:        "var(--md-default-fg-color--light)",
-					styles.BorderBottom: cssBorderHS,
-				}.ToInline(),
-			}, elem.Text(row.label)),
-			elem.Td(attrs.Props{
-				attrs.Style: styles.Props{
-					styles.Padding:      "0.5rem 0",
-					styles.BorderBottom: cssBorderHS,
-				}.ToInline(),
-			}, row.value),
+			elem.Td(
+				attrs.Props{
+					attrs.Style: styles.Props{
+						styles.Padding:      "0.5rem 1rem 0.5rem 0",
+						styles.FontWeight:   "600",
+						styles.WhiteSpace:   "nowrap",
+						styles.Color:        "var(--md-default-fg-color--light)",
+						styles.BorderBottom: cssBorderHS,
+					}.ToInline(),
+				},
+				elem.Text(row.label),
+			),
+			elem.Td(
+				attrs.Props{
+					attrs.Style: styles.Props{
+						styles.Padding:      "0.5rem 0",
+						styles.BorderBottom: cssBorderHS,
+					}.ToInline(),
+				},
+				row.value,
+			),
 		))
 	}
 
-	return elem.Table(attrs.Props{
-		attrs.Style: styles.Props{
-			styles.Width:          "100%",
-			styles.BorderCollapse: "collapse",
-			styles.MarginTop:      "1em",
-			styles.MarginBottom:   "1.5em",
-		}.ToInline(),
-	}, tableRows...)
+	return elem.Table(
+		attrs.Props{
+			attrs.Style: styles.Props{
+				styles.Width:          "100%",
+				styles.BorderCollapse: "collapse",
+				styles.MarginTop:      "1em",
+				styles.MarginBottom:   "1.5em",
+			}.ToInline(),
+		},
+		tableRows...)
 }

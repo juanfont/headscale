@@ -21,10 +21,12 @@ func TestAPIv0Me(t *testing.T) {
 	alice := srv.CreateUser(t, "alice")
 	apiKey := srv.CreateAPIKey(t, alice)
 
-	_, client, err := srv.State().CreateOAuthClient([]string{"users:read"}, nil, "ci", nil)
+	_, client, err := srv.State().
+		CreateOAuthClient([]string{"users:read"}, nil, "ci", nil)
 	require.NoError(t, err)
 
-	token, _, err := srv.State().MintAccessToken(client.ClientID, []string{"users:read"}, nil, new(time.Now().Add(time.Hour)))
+	token, _, err := srv.State().
+		MintAccessToken(client.ClientID, []string{"users:read"}, nil, new(time.Now().Add(time.Hour)))
 	require.NoError(t, err)
 
 	overTCP := &http.Client{Transport: &http.Transport{DialContext: srv.MemNet().Dial}}
@@ -91,13 +93,25 @@ func TestAPIv0Me(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			c, err := clientv0.NewClientWithResponses(tt.server, clientv0.WithHTTPClient(tt.httpClient))
+			c, err := clientv0.NewClientWithResponses(
+				tt.server,
+				clientv0.WithHTTPClient(tt.httpClient),
+			)
 			require.NoError(t, err)
 
 			resp, err := c.GetMeWithResponse(t.Context(), tt.editors...)
 			require.NoError(t, err)
-			require.Equal(t, http.StatusOK, resp.StatusCode(), string(resp.Body))
-			require.Equal(t, types.GetVersionInfo().Version, resp.HTTPResponse.Header.Get("Headscale-Version"))
+			require.Equal(
+				t,
+				http.StatusOK,
+				resp.StatusCode(),
+				string(resp.Body),
+			)
+			require.Equal(
+				t,
+				types.GetVersionInfo().Version,
+				resp.HTTPResponse.Header.Get("Headscale-Version"),
+			)
 			tt.check(t, resp.JSON200)
 
 			health, err := c.GetHealthWithResponse(t.Context(), tt.editors...)
@@ -110,12 +124,19 @@ func TestAPIv0Me(t *testing.T) {
 	t.Run("no credential is a problem the client reads", func(t *testing.T) {
 		t.Parallel()
 
-		c, err := clientv0.NewClientWithResponses(srv.URL, clientv0.WithHTTPClient(overTCP))
+		c, err := clientv0.NewClientWithResponses(
+			srv.URL,
+			clientv0.WithHTTPClient(overTCP),
+		)
 		require.NoError(t, err)
 
 		resp, err := c.GetMeWithResponse(t.Context())
 		require.NoError(t, err)
-		require.Equal(t, clientv0.ProblemCodeUnauthorized, resp.ApplicationproblemJSON401.Code)
+		require.Equal(
+			t,
+			clientv0.ProblemCodeUnauthorized,
+			resp.ApplicationproblemJSON401.Code,
+		)
 
 		version, err := c.GetVersionWithResponse(t.Context())
 		require.NoError(t, err)

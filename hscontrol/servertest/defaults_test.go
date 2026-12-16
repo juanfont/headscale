@@ -36,7 +36,10 @@ func TestServerURLOnly(t *testing.T) {
 				t.Helper()
 
 				path := filepath.Join(t.TempDir(), "config.yaml")
-				require.NoError(t, os.WriteFile(path, []byte("server_url: "+serverURL+"\n"), 0o600))
+				require.NoError(
+					t,
+					os.WriteFile(path, []byte("server_url: "+serverURL+"\n"), 0o600),
+				)
 
 				return config.Load(path, true, nil)
 			},
@@ -46,7 +49,11 @@ func TestServerURLOnly(t *testing.T) {
 			load: func(t *testing.T) (*config.Loaded, error) {
 				t.Helper()
 
-				l, err := config.Load(t.TempDir(), false, []string{"HEADSCALE_SERVER_URL=" + serverURL})
+				l, err := config.Load(
+					t.TempDir(),
+					false,
+					[]string{"HEADSCALE_SERVER_URL=" + serverURL},
+				)
 				assert.Empty(t, l.File)
 
 				return l, err
@@ -65,7 +72,9 @@ func TestServerURLOnly(t *testing.T) {
 			want := config.Default()
 			want.ServerURL = serverURL
 
-			diff := cmp.Diff(&want, l.Config,
+			diff := cmp.Diff(
+				&want,
+				l.Config,
 				cmpopts.EquateComparable(netip.Prefix{}),
 				cmpopts.IgnoreFields(types.Config{}, "ConfigDir"),
 				cmpopts.IgnoreUnexported(types.Config{}),
@@ -82,9 +91,14 @@ func TestServerURLOnly(t *testing.T) {
 
 			ts := servertest.NewServerFromConfig(t, cfg)
 			c := servertest.NewClient(t, ts, "node1")
-			c.WaitForCondition(t, "self node", 10*time.Second, func(nm *netmap.NetworkMap) bool {
-				return nm.SelfNode.Valid()
-			})
+			c.WaitForCondition(
+				t,
+				"self node",
+				10*time.Second,
+				func(nm *netmap.NetworkMap) bool {
+					return nm.SelfNode.Valid()
+				},
+			)
 
 			nm := c.Netmap()
 
@@ -93,9 +107,15 @@ func TestServerURLOnly(t *testing.T) {
 
 			for _, p := range []string{"100.64.0.0/10", "fd7a:115c:a1e0::/48"} {
 				prefix := netip.MustParsePrefix(p)
-				assert.True(t, slices.ContainsFunc(addrs, func(a netip.Prefix) bool {
-					return prefix.Contains(a.Addr())
-				}), "no address in %s: %v", prefix, addrs)
+				assert.True(
+					t,
+					slices.ContainsFunc(addrs, func(a netip.Prefix) bool {
+						return prefix.Contains(a.Addr())
+					}),
+					"no address in %s: %v",
+					prefix,
+					addrs,
+				)
 			}
 
 			// No resolver is chosen for the operator: clients keep their own DNS.
@@ -104,7 +124,12 @@ func TestServerURLOnly(t *testing.T) {
 
 			require.NotEmpty(t, nm.DNS.Domains)
 			assert.Equal(t, "tailnet.internal", nm.DNS.Domains[0])
-			assert.True(t, strings.HasSuffix(nm.SelfNode.Name(), ".tailnet.internal."), "self name %q", nm.SelfNode.Name())
+			assert.True(
+				t,
+				strings.HasSuffix(nm.SelfNode.Name(), ".tailnet.internal."),
+				"self name %q",
+				nm.SelfNode.Name(),
+			)
 		})
 	}
 }

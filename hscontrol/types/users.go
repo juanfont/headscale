@@ -178,13 +178,23 @@ func (v UserView) Display() string {
 
 var (
 	ErrUserEmailInvalid         = errors.New("email is not an email address")
-	ErrUserProfilePicURLInvalid = errors.New("profile picture URL is not an absolute http or https URL")
-	ErrUserTextInvalid          = errors.New("text has a control or bidirectional formatting character")
+	ErrUserProfilePicURLInvalid = errors.New(
+		"profile picture URL is not an absolute http or https URL",
+	)
+	ErrUserTextInvalid = errors.New(
+		"text has a control or bidirectional formatting character",
+	)
 
-	ErrUsernameTooShort               = errors.New("username must be at least 2 characters long")
-	ErrUsernameMustStartLetterOrDigit = errors.New("username must start with a letter or a digit 0-9")
-	ErrUsernameTooManyAt              = errors.New("username cannot contain more than one '@'")
-	ErrUsernameInvalidChar            = errors.New("username contains invalid character")
+	ErrUsernameTooShort = errors.New(
+		"username must be at least 2 characters long",
+	)
+	ErrUsernameMustStartLetterOrDigit = errors.New(
+		"username must start with a letter or a digit 0-9",
+	)
+	ErrUsernameTooManyAt = errors.New(
+		"username cannot contain more than one '@'",
+	)
+	ErrUsernameInvalidChar = errors.New("username contains invalid character")
 )
 
 // ValidateUsername checks the name of a user, counted in runes: at least 2
@@ -231,7 +241,8 @@ func ValidateUsername(username string) error {
 // the admin's terminal show these texts.
 func ValidateUserText(s string) error {
 	for _, r := range s {
-		if unicode.IsControl(r) || (r >= '\u202a' && r <= '\u202e') || (r >= '\u2066' && r <= '\u2069') {
+		if unicode.IsControl(r) || (r >= '\u202a' && r <= '\u202e') ||
+			(r >= '\u2066' && r <= '\u2069') {
 			return ErrUserTextInvalid
 		}
 	}
@@ -266,7 +277,8 @@ func ValidateProfilePicURL(raw string) error {
 	}
 
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" ||
+		u.User != nil {
 		return ErrUserProfilePicURLInvalid
 	}
 

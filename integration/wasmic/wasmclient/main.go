@@ -96,8 +96,11 @@ func run(controlURL, noiseKeyText string) error {
 	}
 	defer conn.Close()
 
-	fmt.Printf("%s: noise established over websocket, protocol version %d\n",
-		wasmSuccessMarker, conn.ProtocolVersion())
+	fmt.Printf(
+		"%s: noise established over websocket, protocol version %d\n",
+		wasmSuccessMarker,
+		conn.ProtocolVersion(),
+	)
 
 	return nil
 }

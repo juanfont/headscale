@@ -38,7 +38,12 @@ func TestNodeCommand(t *testing.T) {
 	nodes := make([]*clientv0.Node, 5)
 
 	for index := range nodes {
-		nodes[index] = registerFakeNode(t, headscale, fmt.Sprintf("node-%d", index+1), "node-user")
+		nodes[index] = registerFakeNode(
+			t,
+			headscale,
+			fmt.Sprintf("node-%d", index+1),
+			"node-user",
+		)
 	}
 
 	// Test list all nodes after added seconds
@@ -75,7 +80,12 @@ func TestNodeCommand(t *testing.T) {
 	otherUserMachines := make([]*clientv0.Node, 2)
 
 	for index := range otherUserMachines {
-		otherUserMachines[index] = registerFakeNode(t, headscale, fmt.Sprintf("otheruser-node-%d", index+1), "other-user")
+		otherUserMachines[index] = registerFakeNode(
+			t,
+			headscale,
+			fmt.Sprintf("otheruser-node-%d", index+1),
+			"other-user",
+		)
 	}
 
 	// Test list all nodes after added otherUser
@@ -171,7 +181,12 @@ func TestNodeCommand(t *testing.T) {
 			&listOnlyMachineUserAfterDelete,
 		)
 		assert.NoError(ct, err)
-		assert.Len(ct, listOnlyMachineUserAfterDelete, 4, "Should have 4 nodes for node-user after deletion")
+		assert.Len(
+			ct,
+			listOnlyMachineUserAfterDelete,
+			4,
+			"Should have 4 nodes for node-user after deletion",
+		)
 	}, integrationutil.ScaledTimeout(20*time.Second), 1*time.Second)
 }
 
@@ -187,7 +202,10 @@ func TestNodeExpireCommand(t *testing.T) {
 	require.NoError(t, err)
 	defer scenario.ShutdownAssertNoPanics(t)
 
-	err = scenario.CreateHeadscaleEnv([]tsic.Option{}, hsic.WithTestName("cli-nodeexpire"))
+	err = scenario.CreateHeadscaleEnv(
+		[]tsic.Option{},
+		hsic.WithTestName("cli-nodeexpire"),
+	)
 	require.NoError(t, err)
 
 	headscale, err := scenario.Headscale()
@@ -196,7 +214,12 @@ func TestNodeExpireCommand(t *testing.T) {
 	nodes := make([]*clientv0.Node, 5)
 
 	for index := range nodes {
-		nodes[index] = registerFakeNode(t, headscale, fmt.Sprintf("node-%d", index+1), "node-expire-user")
+		nodes[index] = registerFakeNode(
+			t,
+			headscale,
+			fmt.Sprintf("node-%d", index+1),
+			"node-expire-user",
+		)
 	}
 
 	var listAll []clientv0.Node
@@ -221,8 +244,12 @@ func TestNodeExpireCommand(t *testing.T) {
 	// With node.expiry defaulting to 0, non-tagged nodes never expire unless
 	// explicitly expired.
 	for i := range 5 {
-		assert.True(t, listAll[i].Expiry.IsNull(),
-			"node %d should not expire (no default node.expiry)", i)
+		assert.True(
+			t,
+			listAll[i].Expiry.IsNull(),
+			"node %d should not expire (no default node.expiry)",
+			i,
+		)
 	}
 
 	for idx := range 3 {
@@ -279,7 +306,10 @@ func TestNodeRenameCommand(t *testing.T) {
 	require.NoError(t, err)
 	defer scenario.ShutdownAssertNoPanics(t)
 
-	err = scenario.CreateHeadscaleEnv([]tsic.Option{}, hsic.WithTestName("cli-noderename"))
+	err = scenario.CreateHeadscaleEnv(
+		[]tsic.Option{},
+		hsic.WithTestName("cli-noderename"),
+	)
 	require.NoError(t, err)
 
 	headscale, err := scenario.Headscale()
@@ -288,7 +318,12 @@ func TestNodeRenameCommand(t *testing.T) {
 	nodes := make([]*clientv0.Node, 5)
 
 	for index := range nodes {
-		nodes[index] = registerFakeNode(t, headscale, fmt.Sprintf("node-%d", index+1), "node-rename-command")
+		nodes[index] = registerFakeNode(
+			t,
+			headscale,
+			fmt.Sprintf("node-%d", index+1),
+			"node-rename-command",
+		)
 	}
 
 	var listAll []clientv0.Node
@@ -459,7 +494,12 @@ func TestPreAuthKeyCorrectUserLoggedInCommand(t *testing.T) {
 		assert.Len(ct, listNodes, 1, "Should have exactly 1 node for user1")
 
 		if len(listNodes) == 1 {
-			assert.Equal(ct, user1, integrationutil.OwnerUser(listNodes[0].Owner).Name, "Node should belong to user1")
+			assert.Equal(
+				ct,
+				user1,
+				integrationutil.OwnerUser(listNodes[0].Owner).Name,
+				"Node should belong to user1",
+			)
 		}
 	}, integrationutil.ScaledTimeout(15*time.Second), 1*time.Second)
 	require.Len(t, listNodes, 1)
@@ -483,8 +523,13 @@ func TestPreAuthKeyCorrectUserLoggedInCommand(t *testing.T) {
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 		status, err := client.Status()
 		assert.NoError(ct, err)
-		assert.NotContains(ct, []string{"Starting", "Running"}, status.BackendState,
-			"Expected node to be logged out, backend state: %s", status.BackendState)
+		assert.NotContains(
+			ct,
+			[]string{"Starting", "Running"},
+			status.BackendState,
+			"Expected node to be logged out, backend state: %s",
+			status.BackendState,
+		)
 	}, integrationutil.StatusReadyTimeout, 2*time.Second)
 
 	err = client.Login(headscale.GetEndpoint(), user2Key.Key)
@@ -493,11 +538,21 @@ func TestPreAuthKeyCorrectUserLoggedInCommand(t *testing.T) {
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 		status, err := client.Status()
 		assert.NoError(ct, err)
-		assert.Equal(ct, "Running", status.BackendState, "Expected node to be logged in, backend state: %s", status.BackendState)
+		assert.Equal(
+			ct,
+			"Running",
+			status.BackendState,
+			"Expected node to be logged in, backend state: %s",
+			status.BackendState,
+		)
 		// The PreAuthKey was created with tags, so the node is tagged, and a
 		// tagged node sees itself as a user of its own, named after it, as on SaaS.
-		assert.Equal(ct, strings.TrimSuffix(status.Self.DNSName, "."), status.User[status.Self.UserID].LoginName,
-			"Expected the tagged node to be a user of its own")
+		assert.Equal(
+			ct,
+			strings.TrimSuffix(status.Self.DNSName, "."),
+			status.User[status.Self.UserID].LoginName,
+			"Expected the tagged node to be a user of its own",
+		)
 	}, integrationutil.StatusReadyTimeout, 2*time.Second)
 
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
@@ -507,12 +562,30 @@ func TestPreAuthKeyCorrectUserLoggedInCommand(t *testing.T) {
 		assert.NoError(ct, err)
 		// A tagged key converts the machine's user-owned node in place,
 		// whoever made the key, so its tags own it.
-		assert.Len(ct, listNodes, 1, "Should still have 1 node after re-login with a tagged key")
+		assert.Len(
+			ct,
+			listNodes,
+			1,
+			"Should still have 1 node after re-login with a tagged key",
+		)
 
 		if len(listNodes) == 1 {
-			assert.Equal(ct, userNodeID, listNodes[0].Id, "The node should be converted, not replaced")
-			assert.True(ct, listNodes[0].Owner.MustGet().User.IsNull(), "a tagged node has no user: its tags own it")
-			assert.ElementsMatch(ct, []string{"tag:test1", "tag:test2"}, integrationutil.OwnerTags(listNodes[0].Owner))
+			assert.Equal(
+				ct,
+				userNodeID,
+				listNodes[0].Id,
+				"The node should be converted, not replaced",
+			)
+			assert.True(
+				ct,
+				listNodes[0].Owner.MustGet().User.IsNull(),
+				"a tagged node has no user: its tags own it",
+			)
+			assert.ElementsMatch(
+				ct,
+				[]string{"tag:test1", "tag:test2"},
+				integrationutil.OwnerTags(listNodes[0].Owner),
+			)
 		}
 	}, integrationutil.ScaledTimeout(20*time.Second), 1*time.Second)
 }
@@ -597,8 +670,13 @@ func TestTaggedNodesCLIOutput(t *testing.T) {
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 		status, err := client.Status()
 		assert.NoError(ct, err)
-		assert.NotContains(ct, []string{"Starting", "Running"}, status.BackendState,
-			"Expected node to be logged out, backend state: %s", status.BackendState)
+		assert.NotContains(
+			ct,
+			[]string{"Starting", "Running"},
+			status.BackendState,
+			"Expected node to be logged out, backend state: %s",
+			status.BackendState,
+		)
 	}, integrationutil.StatusReadyTimeout, 2*time.Second)
 
 	// Log in with the tagged PreAuthKey
@@ -608,21 +686,45 @@ func TestTaggedNodesCLIOutput(t *testing.T) {
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 		status, err := client.Status()
 		assert.NoError(ct, err)
-		assert.Equal(ct, "Running", status.BackendState, "Expected node to be logged in, backend state: %s", status.BackendState)
+		assert.Equal(
+			ct,
+			"Running",
+			status.BackendState,
+			"Expected node to be logged in, backend state: %s",
+			status.BackendState,
+		)
 		// A tagged node sees itself as a user of its own, named after it, as on SaaS.
-		assert.Equal(ct, strings.TrimSuffix(status.Self.DNSName, "."), status.User[status.Self.UserID].LoginName,
-			"Expected the tagged node to be a user of its own")
+		assert.Equal(
+			ct,
+			strings.TrimSuffix(status.Self.DNSName, "."),
+			status.User[status.Self.UserID].LoginName,
+			"Expected the tagged node to be a user of its own",
+		)
 	}, integrationutil.StatusReadyTimeout, 2*time.Second)
 
 	// A tagged key converts the machine's user-owned node in place.
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 		listNodes, err := headscale.ListNodes()
 		assert.NoError(ct, err)
-		assert.Len(ct, listNodes, 1, "Should still have 1 node after re-login with tagged key")
+		assert.Len(
+			ct,
+			listNodes,
+			1,
+			"Should still have 1 node after re-login with tagged key",
+		)
 
 		if len(listNodes) == 1 {
-			assert.Equal(ct, userNodeID, listNodes[0].Id, "The node should be converted, not replaced")
-			assert.True(ct, listNodes[0].Owner.MustGet().User.IsNull(), "a tagged node has no user: its tags own it")
+			assert.Equal(
+				ct,
+				userNodeID,
+				listNodes[0].Id,
+				"The node should be converted, not replaced",
+			)
+			assert.True(
+				ct,
+				listNodes[0].Owner.MustGet().User.IsNull(),
+				"a tagged node has no user: its tags own it",
+			)
 		}
 	}, integrationutil.ScaledTimeout(20*time.Second), 1*time.Second)
 
@@ -630,12 +732,22 @@ func TestTaggedNodesCLIOutput(t *testing.T) {
 	// fix for issue #2970; the node is its own user, named after it, as on SaaS.
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 		stdout, stderr, err := client.Execute([]string{"tailscale", "status"})
-		assert.NoError(ct, err, "tailscale status command should succeed, stderr: %s", stderr)
+		assert.NoError(
+			ct,
+			err,
+			"tailscale status command should succeed, stderr: %s",
+			stderr,
+		)
 
 		t.Logf("Tailscale status output:\n%s", stdout)
 
 		// The output should NOT show a raw numeric userid to the user
-		assert.NotContains(ct, stdout, "userid:", "Tailscale status should not show numeric userid for tagged nodes")
+		assert.NotContains(
+			ct,
+			stdout,
+			"userid:",
+			"Tailscale status should not show numeric userid for tagged nodes",
+		)
 	}, integrationutil.ScaledTimeout(20*time.Second), 1*time.Second)
 }
 
@@ -644,7 +756,12 @@ func TestTaggedNodesCLIOutput(t *testing.T) {
 func TestNodeExpireFlagsCommand(t *testing.T) {
 	IntegrationSkip(t)
 
-	scenario, headscale := setupCLIScenario(t, "cli-nodeexpireflags", []string{"expire-flags-user"}, 0)
+	scenario, headscale := setupCLIScenario(
+		t,
+		"cli-nodeexpireflags",
+		[]string{"expire-flags-user"},
+		0,
+	)
 	defer scenario.ShutdownAssertNoPanics(t)
 
 	nodeID := registerFakeNode(t, headscale, "flagnode", "expire-flags-user").Id
@@ -655,7 +772,8 @@ func TestNodeExpireFlagsCommand(t *testing.T) {
 	getNode := func(ct *assert.CollectT) *clientv0.Node {
 		var node clientv0.Node
 
-		err := executeAndUnmarshal(headscale,
+		err := executeAndUnmarshal(
+			headscale,
 			[]string{"headscale", "nodes", "get", nodeID, "--output", "json"},
 			&node,
 		)
@@ -725,23 +843,87 @@ func TestNodeCommandValidation(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{"delete missing node", []string{"nodes", "delete", "--force"}, "`nodes delete` needs 1 argument, got 0."},
-		{"delete nonexistent", []string{"nodes", "delete", "99999", "--force"}, `no node matches "99999"`},
-		{"set missing node", []string{"nodes", "set", "--name", "newname"}, "`nodes set` needs 1 argument, got 0."},
-		{"set nonexistent", []string{"nodes", "set", "99999", "--name", "newname"}, `no node matches "99999"`},
-		{"set name too long", []string{"nodes", "set", id, "--name", strings.Repeat("t", 64)}, "expected length <= 63"},
-		{"set invalid time", []string{"nodes", "set", id, "--expiry", "not-a-time"}, `"not-a-time" is not a valid --expiry`},
-		{"expire missing node", []string{"nodes", "expire"}, "`nodes expire` needs 1 argument, got 0."},
-		{"expire nonexistent", []string{"nodes", "expire", "99999"}, `no node matches "99999"`},
-		{"tags missing node", []string{"nodes", "tags", "set", "--force"}, "`nodes tags set` needs 2 arguments, got 0."},
-		{"tags empty", []string{"nodes", "tags", "set", id, "", "--force"}, "the tag list is empty"},
-		{"tags not in policy", []string{"nodes", "tags", "set", id, "tag:undefined", "--force"}, "these tags are not in the policy: tag:undefined."},
-		{"routes missing node", []string{"nodes", "routes", "set", "10.0.0.0/24"}, "`nodes routes set` needs 2 arguments, got 1."},
-		{"routes nonexistent", []string{"nodes", "routes", "set", "99999", "10.0.0.0/24"}, `no node matches "99999"`},
-		{"routes invalid cidr", []string{"nodes", "routes", "set", id, "notacidr"}, `"notacidr" is not a route`},
+		{
+			"delete missing node",
+			[]string{"nodes", "delete", "--force"},
+			"`nodes delete` needs 1 argument, got 0.",
+		},
+		{
+			"delete nonexistent",
+			[]string{"nodes", "delete", "99999", "--force"},
+			`no node matches "99999"`,
+		},
+		{
+			"set missing node",
+			[]string{"nodes", "set", "--name", "newname"},
+			"`nodes set` needs 1 argument, got 0.",
+		},
+		{
+			"set nonexistent",
+			[]string{"nodes", "set", "99999", "--name", "newname"},
+			`no node matches "99999"`,
+		},
+		{
+			"set name too long",
+			[]string{"nodes", "set", id, "--name", strings.Repeat("t", 64)},
+			"expected length <= 63",
+		},
+		{
+			"set invalid time",
+			[]string{"nodes", "set", id, "--expiry", "not-a-time"},
+			`"not-a-time" is not a valid --expiry`,
+		},
+		{
+			"expire missing node",
+			[]string{"nodes", "expire"},
+			"`nodes expire` needs 1 argument, got 0.",
+		},
+		{
+			"expire nonexistent",
+			[]string{"nodes", "expire", "99999"},
+			`no node matches "99999"`,
+		},
+		{
+			"tags missing node",
+			[]string{"nodes", "tags", "set", "--force"},
+			"`nodes tags set` needs 2 arguments, got 0.",
+		},
+		{
+			"tags empty",
+			[]string{"nodes", "tags", "set", id, "", "--force"},
+			"the tag list is empty",
+		},
+		{
+			"tags not in policy",
+			[]string{"nodes", "tags", "set", id, "tag:undefined", "--force"},
+			"these tags are not in the policy: tag:undefined.",
+		},
+		{
+			"routes missing node",
+			[]string{"nodes", "routes", "set", "10.0.0.0/24"},
+			"`nodes routes set` needs 2 arguments, got 1.",
+		},
+		{
+			"routes nonexistent",
+			[]string{"nodes", "routes", "set", "99999", "10.0.0.0/24"},
+			`no node matches "99999"`,
+		},
+		{
+			"routes invalid cidr",
+			[]string{"nodes", "routes", "set", id, "notacidr"},
+			`"notacidr" is not a route`,
+		},
 		// `nodes register` is gone; `auth register` answers a registration.
-		{"register nonexistent user", []string{"auth", "register", types.MustAuthID().Raw(), "ghost"}, `no user matches "ghost"`},
-		{"register invalid auth id", []string{"auth", "register", "badkey", "user1"}, "<auth-id> is not an auth ID"},
+		{
+			"register nonexistent user",
+			[]string{"auth", "register", types.MustAuthID().Raw(), "ghost"},
+			`no user matches "ghost"`,
+		},
+		{
+			"register invalid auth id",
+			[]string{"auth", "register", "badkey", "user1"},
+			"<auth-id> is not an auth ID",
+		},
 	}
 
 	for _, tt := range tests {
@@ -808,7 +990,12 @@ func TestNodeTagCommand(t *testing.T) {
 
 		if len(nodes) == 1 {
 			nodeID = nodes[0].Id
-			assert.Equal(ct, "user1", integrationutil.OwnerUser(nodes[0].Owner).Name, "node should start user-owned")
+			assert.Equal(
+				ct,
+				"user1",
+				integrationutil.OwnerUser(nodes[0].Owner).Name,
+				"node should start user-owned",
+			)
 		}
 	}, integrationutil.ScaledTimeout(20*time.Second), 1*time.Second)
 
@@ -831,8 +1018,16 @@ func TestNodeTagCommand(t *testing.T) {
 		assert.Len(ct, nodes, 1)
 
 		if len(nodes) == 1 {
-			assert.True(ct, nodes[0].Owner.MustGet().User.IsNull(), "a tagged node has no user: its tags own it")
-			assert.ElementsMatch(ct, []string{"tag:test1", "tag:test2"}, integrationutil.OwnerTags(nodes[0].Owner))
+			assert.True(
+				ct,
+				nodes[0].Owner.MustGet().User.IsNull(),
+				"a tagged node has no user: its tags own it",
+			)
+			assert.ElementsMatch(
+				ct,
+				[]string{"tag:test1", "tag:test2"},
+				integrationutil.OwnerTags(nodes[0].Owner),
+			)
 		}
 	}, integrationutil.ScaledTimeout(20*time.Second), 1*time.Second)
 
@@ -856,7 +1051,11 @@ func TestNodeTagCommand(t *testing.T) {
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 		var tags []clientv0.Tag
 
-		err := executeAndUnmarshal(headscale, []string{"headscale", "nodes", "tags", "list", idStr, "--output", "json"}, &tags)
+		err := executeAndUnmarshal(
+			headscale,
+			[]string{"headscale", "nodes", "tags", "list", idStr, "--output", "json"},
+			&tags,
+		)
 		assert.NoError(ct, err)
 
 		names := make([]string, 0, len(tags))
@@ -901,7 +1100,9 @@ func TestNodeRouteCommands(t *testing.T) {
 	const route = "10.33.0.0/24"
 
 	// Advertise a subnet route from the client.
-	_, _, err = allClients[0].Execute([]string{"tailscale", "set", "--advertise-routes=" + route})
+	_, _, err = allClients[0].Execute(
+		[]string{"tailscale", "set", "--advertise-routes=" + route},
+	)
 	require.NoError(t, err)
 
 	require.NoError(t, scenario.WaitForTailscaleSync())
@@ -912,7 +1113,8 @@ func TestNodeRouteCommands(t *testing.T) {
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 		var nodes []clientv0.Node
 
-		err := executeAndUnmarshal(headscale,
+		err := executeAndUnmarshal(
+			headscale,
 			[]string{"headscale", "nodes", "routes", "list", "--output", "json"},
 			&nodes,
 		)
@@ -940,7 +1142,8 @@ func TestNodeRouteCommands(t *testing.T) {
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 		var nodes []clientv0.Node
 
-		err := executeAndUnmarshal(headscale,
+		err := executeAndUnmarshal(
+			headscale,
 			[]string{"headscale", "nodes", "routes", "list", idStr, "--output", "json"},
 			&nodes,
 		)
@@ -977,7 +1180,10 @@ func TestNodeUpdateClientCommand(t *testing.T) {
 	require.NoError(t, err)
 	defer scenario.ShutdownAssertNoPanics(t)
 
-	err = scenario.CreateHeadscaleEnv([]tsic.Option{}, hsic.WithTestName("cli-nodeupdate"))
+	err = scenario.CreateHeadscaleEnv(
+		[]tsic.Option{},
+		hsic.WithTestName("cli-nodeupdate"),
+	)
 	require.NoError(t, err)
 
 	err = scenario.WaitForTailscaleSync()
@@ -997,7 +1203,12 @@ func TestNodeUpdateClientCommand(t *testing.T) {
 		assert.Len(c, nodes, len(allClients))
 
 		for _, node := range nodes {
-			assert.True(c, node.ConnectedToControl, "node %s should be online", node.Hostname)
+			assert.True(
+				c,
+				node.ConnectedToControl,
+				"node %s should be online",
+				node.Hostname,
+			)
 		}
 	}, integrationutil.ScaledTimeout(30*time.Second), integrationutil.FastPoll, "Waiting for all nodes to be online")
 
@@ -1008,8 +1219,19 @@ func TestNodeUpdateClientCommand(t *testing.T) {
 			"update-client",
 			node.Id,
 		})
-		require.Error(t, err, "node %s has auto-updates off and must be refused", node.Hostname)
-		assert.Contains(t, err.Error(), "does not allow remote updates", "node %s", node.Hostname)
+		require.Error(
+			t,
+			err,
+			"node %s has auto-updates off and must be refused",
+			node.Hostname,
+		)
+		assert.Contains(
+			t,
+			err.Error(),
+			"does not allow remote updates",
+			"node %s",
+			node.Hostname,
+		)
 	}
 
 	// Unknown nodes are rejected before anything is sent.

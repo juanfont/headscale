@@ -268,7 +268,13 @@ func (k *K3sInContainer) ensureBridgeNetfilter() {
 	} {
 		out, stderr, err := k.Execute([]string{shellBin, "-c", cmd})
 		if err != nil {
-			log.Printf("[k3s] %q failed: %v (stdout: %s, stderr: %s)", cmd, err, out, stderr)
+			log.Printf(
+				"[k3s] %q failed: %v (stdout: %s, stderr: %s)",
+				cmd,
+				err,
+				out,
+				stderr,
+			)
 		}
 	}
 }
@@ -388,7 +394,11 @@ func (k *K3sInContainer) waitForClusterDNS() error {
 			kubectlBin, "-n", kubeSystemNamespace, "get", "deployment", "coredns",
 		})
 		if err != nil {
-			return fmt.Errorf("coredns deployment not present yet (stderr: %s): %w", stderr, err)
+			return fmt.Errorf(
+				"coredns deployment not present yet (stderr: %s): %w",
+				stderr,
+				err,
+			)
 		}
 
 		return nil
@@ -402,7 +412,11 @@ func (k *K3sInContainer) waitForClusterDNS() error {
 		"deployment/coredns", "--timeout=150s",
 	})
 	if err != nil {
-		return fmt.Errorf("coredns did not become available (stderr: %s): %w", stderr, err)
+		return fmt.Errorf(
+			"coredns did not become available (stderr: %s): %w",
+			stderr,
+			err,
+		)
 	}
 
 	return k.pool.Retry(func() error {
@@ -434,7 +448,8 @@ func (k *K3sInContainer) waitForClusterDNS() error {
 // keys ending in .server become additional server blocks), which CoreDNS's reload
 // plugin picks up without a restart.
 func (k *K3sInContainer) ConfigureCoreDNSHost(hostname, ip string) error {
-	manifest := fmt.Sprintf(`apiVersion: v1
+	manifest := fmt.Sprintf(
+		`apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coredns-custom
@@ -447,7 +462,11 @@ data:
         fallthrough
       }
     }
-`, hostname, ip, hostname)
+`,
+		hostname,
+		ip,
+		hostname,
+	)
 
 	return k.ApplyManifest("coredns-custom", manifest)
 }
@@ -457,17 +476,61 @@ data:
 // Best-effort — every command's failure is logged, not returned.
 func (k *K3sInContainer) DumpDiagnostics() {
 	for _, c := range [][]string{
-		{kubectlBin, "get", "pods", "-A", "-o", "wide"},
-		{kubectlBin, "-n", tailscaleNamespace, "get", "events", "--sort-by=.lastTimestamp"},
-		{kubectlBin, "-n", tailscaleNamespace, "describe", "pods"},
-		{kubectlBin, "-n", tailscaleNamespace, "logs", "deployment/operator", "--tail=200"},
+		{
+			kubectlBin,
+			"get",
+			"pods",
+			"-A",
+			"-o",
+			"wide",
+		},
+		{
+			kubectlBin,
+			"-n",
+			tailscaleNamespace,
+			"get",
+			"events",
+			"--sort-by=.lastTimestamp",
+		},
+		{
+			kubectlBin,
+			"-n",
+			tailscaleNamespace,
+			"describe",
+			"pods",
+		},
+		{
+			kubectlBin,
+			"-n",
+			tailscaleNamespace,
+			"logs",
+			"deployment/operator",
+			"--tail=200",
+		},
 		// A crashlooping operator's fatal error is in the previous container.
-		{kubectlBin, "-n", tailscaleNamespace, "logs", "deployment/operator", "--previous", "--tail=200"},
-		{kubectlBin, "-n", tailscaleNamespace, "get", "statefulsets,pods", "-o", "wide"},
+		{
+			kubectlBin,
+			"-n",
+			tailscaleNamespace,
+			"logs",
+			"deployment/operator",
+			"--previous",
+			"--tail=200",
+		},
+		{
+			kubectlBin,
+			"-n",
+			tailscaleNamespace,
+			"get",
+			"statefulsets,pods",
+			"-o",
+			"wide",
+		},
 		// Proxy pods' tailscaled logs: DERP-connection and registration failures
 		// (the data-path culprits) surface here, not in the operator log.
 		{
-			shellBin, "-c",
+			shellBin,
+			"-c",
 			"for p in $(kubectl -n " + tailscaleNamespace + " get pods -o name | grep /ts-); do " +
 				"echo \"== $p ==\"; kubectl -n " + tailscaleNamespace +
 				" logs $p -c tailscale --tail=80 2>&1; done",
@@ -476,23 +539,68 @@ func (k *K3sInContainer) DumpDiagnostics() {
 		// kubernetes.default.svc ... i/o timeout" crash means CoreDNS is not
 		// serving, so capture its pod state, logs (Corefile parse errors land
 		// here), and the Service endpoints.
-		{kubectlBin, "-n", kubeSystemNamespace, "get", "pods", "-l", "k8s-app=kube-dns", "-o", "wide"},
-		{kubectlBin, "-n", kubeSystemNamespace, "logs", "-l", "k8s-app=kube-dns", "--tail=100"},
-		{kubectlBin, "-n", kubeSystemNamespace, "get", "endpoints", "kube-dns", "-o", "wide"},
+		{
+			kubectlBin,
+			"-n",
+			kubeSystemNamespace,
+			"get",
+			"pods",
+			"-l",
+			"k8s-app=kube-dns",
+			"-o",
+			"wide",
+		},
+		{
+			kubectlBin,
+			"-n",
+			kubeSystemNamespace,
+			"logs",
+			"-l",
+			"k8s-app=kube-dns",
+			"--tail=100",
+		},
+		{
+			kubectlBin,
+			"-n",
+			kubeSystemNamespace,
+			"get",
+			"endpoints",
+			"kube-dns",
+			"-o",
+			"wide",
+		},
 		// Host network state behind a ClusterIP-unreachable DNS timeout: whether
 		// br_netfilter is loaded and the call-iptables/forward sysctls are on, and
 		// whether kube-proxy actually programmed the kube-dns DNAT rule. If CoreDNS
 		// is healthy (above) but these are missing, the fault is the Service DNAT
 		// path, not DNS.
-		{shellBin, "-c", "lsmod | grep -E 'br_netfilter|nf_conntrack' || echo 'br_netfilter NOT loaded'"},
-		{shellBin, "-c", "sysctl net.bridge.bridge-nf-call-iptables net.ipv4.ip_forward 2>&1 || true"},
-		{shellBin, "-c", "iptables-save -t nat 2>/dev/null | grep -iE 'KUBE-SERVICES|kube-dns|10.43.0.10' | head -40 || echo 'no kube-dns nat rules'"},
+		{
+			shellBin,
+			"-c",
+			"lsmod | grep -E 'br_netfilter|nf_conntrack' || echo 'br_netfilter NOT loaded'",
+		},
+		{
+			shellBin,
+			"-c",
+			"sysctl net.bridge.bridge-nf-call-iptables net.ipv4.ip_forward 2>&1 || true",
+		},
+		{
+			shellBin,
+			"-c",
+			"iptables-save -t nat 2>/dev/null | grep -iE 'KUBE-SERVICES|kube-dns|10.43.0.10' | head -40 || echo 'no kube-dns nat rules'",
+		},
 	} {
 		out, stderr, err := k.Execute(c)
 		label := strings.Join(c, " ")
 
 		if err != nil {
-			log.Printf("[k3s diag] %s failed: %v (stderr: %s)", label, err, dockertestutil.Redact(stderr))
+			log.Printf(
+				"[k3s diag] %s failed: %v (stderr: %s)",
+				label,
+				err,
+				dockertestutil.Redact(stderr),
+			)
+
 			continue
 		}
 
@@ -506,7 +614,11 @@ func (k *K3sInContainer) DumpDiagnostics() {
 // latest is cheap; the fallback keeps a broken release from breaking CI.
 func resolveHelmVersion() string {
 	req, err := http.NewRequestWithContext(
-		context.Background(), http.MethodGet, "https://get.helm.sh/helm-latest-version", nil)
+		context.Background(),
+		http.MethodGet,
+		"https://get.helm.sh/helm-latest-version",
+		nil,
+	)
 	if err != nil {
 		return helmVersionFallback
 	}
@@ -551,7 +663,12 @@ func fetchHelmBinary(version, goarch string) ([]byte, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: %s returned status %d", errHelmDownload, url, resp.StatusCode)
+		return nil, fmt.Errorf(
+			"%w: %s returned status %d",
+			errHelmDownload,
+			url,
+			resp.StatusCode,
+		)
 	}
 
 	gz, err := gzip.NewReader(resp.Body)

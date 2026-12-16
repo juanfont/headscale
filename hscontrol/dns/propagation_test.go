@@ -87,11 +87,19 @@ func (f *fakeNameserver) ServeDNS(w mdns.ResponseWriter, r *mdns.Msg) {
 
 	if len(m.Answer) == 0 {
 		m.Ns = []mdns.RR{&mdns.SOA{
-			Hdr:     mdns.RR_Header{Name: testZone, Rrtype: mdns.TypeSOA, Class: mdns.ClassINET, Ttl: 60},
+			Hdr: mdns.RR_Header{
+				Name:   testZone,
+				Rrtype: mdns.TypeSOA,
+				Class:  mdns.ClassINET,
+				Ttl:    60,
+			},
 			Ns:      "ns1." + testZone,
 			Mbox:    "hostmaster." + testZone,
 			Serial:  1,
-			Refresh: 60, Retry: 60, Expire: 60, Minttl: 60,
+			Refresh: 60,
+			Retry:   60,
+			Expire:  60,
+			Minttl:  60,
 		}}
 	}
 
@@ -206,7 +214,17 @@ func TestTXTCheckerFollowsCNAMEChain(t *testing.T) {
 
 func TestTXTCheckerErrorNamesResolvers(t *testing.T) {
 	c := newTXTChecker([]string{"1.1.1.1:53", "8.8.8.8:53"}, time.Second)
-	err := c.via(&net.DNSError{Err: "no such host", Name: "ts.example.com.", Server: "127.0.0.53:53"})
+	err := c.via(
+		&net.DNSError{
+			Err:    "no such host",
+			Name:   "ts.example.com.",
+			Server: "127.0.0.53:53",
+		},
+	)
 
-	assert.EqualError(t, err, "lookup ts.example.com. on 1.1.1.1:53, 8.8.8.8:53: no such host")
+	assert.EqualError(
+		t,
+		err,
+		"lookup ts.example.com. on 1.1.1.1:53, 8.8.8.8:53: no such host",
+	)
 }

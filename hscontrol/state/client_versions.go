@@ -33,7 +33,11 @@ type ClientVersions struct {
 }
 
 // FetchClientVersions reads the list at url.
-func FetchClientVersions(ctx context.Context, client *http.Client, url string) (ClientVersions, error) {
+func FetchClientVersions(
+	ctx context.Context,
+	client *http.Client,
+	url string,
+) (ClientVersions, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return ClientVersions{}, fmt.Errorf("building request: %w", err)
@@ -46,7 +50,11 @@ func FetchClientVersions(ctx context.Context, client *http.Client, url string) (
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		return ClientVersions{}, fmt.Errorf("fetching client versions: %w: %s", errHTTPStatus, res.Status)
+		return ClientVersions{}, fmt.Errorf(
+			"fetching client versions: %w: %s",
+			errHTTPStatus,
+			res.Status,
+		)
 	}
 
 	var v ClientVersions

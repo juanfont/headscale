@@ -116,17 +116,22 @@ var usersListCases = []cliCase{
 		stdout: usersTable,
 		check: func(tb testing.TB, _ *fixture, r result) {
 			tb.Helper()
-			require.Equal(tb, []string{
-				"GET /api/headscale/v0/users?pageSize=2",
-				"GET /api/headscale/v0/users?pageSize=2&pageToken=" + strings.TrimPrefix(
-					r.asked[1],
-					"GET /api/headscale/v0/users?pageSize=2&pageToken=",
-				),
-				"GET /api/headscale/v0/users?pageSize=2&pageToken=" + strings.TrimPrefix(
-					r.asked[2],
-					"GET /api/headscale/v0/users?pageSize=2&pageToken=",
-				),
-			}, r.asked, "three pages of two")
+			require.Equal(
+				tb,
+				[]string{
+					"GET /api/headscale/v0/users?pageSize=2",
+					"GET /api/headscale/v0/users?pageSize=2&pageToken=" + strings.TrimPrefix(
+						r.asked[1],
+						"GET /api/headscale/v0/users?pageSize=2&pageToken=",
+					),
+					"GET /api/headscale/v0/users?pageSize=2&pageToken=" + strings.TrimPrefix(
+						r.asked[2],
+						"GET /api/headscale/v0/users?pageSize=2&pageToken=",
+					),
+				},
+				r.asked,
+				"three pages of two",
+			)
 			require.NotEqual(tb, r.asked[1], r.asked[2])
 		},
 	},
@@ -1028,7 +1033,10 @@ func keyless(tb testing.TB, f *fixture, n types.NodeView) {
 		tb,
 		db.Exec("UPDATE nodes SET auth_key_id = NULL WHERE id = ?", n.ID()).Error,
 	)
-	require.NoError(tb, db.Exec("DELETE FROM credentials WHERE id = ?", id).Error)
+	require.NoError(
+		tb,
+		db.Exec("DELETE FROM credentials WHERE id = ?", id).Error,
+	)
 }
 
 // gone holds that the user is gone, with every node it owned.

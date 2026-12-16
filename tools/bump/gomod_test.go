@@ -55,7 +55,11 @@ require (
 				t.Fatalf("parsing fixture: %v", err)
 			}
 
-			if got := noteAttached(f, "modernc.org/sqlite", "issues/2188"); got != test.want {
+			if got := noteAttached(
+				f,
+				"modernc.org/sqlite",
+				"issues/2188",
+			); got != test.want {
 				t.Errorf("noteAttached = %v, want %v", got, test.want)
 			}
 		})

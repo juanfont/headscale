@@ -59,16 +59,27 @@ func TestApplePlatformConfig_ServesProfilesViaChiRouter(t *testing.T) {
 			bodyBytes, _ := io.ReadAll(resp.Body)
 			body := string(bodyBytes)
 
-			assert.Equal(t, http.StatusOK, resp.StatusCode,
+			assert.Equal(
+				t,
+				http.StatusOK,
+				resp.StatusCode,
 				"expected 200 for /apple/%s, got %d: %s",
-				platform, resp.StatusCode, body)
-			assert.Equal(t,
+				platform,
+				resp.StatusCode,
+				body,
+			)
+			assert.Equal(
+				t,
 				"application/x-apple-aspen-config; charset=utf-8",
 				resp.Header.Get("Content-Type"),
-				"profile must be served as an Apple aspen config")
-			assert.Contains(t, body,
+				"profile must be served as an Apple aspen config",
+			)
+			assert.Contains(
+				t,
+				body,
 				"https://headscale.example.com",
-				"rendered profile must embed the configured ServerURL")
+				"rendered profile must embed the configured ServerURL",
+			)
 		})
 	}
 }
@@ -102,11 +113,18 @@ func TestApplePlatformConfig_RejectsUnknownPlatform(t *testing.T) {
 	bodyBytes, _ := io.ReadAll(resp.Body)
 	body := string(bodyBytes)
 
-	assert.Equal(t, http.StatusBadRequest, resp.StatusCode,
-		"unknown platform must be rejected with 400")
-	assert.Contains(t, body,
+	assert.Equal(
+		t,
+		http.StatusBadRequest,
+		resp.StatusCode,
+		"unknown platform must be rejected with 400",
+	)
+	assert.Contains(
+		t,
+		body,
 		"platform must be ios, macos-app-store or macos-standalone",
-		"error body must list the supported platforms")
+		"error body must list the supported platforms",
+	)
 }
 
 // TestDeviceApprovalMessage holds the page behind the link the Tailscale

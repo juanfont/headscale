@@ -182,7 +182,10 @@ func TestSharedPostgresStart(t *testing.T) {
 		p := &pgServer{start: func(context.Context) (*postgrestest.Server, error) {
 			calls++
 
-			return nil, fmt.Errorf("start postgres: initdb: %w", &exec.Error{Name: "initdb", Err: exec.ErrNotFound})
+			return nil, fmt.Errorf(
+				"start postgres: initdb: %w",
+				&exec.Error{Name: "initdb", Err: exec.ErrNotFound},
+			)
 		}}
 
 		for range 2 {

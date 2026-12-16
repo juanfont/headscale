@@ -380,11 +380,13 @@ func registerNodeWrites(api huma.API, b Backend, tags []string) {
 		Description:  "Changes the fields that are sent, as JSON Merge Patch (RFC 7396); both change, or neither. A name another node has is name_taken.",
 		Tags:         tags,
 		MaxBodyBytes: maxNodeBody,
-	}, needs(scope.DevicesCore), append([]answer{
-		nodeChanged,
-		{code: CodeNameTaken},
-		{code: CodeExpiryInPast},
-	}, nodeNotFound...), func(ctx context.Context, in *updateNodeInput) (*nodeOutput, error) {
+	}, needs(scope.DevicesCore), append(
+		[]answer{
+			nodeChanged,
+			{code: CodeNameTaken},
+			{code: CodeExpiryInPast},
+		},
+		nodeNotFound...), func(ctx context.Context, in *updateNodeInput) (*nodeOutput, error) {
 		var patch state.NodePatch
 
 		body := in.Body
@@ -559,11 +561,13 @@ func registerNodeActions(api huma.API, b Backend, tags []string) {
 		Description:  "A user-owned node becomes a tagged node, and the API cannot undo that. Key expiry stays as it was.",
 		Tags:         tags,
 		MaxBodyBytes: maxNodeBody,
-	}, needs(scope.DevicesCore).withTokenRules(&tokenMustOwnTags), append([]answer{
-		nodeChanged,
-		{code: CodeTagsRequired},
-		{code: CodeTagsNotPermitted},
-	}, nodeNotFound...), func(ctx context.Context, in *setTagsInput) (*nodeOutput, error) {
+	}, needs(scope.DevicesCore).withTokenRules(&tokenMustOwnTags), append(
+		[]answer{
+			nodeChanged,
+			{code: CodeTagsRequired},
+			{code: CodeTagsNotPermitted},
+		},
+		nodeNotFound...), func(ctx context.Context, in *setTagsInput) (*nodeOutput, error) {
 		want := in.Body.Tags
 
 		// Answered in the check, after the tags.

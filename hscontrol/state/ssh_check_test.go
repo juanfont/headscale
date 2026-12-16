@@ -124,7 +124,9 @@ func TestSSHCheckAuthFollowsSourceOwner(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newTestStateForSSHCheck(t)
-			_, err := s.SetPolicy([]byte(`{"tagOwners":{"tag:ci":["ssh-user@"],"tag:ops":["ssh-user@"]}}`))
+			_, err := s.SetPolicy(
+				[]byte(`{"tagOwners":{"tag:ci":["ssh-user@"],"tag:ops":["ssh-user@"]}}`),
+			)
 			require.NoError(t, err)
 
 			src, dst := types.NodeID(1), types.NodeID(2)
@@ -163,7 +165,10 @@ func TestSSHCheckAuthFollowsSourceOwner(t *testing.T) {
 				_, err = s.DeleteNode(node)
 				require.NoError(t, err)
 			case "rekey":
-				_, ok = s.nodeStore.UpdateNode(src, func(n *types.Node) { n.NodeKey = key.NewNode().Public() })
+				_, ok = s.nodeStore.UpdateNode(
+					src,
+					func(n *types.Node) { n.NodeKey = key.NewNode().Public() },
+				)
 				require.True(t, ok)
 			case "same_tags":
 				_, ok = s.nodeStore.UpdateNode(src, func(n *types.Node) {
@@ -211,12 +216,15 @@ func TestSSHCheckAuthExpiresWithSource(t *testing.T) {
 	userID := types.UserID(node.UserID().Get())
 	pak, err := s.CreatePreAuthKey(&userID, true, false, nil, nil)
 	require.NoError(t, err)
-	reauthenticated, _, err := s.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
-		NodeKey:  key.NewNode().Public(),
-		Hostinfo: &tailcfg.Hostinfo{Hostname: node.Hostname()},
-		Expiry:   time.Now().Add(24 * time.Hour),
-	}, node.MachineKey())
+	reauthenticated, _, err := s.HandleNodeFromPreAuthKey(
+		tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+			NodeKey:  key.NewNode().Public(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: node.Hostname()},
+			Expiry:   time.Now().Add(24 * time.Hour),
+		},
+		node.MachineKey(),
+	)
 	require.NoError(t, err)
 	require.Equal(t, src, reauthenticated.ID())
 	require.False(t, reauthenticated.IsExpired())

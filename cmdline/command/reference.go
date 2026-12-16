@@ -357,7 +357,9 @@ func (t *Tree) reference() string {
 		return []string{"`" + r[0] + "`", r[1], r[2]}
 	})
 
-	b.WriteString("## Short flags\n\n")
+	b.WriteString(
+		"## Short flags\n\n",
+	)
 	b.WriteString(
 		"A short flag has one meaning in the whole CLI. Every other flag is long only.\n\n",
 	)
@@ -613,14 +615,22 @@ func (t *Tree) man() string {
 		".SH NAME\n%s\n",
 		fill(t.name+" \\- "+roff(strings.TrimPrefix(t.short, t.name+" is "))),
 	)
-	fmt.Fprintf(&b, ".SH SYNOPSIS\n.B %s\n.I command\n.RI [ flags ]\n", t.name)
-	b.WriteString(".SH DESCRIPTION\n")
+	fmt.Fprintf(
+		&b,
+		".SH SYNOPSIS\n.B %s\n.I command\n.RI [ flags ]\n",
+		t.name,
+	)
+	b.WriteString(
+		".SH DESCRIPTION\n",
+	)
 	b.WriteString(
 		fill(
 			"This page holds every command of "+t.name+": the tree, the flags that more than one command takes, and the help of each command.",
 		) + "\n",
 	)
-	b.WriteString(".SH COMMANDS\n")
+	b.WriteString(
+		".SH COMMANDS\n",
+	)
 
 	// ASCII branches: not every man runs preconv.
 	for i, lines := range t.trees(p, true) {

@@ -43,7 +43,10 @@ func TestProbeVerdictDroppedWhenSessionMovesBeforeWrite(t *testing.T) {
 
 		prober := NewHAHealthProber(
 			s,
-			types.HARouteConfig{ProbeInterval: time.Minute, ProbeTimeout: 50 * time.Millisecond},
+			types.HARouteConfig{
+				ProbeInterval: time.Minute,
+				ProbeTimeout:  50 * time.Millisecond,
+			},
 			"http://unused",
 			func(id types.NodeID) bool {
 				if id.Uint64() == late.Load() && armed.CompareAndSwap(true, false) {
@@ -80,9 +83,15 @@ func TestProbeVerdictDroppedWhenSessionMovesBeforeWrite(t *testing.T) {
 		prober.ProbeOnce(t.Context(), dispatch)
 
 		require.False(t, armed.Load(), "the first node reconnected during the probe")
-		assert.False(t, s.IsNodeHealthy(types.NodeID(late.Load())),
-			"a stable session that missed its probe is unhealthy")
-		assert.True(t, s.IsNodeHealthy(types.NodeID(victim.Load())),
-			"a verdict on the replaced session must not mark the new one unhealthy")
+		assert.False(
+			t,
+			s.IsNodeHealthy(types.NodeID(late.Load())),
+			"a stable session that missed its probe is unhealthy",
+		)
+		assert.True(
+			t,
+			s.IsNodeHealthy(types.NodeID(victim.Load())),
+			"a verdict on the replaced session must not mark the new one unhealthy",
+		)
 	})
 }

@@ -132,7 +132,10 @@ func TestCanUsePreAuthKey(t *testing.T) {
 			if tt.at.IsZero() {
 				err = tt.pak.Validate()
 				if diff := cmp.Diff(err, tt.pak.ValidAt(time.Now())); diff != "" {
-					t.Errorf("Validate and ValidAt(now) disagree (-Validate +ValidAt):\n%s", diff)
+					t.Errorf(
+						"Validate and ValidAt(now) disagree (-Validate +ValidAt):\n%s",
+						diff,
+					)
 				}
 			} else {
 				err = tt.pak.ValidAt(tt.at)
@@ -169,7 +172,11 @@ func TestPreAuthKeyUsername(t *testing.T) {
 		require.Equal(t, user.Username(), pak.Username())
 	}
 
-	require.Equal(t, TaggedDevices.Name, (&PreAuthKey{Tags: []string{"tag:server"}}).Username())
+	require.Equal(
+		t,
+		TaggedDevices.Name,
+		(&PreAuthKey{Tags: []string{"tag:server"}}).Username(),
+	)
 }
 
 func TestPreAuthKeyTagChanges(t *testing.T) {

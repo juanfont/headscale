@@ -30,8 +30,13 @@ func Read(path string) (*Capture, error) {
 	}
 
 	if c.SchemaVersion > SchemaVersion {
-		return nil, fmt.Errorf("%w: %s has version %d, binary supports %d",
-			ErrUnsupportedSchemaVersion, path, c.SchemaVersion, SchemaVersion)
+		return nil, fmt.Errorf(
+			"%w: %s has version %d, binary supports %d",
+			ErrUnsupportedSchemaVersion,
+			path,
+			c.SchemaVersion,
+			SchemaVersion,
+		)
 	}
 
 	return &c, nil

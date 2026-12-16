@@ -87,10 +87,13 @@ func PullWithAuth(pool *dockertest.Pool, imageRef string) error {
 	_, err := backoff.Retry(
 		context.Background(),
 		func() (struct{}, error) {
-			err := pool.Client.PullImage(docker.PullImageOptions{
-				Repository: repo,
-				Tag:        tag,
-			}, auth)
+			err := pool.Client.PullImage(
+				docker.PullImageOptions{
+					Repository: repo,
+					Tag:        tag,
+				},
+				auth,
+			)
 			if err == nil {
 				return struct{}{}, nil
 			}
@@ -105,7 +108,12 @@ func PullWithAuth(pool *dockertest.Pool, imageRef string) error {
 		backoff.WithMaxElapsedTime(60*time.Second),
 	)
 	if err != nil {
-		return fmt.Errorf("pulling %s with auth (source=%s): %w", imageRef, AuthConfiguration().ServerAddress, err)
+		return fmt.Errorf(
+			"pulling %s with auth (source=%s): %w",
+			imageRef,
+			AuthConfiguration().ServerAddress,
+			err,
+		)
 	}
 
 	return nil

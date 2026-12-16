@@ -67,7 +67,9 @@ func TestPolicySequenceCompat(t *testing.T) {
 func runPolicySequenceCompat(t *testing.T, id string) {
 	t.Helper()
 
-	c, err := testcapture.Read(filepath.Join("..", "..", "servertest", "testdata", "steps", id+".hujson"))
+	c, err := testcapture.Read(
+		filepath.Join("..", "..", "servertest", "testdata", "steps", id+".hujson"),
+	)
 	require.NoError(t, err)
 	require.NotEmpty(t, c.Steps, "%s: not a step capture", id)
 
@@ -84,7 +86,13 @@ func runPolicySequenceCompat(t *testing.T, id string) {
 	evaluated := map[string]bool{}
 
 	for _, step := range c.Steps {
-		require.Equal(t, "observed", step.Result, "%s: the replay follows every step", step.Name)
+		require.Equal(
+			t,
+			"observed",
+			step.Result,
+			"%s: the replay follows every step",
+			step.Name,
+		)
 
 		for _, a := range step.Actions {
 			if _, ok := ids[a.Node]; a.Kind == "join" && !ok {
@@ -129,7 +137,13 @@ func runPolicySequenceCompat(t *testing.T, id string) {
 			for _, alias := range slices.Sorted(maps.Keys(step.Captures)) {
 				capture := step.Captures[alias]
 				node := findGrantsNode(nodes, alias)
-				require.NotNil(t, node, "%s: %s is not in the device list", step.Name, alias)
+				require.NotNil(
+					t,
+					node,
+					"%s: %s is not in the device list",
+					step.Name,
+					alias,
+				)
 
 				key := id + "/" + step.Name + "/" + alias + "/"
 
@@ -149,11 +163,22 @@ func runPolicySequenceCompat(t *testing.T, id string) {
 							return err.Error()
 						}
 
-						return cmp.Diff(capture.PacketFilterRules, got, append(cmpOptions(), cmpopts.EquateEmpty())...)
+						return cmp.Diff(
+							capture.PacketFilterRules,
+							got,
+							append(cmpOptions(), cmpopts.EquateEmpty())...)
 					})
 
 					check("ssh-rules", func() string {
-						return sshRulesMismatch(pol, pm, users, nodes, node, capture, withoutUIDZero)
+						return sshRulesMismatch(
+							pol,
+							pm,
+							users,
+							nodes,
+							node,
+							capture,
+							withoutUIDZero,
+						)
 					})
 
 					check("uid-zero", func() string {
@@ -167,8 +192,22 @@ func runPolicySequenceCompat(t *testing.T, id string) {
 							var want, got []string
 
 							for _, p := range advertised {
-								want = append(want, fmt.Sprintf("%s %t", p, slices.Contains(approved[alias], p)))
-								got = append(got, fmt.Sprintf("%s %t", p, pm.NodeCanApproveRoute(node.View(), p)))
+								want = append(
+									want,
+									fmt.Sprintf(
+										"%s %t",
+										p,
+										slices.Contains(approved[alias], p),
+									),
+								)
+								got = append(
+									got,
+									fmt.Sprintf(
+										"%s %t",
+										p,
+										pm.NodeCanApproveRoute(node.View(), p),
+									),
+								)
 							}
 
 							return cmp.Diff(want, got)
@@ -205,7 +244,10 @@ func freshMismatch(pm, fresh *PolicyManager, nodes types.Nodes) string {
 		}
 
 		if diff := cmp.Diff(want, got, opts); diff != "" {
-			diffs = append(diffs, fmt.Sprintf("%s (-fresh +incremental):\n%s", what, diff))
+			diffs = append(
+				diffs,
+				fmt.Sprintf("%s (-fresh +incremental):\n%s", what, diff),
+			)
 		}
 	}
 
@@ -222,13 +264,23 @@ func freshMismatch(pm, fresh *PolicyManager, nodes types.Nodes) string {
 
 		for _, p := range nodes {
 			if p.ID != n.ID {
-				add(n.GivenName+" via routes of "+p.GivenName,
-					fresh.ViaRoutesForPeer(nv, p.View()), pm.ViaRoutesForPeer(nv, p.View()))
+				add(
+					n.GivenName+" via routes of "+p.GivenName,
+					fresh.ViaRoutesForPeer(
+						nv,
+						p.View(),
+					),
+					pm.ViaRoutesForPeer(nv, p.View()),
+				)
 			}
 		}
 	}
 
-	add("peer map", fresh.BuildPeerMap(nodes.ViewSlice()), pm.BuildPeerMap(nodes.ViewSlice()))
+	add(
+		"peer map",
+		fresh.BuildPeerMap(nodes.ViewSlice()),
+		pm.BuildPeerMap(nodes.ViewSlice()),
+	)
 
 	return strings.Join(diffs, "\n")
 }
@@ -271,18 +323,32 @@ func sequenceNodes(
 			var out struct {
 				Devices []sequenceDevice `json:"devices"`
 			}
-			require.NoError(t, json.Unmarshal(a.Response, &out), "%s: device list", step.Name)
+			require.NoError(
+				t,
+				json.Unmarshal(a.Response, &out),
+				"%s: device list",
+				step.Name,
+			)
 
 			devices, listed = out.Devices, true
 
 		case strings.HasPrefix(a.Path, "/device/{device:") && strings.HasSuffix(a.Path, "}/routes"):
-			alias := strings.TrimSuffix(strings.TrimPrefix(a.Path, "/device/{device:"), "}/routes")
+			alias := strings.TrimSuffix(
+				strings.TrimPrefix(a.Path, "/device/{device:"),
+				"}/routes",
+			)
 
 			var out struct {
 				Advertised []netip.Prefix `json:"advertisedRoutes"`
 				Enabled    []netip.Prefix `json:"enabledRoutes"`
 			}
-			require.NoError(t, json.Unmarshal(a.Response, &out), "%s: routes of %s", step.Name, alias)
+			require.NoError(
+				t,
+				json.Unmarshal(a.Response, &out),
+				"%s: routes of %s",
+				step.Name,
+				alias,
+			)
 
 			advertised[alias], approved[alias] = out.Advertised, out.Enabled
 		}
@@ -320,8 +386,19 @@ func sequenceNodes(
 		}
 
 		if len(d.Tags) == 0 {
-			i := slices.IndexFunc(users, func(u types.User) bool { return u.Email == d.User })
-			require.GreaterOrEqual(t, i, 0, "%s: %s owned by unknown %q", step.Name, alias, d.User)
+			i := slices.IndexFunc(
+				users,
+				func(u types.User) bool { return u.Email == d.User },
+			)
+			require.GreaterOrEqual(
+				t,
+				i,
+				0,
+				"%s: %s owned by unknown %q",
+				step.Name,
+				alias,
+				d.User,
+			)
 
 			node.User = &users[i]
 			node.UserID = &users[i].ID

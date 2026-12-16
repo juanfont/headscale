@@ -105,9 +105,12 @@ func TestTailscaleCert(t *testing.T) {
 		},
 		hsic.WithTestName("cert"),
 		hsic.WithConfigEnv(map[string]string{
-			"HEADSCALE_DNS_CERTIFICATES_ENABLED":          "true",
-			"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME":       "rfc2136",
-			"HEADSCALE_DNS_CHALLENGE_PROVIDER_SERVER":     net.JoinHostPort(suiteIP, zone.port),
+			"HEADSCALE_DNS_CERTIFICATES_ENABLED":    "true",
+			"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME": "rfc2136",
+			"HEADSCALE_DNS_CHALLENGE_PROVIDER_SERVER": net.JoinHostPort(
+				suiteIP,
+				zone.port,
+			),
 			"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY_NAME":   "headscale.",
 			"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY_ALG":    dns.HmacSHA256,
 			"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY":        tsigKey,
@@ -135,7 +138,15 @@ func TestTailscaleCert(t *testing.T) {
 		}, 30*time.Second, 500*time.Millisecond, "%s should be offered a certificate name", client.Hostname())
 
 		_, stderr, err := client.Execute(
-			[]string{"tailscale", "cert", "--cert-file", "/tmp/cert.pem", "--key-file", "/tmp/key.pem", fqdn},
+			[]string{
+				"tailscale",
+				"cert",
+				"--cert-file",
+				"/tmp/cert.pem",
+				"--key-file",
+				"/tmp/key.pem",
+				fqdn,
+			},
 			dockertestutil.ExecuteCommandTimeout(2*time.Minute),
 		)
 		require.NoError(t, err, "tailscale cert on %s: %s", client.Hostname(), stderr)
@@ -175,7 +186,8 @@ func TestTailscaleCert(t *testing.T) {
 	key, err := scenario.CreatePreAuthKey(mustParseID(users["user2"].Id), false, false)
 	require.NoError(t, err)
 
-	fetcher, err := scenario.CreateTailscaleNode("head",
+	fetcher, err := scenario.CreateTailscaleNode(
+		"head",
 		tsic.WithNetwork(scenario.Networks()[0]),
 		tsic.WithCACert(issuerRoot),
 		tsic.WithPackages("curl"),
@@ -198,9 +210,17 @@ func TestTailscaleCert(t *testing.T) {
 
 		require.NoError(t, client.WriteFile("/tmp/headers.py", []byte(headersEcho)))
 		_, stderr, err := client.Execute([]string{
-			"sh", "-c", fmt.Sprintf("python3 /tmp/headers.py %d >/dev/null 2>&1 &", headersPort),
+			"sh",
+			"-c",
+			fmt.Sprintf("python3 /tmp/headers.py %d >/dev/null 2>&1 &", headersPort),
 		})
-		require.NoError(t, err, "starting headers echo on %s: %s", client.Hostname(), stderr)
+		require.NoError(
+			t,
+			err,
+			"starting headers echo on %s: %s",
+			client.Hostname(),
+			stderr,
+		)
 
 		for _, args := range [][]string{
 			{"text:" + client.Hostname()},
@@ -210,27 +230,56 @@ func TestTailscaleCert(t *testing.T) {
 			{"--tls-terminated-tcp=9443", "tcp://" + backend},
 			{"--https=8444", "http://" + headersBackend},
 		} {
-			_, stderr, err := client.Execute(append([]string{"tailscale", "serve", "--bg", "--yes"}, args...))
-			require.NoError(t, err, "tailscale serve %v on %s: %s", args, client.Hostname(), stderr)
+			_, stderr, err := client.Execute(
+				append([]string{"tailscale", "serve", "--bg", "--yes"}, args...),
+			)
+			require.NoError(
+				t,
+				err,
+				"tailscale serve %v on %s: %s",
+				args,
+				client.Hostname(),
+				stderr,
+			)
 		}
 
 		for url, wants := range map[string][]string{
-			"https://" + fqdn:           {client.Hostname()},
-			"https://" + fqdn + ":8443": {webserverListing},
-			"http://" + fqdn + ":8080":  {client.Hostname()},
-			"http://" + fqdn + ":2222":  {webserverListing},
-			"https://" + fqdn + ":9443": {webserverListing},
+			"https://" + fqdn: {
+				client.Hostname(),
+			},
+			"https://" + fqdn + ":8443": {
+				webserverListing,
+			},
+			"http://" + fqdn + ":8080": {
+				client.Hostname(),
+			},
+			"http://" + fqdn + ":2222": {
+				webserverListing,
+			},
+			"https://" + fqdn + ":9443": {
+				webserverListing,
+			},
 			"https://" + fqdn + ":8444": {
 				"Tailscale-User-Login: user2@test.no",
 				"Tailscale-User-Name: User Two",
 			},
 		} {
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				body, _, err := fetcher.Execute([]string{
-					"curl", "--silent", "--fail", "--max-time", "10",
-					"--header", spoofedLogin,
-					"--connect-to", fqdn + "::" + client.MustIPv4().String() + ":", url,
-				}, dockertestutil.ExecuteCommandTimeout(20*time.Second))
+				body, _, err := fetcher.Execute(
+					[]string{
+						"curl",
+						"--silent",
+						"--fail",
+						"--max-time",
+						"10",
+						"--header",
+						spoofedLogin,
+						"--connect-to",
+						fqdn + "::" + client.MustIPv4().String() + ":",
+						url,
+					},
+					dockertestutil.ExecuteCommandTimeout(20*time.Second),
+				)
 				assert.NoError(c, err)
 
 				for _, want := range wants {
@@ -287,7 +336,11 @@ func startUpdateDNS(t *testing.T, keyName, key string) *updateDNS {
 	_, port, err := net.SplitHostPort(ln.Addr().String())
 	require.NoError(t, err)
 
-	z := &updateDNS{addr: net.JoinHostPort("127.0.0.1", port), port: port, txt: map[string][]string{}}
+	z := &updateDNS{
+		addr: net.JoinHostPort("127.0.0.1", port),
+		port: port,
+		txt:  map[string][]string{},
+	}
 	srv := &dns.Server{
 		Listener:   ln,
 		TsigSecret: map[string]string{keyName: key},
@@ -328,7 +381,10 @@ func (z *updateDNS) ServeDNS(w dns.ResponseWriter, r *dns.Msg) {
 				case dns.ClassINET:
 					z.txt[name] = append(z.txt[name], value)
 				case dns.ClassNONE:
-					z.txt[name] = slices.DeleteFunc(z.txt[name], func(v string) bool { return v == value })
+					z.txt[name] = slices.DeleteFunc(
+						z.txt[name],
+						func(v string) bool { return v == value },
+					)
 				}
 			}
 
@@ -349,7 +405,12 @@ func (z *updateDNS) ServeDNS(w dns.ResponseWriter, r *dns.Msg) {
 
 		for _, v := range z.txt[strings.ToLower(q.Name)] {
 			m.Answer = append(m.Answer, &dns.TXT{
-				Hdr: dns.RR_Header{Name: q.Name, Rrtype: dns.TypeTXT, Class: dns.ClassINET, Ttl: 60},
+				Hdr: dns.RR_Header{
+					Name:   q.Name,
+					Rrtype: dns.TypeTXT,
+					Class:  dns.ClassINET,
+					Ttl:    60,
+				},
 				Txt: []string{v},
 			})
 		}
@@ -363,7 +424,11 @@ func (z *updateDNS) ServeDNS(w dns.ResponseWriter, r *dns.Msg) {
 // certificate they must trust to reach it, and the root of the
 // certificates it issues. Pebble only accepts requests signed for an
 // https URL, so it cannot run over plain HTTP.
-func startPebble(t *testing.T, resolver *updateDNS, suiteIP string) (string, []byte, []byte) {
+func startPebble(
+	t *testing.T,
+	resolver *updateDNS,
+	suiteIP string,
+) (string, []byte, []byte) {
 	t.Helper()
 
 	// Validate at once and deterministically: no random delay, no
@@ -378,7 +443,17 @@ func startPebble(t *testing.T, resolver *updateDNS, suiteIP string) (string, []b
 		"default": {Description: "default"},
 	})
 	validator := va.New(logger, 0, 0, false, resolver.addr, store)
-	acme := wfe.New(logger, store, validator, authority, []string{"pebble.letsencrypt.org"}, false, false, 0, 0)
+	acme := wfe.New(
+		logger,
+		store,
+		validator,
+		authority,
+		[]string{"pebble.letsencrypt.org"},
+		false,
+		false,
+		0,
+		0,
+	)
 
 	ln, err := net.Listen("tcp", ":0") //nolint:noctx,gosec // containers must reach it
 	require.NoError(t, err)
@@ -387,7 +462,10 @@ func startPebble(t *testing.T, resolver *updateDNS, suiteIP string) (string, []b
 	srv := &http.Server{
 		Handler:           withFinalizeLocation(acme.Handler()),
 		ReadHeaderTimeout: 10 * time.Second,
-		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
+		TLSConfig: &tls.Config{
+			Certificates: []tls.Certificate{cert},
+			MinVersion:   tls.VersionTLS12,
+		},
 	}
 
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
@@ -397,9 +475,14 @@ func startPebble(t *testing.T, resolver *updateDNS, suiteIP string) (string, []b
 	//nolint:forcetypeassert // tcp listener
 	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
 
-	issuerRoot := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: authority.GetRootCert(0).DER})
+	issuerRoot := pem.EncodeToMemory(
+		&pem.Block{Type: "CERTIFICATE", Bytes: authority.GetRootCert(0).DER},
+	)
 
-	return "https://" + net.JoinHostPort(suiteIP, port) + wfe.DirectoryPath, certPEM, issuerRoot
+	return "https://" + net.JoinHostPort(
+		suiteIP,
+		port,
+	) + wfe.DirectoryPath, certPEM, issuerRoot
 }
 
 // withFinalizeLocation adds the order URL as Location to finalize replies.
@@ -526,5 +609,10 @@ func TestTLSCertificateReload(t *testing.T) {
 
 	der, err := served()
 	require.NoError(t, err)
-	assert.Equal(t, block.Bytes, der, "a failed reload should keep the previous certificate")
+	assert.Equal(
+		t,
+		block.Bytes,
+		der,
+		"a failed reload should keep the previous certificate",
+	)
 }

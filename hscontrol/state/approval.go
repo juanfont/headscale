@@ -78,7 +78,11 @@ func (s *State) SetNodeApproval(
 // approve is an explicit approval: an administrator's registration or a
 // pre-approved key. Without one a known device keeps its decision and a new
 // one waits when device approval is on.
-func (s *State) admit(tx *gorm.DB, node *types.Node, approve bool) ([]types.NodeID, error) {
+func (s *State) admit(
+	tx *gorm.DB,
+	node *types.Node,
+	approve bool,
+) ([]types.NodeID, error) {
 	if approve {
 		node.Approved = true
 

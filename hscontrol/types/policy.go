@@ -8,7 +8,9 @@ import (
 
 var (
 	ErrPolicyNotFound         = errors.New("acl policy not found")
-	ErrPolicyUpdateIsDisabled = errors.New("update is disabled for modes other than 'database'")
+	ErrPolicyUpdateIsDisabled = errors.New(
+		"update is disabled for modes other than 'database'",
+	)
 )
 
 // Policy represents a policy in the database.

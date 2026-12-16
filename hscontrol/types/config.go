@@ -38,9 +38,13 @@ const (
 )
 
 var (
-	errInvalidPKCEMethod            = errors.New("pkce.method must be either 'plain' or 'S256'")
-	errURLSyntax                    = errors.New("invalid URL syntax")
-	ErrNoPrefixConfigured           = errors.New("no IPv4 or IPv6 prefix configured, minimum one prefix is required")
+	errInvalidPKCEMethod = errors.New(
+		"pkce.method must be either 'plain' or 'S256'",
+	)
+	errURLSyntax          = errors.New("invalid URL syntax")
+	ErrNoPrefixConfigured = errors.New(
+		"no IPv4 or IPv6 prefix configured, minimum one prefix is required",
+	)
 	ErrInvalidAllocationStrategy    = errors.New("invalid prefix allocation strategy")
 	ErrPrefixOutsideTailscaleRanges = errors.New("prefix outside the Tailscale ranges")
 )
@@ -464,7 +468,9 @@ func (c DNSChallengeConfig) ProviderNameText() (string, bool) {
 
 // NewProvider builds the provider ProviderSettings names, handing secret
 // each string setting under its full config key.
-func (c DNSChallengeConfig) NewProvider(secret func(key, value string) (string, error)) (hsdns.Provider, error) {
+func (c DNSChallengeConfig) NewProvider(
+	secret func(key, value string) (string, error),
+) (hsdns.Provider, error) {
 	return hsdns.NewProvider(
 		c.ProviderName(),
 		c.ProviderSettings,
@@ -1195,7 +1201,14 @@ func (d DNSConfig) NameserverWarnings() []string {
 	check := func(key string, nameservers []string) {
 		for _, ns := range nameservers {
 			if !validNameserver(ns) {
-				warnings = append(warnings, fmt.Sprintf("invalid nameserver %q in %s, ignoring", redactedURL(ns), key))
+				warnings = append(
+					warnings,
+					fmt.Sprintf(
+						"invalid nameserver %q in %s, ignoring",
+						redactedURL(ns),
+						key,
+					),
+				)
 			}
 		}
 	}

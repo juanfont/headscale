@@ -15,16 +15,34 @@ func TestPyRequirementParse(t *testing.T) {
 		match        bool
 	}{
 		{
-			name: "plain", line: "mike~=2.1",
-			pkg: "mike", major: "2", minor: "1", match: true,
+			name:  "plain",
+			line:  "mike~=2.1",
+			pkg:   "mike",
+			major: "2",
+			minor: "1",
+			match: true,
 		},
 		{
-			name: "with extras", line: "mkdocs-materialx[imaging]~=10.1",
-			pkg: "mkdocs-materialx", extras: "[imaging]", major: "10", minor: "1", match: true,
+			name:   "with extras",
+			line:   "mkdocs-materialx[imaging]~=10.1",
+			pkg:    "mkdocs-materialx",
+			extras: "[imaging]",
+			major:  "10",
+			minor:  "1",
+			match:  true,
 		},
-		{name: "comment", line: "# a note"},
-		{name: "blank", line: ""},
-		{name: "exact pin is not ours to move", line: "mike==2.1.0"},
+		{
+			name: "comment",
+			line: "# a note",
+		},
+		{
+			name: "blank",
+			line: "",
+		},
+		{
+			name: "exact pin is not ours to move",
+			line: "mike==2.1.0",
+		},
 	}
 
 	for _, test := range tests {
@@ -79,14 +97,28 @@ func TestPreCommitRevRewrite(t *testing.T) {
 }
 
 func TestNewestReleases(t *testing.T) {
-	versions := []string{"0.9.0", "0.29.3", "0.10.0", "0.30.0-rc1", "0.29.1", "latest", "0.29.2"}
+	versions := []string{
+		"0.9.0",
+		"0.29.3",
+		"0.10.0",
+		"0.30.0-rc1",
+		"0.29.1",
+		"latest",
+		"0.29.2",
+	}
 
 	got := newestReleases(versions, 3)
 	if want := []string{"0.29.1", "0.29.2", "0.29.3"}; !slices.Equal(got, want) {
 		t.Errorf("newestReleases = %v, want %v", got, want)
 	}
 
-	if got := newestReleases([]string{"0.1.0"}, 3); !slices.Equal(got, []string{"0.1.0"}) {
+	if got := newestReleases(
+		[]string{"0.1.0"},
+		3,
+	); !slices.Equal(
+		got,
+		[]string{"0.1.0"},
+	) {
 		t.Errorf("fewer releases than wanted = %v, want all of them", got)
 	}
 }
@@ -102,7 +134,12 @@ func TestProviderPinInTree(t *testing.T) {
 	}
 
 	if len(have) != testedProviders {
-		t.Fatalf("servertest tests %d provider releases, want %d: %v", len(have), testedProviders, have)
+		t.Fatalf(
+			"servertest tests %d provider releases, want %d: %v",
+			len(have),
+			testedProviders,
+			have,
+		)
 	}
 
 	content, err := r.readFile(providerPinFile)

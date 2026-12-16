@@ -216,49 +216,74 @@ func matchesAuthorized(filter string, node types.NodeView) bool {
 func registerDevices(api huma.API, b Backend) {
 	deviceTags := []string{"Devices", "Tailscale compat"}
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID: "getDevice",
-		Method:      http.MethodGet,
-		Path:        "/api/v2/device/{id}",
-		Summary:     "Get a device",
-		Tags:        deviceTags,
-		Security:    security,
-		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesCoreRead), func(ctx context.Context, in *deviceByIDInput) (*deviceOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID: "getDevice",
+			Method:      http.MethodGet,
+			Path:        "/api/v2/device/{id}",
+			Summary:     "Get a device",
+			Tags:        deviceTags,
+			Security:    security,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesCoreRead,
+	), func(ctx context.Context, in *deviceByIDInput) (*deviceOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
 		}
 
-		return &deviceOutput{Body: deviceFromView(node, in.Fields == "all", b.Cfg.DNSConfig.BaseDomain)}, nil
+		return &deviceOutput{
+			Body: deviceFromView(node, in.Fields == "all", b.Cfg.DNSConfig.BaseDomain),
+		}, nil
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID: "getDevicePostureAttributes",
-		Method:      http.MethodGet,
-		Path:        "/api/v2/device/{id}/attributes",
-		Summary:     "Get device posture attributes",
-		Tags:        deviceTags,
-		Security:    security,
-		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesPostureAttributesRead), func(ctx context.Context, in *deviceAttributesInput) (*devicePostureAttributesOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID: "getDevicePostureAttributes",
+			Method:      http.MethodGet,
+			Path:        "/api/v2/device/{id}/attributes",
+			Summary:     "Get device posture attributes",
+			Tags:        deviceTags,
+			Security:    security,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesPostureAttributesRead,
+	), func(ctx context.Context, in *deviceAttributesInput) (*devicePostureAttributesOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
 		}
 
-		return &devicePostureAttributesOutput{Body: devicePostureAttributesFromView(node)}, nil
+		return &devicePostureAttributesOutput{
+			Body: devicePostureAttributesFromView(node),
+		}, nil
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID: "listDevices",
-		Method:      http.MethodGet,
-		Path:        "/api/v2/tailnet/{tailnet}/devices",
-		Summary:     "List devices",
-		Tags:        deviceTags,
-		Security:    security,
-		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesCoreRead), func(ctx context.Context, in *listDevicesInput) (*listDevicesOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID: "listDevices",
+			Method:      http.MethodGet,
+			Path:        "/api/v2/tailnet/{tailnet}/devices",
+			Summary:     "List devices",
+			Tags:        deviceTags,
+			Security:    security,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesCoreRead,
+	), func(ctx context.Context, in *listDevicesInput) (*listDevicesOutput, error) {
 		err := requireDefaultTailnet(in.Tailnet)
 		if err != nil {
 			return nil, err
@@ -275,7 +300,10 @@ func registerDevices(api huma.API, b Backend) {
 				continue
 			}
 
-			out.Body.Devices = append(out.Body.Devices, deviceFromView(node, allFields, b.Cfg.DNSConfig.BaseDomain))
+			out.Body.Devices = append(
+				out.Body.Devices,
+				deviceFromView(node, allFields, b.Cfg.DNSConfig.BaseDomain),
+			)
 		}
 
 		// The NodeStore holds no order, and Tailscale lists devices by name.
@@ -286,30 +314,45 @@ func registerDevices(api huma.API, b Backend) {
 		return out, nil
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID:   "deleteDevice",
-		Method:        http.MethodDelete,
-		Path:          "/api/v2/device/{id}",
-		Summary:       "Delete a device",
-		Tags:          deviceTags,
-		Security:      security,
-		DefaultStatus: http.StatusOK,
-		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesCore), func(ctx context.Context, in *deviceByIDInput) (*emptyOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID:   "deleteDevice",
+			Method:        http.MethodDelete,
+			Path:          "/api/v2/device/{id}",
+			Summary:       "Delete a device",
+			Tags:          deviceTags,
+			Security:      security,
+			DefaultStatus: http.StatusOK,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesCore,
+	), func(ctx context.Context, in *deviceByIDInput) (*emptyOutput, error) {
 		return deleteDevice(b, in.DeviceID)
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID:   "authorizeDevice",
-		Method:        http.MethodPost,
-		Path:          "/api/v2/device/{id}/authorized",
-		Summary:       "Authorize a device",
-		Tags:          deviceTags,
-		Security:      security,
-		DefaultStatus: http.StatusOK,
-		MaxBodyBytes:  maxBodyBytes,
-		Errors:        []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesCore), func(_ context.Context, in *setAuthorizedInput) (*nullOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID:   "authorizeDevice",
+			Method:        http.MethodPost,
+			Path:          "/api/v2/device/{id}/authorized",
+			Summary:       "Authorize a device",
+			Tags:          deviceTags,
+			Security:      security,
+			DefaultStatus: http.StatusOK,
+			MaxBodyBytes:  maxBodyBytes,
+			Errors: []int{
+				http.StatusBadRequest,
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesCore,
+	), func(_ context.Context, in *setAuthorizedInput) (*nullOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
@@ -325,17 +368,25 @@ func registerDevices(api huma.API, b Backend) {
 		return &nullOutput{Body: json.RawMessage("null")}, nil
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID:   "setDeviceName",
-		Method:        http.MethodPost,
-		Path:          "/api/v2/device/{id}/name",
-		Summary:       "Set a device's name",
-		Tags:          deviceTags,
-		Security:      security,
-		DefaultStatus: http.StatusOK,
-		MaxBodyBytes:  maxBodyBytes,
-		Errors:        []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesCore), func(ctx context.Context, in *setNameInput) (*emptyOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID:   "setDeviceName",
+			Method:        http.MethodPost,
+			Path:          "/api/v2/device/{id}/name",
+			Summary:       "Set a device's name",
+			Tags:          deviceTags,
+			Security:      security,
+			DefaultStatus: http.StatusOK,
+			MaxBodyBytes:  maxBodyBytes,
+			Errors: []int{
+				http.StatusBadRequest,
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesCore,
+	), func(ctx context.Context, in *setNameInput) (*emptyOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
@@ -360,11 +411,19 @@ func registerDevices(api huma.API, b Backend) {
 		Security:      security,
 		DefaultStatus: http.StatusOK,
 		MaxBodyBytes:  maxBodyBytes,
-		Errors:        []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
+		Errors: []int{
+			http.StatusBadRequest,
+			http.StatusUnauthorized,
+			http.StatusForbidden,
+			http.StatusNotFound,
+		},
 		// Declared as it is sent, v2's own body, so a generated client reads
 		// the message.
 		Responses: map[string]*huma.Response{
-			"409": errorResponse(api, "The device kept changing between the check and the write; send the request again."),
+			"409": errorResponse(
+				api,
+				"The device kept changing between the check and the write; send the request again.",
+			),
 		},
 	}, scope.DevicesCore), func(ctx context.Context, in *setTagsInput) (*emptyOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
@@ -400,26 +459,30 @@ func registerDevices(api huma.API, b Backend) {
 		write := func() (change.Change, error) {
 			refused = nil
 
-			_, c, err := b.State.SetNodeTagsIf(node.ID(), in.Body.Tags, func(pol state.TagPolicy) (string, error) {
-				tokenTags, isOAuth := principalTags(ctx)
-				if !isOAuth {
-					return "", nil
-				}
+			_, c, err := b.State.SetNodeTagsIf(
+				node.ID(),
+				in.Body.Tags,
+				func(pol state.TagPolicy) (string, error) {
+					tokenTags, isOAuth := principalTags(ctx)
+					if !isOAuth {
+						return "", nil
+					}
 
-				now, ok := b.State.GetNodeByID(node.ID())
-				if !ok {
-					return "", nil
-				}
+					now, ok := b.State.GetNodeByID(node.ID())
+					if !ok {
+						return "", nil
+					}
 
-				current := now.Tags().AsSlice()
-				if len(unownedTags(pol, current, tokenTags)) > 0 {
-					refused = tagsRefused("cannot remove current tags: ", current)
-				} else if unowned := unownedTags(pol, in.Body.Tags, tokenTags); len(unowned) > 0 {
-					refused = tagsRefused("", unowned)
-				}
+					current := now.Tags().AsSlice()
+					if len(unownedTags(pol, current, tokenTags)) > 0 {
+						refused = tagsRefused("cannot remove current tags: ", current)
+					} else if unowned := unownedTags(pol, in.Body.Tags, tokenTags); len(unowned) > 0 {
+						refused = tagsRefused("", unowned)
+					}
 
-				return now.Revision(), refused
-			})
+					return now.Revision(), refused
+				},
+			)
 
 			return c, err
 		}
@@ -446,16 +509,23 @@ func registerDevices(api huma.API, b Backend) {
 		return &emptyOutput{}, nil
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID:   "expireDevice",
-		Method:        http.MethodPost,
-		Path:          "/api/v2/device/{id}/expire",
-		Summary:       "Expire a device's key",
-		Tags:          deviceTags,
-		Security:      security,
-		DefaultStatus: http.StatusOK,
-		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesCore), func(ctx context.Context, in *deviceByIDInput) (*emptyOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID:   "expireDevice",
+			Method:        http.MethodPost,
+			Path:          "/api/v2/device/{id}/expire",
+			Summary:       "Expire a device's key",
+			Tags:          deviceTags,
+			Security:      security,
+			DefaultStatus: http.StatusOK,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesCore,
+	), func(ctx context.Context, in *deviceByIDInput) (*emptyOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
@@ -473,23 +543,34 @@ func registerDevices(api huma.API, b Backend) {
 		return &emptyOutput{}, nil
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID:   "setDeviceKey",
-		Method:        http.MethodPost,
-		Path:          "/api/v2/device/{id}/key",
-		Summary:       "Set a device's key settings",
-		Tags:          deviceTags,
-		Security:      security,
-		DefaultStatus: http.StatusOK,
-		MaxBodyBytes:  maxBodyBytes,
-		Errors:        []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesCore), func(ctx context.Context, in *setKeyInput) (*emptyOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID:   "setDeviceKey",
+			Method:        http.MethodPost,
+			Path:          "/api/v2/device/{id}/key",
+			Summary:       "Set a device's key settings",
+			Tags:          deviceTags,
+			Security:      security,
+			DefaultStatus: http.StatusOK,
+			MaxBodyBytes:  maxBodyBytes,
+			Errors: []int{
+				http.StatusBadRequest,
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesCore,
+	), func(ctx context.Context, in *setKeyInput) (*emptyOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
 		}
 
-		_, nodeChange, err := b.State.SetNodeKeyExpiryDisabled(node.ID(), in.Body.KeyExpiryDisabled)
+		_, nodeChange, err := b.State.SetNodeKeyExpiryDisabled(
+			node.ID(),
+			in.Body.KeyExpiryDisabled,
+		)
 		b.Change(nodeChange)
 
 		if err != nil {
@@ -499,17 +580,25 @@ func registerDevices(api huma.API, b Backend) {
 		return &emptyOutput{}, nil
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID:   "setDeviceRoutes",
-		Method:        http.MethodPost,
-		Path:          "/api/v2/device/{id}/routes",
-		Summary:       "Set a device's enabled subnet routes",
-		Tags:          deviceTags,
-		Security:      security,
-		DefaultStatus: http.StatusOK,
-		MaxBodyBytes:  maxBodyBytes,
-		Errors:        []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesRoutes), func(ctx context.Context, in *setSubnetRoutesInput) (*deviceRoutesOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID:   "setDeviceRoutes",
+			Method:        http.MethodPost,
+			Path:          "/api/v2/device/{id}/routes",
+			Summary:       "Set a device's enabled subnet routes",
+			Tags:          deviceTags,
+			Security:      security,
+			DefaultStatus: http.StatusOK,
+			MaxBodyBytes:  maxBodyBytes,
+			Errors: []int{
+				http.StatusBadRequest,
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesRoutes,
+	), func(ctx context.Context, in *setSubnetRoutesInput) (*deviceRoutesOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
@@ -530,15 +619,22 @@ func registerDevices(api huma.API, b Backend) {
 		return &deviceRoutesOutput{Body: routesFromView(updated)}, nil
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID: "getDeviceRoutes",
-		Method:      http.MethodGet,
-		Path:        "/api/v2/device/{id}/routes",
-		Summary:     "Get a device's subnet routes",
-		Tags:        deviceTags,
-		Security:    security,
-		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesRoutesRead), func(ctx context.Context, in *deviceByIDInput) (*deviceRoutesOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID: "getDeviceRoutes",
+			Method:      http.MethodGet,
+			Path:        "/api/v2/device/{id}/routes",
+			Summary:     "Get a device's subnet routes",
+			Tags:        deviceTags,
+			Security:    security,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesRoutesRead,
+	), func(ctx context.Context, in *deviceByIDInput) (*deviceRoutesOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
@@ -551,26 +647,38 @@ func registerDevices(api huma.API, b Backend) {
 func registerDeviceUpdates(api huma.API, b Backend) {
 	deviceTags := []string{"Devices", tagTailscaleCompat}
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID:   "updateDeviceClient",
-		Method:        http.MethodPost,
-		Path:          "/api/v2/device/{id}/update-client",
-		Summary:       "Update a device's Tailscale client",
-		Description:   "Asks a connected device over c2n to update its Tailscale client. A device that does not allow remote updates, is not connected, or refuses is not found.",
-		Tags:          deviceTags,
-		Security:      security,
-		DefaultStatus: http.StatusOK,
-		Errors: []int{
-			http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound,
-			http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout,
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID:   "updateDeviceClient",
+			Method:        http.MethodPost,
+			Path:          "/api/v2/device/{id}/update-client",
+			Summary:       "Update a device's Tailscale client",
+			Description:   "Asks a connected device over c2n to update its Tailscale client. A device that does not allow remote updates, is not connected, or refuses is not found.",
+			Tags:          deviceTags,
+			Security:      security,
+			DefaultStatus: http.StatusOK,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+				http.StatusBadGateway,
+				http.StatusServiceUnavailable,
+				http.StatusGatewayTimeout,
+			},
 		},
-	}, scope.DevicesCore), func(ctx context.Context, in *deviceIDInput) (*emptyOutput, error) {
+		scope.DevicesCore,
+	), func(ctx context.Context, in *deviceIDInput) (*emptyOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
 		}
 
-		err = b.State.RequestClientUpdate(ctx, node.ID(), b.Connected(node.ID()), b.Change)
+		err = b.State.RequestClientUpdate(
+			ctx,
+			node.ID(),
+			b.Connected(node.ID()),
+			b.Change,
+		)
 
 		refused, isRefused := errors.AsType[*state.ClientUpdateRefusedError](err)
 
@@ -578,7 +686,9 @@ func registerDeviceUpdates(api huma.API, b Backend) {
 		case err == nil:
 			return &emptyOutput{}, nil
 		case errors.Is(err, state.ErrC2NBadAnswer):
-			return nil, huma.Error502BadGateway("device answered c2n request with an error")
+			return nil, huma.Error502BadGateway(
+				"device answered c2n request with an error",
+			)
 		case isRefused && refused.Reason == state.UpdateAnswerNotInTime:
 			return nil, huma.Error504GatewayTimeout("device did not answer in time")
 		case isRefused:
@@ -591,16 +701,23 @@ func registerDeviceUpdates(api huma.API, b Backend) {
 		}
 	})
 
-	huma.Register(api, requireScope(huma.Operation{
-		OperationID: "getDeviceUpdateStatus",
-		Method:      http.MethodGet,
-		Path:        "/api/v2/device/{id}/update-status",
-		Summary:     "Get a device's client update status",
-		Description: "updating from a started client update until the device runs a new version, else not-updating.",
-		Tags:        deviceTags,
-		Security:    security,
-		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
-	}, scope.DevicesCoreRead), func(_ context.Context, in *deviceIDInput) (*deviceUpdateStatusOutput, error) {
+	huma.Register(api, requireScope(
+		huma.Operation{
+			OperationID: "getDeviceUpdateStatus",
+			Method:      http.MethodGet,
+			Path:        "/api/v2/device/{id}/update-status",
+			Summary:     "Get a device's client update status",
+			Description: "updating from a started client update until the device runs a new version, else not-updating.",
+			Tags:        deviceTags,
+			Security:    security,
+			Errors: []int{
+				http.StatusUnauthorized,
+				http.StatusForbidden,
+				http.StatusNotFound,
+			},
+		},
+		scope.DevicesCoreRead,
+	), func(_ context.Context, in *deviceIDInput) (*deviceUpdateStatusOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
 			return nil, err
@@ -651,7 +768,9 @@ func lookupNode(b Backend, rawID string) (types.NodeView, error) {
 
 	node, ok := b.State.GetNodeByID(nodeID)
 	if !ok {
-		return types.NodeView{}, huma.Error404NotFound("no manageable device matching this ID found")
+		return types.NodeView{}, huma.Error404NotFound(
+			"no manageable device matching this ID found",
+		)
 	}
 
 	return node, nil
@@ -752,14 +871,22 @@ func deviceFromView(view types.NodeView, allFields bool, baseDomain string) Devi
 		}
 
 		for _, ep := range view.Endpoints().All() {
-			d.ClientConnectivity.Endpoints = append(d.ClientConnectivity.Endpoints, ep.String())
+			d.ClientConnectivity.Endpoints = append(
+				d.ClientConnectivity.Endpoints,
+				ep.String(),
+			)
 		}
 
 		if hi.Valid() {
-			d.Distro = &Distro{Name: hi.Distro(), Version: hi.DistroVersion(), CodeName: hi.DistroCodeName()}
+			d.Distro = &Distro{
+				Name:     hi.Distro(),
+				Version:  hi.DistroVersion(),
+				CodeName: hi.DistroCodeName(),
+			}
 
 			if ni := hi.NetInfo(); ni.Valid() {
-				d.ClientConnectivity.MappingVariesByDestIP = ni.MappingVariesByDestIP().EqualBool(true)
+				d.ClientConnectivity.MappingVariesByDestIP = ni.MappingVariesByDestIP().
+					EqualBool(true)
 				d.ClientConnectivity.ClientSupports = ClientSupports{
 					IPv6: ni.WorkingIPv6().EqualBool(true),
 					PCP:  ni.PCP().EqualBool(true),
@@ -778,7 +905,10 @@ func devicePostureAttributesFromView(view types.NodeView) DevicePostureAttribute
 	attributes := make(map[string]any)
 	if addr := view.LastControlAddress(); addr.Valid() {
 		// Tailscale's typed value (probe-J J16).
-		attributes["ip:publicAddress"] = map[string]string{"type": "IpAddr", "value": addr.Get().String()}
+		attributes["ip:publicAddress"] = map[string]string{
+			"type":  "IpAddr",
+			"value": addr.Get().String(),
+		}
 	}
 
 	return DevicePostureAttributes{Attributes: attributes}

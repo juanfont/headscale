@@ -43,12 +43,22 @@ func pass(name, message string) DoctorResult {
 
 // warn builds a warning DoctorResult with optional suggestions.
 func warn(name, message string, suggestions ...string) DoctorResult {
-	return DoctorResult{Name: name, Status: statusWarn, Message: message, Suggestions: suggestions}
+	return DoctorResult{
+		Name:        name,
+		Status:      statusWarn,
+		Message:     message,
+		Suggestions: suggestions,
+	}
 }
 
 // fail builds a failing DoctorResult with optional suggestions.
 func fail(name, message string, suggestions ...string) DoctorResult {
-	return DoctorResult{Name: name, Status: statusFail, Message: message, Suggestions: suggestions}
+	return DoctorResult{
+		Name:        name,
+		Status:      statusFail,
+		Message:     message,
+		Suggestions: suggestions,
+	}
 }
 
 // runDoctorCheck performs comprehensive pre-flight checks for integration testing.
@@ -196,7 +206,10 @@ func checkDockerSocket(ctx context.Context) DoctorResult {
 		)
 	}
 
-	return pass(nameDockerSocket, fmt.Sprintf("Docker socket accessible (Server: %s)", info.ServerVersion))
+	return pass(
+		nameDockerSocket,
+		fmt.Sprintf("Docker socket accessible (Server: %s)", info.ServerVersion),
+	)
 }
 
 // checkDockerHubCredentials warns when pulls would be anonymous and
@@ -213,7 +226,10 @@ func checkDockerHubCredentials() DoctorResult {
 		)
 	}
 
-	return pass("Docker Hub Credentials", fmt.Sprintf("Credentials available (source: %s)", source))
+	return pass(
+		"Docker Hub Credentials",
+		fmt.Sprintf("Credentials available (source: %s)", source),
+	)
 }
 
 // checkKVM reports whether the Android emulator tests can run. Only those
@@ -254,7 +270,10 @@ func checkGolangImage(ctx context.Context) DoctorResult {
 	}
 
 	if available {
-		return pass(nameGolangImage, fmt.Sprintf("Golang image %s is available locally", imageName))
+		return pass(
+			nameGolangImage,
+			fmt.Sprintf("Golang image %s is available locally", imageName),
+		)
 	}
 
 	// Image not available locally, try to pull it
@@ -262,7 +281,11 @@ func checkGolangImage(ctx context.Context) DoctorResult {
 	if err != nil {
 		return fail(
 			nameGolangImage,
-			fmt.Sprintf("Golang image %s not available locally and cannot pull: %v", imageName, err),
+			fmt.Sprintf(
+				"Golang image %s not available locally and cannot pull: %v",
+				imageName,
+				err,
+			),
 			"Check internet connectivity",
 			"Verify Docker Hub access",
 			"Try: docker pull "+imageName,
@@ -270,7 +293,10 @@ func checkGolangImage(ctx context.Context) DoctorResult {
 		)
 	}
 
-	return pass(nameGolangImage, fmt.Sprintf("Golang image %s is now available", imageName))
+	return pass(
+		nameGolangImage,
+		fmt.Sprintf("Golang image %s is now available", imageName),
+	)
 }
 
 // checkK3sImage verifies the ghcr k3s image used by TestK8sOperator is available
@@ -295,14 +321,21 @@ func checkK3sImage(ctx context.Context) DoctorResult {
 	}
 
 	if available {
-		return pass(nameK3sImage, fmt.Sprintf("K3s image %s is available locally", imageName))
+		return pass(
+			nameK3sImage,
+			fmt.Sprintf("K3s image %s is available locally", imageName),
+		)
 	}
 
 	err = ensureImageAvailable(ctx, cli, imageName, false)
 	if err != nil {
 		return warn(
 			nameK3sImage,
-			fmt.Sprintf("K3s image %s not available locally and could not pull: %v", imageName, err),
+			fmt.Sprintf(
+				"K3s image %s not available locally and could not pull: %v",
+				imageName,
+				err,
+			),
 			"Only TestK8sOperator needs this image; other tests are unaffected",
 			"Try: docker pull "+imageName,
 		)

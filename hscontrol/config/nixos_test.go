@@ -143,7 +143,10 @@ func TestGenerateNixOptions(t *testing.T) {
 
 	d := Default()
 	// cli.* is read by the CLI from its own configuration, not the server's.
-	fields := slices.DeleteFunc(types.ConfigFields(&d), func(f types.ConfigField) bool { return strings.HasPrefix(f.Path, "cli.") })
+	fields := slices.DeleteFunc(
+		types.ConfigFields(&d),
+		func(f types.ConfigField) bool { return strings.HasPrefix(f.Path, "cli.") },
+	)
 
 	t.Run("one option per key, nested, in order", func(t *testing.T) {
 		want := make([]string, 0, len(fields))
@@ -151,13 +154,20 @@ func TestGenerateNixOptions(t *testing.T) {
 			want = append(want, f.Path)
 		}
 
-		got := slices.DeleteFunc(slices.Clone(paths), func(p string) bool { return strings.HasPrefix(p, "dns.extra_records.") })
+		got := slices.DeleteFunc(
+			slices.Clone(paths),
+			func(p string) bool { return strings.HasPrefix(p, "dns.extra_records.") },
+		)
 		if diff := gocmp.Diff(want, got); diff != "" {
 			t.Errorf("option paths (-keys +options):\n%s", diff)
 		}
 
 		assert.Len(t, paths, len(fields)+len(dnsRecordFields))
-		assert.Equal(t, len(fields)+len(dnsRecordFields), strings.Count(src, "lib.mkOption"))
+		assert.Equal(
+			t,
+			len(fields)+len(dnsRecordFields),
+			strings.Count(src, "lib.mkOption"),
+		)
 		assert.NotRegexp(t, `(?m)^  cli = \{$`, src)
 	})
 
@@ -170,7 +180,11 @@ func TestGenerateNixOptions(t *testing.T) {
 	t.Run("a function of lib only", func(t *testing.T) {
 		// Free variables fail evaluation; these would not. The update
 		// operator is no path.
-		assert.NotRegexp(t, `import|builtins|[/<>]`, strings.ReplaceAll(nixCode(src), " // ", " "))
+		assert.NotRegexp(
+			t,
+			`import|builtins|[/<>]`,
+			strings.ReplaceAll(nixCode(src), " // ", " "),
+		)
 	})
 
 	t.Run("types once", func(t *testing.T) {
@@ -178,7 +192,11 @@ func TestGenerateNixOptions(t *testing.T) {
 	})
 
 	t.Run("layout", func(t *testing.T) {
-		assert.True(t, strings.HasSuffix(src, "}\n") && !strings.HasSuffix(src, "\n\n"), "ends in one newline")
+		assert.True(
+			t,
+			strings.HasSuffix(src, "}\n") && !strings.HasSuffix(src, "\n\n"),
+			"ends in one newline",
+		)
 		assert.NotRegexp(t, `(?m)[ \t]$`, src, "trailing whitespace")
 	})
 
@@ -187,16 +205,30 @@ func TestGenerateNixOptions(t *testing.T) {
 		want []string
 		hide []string
 	}{
-		{path: "server_url", want: []string{"\n  example = \"https://", "Required."}, hide: []string{"\n  default = "}},
-		{path: "dns.base_domain", want: []string{"\n  default = \"tailnet.internal\";\n"}, hide: []string{"Required"}},
+		{
+			path: "server_url",
+			want: []string{"\n  example = \"https://", "Required."},
+			hide: []string{"\n  default = "},
+		},
+		{
+			path: "dns.base_domain",
+			want: []string{"\n  default = \"tailnet.internal\";\n"},
+			hide: []string{"Required"},
+		},
 		{
 			path: "database.type",
 			want: []string{
-				"\n  type = lib.types.enum [\n    \"sqlite\"\n", "\n    \"postgres\"\n    \"\"\n  ];\n",
+				"\n  type = lib.types.enum [\n    \"sqlite\"\n",
+				"\n    \"postgres\"\n    \"\"\n  ];\n",
 				"\n    - `postgres`: ",
 			},
 		},
-		{path: "tuning.batcher_workers", want: []string{"\n  default = 0;\n  defaultText = lib.literalMD \"three quarters of the CPU cores, at least one\";\n"}},
+		{
+			path: "tuning.batcher_workers",
+			want: []string{
+				"\n  default = 0;\n  defaultText = lib.literalMD \"three quarters of the CPU cores, at least one\";\n",
+			},
+		},
 		{
 			path: "oidc.client_secret",
 			want: []string{
@@ -210,10 +242,17 @@ func TestGenerateNixOptions(t *testing.T) {
 			path: "dns.challenge.provider",
 			want: []string{
 				"`systemd.services.headscale.serviceConfig.LoadCredential = [ \"dns_challenge_provider_<setting>:/run/secrets/dns_challenge_provider_<setting>\" ];`",
-				"`\"file:\\''${CREDENTIALS_DIRECTORY}/dns_challenge_provider_<setting>\"`", "`name` is not a secret.",
+				"`\"file:\\''${CREDENTIALS_DIRECTORY}/dns_challenge_provider_<setting>\"`",
+				"`name` is not a secret.",
 			},
 		},
-		{path: "dns.nameservers.split", want: []string{"\n  type = lib.types.attrsOf (lib.types.listOf lib.types.str);\n", "\n    \"corp.example.com\" = [\n"}},
+		{
+			path: "dns.nameservers.split",
+			want: []string{
+				"\n  type = lib.types.attrsOf (lib.types.listOf lib.types.str);\n",
+				"\n    \"corp.example.com\" = [\n",
+			},
+		},
 		{
 			path: "dns.extra_records",
 			want: []string{
@@ -222,25 +261,79 @@ func TestGenerateNixOptions(t *testing.T) {
 				"\n  default = [ ];\n",
 			},
 		},
-		{path: "dns.extra_records.options.name", want: []string{"\n  type = lib.types.str;\n"}, hide: []string{"\n  default = "}},
+		{
+			path: "dns.extra_records.options.name",
+			want: []string{"\n  type = lib.types.str;\n"},
+			hide: []string{"\n  default = "},
+		},
 		{
 			path: "dns.extra_records.options.type",
-			want: []string{"\n  type = lib.types.enum [\n    \"\"\n    \"A\"\n    \"AAAA\"\n  ];\n", "\n  default = \"\";\n", "\n  example = \"A\";\n"},
+			want: []string{
+				"\n  type = lib.types.enum [\n    \"\"\n    \"A\"\n    \"AAAA\"\n  ];\n",
+				"\n  default = \"\";\n",
+				"\n  example = \"A\";\n",
+			},
 		},
-		{path: "dns.extra_records.options.value", want: []string{"\n  type = t.ip;\n"}, hide: []string{"\n  default = "}},
-		{path: "log.level", want: []string{"\n  example = \"debug\";\n"}},
+		{
+			path: "dns.extra_records.options.value",
+			want: []string{"\n  type = t.ip;\n"},
+			hide: []string{"\n  default = "},
+		},
+		{
+			path: "log.level",
+			want: []string{"\n  example = \"debug\";\n"},
+		},
 		// Files headscale only reads take a Nix path; key and state files
 		// must be outside the store, so no key is copied into it.
-		{path: "policy.path", want: []string{"\n  type = t.readFile;\n", "On NixOS, paths must be absolute.\n"}},
-		{path: "dns.extra_records_path", want: []string{"\n  type = t.readFile;\n"}},
-		{path: "tls.cert_path", want: []string{"\n  type = t.readFile;\n"}},
-		{path: "derp.paths", want: []string{"\n  type = lib.types.listOf lib.types.path;\n", "On NixOS, paths must be absolute.\n"}},
-		{path: "noise.private_key_path", want: []string{"\n  type = t.stateFile;\n", "On NixOS, paths must be absolute and outside the Nix store.\n"}},
-		{path: "derp.server.private_key_path", want: []string{"\n  type = t.stateFile;\n"}},
-		{path: "database.sqlite.path", want: []string{"\n  type = t.stateFile;\n"}},
-		{path: "unix_socket", want: []string{"\n  type = t.stateFile;\n"}},
-		{path: "tls.key_path", want: []string{"\n  type = t.stateFile;\n"}},
-		{path: "tls.acme.cache_dir", want: []string{"\n  type = t.stateFile;\n"}},
+		{
+			path: "policy.path",
+			want: []string{
+				"\n  type = t.readFile;\n",
+				"On NixOS, paths must be absolute.\n",
+			},
+		},
+		{
+			path: "dns.extra_records_path",
+			want: []string{"\n  type = t.readFile;\n"},
+		},
+		{
+			path: "tls.cert_path",
+			want: []string{"\n  type = t.readFile;\n"},
+		},
+		{
+			path: "derp.paths",
+			want: []string{
+				"\n  type = lib.types.listOf lib.types.path;\n",
+				"On NixOS, paths must be absolute.\n",
+			},
+		},
+		{
+			path: "noise.private_key_path",
+			want: []string{
+				"\n  type = t.stateFile;\n",
+				"On NixOS, paths must be absolute and outside the Nix store.\n",
+			},
+		},
+		{
+			path: "derp.server.private_key_path",
+			want: []string{"\n  type = t.stateFile;\n"},
+		},
+		{
+			path: "database.sqlite.path",
+			want: []string{"\n  type = t.stateFile;\n"},
+		},
+		{
+			path: "unix_socket",
+			want: []string{"\n  type = t.stateFile;\n"},
+		},
+		{
+			path: "tls.key_path",
+			want: []string{"\n  type = t.stateFile;\n"},
+		},
+		{
+			path: "tls.acme.cache_dir",
+			want: []string{"\n  type = t.stateFile;\n"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -277,30 +370,83 @@ func TestNixLiteral(t *testing.T) {
 		indent int
 		want   string
 	}{
-		{name: "interpolation", v: "file:${CREDENTIALS_DIRECTORY}/x", want: `"file:\${CREDENTIALS_DIRECTORY}/x"`},
-		{name: "quote and backslash", v: `a"b\c`, want: `"a\"b\\c"`},
-		{name: "newline without a final one", v: "a\nb", want: `"a\nb"`},
-		{name: "every line indented", v: "  a\n", want: `"  a\n"`},
 		{
-			name: "indented string", v: "it''s ${x}\n\n'${y}\nend'\n", indent: 2,
-			want: "''\n    it'''s ''${x}\n\n    ''\\'''${y}\n    end'\n  ''",
+			name: "interpolation",
+			v:    "file:${CREDENTIALS_DIRECTORY}/x",
+			want: `"file:\${CREDENTIALS_DIRECTORY}/x"`,
 		},
-		{name: "true", v: true, want: "true"},
-		{name: "int", v: 8, want: "8"},
-		{name: "negative int", v: -1, want: "(-1)"},
-		{name: "null", v: nil, want: "null"},
-		{name: "empty list", v: []any{}, want: "[ ]"},
-		{name: "empty map", v: map[string]any{}, want: "{ }"},
-		{name: "one element", v: []any{"a"}, want: "[\n  \"a\"\n]"},
 		{
-			name: "attr names", v: map[string]any{"corp.example.com": 1, "api_token": "t", "if": true},
+			name: "quote and backslash",
+			v:    `a"b\c`,
+			want: `"a\"b\\c"`,
+		},
+		{
+			name: "newline without a final one",
+			v:    "a\nb",
+			want: `"a\nb"`,
+		},
+		{
+			name: "every line indented",
+			v:    "  a\n",
+			want: `"  a\n"`,
+		},
+		{
+			name:   "indented string",
+			v:      "it''s ${x}\n\n'${y}\nend'\n",
+			indent: 2,
+			want:   "''\n    it'''s ''${x}\n\n    ''\\'''${y}\n    end'\n  ''",
+		},
+		{
+			name: "true",
+			v:    true,
+			want: "true",
+		},
+		{
+			name: "int",
+			v:    8,
+			want: "8",
+		},
+		{
+			name: "negative int",
+			v:    -1,
+			want: "(-1)",
+		},
+		{
+			name: "null",
+			v:    nil,
+			want: "null",
+		},
+		{
+			name: "empty list",
+			v:    []any{},
+			want: "[ ]",
+		},
+		{
+			name: "empty map",
+			v:    map[string]any{},
+			want: "{ }",
+		},
+		{
+			name: "one element",
+			v:    []any{"a"},
+			want: "[\n  \"a\"\n]",
+		},
+		{
+			name: "attr names",
+			v:    map[string]any{"corp.example.com": 1, "api_token": "t", "if": true},
 			want: "{\n  api_token = \"t\";\n  \"corp.example.com\" = 1;\n  \"if\" = true;\n}",
 		},
 		// An indented string is no attribute name.
-		{name: "attr name with a newline", v: map[string]any{"line\n": 1, "or": 2}, want: "{\n  \"line\\n\" = 1;\n  \"or\" = 2;\n}"},
 		{
-			name: "nested", v: map[string]any{"a": map[string]any{"b": []any{1, "c"}}}, indent: 4,
-			want: "{\n      a = {\n        b = [\n          1\n          \"c\"\n        ];\n      };\n    }",
+			name: "attr name with a newline",
+			v:    map[string]any{"line\n": 1, "or": 2},
+			want: "{\n  \"line\\n\" = 1;\n  \"or\" = 2;\n}",
+		},
+		{
+			name:   "nested",
+			v:      map[string]any{"a": map[string]any{"b": []any{1, "c"}}},
+			indent: 4,
+			want:   "{\n      a = {\n        b = [\n          1\n          \"c\"\n        ];\n      };\n    }",
 		},
 	}
 
@@ -319,9 +465,20 @@ func TestReleaseStamp(t *testing.T) {
 		info    types.VersionInfo
 		wantErr bool
 	}{
-		{name: "release", info: types.VersionInfo{Version: "v1.2.3", Commit: "abc"}},
-		{name: "dirty", info: types.VersionInfo{Version: "v1.2.3", Commit: "abc", Dirty: true}, wantErr: true},
-		{name: "unknown commit", info: types.VersionInfo{Version: "dev", Commit: "unknown"}, wantErr: true},
+		{
+			name: "release",
+			info: types.VersionInfo{Version: "v1.2.3", Commit: "abc"},
+		},
+		{
+			name:    "dirty",
+			info:    types.VersionInfo{Version: "v1.2.3", Commit: "abc", Dirty: true},
+			wantErr: true,
+		},
+		{
+			name:    "unknown commit",
+			info:    types.VersionInfo{Version: "dev", Commit: "unknown"},
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {

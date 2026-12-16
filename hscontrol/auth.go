@@ -30,9 +30,17 @@ func authAdmissionError(err error) HTTPError {
 	case errors.Is(err, types.ErrRegistrationPayloadTooLarge):
 		return NewHTTPError(http.StatusRequestEntityTooLarge, err.Error(), err)
 	case errors.Is(err, state.ErrAuthCacheFull), errors.Is(err, state.ErrAuthCacheClosed):
-		return NewHTTPError(http.StatusServiceUnavailable, "cannot start authentication; retry later", err)
+		return NewHTTPError(
+			http.StatusServiceUnavailable,
+			"cannot start authentication; retry later",
+			err,
+		)
 	default:
-		return NewHTTPError(http.StatusInternalServerError, "cannot start authentication", err)
+		return NewHTTPError(
+			http.StatusInternalServerError,
+			"cannot start authentication",
+			err,
+		)
 	}
 }
 
@@ -42,7 +50,11 @@ func authAdmissionError(err error) HTTPError {
 // the owner's node. Returns a 401 [HTTPError] on mismatch, nil otherwise.
 func machineKeyMismatch(node types.NodeView, machineKey key.MachinePublic) error {
 	if node.MachineKey() != machineKey {
-		return NewHTTPError(http.StatusUnauthorized, "node exists with a different machine key", nil)
+		return NewHTTPError(
+			http.StatusUnauthorized,
+			"node exists with a different machine key",
+			nil,
+		)
 	}
 
 	return nil
@@ -155,7 +167,11 @@ func (h *Headscale) handleRegister(
 	// node has already started the registration process and we should wait for
 	// it to finish the original registration.
 	if req.Followup != "" {
-		return h.waitForFollowup(ctx, req.Followup, registrationDataFromRequest(req, machineKey))
+		return h.waitForFollowup(
+			ctx,
+			req.Followup,
+			registrationDataFromRequest(req, machineKey),
+		)
 	}
 
 	// Pre authenticated keys are handled slightly different than interactive
@@ -233,11 +249,19 @@ func (h *Headscale) handleLogout(
 	// does and Tailscale SaaS stores, which turns expiry on for a node without
 	// one. It may not push the expiry back.
 	if req.Expiry.After(time.Now()) {
-		updatedNode, c, err := h.state.BringNodeExpiryForward(node.ID(), req.NodeKey, req.Expiry)
+		updatedNode, c, err := h.state.BringNodeExpiryForward(
+			node.ID(),
+			req.NodeKey,
+			req.Expiry,
+		)
 		h.Change(c)
 
 		if errors.Is(err, state.ErrExpiryExtension) {
-			return nil, NewHTTPError(http.StatusBadRequest, "extending key is not allowed", nil)
+			return nil, NewHTTPError(
+				http.StatusBadRequest,
+				"extending key is not allowed",
+				nil,
+			)
 		}
 
 		if err != nil {
@@ -287,7 +311,8 @@ func (h *Headscale) handleLogout(
 
 	// The machine registered again, or was deleted, since node was read: the
 	// key this logout names is gone, as when no node holds it.
-	if errors.Is(err, state.ErrNodeKeyNotCurrent) || errors.Is(err, state.ErrNodeNotInNodeStore) {
+	if errors.Is(err, state.ErrNodeKeyNotCurrent) ||
+		errors.Is(err, state.ErrNodeNotInNodeStore) {
 		return &tailcfg.RegisterResponse{NodeKeyExpired: true}, nil
 	}
 
@@ -349,10 +374,16 @@ func (h *Headscale) waitForFollowup(
 	fu, err := url.Parse(followup)
 	if err != nil {
 		// Every parse error may quote the URL, and the URL holds the auth ID.
-		return nil, NewHTTPError(http.StatusUnauthorized, "invalid followup URL", errFollowupUnparsable)
+		return nil, NewHTTPError(
+			http.StatusUnauthorized,
+			"invalid followup URL",
+			errFollowupUnparsable,
+		)
 	}
 
-	followupReg, err := types.AuthIDFromString(strings.ReplaceAll(fu.Path, "/register/", ""))
+	followupReg, err := types.AuthIDFromString(
+		strings.ReplaceAll(fu.Path, "/register/", ""),
+	)
 	if err != nil {
 		return nil, NewHTTPError(http.StatusUnauthorized, "invalid registration ID", err)
 	}
@@ -366,7 +397,8 @@ func (h *Headscale) waitForFollowup(
 		// [State.HandleNodeFromAuthPath] builds the node from this cached
 		// [types.RegistrationData.MachineKey]. [Headscale.handleRegister]
 		// and [Headscale.handleLogout] apply the same check.
-		if !reg.IsRegistration() || reg.RegistrationData().MachineKey != regData.MachineKey {
+		if !reg.IsRegistration() ||
+			reg.RegistrationData().MachineKey != regData.MachineKey {
 			return nil, NewHTTPError(
 				http.StatusUnauthorized,
 				"registration was opened by a different machine key",
@@ -385,12 +417,18 @@ func (h *Headscale) waitForFollowup(
 
 			select {
 			case <-ctx.Done():
-				return nil, NewHTTPError(http.StatusUnauthorized, "registration timed out", ctx.Err())
+				return nil, NewHTTPError(
+					http.StatusUnauthorized,
+					"registration timed out",
+					ctx.Err(),
+				)
 			case <-superseded:
 				// tailscaled keeps one follow-up in flight, so only a request
 				// it already abandoned is displaced.
 				return nil, NewHTTPError(
-					http.StatusConflict, "superseded by a newer followup request", nil,
+					http.StatusConflict,
+					"superseded by a newer followup request",
+					nil,
 				)
 			case <-reg.WaitForAuth():
 			}
@@ -436,12 +474,17 @@ func (h *Headscale) reqToNewRegisterResponse(
 ) (*tailcfg.RegisterResponse, error) {
 	newAuthID, err := types.NewAuthID()
 	if err != nil {
-		return nil, NewHTTPError(http.StatusInternalServerError, "failed to generate registration ID", err)
+		return nil, NewHTTPError(
+			http.StatusInternalServerError,
+			"failed to generate registration ID",
+			err,
+		)
 	}
 
 	authRegReq := types.NewRegisterAuthRequest(regData)
 
-	log.Info().Msgf("new followup node registration using auth id: %s", newAuthID.Hidden())
+	log.Info().
+		Msgf("new followup node registration using auth id: %s", newAuthID.Hidden())
 
 	err = h.state.SetAuthCacheEntry(newAuthID, authRegReq)
 	if err != nil {

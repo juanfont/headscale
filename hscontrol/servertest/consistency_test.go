@@ -27,8 +27,13 @@ func TestConsistency(t *testing.T) {
 
 		h := servertest.NewHarness(t, 3)
 		for _, c := range h.Clients() {
-			assert.Equal(t, c.Name, c.SelfName(),
-				"client %s self name should match", c.Name)
+			assert.Equal(
+				t,
+				c.Name,
+				c.SelfName(),
+				"client %s self name should match",
+				c.Name,
+			)
 		}
 	})
 
@@ -38,8 +43,12 @@ func TestConsistency(t *testing.T) {
 		// After mesh formation, each client should have received
 		// at least one update.
 		for _, c := range h.Clients() {
-			assert.Positive(t, c.UpdateCount(),
-				"client %s should have received at least one update", c.Name)
+			assert.Positive(
+				t,
+				c.UpdateCount(),
+				"client %s should have received at least one update",
+				c.Name,
+			)
 		}
 	})
 
@@ -57,8 +66,13 @@ func TestConsistency(t *testing.T) {
 			}
 
 			_, found := c.PeerByName(newClient.Name)
-			assert.True(t, found,
-				"client %s should see new client %s", c.Name, newClient.Name)
+			assert.True(
+				t,
+				found,
+				"client %s should see new client %s",
+				c.Name,
+				newClient.Name,
+			)
 		}
 
 		// And the new node sees all others.
@@ -68,8 +82,7 @@ func TestConsistency(t *testing.T) {
 			}
 
 			_, found := newClient.PeerByName(c.Name)
-			assert.True(t, found,
-				"new client %s should see %s", newClient.Name, c.Name)
+			assert.True(t, found, "new client %s should see %s", newClient.Name, c.Name)
 		}
 	})
 
@@ -104,8 +117,7 @@ func TestConsistency(t *testing.T) {
 				}
 
 				_, found := a.PeerByName(b.Name)
-				assert.True(t, found,
-					"new client %s should see %s", a.Name, b.Name)
+				assert.True(t, found, "new client %s should see %s", a.Name, b.Name)
 			}
 		}
 

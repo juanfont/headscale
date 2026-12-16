@@ -48,7 +48,9 @@ func newOAuthTestServer(t *testing.T) (*Headscale, string, string) {
 	_, err = app.state.ReloadPolicy()
 	require.NoError(t, err)
 
-	mux, _ := apiv2.Handler(apiv2.Backend{State: app.state, Change: app.Change, Cfg: app.cfg})
+	mux, _ := apiv2.Handler(
+		apiv2.Backend{State: app.state, Change: app.Change, Cfg: app.cfg},
+	)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
@@ -66,7 +68,12 @@ func apiPost(t *testing.T, target, bearer string, body any) (int, []byte) {
 	b, err := json.Marshal(body)
 	require.NoError(t, err)
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, target, bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		target,
+		bytes.NewReader(b),
+	)
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 
@@ -108,14 +115,23 @@ func apiGet(t *testing.T, target, bearer string) int {
 
 // createClient creates an OAuth client through the v2 keys API as the bearer
 // credential, returning the client id and the once-shown secret.
-func createClient(t *testing.T, baseURL, bearer string, scopes, tags []string) (string, string) {
+func createClient(
+	t *testing.T,
+	baseURL, bearer string,
+	scopes, tags []string,
+) (string, string) {
 	t.Helper()
 
-	status, body := apiPost(t, baseURL+"/api/v2/tailnet/-/keys", bearer, apiv2.CreateKeyRequest{
-		KeyType: "client",
-		Scopes:  scopes,
-		Tags:    tags,
-	})
+	status, body := apiPost(
+		t,
+		baseURL+"/api/v2/tailnet/-/keys",
+		bearer,
+		apiv2.CreateKeyRequest{
+			KeyType: "client",
+			Scopes:  scopes,
+			Tags:    tags,
+		},
+	)
 	require.Equalf(t, http.StatusOK, status, "create client: %s", body)
 
 	var key apiv2.Key
@@ -130,7 +146,11 @@ func createClient(t *testing.T, baseURL, bearer string, scopes, tags []string) (
 // mintToken runs the client-credentials grant. scope is an optional space-delimited
 // narrowing of the client's scopes. credsInBasic sends the secret via HTTP Basic
 // instead of the body. Returns the status and decoded JSON body.
-func mintToken(t *testing.T, baseURL, clientID, secret, scope string, credsInBasic bool) (int, map[string]any) {
+func mintToken(
+	t *testing.T,
+	baseURL, clientID, secret, scope string,
+	credsInBasic bool,
+) (int, map[string]any) {
 	t.Helper()
 
 	form := url.Values{"grant_type": {"client_credentials"}}
@@ -142,8 +162,12 @@ func mintToken(t *testing.T, baseURL, clientID, secret, scope string, credsInBas
 		form.Set("client_secret", secret)
 	}
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		baseURL+"/api/v2/oauth/token", strings.NewReader(form.Encode()))
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		baseURL+"/api/v2/oauth/token",
+		strings.NewReader(form.Encode()),
+	)
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
@@ -183,11 +207,16 @@ func tokenFor(t *testing.T, baseURL, secret string) string {
 func createTaggedKey(t *testing.T, baseURL, bearer string, tags []string) int {
 	t.Helper()
 
-	status, _ := apiPost(t, baseURL+"/api/v2/tailnet/-/keys", bearer, apiv2.CreateKeyRequest{
-		Capabilities: &apiv2.KeyCapabilities{Devices: apiv2.KeyDeviceCapabilities{
-			Create: apiv2.KeyDeviceCreateCapabilities{Reusable: true, Tags: tags},
-		}},
-	})
+	status, _ := apiPost(
+		t,
+		baseURL+"/api/v2/tailnet/-/keys",
+		bearer,
+		apiv2.CreateKeyRequest{
+			Capabilities: &apiv2.KeyCapabilities{Devices: apiv2.KeyDeviceCapabilities{
+				Create: apiv2.KeyDeviceCreateCapabilities{Reusable: true, Tags: tags},
+			}},
+		},
+	)
 
 	return status
 }
@@ -195,7 +224,13 @@ func createTaggedKey(t *testing.T, baseURL, bearer string, tags []string) int {
 func TestAPIv2OAuth_TokenEndpoint(t *testing.T) {
 	_, baseURL, admin := newOAuthTestServer(t)
 
-	clientID, secret := createClient(t, baseURL, admin, []string{"auth_keys"}, []string{"tag:ci"})
+	clientID, secret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"auth_keys"},
+		[]string{"tag:ci"},
+	)
 
 	// The secret embeds the client id (Tailscale's derive-from-secret trick).
 	assert.Contains(t, secret, clientID)
@@ -214,7 +249,14 @@ func TestAPIv2OAuth_TokenEndpoint(t *testing.T) {
 	assert.NotEmpty(t, mBasic["access_token"])
 
 	// The answer names the scopes stored on the token, each once.
-	statusDup, mDup := mintToken(t, baseURL, clientID, secret, strings.Repeat("auth_keys ", 2), false)
+	statusDup, mDup := mintToken(
+		t,
+		baseURL,
+		clientID,
+		secret,
+		strings.Repeat("auth_keys ", 2),
+		false,
+	)
 	require.Equalf(t, http.StatusOK, statusDup, "%v", mDup)
 	assert.Equal(t, "auth_keys", mDup["scope"])
 
@@ -222,21 +264,38 @@ func TestAPIv2OAuth_TokenEndpoint(t *testing.T) {
 	// answer has no tags field, whatever its client's tags.
 	assert.Equal(t, "tag:ci", m["tags"])
 
-	_, readerSecret := createClient(t, baseURL, admin, []string{"auth_keys:read"}, []string{"tag:ci"})
+	_, readerSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"auth_keys:read"},
+		[]string{"tag:ci"},
+	)
 	statusReader, mReader := mintToken(t, baseURL, "", readerSecret, "", false)
 	require.Equalf(t, http.StatusOK, statusReader, "%v", mReader)
 	assert.NotContains(t, mReader, "tags")
 
 	// Bad credentials → RFC 6749 invalid_client.
-	statusBad, mBad := mintToken(t, baseURL, clientID, "hskey-client-deadbeefdead-"+stringOf("0", 64), "", false)
+	statusBad, mBad := mintToken(
+		t,
+		baseURL,
+		clientID,
+		"hskey-client-deadbeefdead-"+stringOf("0", 64),
+		"",
+		false,
+	)
 	assert.Equal(t, http.StatusUnauthorized, statusBad)
 	assert.Equal(t, "invalid_client", mBad["error"])
 
 	// The token response carries a bearer credential and must not be cached
 	// (RFC 6749 §5.1). mintToken consumes the body, so probe the header raw.
 	form := url.Values{"grant_type": {"client_credentials"}, "client_secret": {secret}}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		baseURL+"/api/v2/oauth/token", strings.NewReader(form.Encode()))
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		baseURL+"/api/v2/oauth/token",
+		strings.NewReader(form.Encode()),
+	)
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := http.DefaultClient.Do(req)
@@ -257,8 +316,13 @@ func TestAPIv2OAuth_RequestBodiesBounded(t *testing.T) {
 	assert.Equal(t, "invalid_request", m["error"])
 
 	tok := mintScopedToken(t, baseURL, admin, scope.AuthKeys)
-	status, _ = apiReq(t, http.MethodPost, baseURL+"/api/v2/tailnet/-/keys", tok,
-		map[string]any{"tags": make([]int, 40000)})
+	status, _ = apiReq(
+		t,
+		http.MethodPost,
+		baseURL+"/api/v2/tailnet/-/keys",
+		tok,
+		map[string]any{"tags": make([]int, 40000)},
+	)
 	assert.Equal(t, http.StatusRequestEntityTooLarge, status)
 }
 
@@ -274,10 +338,21 @@ func TestAPIv2OAuth_ValidationErrorsBounded(t *testing.T) {
 	}
 
 	body := map[string]any{"capabilities": map[string]any{"devices": map[string]any{
-		"create": map[string]any{"reusable": true, "ephemeral": false, "preauthorized": true, "tags": tags},
+		"create": map[string]any{
+			"reusable":      true,
+			"ephemeral":     false,
+			"preauthorized": true,
+			"tags":          tags,
+		},
 	}}}
 
-	status, resp := apiReq(t, http.MethodPost, baseURL+"/api/v2/tailnet/-/keys", tok, body)
+	status, resp := apiReq(
+		t,
+		http.MethodPost,
+		baseURL+"/api/v2/tailnet/-/keys",
+		tok,
+		body,
+	)
 	require.Equal(t, http.StatusUnprocessableEntity, status)
 	require.Less(t, len(resp), 16<<10, "the error answer grows with the request")
 	assert.NotContains(t, string(resp), "map[")
@@ -305,11 +380,19 @@ func TestAPIv2OAuth_TaggedKeyCreator(t *testing.T) {
 	create := func(bearer string) apiv2.Key {
 		t.Helper()
 
-		status, body := apiPost(t, baseURL+"/api/v2/tailnet/-/keys", bearer, apiv2.CreateKeyRequest{
-			Capabilities: &apiv2.KeyCapabilities{Devices: apiv2.KeyDeviceCapabilities{
-				Create: apiv2.KeyDeviceCreateCapabilities{Reusable: true, Tags: []string{"tag:ci"}},
-			}},
-		})
+		status, body := apiPost(
+			t,
+			baseURL+"/api/v2/tailnet/-/keys",
+			bearer,
+			apiv2.CreateKeyRequest{
+				Capabilities: &apiv2.KeyCapabilities{Devices: apiv2.KeyDeviceCapabilities{
+					Create: apiv2.KeyDeviceCreateCapabilities{
+						Reusable: true,
+						Tags:     []string{"tag:ci"},
+					},
+				}},
+			},
+		)
 		require.Equalf(t, http.StatusOK, status, "body: %s", body)
 
 		var key apiv2.Key
@@ -321,15 +404,24 @@ func TestAPIv2OAuth_TaggedKeyCreator(t *testing.T) {
 	key := create(ownerKey)
 	assert.Equal(t, owner.StringID(), key.UserID)
 
-	status, body := apiReq(t, http.MethodGet, baseURL+"/api/v2/tailnet/-/keys/"+key.ID, admin, nil)
+	status, body := apiReq(
+		t,
+		http.MethodGet,
+		baseURL+"/api/v2/tailnet/-/keys/"+key.ID,
+		admin,
+		nil,
+	)
 	require.Equal(t, http.StatusOK, status)
 	assert.Contains(t, string(body), `"userId":"`+owner.StringID()+`"`)
 
-	node, _, err := app.state.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: key.Key},
-		NodeKey:  tskey.NewNode().Public(),
-		Hostinfo: &tailcfg.Hostinfo{Hostname: "made-by-odin"},
-	}, tskey.NewMachine().Public())
+	node, _, err := app.state.HandleNodeFromPreAuthKey(
+		tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: key.Key},
+			NodeKey:  tskey.NewNode().Public(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "made-by-odin"},
+		},
+		tskey.NewMachine().Public(),
+	)
 	require.NoError(t, err)
 	assert.True(t, node.IsTagged())
 	assert.Equal(t, []string{"tag:ci"}, node.Tags().AsSlice())
@@ -341,7 +433,13 @@ func TestAPIv2OAuth_TaggedKeyCreator(t *testing.T) {
 	_, err = app.state.DeleteUser(*owner.TypedID())
 	require.NoError(t, err)
 
-	status, body = apiReq(t, http.MethodGet, baseURL+"/api/v2/tailnet/-/keys/"+key.ID, admin, nil)
+	status, body = apiReq(
+		t,
+		http.MethodGet,
+		baseURL+"/api/v2/tailnet/-/keys/"+key.ID,
+		admin,
+		nil,
+	)
 	require.Equalf(t, http.StatusOK, status, "body: %s", body)
 	assert.NotContains(t, string(body), `"userId"`)
 
@@ -365,25 +463,39 @@ func TestAPIv2OAuth_TaggedDeviceUser(t *testing.T) {
 	tok := mintScopedToken(t, baseURL, admin, scope.AuthKeys)
 
 	for bearer, want := range map[string]string{ownerKey: owner.Username(), tok: ""} {
-		status, body := apiPost(t, baseURL+"/api/v2/tailnet/-/keys", bearer, apiv2.CreateKeyRequest{
-			Capabilities: &apiv2.KeyCapabilities{Devices: apiv2.KeyDeviceCapabilities{
-				Create: apiv2.KeyDeviceCreateCapabilities{Tags: []string{"tag:ci"}},
-			}},
-		})
+		status, body := apiPost(
+			t,
+			baseURL+"/api/v2/tailnet/-/keys",
+			bearer,
+			apiv2.CreateKeyRequest{
+				Capabilities: &apiv2.KeyCapabilities{Devices: apiv2.KeyDeviceCapabilities{
+					Create: apiv2.KeyDeviceCreateCapabilities{Tags: []string{"tag:ci"}},
+				}},
+			},
+		)
 		require.Equalf(t, http.StatusOK, status, "body: %s", body)
 
 		var key apiv2.Key
 		require.NoError(t, json.Unmarshal(body, &key))
 
-		node, _, err := app.state.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: key.Key},
-			NodeKey:  tskey.NewNode().Public(),
-			Hostinfo: &tailcfg.Hostinfo{Hostname: "tagged"},
-		}, tskey.NewMachine().Public())
+		node, _, err := app.state.HandleNodeFromPreAuthKey(
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: key.Key},
+				NodeKey:  tskey.NewNode().Public(),
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "tagged"},
+			},
+			tskey.NewMachine().Public(),
+		)
 		require.NoError(t, err)
 		require.True(t, node.IsTagged())
 
-		status, body = apiReq(t, http.MethodGet, baseURL+"/api/v2/device/"+node.StringID(), admin, nil)
+		status, body = apiReq(
+			t,
+			http.MethodGet,
+			baseURL+"/api/v2/device/"+node.StringID(),
+			admin,
+			nil,
+		)
 		require.Equalf(t, http.StatusOK, status, "body: %s", body)
 
 		var dev apiv2.Device
@@ -406,7 +518,13 @@ func TestAPIv2OAuth_TaggedDeviceUser(t *testing.T) {
 		renamed, _, err := app.state.RenameUser(types.UserID(owner.ID), "thor")
 		require.NoError(t, err)
 
-		status, body = apiReq(t, http.MethodGet, baseURL+"/api/v2/device/"+node.StringID(), admin, nil)
+		status, body = apiReq(
+			t,
+			http.MethodGet,
+			baseURL+"/api/v2/device/"+node.StringID(),
+			admin,
+			nil,
+		)
 		require.Equalf(t, http.StatusOK, status, "body: %s", body)
 		require.NoError(t, json.Unmarshal(body, &dev))
 		assert.Equal(t, renamed.Username(), dev.User)
@@ -421,11 +539,21 @@ func TestAPIv2OAuth_KeyListing(t *testing.T) {
 	adminKey := createAdminAuthKey(t, baseURL, admin)
 
 	revoked := createAdminAuthKey(t, baseURL, admin)
-	status, _ := apiReq(t, http.MethodDelete, baseURL+"/api/v2/tailnet/-/keys/"+revoked, admin, nil)
+	status, _ := apiReq(
+		t,
+		http.MethodDelete,
+		baseURL+"/api/v2/tailnet/-/keys/"+revoked,
+		admin,
+		nil,
+	)
 	require.Equal(t, http.StatusOK, status)
 
 	maker := mintScopedToken(t, baseURL, admin, scope.AuthKeys)
-	require.Equal(t, http.StatusOK, createTaggedKey(t, baseURL, maker, []string{"tag:ci"}))
+	require.Equal(
+		t,
+		http.StatusOK,
+		createTaggedKey(t, baseURL, maker, []string{"tag:ci"}),
+	)
 
 	keys, err := app.state.ListPreAuthKeys()
 	require.NoError(t, err)
@@ -446,7 +574,13 @@ func TestAPIv2OAuth_KeyListing(t *testing.T) {
 	listed := func(bearer, query string) []string {
 		t.Helper()
 
-		status, body := apiReq(t, http.MethodGet, baseURL+"/api/v2/tailnet/-/keys"+query, bearer, nil)
+		status, body := apiReq(
+			t,
+			http.MethodGet,
+			baseURL+"/api/v2/tailnet/-/keys"+query,
+			bearer,
+			nil,
+		)
 		require.Equalf(t, http.StatusOK, status, "body: %s", body)
 
 		var out struct{ Keys []apiv2.Key }
@@ -481,12 +615,23 @@ func TestAPIv2OAuth_KeyListing(t *testing.T) {
 func TestAPIv2OAuth_UnknownKeyTypeRefused(t *testing.T) {
 	app, baseURL, admin := newOAuthTestServer(t)
 
-	status, body := apiReq(t, http.MethodPost, baseURL+"/api/v2/tailnet/-/keys", admin, map[string]any{
-		"keyType": "nosuch",
-		"capabilities": map[string]any{"devices": map[string]any{"create": map[string]any{
-			"reusable": true, "ephemeral": false, "preauthorized": true, "tags": []string{"tag:ci"},
-		}}},
-	})
+	status, body := apiReq(
+		t,
+		http.MethodPost,
+		baseURL+"/api/v2/tailnet/-/keys",
+		admin,
+		map[string]any{
+			"keyType": "nosuch",
+			"capabilities": map[string]any{
+				"devices": map[string]any{"create": map[string]any{
+					"reusable":      true,
+					"ephemeral":     false,
+					"preauthorized": true,
+					"tags":          []string{"tag:ci"},
+				}},
+			},
+		},
+	)
 	assert.Equal(t, http.StatusBadRequest, status)
 	assert.Contains(t, string(body), `invalid key type, \"nosuch\" is not supported`)
 
@@ -500,15 +645,24 @@ func TestAPIv2OAuth_UnknownKeyTypeRefused(t *testing.T) {
 func TestAPIv2OAuth_UnknownPropertiesIgnored(t *testing.T) {
 	_, baseURL, admin := newOAuthTestServer(t)
 
-	status, body := apiReq(t, http.MethodPost, baseURL+"/api/v2/tailnet/-/keys", admin, map[string]any{
-		"deviceDescription": "x",
-		"capabilities": map[string]any{"devices": map[string]any{
-			"create": map[string]any{
-				"reusable": true, "ephemeral": false, "preauthorized": true,
-				"tags": []string{"tag:ci"}, "unknown": true,
-			},
-		}},
-	})
+	status, body := apiReq(
+		t,
+		http.MethodPost,
+		baseURL+"/api/v2/tailnet/-/keys",
+		admin,
+		map[string]any{
+			"deviceDescription": "x",
+			"capabilities": map[string]any{"devices": map[string]any{
+				"create": map[string]any{
+					"reusable":      true,
+					"ephemeral":     false,
+					"preauthorized": true,
+					"tags":          []string{"tag:ci"},
+					"unknown":       true,
+				},
+			}},
+		},
+	)
 	require.Equalf(t, http.StatusOK, status, "body: %s", body)
 
 	var key apiv2.Key
@@ -530,8 +684,13 @@ func TestAPIv2OAuth_GeneratedClientNilTags(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, app.state.SetAPIKeyUser(apiKey.ID, *owner.TypedID()))
 
-	status, body := apiReq(t, http.MethodPost, baseURL+"/api/v2/tailnet/-/keys", ownerKey,
-		clientv2.CreateKeyRequest{Capabilities: &clientv2.KeyCapabilities{}})
+	status, body := apiReq(
+		t,
+		http.MethodPost,
+		baseURL+"/api/v2/tailnet/-/keys",
+		ownerKey,
+		clientv2.CreateKeyRequest{Capabilities: &clientv2.KeyCapabilities{}},
+	)
 	require.Equalf(t, http.StatusOK, status, "body: %s", body)
 }
 
@@ -539,67 +698,152 @@ func TestAPIv2OAuth_ScopeEnforcement(t *testing.T) {
 	_, baseURL, admin := newOAuthTestServer(t)
 
 	// A write-scoped token may create an auth key within its tag grant...
-	_, writeSecret := createClient(t, baseURL, admin, []string{"auth_keys"}, []string{"tag:ci"})
+	_, writeSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"auth_keys"},
+		[]string{"tag:ci"},
+	)
 	writeTok := tokenFor(t, baseURL, writeSecret)
-	assert.Equal(t, http.StatusOK, createTaggedKey(t, baseURL, writeTok, []string{"tag:ci"}),
-		"write scope + in-grant tag allowed")
+	assert.Equal(
+		t,
+		http.StatusOK,
+		createTaggedKey(t, baseURL, writeTok, []string{"tag:ci"}),
+		"write scope + in-grant tag allowed",
+	)
 
 	// ...but not with a tag outside its grant.
-	assert.Equal(t, http.StatusBadRequest, createTaggedKey(t, baseURL, writeTok, []string{"tag:other"}),
-		"tag outside grant denied")
+	assert.Equal(
+		t,
+		http.StatusBadRequest,
+		createTaggedKey(t, baseURL, writeTok, []string{"tag:other"}),
+		"tag outside grant denied",
+	)
 
 	// A read-only token is denied the write.
-	_, readSecret := createClient(t, baseURL, admin, []string{"auth_keys:read"}, []string{"tag:ci"})
+	_, readSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"auth_keys:read"},
+		[]string{"tag:ci"},
+	)
 	readTok := tokenFor(t, baseURL, readSecret)
-	assert.Equal(t, http.StatusForbidden, createTaggedKey(t, baseURL, readTok, []string{"tag:ci"}),
-		"read scope denied write")
+	assert.Equal(
+		t,
+		http.StatusForbidden,
+		createTaggedKey(t, baseURL, readTok, []string{"tag:ci"}),
+		"read scope denied write",
+	)
 
 	// The wrong write scope (devices:core) cannot create auth keys; with no
 	// key scope at all it is told not found (probe-U U5n).
-	_, devSecret := createClient(t, baseURL, admin, []string{"devices:core"}, []string{"tag:ci"})
+	_, devSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"devices:core"},
+		[]string{"tag:ci"},
+	)
 	devTok := tokenFor(t, baseURL, devSecret)
-	assert.Equal(t, http.StatusNotFound, createTaggedKey(t, baseURL, devTok, []string{"tag:ci"}),
-		"wrong scope denied")
+	assert.Equal(
+		t,
+		http.StatusNotFound,
+		createTaggedKey(t, baseURL, devTok, []string{"tag:ci"}),
+		"wrong scope denied",
+	)
 
 	// The "all" super-scope grants auth_keys.
 	_, allSecret := createClient(t, baseURL, admin, []string{"all"}, []string{"tag:ci"})
 	allTok := tokenFor(t, baseURL, allSecret)
-	assert.Equal(t, http.StatusOK, createTaggedKey(t, baseURL, allTok, []string{"tag:ci"}),
-		"all grants auth_keys")
+	assert.Equal(
+		t,
+		http.StatusOK,
+		createTaggedKey(t, baseURL, allTok, []string{"tag:ci"}),
+		"all grants auth_keys",
+	)
 
 	// A token minted from the all-powerful client but narrowed to read-only is
 	// itself denied writes: narrowing is enforced on the minted token.
 	statusNarrow, mNarrow := mintToken(t, baseURL, "", allSecret, "auth_keys:read", false)
 	require.Equalf(t, http.StatusOK, statusNarrow, "narrow mint: %v", mNarrow)
 	narrowed, _ := mNarrow["access_token"].(string)
-	assert.Equal(t, http.StatusForbidden, createTaggedKey(t, baseURL, narrowed, []string{"tag:ci"}),
-		"token narrowed to :read denied write")
+	assert.Equal(
+		t,
+		http.StatusForbidden,
+		createTaggedKey(t, baseURL, narrowed, []string{"tag:ci"}),
+		"token narrowed to :read denied write",
+	)
 }
 
 func TestAPIv2OAuth_ClientManagementScopes(t *testing.T) {
 	_, baseURL, admin := newOAuthTestServer(t)
 
 	// An oauth_keys token may create a client within its own grant...
-	_, okSecret := createClient(t, baseURL, admin, []string{"oauth_keys"}, []string{"tag:ci"})
+	_, okSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"oauth_keys"},
+		[]string{"tag:ci"},
+	)
 	okTok := tokenFor(t, baseURL, okSecret)
-	status, body := apiPost(t, baseURL+"/api/v2/tailnet/-/keys", okTok, apiv2.CreateKeyRequest{
-		KeyType: "client", Scopes: []string{"oauth_keys:read"},
-	})
-	assert.Equalf(t, http.StatusOK, status, "oauth_keys creates an in-grant client: %s", body)
+	status, body := apiPost(
+		t,
+		baseURL+"/api/v2/tailnet/-/keys",
+		okTok,
+		apiv2.CreateKeyRequest{
+			KeyType: "client", Scopes: []string{"oauth_keys:read"},
+		},
+	)
+	assert.Equalf(
+		t,
+		http.StatusOK,
+		status,
+		"oauth_keys creates an in-grant client: %s",
+		body,
+	)
 
 	// ...but may NOT escalate by granting the new client a scope the token lacks.
-	statusEsc, _ := apiPost(t, baseURL+"/api/v2/tailnet/-/keys", okTok, apiv2.CreateKeyRequest{
-		KeyType: "client", Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"},
-	})
-	assert.Equal(t, http.StatusForbidden, statusEsc, "oauth_keys token cannot mint a broader client")
+	statusEsc, _ := apiPost(
+		t,
+		baseURL+"/api/v2/tailnet/-/keys",
+		okTok,
+		apiv2.CreateKeyRequest{
+			KeyType: "client", Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"},
+		},
+	)
+	assert.Equal(
+		t,
+		http.StatusForbidden,
+		statusEsc,
+		"oauth_keys token cannot mint a broader client",
+	)
 
 	// A token without oauth_keys cannot manage clients at all.
-	_, akSecret := createClient(t, baseURL, admin, []string{"auth_keys"}, []string{"tag:ci"})
+	_, akSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"auth_keys"},
+		[]string{"tag:ci"},
+	)
 	akTok := tokenFor(t, baseURL, akSecret)
-	statusDeny, _ := apiPost(t, baseURL+"/api/v2/tailnet/-/keys", akTok, apiv2.CreateKeyRequest{
-		KeyType: "client", Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"},
-	})
-	assert.Equal(t, http.StatusNotFound, statusDeny, "auth_keys (no oauth_keys) cannot create a client")
+	statusDeny, _ := apiPost(
+		t,
+		baseURL+"/api/v2/tailnet/-/keys",
+		akTok,
+		apiv2.CreateKeyRequest{
+			KeyType: "client", Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"},
+		},
+	)
+	assert.Equal(
+		t,
+		http.StatusNotFound,
+		statusDeny,
+		"auth_keys (no oauth_keys) cannot create a client",
+	)
 }
 
 // TestAPIv2OAuth_TaggedAllClientStaysInTags asserts an all-scope client with
@@ -613,12 +857,19 @@ func TestAPIv2OAuth_TaggedAllClientStaysInTags(t *testing.T) {
 
 	st, m := mintTokenWithTags(t, baseURL, secret, "tag:b")
 	assert.Equalf(t, http.StatusBadRequest, st, "%v", m)
-	assert.Equal(t, "requested tags [tag:b] are invalid or not permitted", m["error_description"])
+	assert.Equal(
+		t,
+		"requested tags [tag:b] are invalid or not permitted",
+		m["error_description"],
+	)
 
 	tok := tokenFor(t, baseURL, secret)
-	assert.Equal(t, http.StatusBadRequest,
+	assert.Equal(
+		t,
+		http.StatusBadRequest,
 		createTaggedKey(t, baseURL, tok, []string{"tag:b"}),
-		"the token is held to its tags")
+		"the token is held to its tags",
+	)
 
 	// A tagged child stays inside its tags.
 	_, childSecret := createClient(t, baseURL, tok, []string{"all"}, []string{"tag:a"})
@@ -653,20 +904,38 @@ func TestAPIv2OAuth_TagOwnedBy(t *testing.T) {
 	_, err = app.state.ReloadPolicy()
 	require.NoError(t, err)
 
-	_, secret := createClient(t, baseURL, admin, []string{"auth_keys"}, []string{"tag:k8s-operator"})
+	_, secret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"auth_keys"},
+		[]string{"tag:k8s-operator"},
+	)
 	tok := tokenFor(t, baseURL, secret)
 
 	// Exact-match tag: allowed.
-	assert.Equal(t, http.StatusOK, createTaggedKey(t, baseURL, tok, []string{"tag:k8s-operator"}),
-		"a token may use its own tag")
+	assert.Equal(
+		t,
+		http.StatusOK,
+		createTaggedKey(t, baseURL, tok, []string{"tag:k8s-operator"}),
+		"a token may use its own tag",
+	)
 
 	// Owned-by tag: allowed (tag:k8s is owned by tag:k8s-operator).
-	assert.Equal(t, http.StatusOK, createTaggedKey(t, baseURL, tok, []string{"tag:k8s"}),
-		"a token may use a tag owned by its tag")
+	assert.Equal(
+		t,
+		http.StatusOK,
+		createTaggedKey(t, baseURL, tok, []string{"tag:k8s"}),
+		"a token may use a tag owned by its tag",
+	)
 
 	// Unrelated tag: denied.
-	assert.Equal(t, http.StatusBadRequest, createTaggedKey(t, baseURL, tok, []string{"tag:other"}),
-		"a token may not use an unowned tag")
+	assert.Equal(
+		t,
+		http.StatusBadRequest,
+		createTaggedKey(t, baseURL, tok, []string{"tag:other"}),
+		"a token may not use an unowned tag",
+	)
 }
 
 // TestAPIv2OAuth_NoClientExistenceOracle asserts a token that cannot read OAuth
@@ -675,21 +944,43 @@ func TestAPIv2OAuth_TagOwnedBy(t *testing.T) {
 func TestAPIv2OAuth_NoClientExistenceOracle(t *testing.T) {
 	_, baseURL, admin := newOAuthTestServer(t)
 
-	clientID, _ := createClient(t, baseURL, admin, []string{"oauth_keys"}, []string{"tag:ci"})
+	clientID, _ := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"oauth_keys"},
+		[]string{"tag:ci"},
+	)
 
 	// A token holding only auth_keys:read (no oauth_keys:read).
-	_, akSecret := createClient(t, baseURL, admin, []string{"auth_keys:read"}, []string{"tag:ci"})
+	_, akSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"auth_keys:read"},
+		[]string{"tag:ci"},
+	)
 	akTok := tokenFor(t, baseURL, akSecret)
 
 	statusReal := apiGet(t, baseURL+"/api/v2/tailnet/-/keys/"+clientID, akTok)
 	statusMissing := apiGet(t, baseURL+"/api/v2/tailnet/-/keys/deadbeefdead", akTok)
 
-	assert.Equal(t, statusMissing, statusReal,
-		"a token without oauth_keys:read must not distinguish a real client id from a missing key")
+	assert.Equal(
+		t,
+		statusMissing,
+		statusReal,
+		"a token without oauth_keys:read must not distinguish a real client id from a missing key",
+	)
 	assert.NotEqual(t, http.StatusOK, statusReal, "the client must not be readable")
 
 	// A token that does hold oauth_keys:read can read the client.
-	_, okSecret := createClient(t, baseURL, admin, []string{"oauth_keys:read"}, []string{"tag:ci"})
+	_, okSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"oauth_keys:read"},
+		[]string{"tag:ci"},
+	)
 	okTok := tokenFor(t, baseURL, okSecret)
 
 	statusOK := apiGet(t, baseURL+"/api/v2/tailnet/-/keys/"+clientID, okTok)
@@ -710,7 +1001,13 @@ func TestAPIv2OAuth_SetDeviceTagsGrant(t *testing.T) {
 	devURL := baseURL + "/api/v2/device/" + view.StringID() + "/tags"
 
 	// A devices:core token granted only tag:ci.
-	_, secret := createClient(t, baseURL, admin, []string{"devices:core"}, []string{"tag:ci"})
+	_, secret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"devices:core"},
+		[]string{"tag:ci"},
+	)
 	tok := tokenFor(t, baseURL, secret)
 
 	// In-grant tag is allowed.
@@ -724,17 +1021,34 @@ func TestAPIv2OAuth_SetDeviceTagsGrant(t *testing.T) {
 	// An existing policy tag outside the token's grant is denied, not silently set.
 	st, body = apiPost(t, devURL, tok, map[string]any{"tags": []string{"tag:other"}})
 	assert.Equal(t, http.StatusBadRequest, st, "out-of-grant tag must be denied")
-	assert.Contains(t, string(body), "requested tags [tag:other] are invalid or not permitted")
+	assert.Contains(
+		t,
+		string(body),
+		"requested tags [tag:other] are invalid or not permitted",
+	)
 
 	// An admin API key is unrestricted.
 	st, body = apiPost(t, devURL, admin, map[string]any{"tags": []string{"tag:other"}})
 	assert.Equalf(t, http.StatusOK, st, "admin may set any policy tag: %s", body)
 
 	// SetNodeTags replaces the set, so retagging would remove tag:other.
-	st, body = apiPost(t, devURL, tok, map[string]any{"tags": []string{"tag:ci", "tag:other"}})
-	assert.Equal(t, http.StatusBadRequest, st, "token must not retag an out-of-grant device")
-	assert.Contains(t, string(body),
-		"cannot remove current tags: requested tags [tag:other] are invalid or not permitted")
+	st, body = apiPost(
+		t,
+		devURL,
+		tok,
+		map[string]any{"tags": []string{"tag:ci", "tag:other"}},
+	)
+	assert.Equal(
+		t,
+		http.StatusBadRequest,
+		st,
+		"token must not retag an out-of-grant device",
+	)
+	assert.Contains(
+		t,
+		string(body),
+		"cannot remove current tags: requested tags [tag:other] are invalid or not permitted",
+	)
 
 	got, ok := app.state.GetNodeByID(view.ID())
 	require.True(t, ok)
@@ -748,27 +1062,62 @@ func TestAPIv2OAuth_UndefinedTagRejected(t *testing.T) {
 	_, baseURL, admin := newOAuthTestServer(t)
 
 	// A token that may create clients and auth keys, holding tag:ci (in policy).
-	_, secret := createClient(t, baseURL, admin, []string{"oauth_keys", "auth_keys"}, []string{"tag:ci"})
+	_, secret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"oauth_keys", "auth_keys"},
+		[]string{"tag:ci"},
+	)
 	tok := tokenFor(t, baseURL, secret)
 
 	// A token-created auth key with a tag not in policy is rejected.
-	assert.Equal(t, http.StatusBadRequest, createTaggedKey(t, baseURL, tok, []string{"tag:undefined"}),
-		"token may not create an auth key with an undefined tag")
+	assert.Equal(
+		t,
+		http.StatusBadRequest,
+		createTaggedKey(t, baseURL, tok, []string{"tag:undefined"}),
+		"token may not create an auth key with an undefined tag",
+	)
 
 	// A token-created client with a tag not in policy is rejected.
 	st, _ := apiPost(t, baseURL+"/api/v2/tailnet/-/keys", tok, apiv2.CreateKeyRequest{
 		KeyType: "client", Scopes: []string{"auth_keys"}, Tags: []string{"tag:undefined"},
 	})
-	assert.Equal(t, http.StatusBadRequest, st, "token may not create a client with an undefined tag")
+	assert.Equal(
+		t,
+		http.StatusBadRequest,
+		st,
+		"token may not create a client with an undefined tag",
+	)
 
-	assert.Equal(t, http.StatusBadRequest, createTaggedKey(t, baseURL, admin, []string{"tag:undefined"}),
-		"admin may not create an auth key with an undefined tag")
+	assert.Equal(
+		t,
+		http.StatusBadRequest,
+		createTaggedKey(t, baseURL, admin, []string{"tag:undefined"}),
+		"admin may not create an auth key with an undefined tag",
+	)
 
-	st, body := apiPost(t, baseURL+"/api/v2/tailnet/-/keys", admin, apiv2.CreateKeyRequest{
-		KeyType: "client", Scopes: []string{"devices:core:read"}, Tags: []string{"tag:ci", "tag:undefined"},
-	})
-	assert.Equal(t, http.StatusBadRequest, st, "admin may not create a read client with an undefined tag")
-	assert.JSONEq(t, `{"message":"requested tags [tag:undefined] are invalid or not permitted","status":400}`, string(body))
+	st, body := apiPost(
+		t,
+		baseURL+"/api/v2/tailnet/-/keys",
+		admin,
+		apiv2.CreateKeyRequest{
+			KeyType: "client",
+			Scopes:  []string{"devices:core:read"},
+			Tags:    []string{"tag:ci", "tag:undefined"},
+		},
+	)
+	assert.Equal(
+		t,
+		http.StatusBadRequest,
+		st,
+		"admin may not create a read client with an undefined tag",
+	)
+	assert.JSONEq(
+		t,
+		`{"message":"requested tags [tag:undefined] are invalid or not permitted","status":400}`,
+		string(body),
+	)
 }
 
 // TestAPIv2OAuth_DenialBranches covers the token-endpoint and bearer-dispatch
@@ -779,7 +1128,12 @@ func TestAPIv2OAuth_DenialBranches(t *testing.T) {
 	keysURL := baseURL + "/api/v2/tailnet/-/keys"
 
 	post := func(form string) (int, map[string]any) {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, tokenURL, strings.NewReader(form))
+		req, err := http.NewRequestWithContext(
+			t.Context(),
+			http.MethodPost,
+			tokenURL,
+			strings.NewReader(form),
+		)
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
@@ -819,8 +1173,13 @@ func TestAPIv2OAuth_DenialBranches(t *testing.T) {
 		"hskey-client-deadbeefdead-" + stringOf("0", 64),   // client secret presented as API bearer
 		"totally-bogus",
 	} {
-		assert.Equalf(t, http.StatusUnauthorized, apiGet(t, keysURL, bearer),
-			"bearer %q must be unauthorized", bearer)
+		assert.Equalf(
+			t,
+			http.StatusUnauthorized,
+			apiGet(t, keysURL, bearer),
+			"bearer %q must be unauthorized",
+			bearer,
+		)
 	}
 }
 
@@ -831,8 +1190,18 @@ func TestAPIv2OAuth_KeysMultiplexIsolation(t *testing.T) {
 	_, baseURL, admin := newOAuthTestServer(t)
 	keysURL := baseURL + "/api/v2/tailnet/-/keys"
 
-	clientID, _ := createClient(t, baseURL, admin, []string{"oauth_keys"}, []string{"tag:ci"})
-	require.Equal(t, http.StatusOK, createTaggedKey(t, baseURL, admin, []string{"tag:ci"}))
+	clientID, _ := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"oauth_keys"},
+		[]string{"tag:ci"},
+	)
+	require.Equal(
+		t,
+		http.StatusOK,
+		createTaggedKey(t, baseURL, admin, []string{"tag:ci"}),
+	)
 
 	// all=true, so a token sees the admin's auth key too.
 	listKinds := func(bearer string) map[string]int {
@@ -853,12 +1222,24 @@ func TestAPIv2OAuth_KeysMultiplexIsolation(t *testing.T) {
 		return kinds
 	}
 
-	_, akReadSecret := createClient(t, baseURL, admin, []string{"auth_keys:read"}, []string{"tag:ci"})
+	_, akReadSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"auth_keys:read"},
+		[]string{"tag:ci"},
+	)
 	akKinds := listKinds(tokenFor(t, baseURL, akReadSecret))
 	assert.Zero(t, akKinds["client"], "auth_keys:read must not see OAuth clients")
 	assert.Positive(t, akKinds["auth"], "auth_keys:read sees auth keys")
 
-	_, okReadSecret := createClient(t, baseURL, admin, []string{"oauth_keys:read"}, []string{"tag:ci"})
+	_, okReadSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"oauth_keys:read"},
+		[]string{"tag:ci"},
+	)
 	okKinds := listKinds(tokenFor(t, baseURL, okReadSecret))
 	assert.Zero(t, okKinds["auth"], "oauth_keys:read must not see auth keys")
 	assert.Positive(t, okKinds["client"], "oauth_keys:read sees OAuth clients")
@@ -868,14 +1249,43 @@ func TestAPIv2OAuth_KeysMultiplexIsolation(t *testing.T) {
 	assert.Positive(t, adminKinds["client"])
 
 	// An auth_keys (write) token cannot delete an OAuth client; it survives.
-	_, akWriteSecret := createClient(t, baseURL, admin, []string{"auth_keys"}, []string{"tag:ci"})
-	stDel, _ := apiReq(t, http.MethodDelete, keysURL+"/"+clientID, tokenFor(t, baseURL, akWriteSecret), nil)
-	assert.NotEqual(t, http.StatusOK, stDel, "auth_keys token must not delete an OAuth client")
+	_, akWriteSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"auth_keys"},
+		[]string{"tag:ci"},
+	)
+	stDel, _ := apiReq(
+		t,
+		http.MethodDelete,
+		keysURL+"/"+clientID,
+		tokenFor(t, baseURL, akWriteSecret),
+		nil,
+	)
+	assert.NotEqual(
+		t,
+		http.StatusOK,
+		stDel,
+		"auth_keys token must not delete an OAuth client",
+	)
 	assert.Positive(t, listKinds(admin)["client"], "client survives the denied delete")
 
 	// An oauth_keys (write) token deletes the client.
-	_, okWriteSecret := createClient(t, baseURL, admin, []string{"oauth_keys"}, []string{"tag:ci"})
-	stDel2, body2 := apiReq(t, http.MethodDelete, keysURL+"/"+clientID, tokenFor(t, baseURL, okWriteSecret), nil)
+	_, okWriteSecret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"oauth_keys"},
+		[]string{"tag:ci"},
+	)
+	stDel2, body2 := apiReq(
+		t,
+		http.MethodDelete,
+		keysURL+"/"+clientID,
+		tokenFor(t, baseURL, okWriteSecret),
+		nil,
+	)
 	assert.Equalf(t, http.StatusOK, stDel2, "oauth_keys deletes the client: %s", body2)
 }
 
@@ -909,7 +1319,12 @@ func TestAPIv2OAuth_SetDeviceRoutesCompat(t *testing.T) {
 	require.NotEmpty(t, client.Key, "client secret")
 
 	tokenFields := func(m map[string]any) string {
-		return fmt.Sprintf("scope %v type %v expires_in %v", m["scope"], m["token_type"], m["expires_in"])
+		return fmt.Sprintf(
+			"scope %v type %v expires_in %v",
+			m["scope"],
+			m["token_type"],
+			m["expires_in"],
+		)
 	}
 
 	var wantToken map[string]any
@@ -958,7 +1373,11 @@ func TestAPIv2RevokedAPIKey(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, apiGet(t, baseURL+"/api/v2/tailnet/-/keys", secret))
 	require.NoError(t, app.state.RevokeAPIKey(key.ID))
-	require.Equal(t, http.StatusUnauthorized, apiGet(t, baseURL+"/api/v2/tailnet/-/keys", secret))
+	require.Equal(
+		t,
+		http.StatusUnauthorized,
+		apiGet(t, baseURL+"/api/v2/tailnet/-/keys", secret),
+	)
 }
 
 // changeOnFirstAsk runs between once, the first time a check asks whether a
@@ -1015,19 +1434,38 @@ func TestAPIv2SetDeviceTagsChangedBetween(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			app, baseURL, admin := newOAuthTestServer(t)
 
-			node := app.state.CreateRegisteredNodeForTest(app.state.CreateUserForTest("dut"), "dut")
+			node := app.state.CreateRegisteredNodeForTest(
+				app.state.CreateUserForTest("dut"),
+				"dut",
+			)
 			view := app.state.PutNodeInStoreForTest(*node)
 			devURL := baseURL + "/api/v2/device/" + view.StringID() + "/tags"
 
-			st, body := apiPost(t, devURL, admin, map[string]any{"tags": []string{"tag:a"}})
+			st, body := apiPost(
+				t,
+				devURL,
+				admin,
+				map[string]any{"tags": []string{"tag:a"}},
+			)
 			require.Equalf(t, http.StatusOK, st, "%s", body)
 
-			_, secret := createClient(t, baseURL, admin, []string{"devices:core"}, []string{"tag:a", "tag:b"})
+			_, secret := createClient(
+				t,
+				baseURL,
+				admin,
+				[]string{"devices:core"},
+				[]string{"tag:a", "tag:b"},
+			)
 			tok := tokenFor(t, baseURL, secret)
 
 			retag := func(tag string) func() {
 				return func() {
-					st, body := apiPost(t, devURL, admin, map[string]any{"tags": []string{tag}})
+					st, body := apiPost(
+						t,
+						devURL,
+						admin,
+						map[string]any{"tags": []string{tag}},
+					)
 					require.Equalf(t, http.StatusOK, st, "%s", body)
 				}
 			}
@@ -1039,19 +1477,30 @@ func TestAPIv2SetDeviceTagsChangedBetween(t *testing.T) {
 				between[ask] = retag(tag)
 			}
 
-			app.state.WrapPolicyManagerForTest(func(pm policy.PolicyManager) policy.PolicyManager {
-				return &changeOnAsks{PolicyManager: pm, between: between}
-			})
+			app.state.WrapPolicyManagerForTest(
+				func(pm policy.PolicyManager) policy.PolicyManager {
+					return &changeOnAsks{PolicyManager: pm, between: between}
+				},
+			)
 
 			// Through the generated client: the 409 is read with its message.
-			c, err := clientv2.NewClientWithResponses(baseURL, clientv2.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
-				req.Header.Set("Authorization", "Bearer "+tok)
+			c, err := clientv2.NewClientWithResponses(
+				baseURL,
+				clientv2.WithRequestEditorFn(
+					func(_ context.Context, req *http.Request) error {
+						req.Header.Set("Authorization", "Bearer "+tok)
 
-				return nil
-			}))
+						return nil
+					},
+				),
+			)
 			require.NoError(t, err)
 
-			resp, err := c.SetDeviceTagsWithResponse(t.Context(), view.StringID(), clientv2.SetTagsRequest{Tags: &[]string{"tag:b"}})
+			resp, err := c.SetDeviceTagsWithResponse(
+				t.Context(),
+				view.StringID(),
+				clientv2.SetTagsRequest{Tags: &[]string{"tag:b"}},
+			)
 			require.NoError(t, err)
 			require.Equalf(t, tc.status, resp.StatusCode(), "%s", resp.Body)
 
@@ -1090,23 +1539,46 @@ func TestAPIv2SetDeviceTagsGuarded(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			app, baseURL, admin := newOAuthTestServer(t)
 
-			node := app.state.CreateRegisteredNodeForTest(app.state.CreateUserForTest("dut"), "dut")
+			node := app.state.CreateRegisteredNodeForTest(
+				app.state.CreateUserForTest("dut"),
+				"dut",
+			)
 			view := app.state.PutNodeInStoreForTest(*node)
 			devURL := baseURL + "/api/v2/device/" + view.StringID() + "/tags"
 
-			st, body := apiPost(t, devURL, admin, map[string]any{"tags": []string{"tag:a"}})
+			st, body := apiPost(
+				t,
+				devURL,
+				admin,
+				map[string]any{"tags": []string{"tag:a"}},
+			)
 			require.Equalf(t, http.StatusOK, st, "%s", body)
 
-			_, secret := createClient(t, baseURL, admin, []string{"devices:core"}, []string{"tag:a", "tag:b"})
+			_, secret := createClient(
+				t,
+				baseURL,
+				admin,
+				[]string{"devices:core"},
+				[]string{"tag:a", "tag:b"},
+			)
 			tok := tokenFor(t, baseURL, secret)
 
-			app.state.WrapPolicyManagerForTest(func(pm policy.PolicyManager) policy.PolicyManager {
-				return &changeOnFirstAsk{PolicyManager: pm, between: func() { between(app, view.ID(), devURL, admin) }}
-			})
+			app.state.WrapPolicyManagerForTest(
+				func(pm policy.PolicyManager) policy.PolicyManager {
+					return &changeOnFirstAsk{
+						PolicyManager: pm,
+						between:       func() { between(app, view.ID(), devURL, admin) },
+					}
+				},
+			)
 
 			st, body = apiPost(t, devURL, tok, map[string]any{"tags": []string{"tag:b"}})
 			assert.Equal(t, http.StatusBadRequest, st)
-			assert.Contains(t, string(body), "cannot remove current tags: requested tags [tag:c]")
+			assert.Contains(
+				t,
+				string(body),
+				"cannot remove current tags: requested tags [tag:c]",
+			)
 
 			got, ok := app.state.GetNodeByID(view.ID())
 			require.True(t, ok)

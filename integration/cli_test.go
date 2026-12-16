@@ -27,7 +27,11 @@ import (
 // the matching object of the v0 API, so a change to the API handlers,
 // schema definitions or output encoders that breaks a command is caught here.
 
-func executeAndUnmarshal[T any](headscale ControlServer, command []string, result T) error {
+func executeAndUnmarshal[T any](
+	headscale ControlServer,
+	command []string,
+	result T,
+) error {
 	str, err := headscale.Execute(command)
 	if err != nil {
 		return err
@@ -36,7 +40,12 @@ func executeAndUnmarshal[T any](headscale ControlServer, command []string, resul
 	err = json.Unmarshal([]byte(str), result)
 	if err != nil {
 		// The output of a command that makes a credential holds its secret.
-		return dockertestutil.Redactf(err, "failed to unmarshal: %v\n command err: %s", err, str)
+		return dockertestutil.Redactf(
+			err,
+			"failed to unmarshal: %v\n command err: %s",
+			err,
+			str,
+		)
 	}
 
 	return nil
@@ -47,7 +56,11 @@ func executeAndUnmarshal[T any](headscale ControlServer, command []string, resul
 // asserting the serialisation is stable. This is the transport contract guard:
 // if the underlying type drifts in a way that loses data, the round-trip
 // breaks. The decoded value is returned so callers can assert on real fields.
-func assertJSONRoundtrip[T any](t require.TestingT, headscale ControlServer, command []string) T {
+func assertJSONRoundtrip[T any](
+	t require.TestingT,
+	headscale ControlServer,
+	command []string,
+) T {
 	var first T
 
 	err := executeAndUnmarshal(headscale, command, &first)
@@ -60,13 +73,30 @@ func assertJSONRoundtrip[T any](t require.TestingT, headscale ControlServer, com
 
 	var second T
 
-	require.NoError(t, dockertestutil.RedactError(json.Unmarshal(firstBytes, &second)), "re-decoding marshalled value")
+	require.NoError(
+		t,
+		dockertestutil.RedactError(json.Unmarshal(firstBytes, &second)),
+		"re-decoding marshalled value",
+	)
 
 	secondBytes, err := json.Marshal(second)
-	require.NoError(t, dockertestutil.RedactError(err), "re-marshalling round-tripped value")
+	require.NoError(
+		t,
+		dockertestutil.RedactError(err),
+		"re-marshalling round-tripped value",
+	)
 
-	require.JSONEq(t, dockertestutil.Redact(string(firstBytes)), dockertestutil.Redact(string(secondBytes)), "json round-trip should be stable")
-	require.True(t, bytes.Equal(firstBytes, secondBytes), "json round-trip should be stable, secrets included")
+	require.JSONEq(
+		t,
+		dockertestutil.Redact(string(firstBytes)),
+		dockertestutil.Redact(string(secondBytes)),
+		"json round-trip should be stable",
+	)
+	require.True(
+		t,
+		bytes.Equal(firstBytes, secondBytes),
+		"json round-trip should be stable, secrets included",
+	)
 
 	return second
 }
@@ -84,7 +114,12 @@ func sortWithID(a, b *clientv0.User) int {
 // Headscale boilerplate shared by the CLI tests. Callers still defer
 // scenario.ShutdownAssertNoPanics(t) themselves so the cleanup is visible at
 // the call site.
-func setupCLIScenario(t *testing.T, testName string, users []string, nodesPerUser int) (*Scenario, ControlServer) {
+func setupCLIScenario(
+	t *testing.T,
+	testName string,
+	users []string,
+	nodesPerUser int,
+) (*Scenario, ControlServer) {
 	t.Helper()
 
 	spec := ScenarioSpec{
@@ -107,17 +142,27 @@ func setupCLIScenario(t *testing.T, testName string, users []string, nodesPerUse
 // registerFakeNode joins a node that never connects, as an admin would: debug
 // create-node makes a registration that waits, and auth register answers it
 // for user.
-func registerFakeNode(t *testing.T, headscale ControlServer, name, user string) *clientv0.Node {
+func registerFakeNode(
+	t *testing.T,
+	headscale ControlServer,
+	name, user string,
+) *clientv0.Node {
 	t.Helper()
 
 	authID := types.MustAuthID().Raw()
 
-	_, err := headscale.Execute([]string{"headscale", "debug", "create-node", "--name", name, "--key", authID})
+	_, err := headscale.Execute(
+		[]string{"headscale", "debug", "create-node", "--name", name, "--key", authID},
+	)
 	require.NoError(t, err)
 
 	var node clientv0.Node
 
-	err = executeAndUnmarshal(headscale, []string{"headscale", "auth", "register", authID, user, "--output", "json"}, &node)
+	err = executeAndUnmarshal(
+		headscale,
+		[]string{"headscale", "auth", "register", authID, user, "--output", "json"},
+		&node,
+	)
 	require.NoError(t, err)
 
 	return &node

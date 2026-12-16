@@ -19,7 +19,12 @@ import (
 // clears them, which docs/ref/derp.md tells operators.
 func TestDERPHomeParamsReachClient(t *testing.T) {
 	srv := servertest.NewServer(t)
-	client := servertest.NewClient(t, srv, "node", servertest.WithUser(srv.CreateUser(t, "derp")))
+	client := servertest.NewClient(
+		t,
+		srv,
+		"node",
+		servertest.WithUser(srv.CreateUser(t, "derp")),
+	)
 
 	// The region name changes with every push so each step can wait for
 	// its own map before looking at the scores.
@@ -51,42 +56,65 @@ func TestDERPHomeParamsReachClient(t *testing.T) {
 
 		var got map[tailcfg.DERPRegionID]float64
 
-		client.WaitForCondition(t, name, 10*time.Second, func(nm *netmap.NetworkMap) bool {
-			dm := nm.DERPMap
-			if dm == nil || dm.Regions[900] == nil || dm.Regions[900].RegionName != name {
-				return false
-			}
+		client.WaitForCondition(
+			t,
+			name,
+			10*time.Second,
+			func(nm *netmap.NetworkMap) bool {
+				dm := nm.DERPMap
+				if dm == nil || dm.Regions[900] == nil ||
+					dm.Regions[900].RegionName != name {
+					return false
+				}
 
-			got = nil
-			if dm.HomeParams != nil {
-				got = dm.HomeParams.RegionScore
-			}
+				got = nil
+				if dm.HomeParams != nil {
+					got = dm.HomeParams.RegionScore
+				}
 
-			return maps.Equal(got, want)
-		})
+				return maps.Equal(got, want)
+			},
+		)
 	}
 
-	client.WaitForCondition(t, "initial map", 10*time.Second, func(nm *netmap.NetworkMap) bool {
-		return nm.DERPMap != nil
-	})
+	client.WaitForCondition(
+		t,
+		"initial map",
+		10*time.Second,
+		func(nm *netmap.NetworkMap) bool {
+			return nm.DERPMap != nil
+		},
+	)
 
 	if hp := client.Netmap().DERPMap.HomeParams; hp != nil {
 		t.Fatalf("HomeParams = %+v without scores, want nil like SaaS", hp)
 	}
 
-	push("scored", &tailcfg.DERPHomeParams{RegionScore: map[tailcfg.DERPRegionID]float64{900: 0.5}})
+	push(
+		"scored",
+		&tailcfg.DERPHomeParams{RegionScore: map[tailcfg.DERPRegionID]float64{900: 0.5}},
+	)
 	waitScores("scored", map[tailcfg.DERPRegionID]float64{900: 0.5})
 
-	push("rescored", &tailcfg.DERPHomeParams{RegionScore: map[tailcfg.DERPRegionID]float64{900: 2}})
+	push(
+		"rescored",
+		&tailcfg.DERPHomeParams{RegionScore: map[tailcfg.DERPRegionID]float64{900: 2}},
+	)
 	waitScores("rescored", map[tailcfg.DERPRegionID]float64{900: 2})
 
 	push("removed", nil)
 	waitScores("removed", map[tailcfg.DERPRegionID]float64{900: 2})
 
-	push("emptied", &tailcfg.DERPHomeParams{RegionScore: map[tailcfg.DERPRegionID]float64{}})
+	push(
+		"emptied",
+		&tailcfg.DERPHomeParams{RegionScore: map[tailcfg.DERPRegionID]float64{}},
+	)
 	waitScores("emptied", map[tailcfg.DERPRegionID]float64{900: 2})
 
-	push("reset", &tailcfg.DERPHomeParams{RegionScore: map[tailcfg.DERPRegionID]float64{900: 1}})
+	push(
+		"reset",
+		&tailcfg.DERPHomeParams{RegionScore: map[tailcfg.DERPRegionID]float64{900: 1}},
+	)
 	waitScores("reset", map[tailcfg.DERPRegionID]float64{900: 1})
 
 	push("reconnected", nil)

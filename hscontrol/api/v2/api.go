@@ -62,9 +62,12 @@ var registrations []func(huma.API, Backend)
 // so tests can register the v2 operations onto a humatest API.
 func Register(api huma.API, b Backend) {
 	spec := api.OpenAPI()
-	spec.OnAddOperation = append(spec.OnAddOperation, func(_ *huma.OpenAPI, op *huma.Operation) {
-		op.Responses["429"] = errorResponse(api, "Too many requests")
-	})
+	spec.OnAddOperation = append(
+		spec.OnAddOperation,
+		func(_ *huma.OpenAPI, op *huma.Operation) {
+			op.Responses["429"] = errorResponse(api, "Too many requests")
+		},
+	)
 
 	for _, fn := range registrations {
 		fn(api, b)
@@ -208,7 +211,10 @@ func authMiddleware(api huma.API, b Backend) func(huma.Context, func(huma.Contex
 				return
 			}
 
-			if want, ok := requiredScope(ctx.Operation()); ok && !scope.Grants(scope.Parse(at.Scopes), want) {
+			if want, ok := requiredScope(
+				ctx.Operation(),
+			); ok &&
+				!scope.Grants(scope.Parse(at.Scopes), want) {
 				refusal := scopeRefusal(scope.Parse(at.Scopes), want)
 				_ = huma.WriteErr(api, ctx, refusal.GetStatus(), refusal.Error())
 
@@ -326,7 +332,9 @@ func requireScope(op huma.Operation, s scope.Scope) huma.Operation {
 
 	op.Extensions["x-required-scope"] = string(s)
 
-	note := "Requires the `" + string(s) + "` OAuth scope (an admin API key is all-access)."
+	note := "Requires the `" + string(
+		s,
+	) + "` OAuth scope (an admin API key is all-access)."
 	if op.Description == "" {
 		op.Description = note
 	} else {

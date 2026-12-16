@@ -61,22 +61,39 @@ func (f *fakeUpdater) seenCalls() int {
 func updatableHarness(t *testing.T, updater *fakeUpdater) *servertest.TestHarness {
 	t.Helper()
 
-	hi := &tailcfg.Hostinfo{BackendLogID: "servertest-updatable", Hostname: "updatable", AllowsUpdate: true}
+	hi := &tailcfg.Hostinfo{
+		BackendLogID: "servertest-updatable",
+		Hostname:     "updatable",
+		AllowsUpdate: true,
+	}
 
 	return servertest.NewHarness(t, 1, servertest.WithDefaultClientOptions(
-		servertest.WithHostinfo(hi), servertest.WithC2NHandler(updater)))
+		servertest.WithHostinfo(hi),
+		servertest.WithC2NHandler(updater),
+	))
 }
 
 // updateDeviceClient calls POST /api/v2/device/{id}/update-client, with no
 // body as Tailscale's console sends it, and returns the status and body.
-func updateDeviceClient(t *testing.T, srv *servertest.TestServer, nodeID types.NodeID) (int, string) {
+func updateDeviceClient(
+	t *testing.T,
+	srv *servertest.TestServer,
+	nodeID types.NodeID,
+) (int, string) {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		srv.URL+"/api/v2/device/"+strconv.FormatUint(nodeID.Uint64(), 10)+"/update-client", nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		srv.URL+"/api/v2/device/"+strconv.FormatUint(
+			nodeID.Uint64(),
+			10,
+		)+"/update-client",
+		nil,
+	)
 	require.NoError(t, err)
 
 	req.Header.Set("Authorization", "Bearer "+srv.CreateAPIKey(t, nil))
@@ -141,9 +158,14 @@ func TestAPIv2DeviceUpdateClientRefused(t *testing.T) {
 func TestAPIv2DeviceUpdateClientNotAllowed(t *testing.T) {
 	t.Parallel()
 
-	updater := &fakeUpdater{res: tailcfg.C2NUpdateResponse{Enabled: true, Supported: true, Started: true}}
-	h := servertest.NewHarness(t, 1,
-		servertest.WithDefaultClientOptions(servertest.WithC2NHandler(updater)))
+	updater := &fakeUpdater{
+		res: tailcfg.C2NUpdateResponse{Enabled: true, Supported: true, Started: true},
+	}
+	h := servertest.NewHarness(
+		t,
+		1,
+		servertest.WithDefaultClientOptions(servertest.WithC2NHandler(updater)),
+	)
 
 	nodeID := types.NodeID(h.Client(0).Netmap().SelfNode.ID()) //nolint:gosec
 
@@ -193,14 +215,26 @@ func TestAPIv2DeviceUpdateClientDuringDisconnectGrace(t *testing.T) {
 	}, 5*time.Second, 50*time.Millisecond)
 
 	nv, ok := h.Server.State().GetNodeByID(nodeID)
-	require.True(t, ok)
-	require.True(t, nv.IsOnline().Get(), "the grace period should still report the node online")
+	require.True(
+		t,
+		ok,
+	)
+	require.True(
+		t,
+		nv.IsOnline().Get(),
+		"the grace period should still report the node online",
+	)
 
 	// SaaS answers a device it cannot reach 404 (testdata/steps/update-client.hujson).
 	start := time.Now()
 	code, _ := updateDeviceClient(t, h.Server, nodeID)
 	assert.Equal(t, http.StatusNotFound, code)
-	assert.Less(t, time.Since(start), 5*time.Second, "refusal should not wait for the c2n timeout")
+	assert.Less(
+		t,
+		time.Since(start),
+		5*time.Second,
+		"refusal should not wait for the c2n timeout",
+	)
 }
 
 // TestAPIv2DeviceUpdateClientUnknownDevice verifies that an unknown device ID is a 404.
@@ -246,9 +280,22 @@ func TestAPIv2DeviceUpdateClientCompat(t *testing.T) {
 			Hostname:     alias,
 			AllowsUpdate: captureHostinfo(t, c, alias).AllowsUpdate,
 		}
-		cl := servertest.NewClient(t, r.srv, alias, servertest.WithUser(r.admin),
-			servertest.WithHostinfo(hi), servertest.WithC2NHandler(&fakeUpdater{res: res}))
-		cl.WaitForCondition(t, alias+" self", 10*time.Second, func(nm *netmap.NetworkMap) bool { return nm.SelfNode.Valid() })
+		cl := servertest.NewClient(
+			t,
+			r.srv,
+			alias,
+			servertest.WithUser(r.admin),
+			servertest.WithHostinfo(
+				hi,
+			),
+			servertest.WithC2NHandler(&fakeUpdater{res: res}),
+		)
+		cl.WaitForCondition(
+			t,
+			alias+" self",
+			10*time.Second,
+			func(nm *netmap.NetworkMap) bool { return nm.SelfNode.Valid() },
+		)
 
 		clients[alias] = cl
 		//nolint:gosec
@@ -273,7 +320,9 @@ func TestAPIv2DeviceUpdateClientCompat(t *testing.T) {
 		}
 
 		for _, a := range step.Actions {
-			if a.Kind != "api" || !strings.Contains(a.Path, "/update-client") || a.Method != http.MethodPost || skipped[a.Principal] {
+			if a.Kind != "api" || !strings.Contains(a.Path, "/update-client") ||
+				a.Method != http.MethodPost ||
+				skipped[a.Principal] {
 				continue
 			}
 
@@ -285,11 +334,28 @@ func TestAPIv2DeviceUpdateClientCompat(t *testing.T) {
 			}
 
 			status, body := sendCaptureAction(t, r, a, ids, bearer)
-			assert.Equalf(t, a.Status, status, "%s: %s %s: %s", step.Name, a.Method, a.Path, body)
+			assert.Equalf(
+				t,
+				a.Status,
+				status,
+				"%s: %s %s: %s",
+				step.Name,
+				a.Method,
+				a.Path,
+				body,
+			)
 
 			// unknown-id's message comes from the lookup every device route shares.
 			if step.Name != "unknown-id" {
-				assert.Equalf(t, errorMessage(a.Response), errorMessage(body), "%s: %s %s", step.Name, a.Method, a.Path)
+				assert.Equalf(
+					t,
+					errorMessage(a.Response),
+					errorMessage(body),
+					"%s: %s %s",
+					step.Name,
+					a.Method,
+					a.Path,
+				)
 			}
 		}
 	}
@@ -311,7 +377,12 @@ func TestAPIv2DeviceUpdateClientConsoleCompat(t *testing.T) {
 
 	c := readStepCapture(t, "update-client-console")
 	before, after := consoleMachines(t, c)
-	require.NotEqual(t, before.IPNVersion, after.IPNVersion, "the device should end on a new version")
+	require.NotEqual(
+		t,
+		before.IPNVersion,
+		after.IPNVersion,
+		"the device should end on a new version",
+	)
 
 	srv := servertest.NewServer(t)
 	hi := &tailcfg.Hostinfo{
@@ -320,19 +391,44 @@ func TestAPIv2DeviceUpdateClientConsoleCompat(t *testing.T) {
 		IPNVersion:   before.IPNVersion,
 		AllowsUpdate: before.AutoUpdatesEnabled,
 	}
-	cl := servertest.NewClient(t, srv, "updater", servertest.WithHostinfo(hi.Clone()),
-		servertest.WithC2NHandler(&fakeUpdater{res: tailcfg.C2NUpdateResponse{Enabled: true, Supported: true, Started: true}}))
-	cl.WaitForCondition(t, "updater self", 10*time.Second, func(nm *netmap.NetworkMap) bool { return nm.SelfNode.Valid() })
+	cl := servertest.NewClient(
+		t,
+		srv,
+		"updater",
+		servertest.WithHostinfo(hi.Clone()),
+		servertest.WithC2NHandler(
+			&fakeUpdater{
+				res: tailcfg.C2NUpdateResponse{
+					Enabled:   true,
+					Supported: true,
+					Started:   true,
+				},
+			},
+		),
+	)
+	cl.WaitForCondition(
+		t,
+		"updater self",
+		10*time.Second,
+		func(nm *netmap.NetworkMap) bool { return nm.SelfNode.Valid() },
+	)
 
-	r := &stepReplay{srv: srv, apiKey: srv.CreateAPIKey(t, nil), http: &http.Client{Transport: &http.Transport{DialContext: srv.MemNet().Dial}}}
+	r := &stepReplay{
+		srv:    srv,
+		apiKey: srv.CreateAPIKey(t, nil),
+		http:   &http.Client{Transport: &http.Transport{DialContext: srv.MemNet().Dial}},
+	}
 	//nolint:gosec
-	ids := map[string]string{"{device:updater}": types.NodeID(cl.Netmap().SelfNode.ID()).String()}
+	ids := map[string]string{
+		"{device:updater}": types.NodeID(cl.Netmap().SelfNode.ID()).String(),
+	}
 	restarted := false
 	ran := 0
 
 	for _, step := range c.Steps {
 		for _, a := range step.Actions {
-			if !strings.HasPrefix(a.Path, "/admin/api/public/") || a.Status == http.StatusNotModified {
+			if !strings.HasPrefix(a.Path, "/admin/api/public/") ||
+				a.Status == http.StatusNotModified {
 				continue
 			}
 
@@ -355,15 +451,41 @@ func TestAPIv2DeviceUpdateClientConsoleCompat(t *testing.T) {
 				require.EventuallyWithT(t, func(ct *assert.CollectT) {
 					status, body := sendCaptureAction(t, r, a, ids, r.apiKey)
 					assert.Equal(ct, a.Status, status)
-					assert.True(ct, sameData(want.Data, body), "%s %s: %s, want %s", a.Method, a.Path, body, want.Data)
+					assert.True(
+						ct,
+						sameData(want.Data, body),
+						"%s %s: %s, want %s",
+						a.Method,
+						a.Path,
+						body,
+						want.Data,
+					)
 				}, 20*time.Second, 2*time.Second)
 
 				continue
 			}
 
 			status, body := sendCaptureAction(t, r, a, ids, r.apiKey)
-			assert.Equalf(t, a.Status, status, "%s: %s %s: %s", step.Name, a.Method, a.Path, body)
-			assert.Truef(t, sameData(want.Data, body), "%s: %s %s: %s, want %s", step.Name, a.Method, a.Path, body, want.Data)
+			assert.Equalf(
+				t,
+				a.Status,
+				status,
+				"%s: %s %s: %s",
+				step.Name,
+				a.Method,
+				a.Path,
+				body,
+			)
+			assert.Truef(
+				t,
+				sameData(want.Data, body),
+				"%s: %s %s: %s, want %s",
+				step.Name,
+				a.Method,
+				a.Path,
+				body,
+				want.Data,
+			)
 		}
 	}
 
@@ -371,7 +493,11 @@ func TestAPIv2DeviceUpdateClientConsoleCompat(t *testing.T) {
 }
 
 // captureHostinfo returns the Hostinfo of alias's first map request.
-func captureHostinfo(t *testing.T, c *testcapture.Capture, alias string) *tailcfg.Hostinfo {
+func captureHostinfo(
+	t *testing.T,
+	c *testcapture.Capture,
+	alias string,
+) *tailcfg.Hostinfo {
 	t.Helper()
 
 	for _, s := range c.Steps {
@@ -389,7 +515,12 @@ func captureHostinfo(t *testing.T, c *testcapture.Capture, alias string) *tailcf
 
 // captureToken makes the capture's OAuth client with the admin's body, as
 // the probe did, and returns an access token for it.
-func captureToken(t *testing.T, r *stepReplay, c *testcapture.Capture, client string) string {
+func captureToken(
+	t *testing.T,
+	r *stepReplay,
+	c *testcapture.Capture,
+	client string,
+) string {
 	t.Helper()
 
 	for _, s := range c.Steps {
@@ -406,8 +537,16 @@ func captureToken(t *testing.T, r *stepReplay, c *testcapture.Capture, client st
 			}
 			require.NoError(t, json.Unmarshal(body, &created))
 
-			form := url.Values{"grant_type": {"client_credentials"}, "client_secret": {created.Key}}
-			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, r.srv.URL+"/api/v2/oauth/token", strings.NewReader(form.Encode()))
+			form := url.Values{
+				"grant_type":    {"client_credentials"},
+				"client_secret": {created.Key},
+			}
+			req, err := http.NewRequestWithContext(
+				t.Context(),
+				http.MethodPost,
+				r.srv.URL+"/api/v2/oauth/token",
+				strings.NewReader(form.Encode()),
+			)
 			require.NoError(t, err)
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
@@ -433,7 +572,13 @@ func captureToken(t *testing.T, r *stepReplay, c *testcapture.Capture, client st
 
 // sendCaptureAction sends a recorded API action to headscale's v2 API, its
 // labels replaced by ids, with the body and headers SaaS received.
-func sendCaptureAction(t *testing.T, r *stepReplay, a testcapture.Action, ids map[string]string, bearer string) (int, []byte) {
+func sendCaptureAction(
+	t *testing.T,
+	r *stepReplay,
+	a testcapture.Action,
+	ids map[string]string,
+	bearer string,
+) (int, []byte) {
 	t.Helper()
 
 	path := a.Path
@@ -449,7 +594,12 @@ func sendCaptureAction(t *testing.T, r *stepReplay, a testcapture.Action, ids ma
 		body = []byte(s)
 	}
 
-	req, err := http.NewRequestWithContext(t.Context(), a.Method, r.srv.URL+"/api/v2"+path, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		a.Method,
+		r.srv.URL+"/api/v2"+path,
+		bytes.NewReader(body),
+	)
 	require.NoError(t, err)
 
 	for k, v := range a.Header {
@@ -479,7 +629,8 @@ func sameData(want json.RawMessage, got []byte) bool {
 
 	var w, g any
 
-	return json.Unmarshal(want, &w) == nil && json.Unmarshal(got, &g) == nil && assert.ObjectsAreEqual(w, g)
+	return json.Unmarshal(want, &w) == nil && json.Unmarshal(got, &g) == nil &&
+		assert.ObjectsAreEqual(w, g)
 }
 
 type consoleMachine struct {
@@ -489,7 +640,10 @@ type consoleMachine struct {
 
 // consoleMachines returns the device as the console's first and last machine
 // reads show it.
-func consoleMachines(t *testing.T, c *testcapture.Capture) (consoleMachine, consoleMachine) {
+func consoleMachines(
+	t *testing.T,
+	c *testcapture.Capture,
+) (consoleMachine, consoleMachine) {
 	t.Helper()
 
 	var seen []consoleMachine

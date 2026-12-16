@@ -30,7 +30,9 @@ var derpMapSkipReasons = map[string]string{
 }
 
 func TestDERPMapPolicyCompat(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("testdata", "nodeattrs_results", "nodeattrs-derpmap-*.hujson"))
+	files, err := filepath.Glob(
+		filepath.Join("testdata", "nodeattrs_results", "nodeattrs-derpmap-*.hujson"),
+	)
 	require.NoError(t, err)
 	require.NotEmpty(t, files)
 
@@ -44,7 +46,12 @@ func TestDERPMapPolicyCompat(t *testing.T) {
 			}
 
 			if reason, ok := derpMapSkipReasons[tf.TestID]; ok {
-				require.NoError(t, err, "headscale refuses this policy; delete derpMapSkipReasons[%q]", tf.TestID)
+				require.NoError(
+					t,
+					err,
+					"headscale refuses this policy; delete derpMapSkipReasons[%q]",
+					tf.TestID,
+				)
 				t.Skip(reason)
 			}
 
@@ -60,7 +67,12 @@ func TestDERPMapPolicyCompat(t *testing.T) {
 
 			// SaaS names its own DERP servers by host; headscale has no list of
 			// them and rejects them by their domain.
-			msg = strings.Replace(msg, "Tailscale host name", "Tailscale hostname or subdomain", 1)
+			msg = strings.Replace(
+				msg,
+				"Tailscale host name",
+				"Tailscale hostname or subdomain",
+				1,
+			)
 
 			if !strings.HasPrefix(msg, "json:") {
 				assert.Contains(t, err.Error(), msg)

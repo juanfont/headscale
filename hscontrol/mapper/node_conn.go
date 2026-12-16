@@ -90,7 +90,9 @@ type connectionEntry struct {
 
 // withSelfDelta returns data without its Node when this client already
 // holds an equal one: a Node forces a full client netmap rebuild.
-func (entry *connectionEntry) withSelfDelta(data *tailcfg.MapResponse) *tailcfg.MapResponse {
+func (entry *connectionEntry) withSelfDelta(
+	data *tailcfg.MapResponse,
+) *tailcfg.MapResponse {
 	if data.Node == nil || !data.Node.Equal(entry.lastSelf.Load()) {
 		return data
 	}
@@ -105,8 +107,11 @@ func (entry *connectionEntry) withSelfDelta(data *tailcfg.MapResponse) *tailcfg.
 // already holds an equal one: any non-nil SSHPolicy forces a full client
 // netmap rebuild. Equal content arrives in fresh pointers after every
 // policy reload, so compare deeply.
-func (entry *connectionEntry) withSSHPolicyDelta(data *tailcfg.MapResponse) *tailcfg.MapResponse {
-	if data.SSHPolicy == nil || !reflect.DeepEqual(entry.lastSSHPolicy.Load(), data.SSHPolicy) {
+func (entry *connectionEntry) withSSHPolicyDelta(
+	data *tailcfg.MapResponse,
+) *tailcfg.MapResponse {
+	if data.SSHPolicy == nil ||
+		!reflect.DeepEqual(entry.lastSSHPolicy.Load(), data.SSHPolicy) {
 		return data
 	}
 
@@ -233,7 +238,10 @@ func (mc *multiChannelNodeConn) stopConnection(conn *connectionEntry) {
 // removeConnectionAtIndexLocked removes the active connection at index.
 // If stopConnection is true, it also stops that session.
 // Caller must hold mc.mutex.
-func (mc *multiChannelNodeConn) removeConnectionAtIndexLocked(i int, stopConnection bool) *connectionEntry {
+func (mc *multiChannelNodeConn) removeConnectionAtIndexLocked(
+	i int,
+	stopConnection bool,
+) *connectionEntry {
 	conn := mc.connections[i]
 	mc.connections = slices.Delete(mc.connections, i, i+1)
 
@@ -273,7 +281,9 @@ func (mc *multiChannelNodeConn) addConnectionWithLimit(
 }
 
 // removeConnectionByChannel removes a connection by matching channel pointer.
-func (mc *multiChannelNodeConn) removeConnectionByChannel(c chan<- *tailcfg.MapResponse) bool {
+func (mc *multiChannelNodeConn) removeConnectionByChannel(
+	c chan<- *tailcfg.MapResponse,
+) bool {
 	mc.mutex.Lock()
 	defer mc.mutex.Unlock()
 
@@ -369,7 +379,9 @@ func (mc *multiChannelNodeConn) appendPending(changes ...change.Change) {
 	// folding twice gives what folding once does. Folding first leaves the
 	// cap's collapse to a full map for backlogs that do not fold.
 	if !fullAtHead && mc.pendingSize >= max(mc.pendingFoldAt, minPendingFold) {
-		mc.setPendingLocked(change.CoalescePeerDeltas(mc.id, change.DedupePolicyChanges(mc.pending)))
+		mc.setPendingLocked(
+			change.CoalescePeerDeltas(mc.id, change.DedupePolicyChanges(mc.pending)),
+		)
 		mc.pendingFoldAt = 2 * mc.pendingSize
 	}
 
@@ -565,20 +577,23 @@ func (mc *multiChannelNodeConn) send(data *tailcfg.MapResponse) error {
 		// New connections added since the snapshot are not affected.
 		// DeleteFunc preserves order and zeroes trailing slots so removed
 		// *connectionEntry values are not retained by the backing array.
-		mc.connections = slices.DeleteFunc(mc.connections, func(conn *connectionEntry) bool {
-			if !slices.Contains(failed, conn) {
-				return false
-			}
+		mc.connections = slices.DeleteFunc(
+			mc.connections,
+			func(conn *connectionEntry) bool {
+				if !slices.Contains(failed, conn) {
+					return false
+				}
 
-			mc.log.Debug().
-				Str(zf.ConnID, conn.id).
-				Msg("send: removing failed connection")
-			// Tear down the owning session so the old serveLongPoll
-			// goroutine exits instead of lingering as a stale session.
-			mc.stopConnection(conn)
+				mc.log.Debug().
+					Str(zf.ConnID, conn.id).
+					Msg("send: removing failed connection")
+				// Tear down the owning session so the old serveLongPoll
+				// goroutine exits instead of lingering as a stale session.
+				mc.stopConnection(conn)
 
-			return true
-		})
+				return true
+			},
+		)
 		mc.mutex.Unlock()
 	}
 
@@ -706,7 +721,9 @@ func (mc *multiChannelNodeConn) updateSentPeers(resp *tailcfg.MapResponse) {
 
 // computePeerDiff compares the current peer list against what was last sent
 // and returns the peers that were removed (in lastSentPeers but not in current).
-func (mc *multiChannelNodeConn) computePeerDiff(currentPeers []tailcfg.NodeID) []tailcfg.NodeID {
+func (mc *multiChannelNodeConn) computePeerDiff(
+	currentPeers []tailcfg.NodeID,
+) []tailcfg.NodeID {
 	currentSet := make(map[tailcfg.NodeID]struct{}, len(currentPeers))
 	for _, id := range currentPeers {
 		currentSet[id] = struct{}{}

@@ -105,7 +105,12 @@ func allAreas() []area {
 // runAreas applies each area in order, committing the ones that hold and
 // rewinding the ones that do not. A dropped area leaves no residue because the
 // rewind is a hard reset to a commit that is known good.
-func runAreas(ctx context.Context, r *repo, areas []area, want func(string) bool) ([]result, error) {
+func runAreas(
+	ctx context.Context,
+	r *repo,
+	areas []area,
+	want func(string) bool,
+) ([]result, error) {
 	states := make(map[string]state, len(areas))
 	results := make([]result, 0, len(areas))
 
@@ -122,7 +127,13 @@ func runAreas(ctx context.Context, r *repo, areas []area, want func(string) bool
 		}
 
 		if blocker, ok := blockedBy(a, states); ok {
-			record(result{Area: a.Name, State: stateSkipped, Reason: "depends on dropped " + blocker})
+			record(
+				result{
+					Area:   a.Name,
+					State:  stateSkipped,
+					Reason: "depends on dropped " + blocker,
+				},
+			)
 
 			continue
 		}

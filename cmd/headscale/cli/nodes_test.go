@@ -507,8 +507,10 @@ var nodesGetCases = []cliCase{
 		args:     "nodes get mynode",
 		terminal: true,
 		stdout: strings.NewReplacer(
-			"Online:             yes", "Online:             \x1b[32myes\x1b[0m",
-			"in 89d ({in89d})", "\x1b[32min 89d ({in89d})\x1b[0m",
+			"Online:             yes",
+			"Online:             \x1b[32myes\x1b[0m",
+			"in 89d ({in89d})",
+			"\x1b[32min 89d ({in89d})\x1b[0m",
 		).Replace(mynodeSheet),
 	},
 	{
@@ -651,7 +653,11 @@ var nodesSetCases = []cliCase{
 		stdout: "Node 12 (web-1) was mynode.\n",
 		check: func(tb testing.TB, f *fixture, r result) {
 			tb.Helper()
-			require.Equal(tb, "web-1", nodeOf(tb, f, 12).GivenName())
+			require.Equal(
+				tb,
+				"web-1",
+				nodeOf(tb, f, 12).GivenName(),
+			)
 			require.Equal(
 				tb,
 				"PATCH "+nodesPath+"/12",
@@ -800,7 +806,11 @@ var nodesSetCases = []cliCase{
 		stdout:   "Node 12 (web-1) was renamed-1.\n",
 		check: func(tb testing.TB, f *fixture, r result) {
 			tb.Helper()
-			require.Equal(tb, "web-1", nodeOf(tb, f, 12).GivenName())
+			require.Equal(
+				tb,
+				"web-1",
+				nodeOf(tb, f, 12).GivenName(),
+			)
 			require.Equal(
 				tb,
 				[]string{

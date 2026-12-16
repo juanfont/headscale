@@ -37,7 +37,12 @@ func TestAPIV1ErrorBody(t *testing.T) {
 	app.state.CreateUserForTest("alice")
 
 	call := func(method, path, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(context.Background(), method, path, strings.NewReader(body))
+		req := httptest.NewRequestWithContext(
+			context.Background(),
+			method,
+			path,
+			strings.NewReader(body),
+		)
 		req.Header.Set("Authorization", "Bearer "+apiKey)
 
 		if body != "" {
@@ -139,11 +144,18 @@ func TestAPIV1ErrorBody(t *testing.T) {
 func TestAPIV1ErrorBodyFilePolicy(t *testing.T) {
 	app := createFilePolicyApp(t)
 
-	res := callHandler(newHumaTestHandler(app), http.MethodPut, "/api/v1/policy", []byte(`{"policy":"{}"}`))
+	res := callHandler(
+		newHumaTestHandler(app),
+		http.MethodPut,
+		"/api/v1/policy",
+		[]byte(`{"policy":"{}"}`),
+	)
 	assert.Equal(t, http.StatusBadRequest, res.status)
-	assert.JSONEq(t,
+	assert.JSONEq(
+		t,
 		`{"code":3,"message":"`+types.ErrPolicyUpdateIsDisabled.Error()+`","details":[]}`,
-		string(res.body))
+		string(res.body),
+	)
 }
 
 // TestAPIV1SpecDescribesStatus: the OpenAPI document names the body errors
@@ -191,19 +203,96 @@ func TestAPIV1RoutingError(t *testing.T) {
 		wantType   string
 		wantBody   string
 	}{
-		{"unknown path, no key", router, "", http.MethodGet, unknownPath, http.StatusUnauthorized, textPlain, unauthorized},
-		{"unknown path, bad key", router, "Bearer hskey-api-bad", http.MethodGet, unknownPath, http.StatusUnauthorized, textPlain, unauthorized},
-		{"unknown path, good key", router, "Bearer " + apiKey, http.MethodGet, unknownPath, http.StatusNotFound, jsonType, notFound},
-		{"unknown path, socket", socket, "", http.MethodGet, unknownPath, http.StatusNotFound, jsonType, notFound},
-		{"wrong method, no key", router, "", http.MethodPut, servedPathPut, http.StatusUnauthorized, textPlain, unauthorized},
-		{"wrong method, bad key", router, "Bearer hskey-api-bad", http.MethodPut, servedPathPut, http.StatusUnauthorized, textPlain, unauthorized},
-		{"wrong method, good key", router, "Bearer " + apiKey, http.MethodPut, servedPathPut, http.StatusNotImplemented, jsonType, notAllowed},
-		{"wrong method, socket", socket, "", http.MethodPut, servedPathPut, http.StatusNotImplemented, jsonType, notAllowed},
+		{
+			"unknown path, no key",
+			router,
+			"",
+			http.MethodGet,
+			unknownPath,
+			http.StatusUnauthorized,
+			textPlain,
+			unauthorized,
+		},
+		{
+			"unknown path, bad key",
+			router,
+			"Bearer hskey-api-bad",
+			http.MethodGet,
+			unknownPath,
+			http.StatusUnauthorized,
+			textPlain,
+			unauthorized,
+		},
+		{
+			"unknown path, good key",
+			router,
+			"Bearer " + apiKey,
+			http.MethodGet,
+			unknownPath,
+			http.StatusNotFound,
+			jsonType,
+			notFound,
+		},
+		{
+			"unknown path, socket",
+			socket,
+			"",
+			http.MethodGet,
+			unknownPath,
+			http.StatusNotFound,
+			jsonType,
+			notFound,
+		},
+		{
+			"wrong method, no key",
+			router,
+			"",
+			http.MethodPut,
+			servedPathPut,
+			http.StatusUnauthorized,
+			textPlain,
+			unauthorized,
+		},
+		{
+			"wrong method, bad key",
+			router,
+			"Bearer hskey-api-bad",
+			http.MethodPut,
+			servedPathPut,
+			http.StatusUnauthorized,
+			textPlain,
+			unauthorized,
+		},
+		{
+			"wrong method, good key",
+			router,
+			"Bearer " + apiKey,
+			http.MethodPut,
+			servedPathPut,
+			http.StatusNotImplemented,
+			jsonType,
+			notAllowed,
+		},
+		{
+			"wrong method, socket",
+			socket,
+			"",
+			http.MethodPut,
+			servedPathPut,
+			http.StatusNotImplemented,
+			jsonType,
+			notAllowed,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequestWithContext(context.Background(), tt.method, tt.path, nil)
+			req := httptest.NewRequestWithContext(
+				context.Background(),
+				tt.method,
+				tt.path,
+				nil,
+			)
 			if tt.auth != "" {
 				req.Header.Set("Authorization", tt.auth)
 			}

@@ -19,8 +19,10 @@ const (
 )
 
 var (
-	cmdlineToolsRef = regexp.MustCompile(`(?m)^(ARG ANDROID_CMDLINE_TOOLS_VERSION=)(\d+)$`)
-	buildToolsRef   = regexp.MustCompile(`(?m)^(ARG ANDROID_BUILD_TOOLS=)(\S+)$`)
+	cmdlineToolsRef = regexp.MustCompile(
+		`(?m)^(ARG ANDROID_CMDLINE_TOOLS_VERSION=)(\d+)$`,
+	)
+	buildToolsRef = regexp.MustCompile(`(?m)^(ARG ANDROID_BUILD_TOOLS=)(\S+)$`)
 
 	cmdlineToolsArchive = regexp.MustCompile(`^commandlinetools-linux-(\d+)_latest\.zip$`)
 	stableBuildTools    = regexp.MustCompile(`^build-tools;(\d+\.\d+\.\d+)$`)
@@ -87,7 +89,10 @@ func parseAndroidRepo(body []byte) (androidSDK, error) {
 	}
 
 	if sdk.CmdlineTools == "" || sdk.BuildTools == "" {
-		return androidSDK{}, fmt.Errorf("%w: Android SDK index lacks stable cmdline-tools or build-tools", errNoMatchingTag)
+		return androidSDK{}, fmt.Errorf(
+			"%w: Android SDK index lacks stable cmdline-tools or build-tools",
+			errNoMatchingTag,
+		)
 	}
 
 	return sdk, nil
@@ -105,7 +110,12 @@ func latestAndroidSDK(ctx context.Context) (androidSDK, error) {
 // archivePublished asks Google's download server for the archive the
 // Dockerfile would fetch, so a bump cannot point at a missing file.
 func archivePublished(ctx context.Context, name string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodHead, androidArchiveURL+name, nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodHead,
+		androidArchiveURL+name,
+		nil,
+	)
 	if err != nil {
 		return fmt.Errorf("building request for %s: %w", name, err)
 	}

@@ -757,7 +757,9 @@ func newVocab(t *Tree) *vocab {
 		"--"+long,
 		"-o"+long,
 	)
-	v.values = append(v.values, v.words...)
+	v.values = append(
+		v.values,
+		v.words...)
 	v.unknown = []string{
 		"--bogus",
 		"-x",

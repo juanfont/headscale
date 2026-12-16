@@ -23,13 +23,17 @@ func TestAPIv0Users(t *testing.T) {
 	alice := srv.CreateUser(t, "alice")
 	apiKey := srv.CreateAPIKey(t, alice)
 
-	c, err := clientv0.NewClientWithResponses(srv.URL,
-		clientv0.WithHTTPClient(&http.Client{Transport: &http.Transport{DialContext: srv.MemNet().Dial}}),
+	c, err := clientv0.NewClientWithResponses(
+		srv.URL,
+		clientv0.WithHTTPClient(
+			&http.Client{Transport: &http.Transport{DialContext: srv.MemNet().Dial}},
+		),
 		clientv0.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
 			req.Header.Set("Authorization", "Bearer "+apiKey)
 
 			return nil
-		}))
+		}),
+	)
 	require.NoError(t, err)
 
 	ctx := t.Context()
@@ -37,11 +41,27 @@ func TestAPIv0Users(t *testing.T) {
 	created := make([]string, 0, 4)
 
 	for _, name := range []string{"bob", "carol", "dave", "erin"} {
-		resp, err := c.CreateUserWithResponse(ctx, clientv0.CreateUserBody{Name: name, Email: new(name + "@example.com")})
+		resp, err := c.CreateUserWithResponse(
+			ctx,
+			clientv0.CreateUserBody{Name: name, Email: new(name + "@example.com")},
+		)
 		require.NoError(t, err)
-		require.Equal(t, http.StatusCreated, resp.StatusCode(), string(resp.Body))
-		require.Equal(t, "/api/headscale/v0/users/"+resp.JSON201.Id, resp.HTTPResponse.Header.Get("Location"))
-		require.Equal(t, name+"@example.com", resp.JSON201.LoginName)
+		require.Equal(
+			t,
+			http.StatusCreated,
+			resp.StatusCode(),
+			string(resp.Body),
+		)
+		require.Equal(
+			t,
+			"/api/headscale/v0/users/"+resp.JSON201.Id,
+			resp.HTTPResponse.Header.Get("Location"),
+		)
+		require.Equal(
+			t,
+			name+"@example.com",
+			resp.JSON201.LoginName,
+		)
 
 		created = append(created, resp.JSON201.Id)
 	}
@@ -56,7 +76,10 @@ func TestAPIv0Users(t *testing.T) {
 		)
 
 		for {
-			resp, err := c.ListUsersWithResponse(ctx, &clientv0.ListUsersParams{PageSize: new(int64(2)), PageToken: token})
+			resp, err := c.ListUsersWithResponse(
+				ctx,
+				&clientv0.ListUsersParams{PageSize: new(int64(2)), PageToken: token},
+			)
 			require.NoError(t, err)
 			require.Equal(t, http.StatusOK, resp.StatusCode(), string(resp.Body))
 
@@ -78,7 +101,10 @@ func TestAPIv0Users(t *testing.T) {
 		require.Equal(t, 3, pages)
 	})
 
-	first, err := c.ListUsersWithResponse(ctx, &clientv0.ListUsersParams{PageSize: new(int64(2))})
+	first, err := c.ListUsersWithResponse(
+		ctx,
+		&clientv0.ListUsersParams{PageSize: new(int64(2))},
+	)
 	require.NoError(t, err)
 	require.NotNil(t, first.JSON200.NextPageToken)
 
@@ -105,14 +131,22 @@ func TestAPIv0Users(t *testing.T) {
 
 			resp, err := c.ListUsersWithResponse(ctx, &tt.params)
 			require.NoError(t, err)
-			require.Equal(t, clientv0.ProblemCodeInvalidPageToken, resp.ApplicationproblemJSON422.Code, string(resp.Body))
+			require.Equal(
+				t,
+				clientv0.ProblemCodeInvalidPageToken,
+				resp.ApplicationproblemJSON422.Code,
+				string(resp.Body),
+			)
 		})
 	}
 
 	t.Run("filter by email", func(t *testing.T) {
 		t.Parallel()
 
-		resp, err := c.ListUsersWithResponse(ctx, &clientv0.ListUsersParams{Email: new("dave@example.com")})
+		resp, err := c.ListUsersWithResponse(
+			ctx,
+			&clientv0.ListUsersParams{Email: new("dave@example.com")},
+		)
 		require.NoError(t, err)
 		require.Len(t, resp.JSON200.Users, 1)
 		require.Equal(t, created[2], resp.JSON200.Users[0].Id)
@@ -129,20 +163,32 @@ func TestAPIv0Users(t *testing.T) {
 
 		missing, err := c.GetUserWithResponse(ctx, "9999")
 		require.NoError(t, err)
-		require.Equal(t, clientv0.ProblemCodeNotFound, missing.ApplicationproblemJSON404.Code)
+		require.Equal(
+			t,
+			clientv0.ProblemCodeNotFound,
+			missing.ApplicationproblemJSON404.Code,
+		)
 	})
 
 	t.Run("update", func(t *testing.T) {
 		t.Parallel()
 
-		resp, err := c.UpdateUserWithResponse(ctx, created[0], clientv0.UpdateUserBody{DisplayName: new("Bob B."), Email: new("")})
+		resp, err := c.UpdateUserWithResponse(
+			ctx,
+			created[0],
+			clientv0.UpdateUserBody{DisplayName: new("Bob B."), Email: new("")},
+		)
 		require.NoError(t, err)
 		require.Equal(t, http.StatusOK, resp.StatusCode(), string(resp.Body))
 		require.Equal(t, "Bob B.", resp.JSON200.DisplayName)
 		require.Empty(t, resp.JSON200.Email)
 		require.Equal(t, "bob", resp.JSON200.LoginName)
 
-		taken, err := c.UpdateUserWithResponse(ctx, created[0], clientv0.UpdateUserBody{Name: new("carol")})
+		taken, err := c.UpdateUserWithResponse(
+			ctx,
+			created[0],
+			clientv0.UpdateUserBody{Name: new("carol")},
+		)
 		require.NoError(t, err)
 
 		p := taken.ApplicationproblemJSON409
@@ -151,7 +197,11 @@ func TestAPIv0Users(t *testing.T) {
 
 		empty, err := c.UpdateUserWithResponse(ctx, created[0], clientv0.UpdateUserBody{})
 		require.NoError(t, err)
-		require.Equal(t, clientv0.ProblemCodeEmptyPatch, empty.ApplicationproblemJSON422.Code)
+		require.Equal(
+			t,
+			clientv0.ProblemCodeEmptyPatch,
+			empty.ApplicationproblemJSON422.Code,
+		)
 	})
 
 	t.Run("create a taken name", func(t *testing.T) {
@@ -159,16 +209,31 @@ func TestAPIv0Users(t *testing.T) {
 
 		resp, err := c.CreateUserWithResponse(ctx, clientv0.CreateUserBody{Name: "alice"})
 		require.NoError(t, err)
-		require.Equal(t, clientv0.ProblemCodeNameTaken, resp.ApplicationproblemJSON409.Code)
+		require.Equal(
+			t,
+			clientv0.ProblemCodeNameTaken,
+			resp.ApplicationproblemJSON409.Code,
+		)
 	})
 
 	t.Run("create with a taken email", func(t *testing.T) {
 		t.Parallel()
 
-		resp, err := c.CreateUserWithResponse(ctx, clientv0.CreateUserBody{Name: "mallory", Email: new("ERIN@example.com")})
+		resp, err := c.CreateUserWithResponse(
+			ctx,
+			clientv0.CreateUserBody{Name: "mallory", Email: new("ERIN@example.com")},
+		)
 		require.NoError(t, err)
-		require.Equal(t, clientv0.ProblemCodeEmailTaken, resp.ApplicationproblemJSON409.Code)
-		require.Equal(t, created[3], resp.ApplicationproblemJSON409.Object.MustGet().Id)
+		require.Equal(
+			t,
+			clientv0.ProblemCodeEmailTaken,
+			resp.ApplicationproblemJSON409.Code,
+		)
+		require.Equal(
+			t,
+			created[3],
+			resp.ApplicationproblemJSON409.Object.MustGet().Id,
+		)
 	})
 }
 
@@ -218,25 +283,45 @@ func TestAPIv0DeleteUser(t *testing.T) {
 	}
 
 	refused := del(t, clientv0.DeleteUserParams{DryRun: new(true)})
-	require.Equal(t, http.StatusConflict, refused.StatusCode(), string(refused.Body))
-	require.Equal(t, clientv0.ProblemCodeUserHasNodes, refused.ApplicationproblemJSON409.Code)
+	require.Equal(
+		t,
+		http.StatusConflict,
+		refused.StatusCode(),
+		string(refused.Body),
+	)
+	require.Equal(
+		t,
+		clientv0.ProblemCodeUserHasNodes,
+		refused.ApplicationproblemJSON409.Code,
+	)
 	require.Len(t, refused.ApplicationproblemJSON409.Details["nodes"], 2)
 
 	token, err := func() (string, error) {
-		_, client, err := srv.State().CreateOAuthClient([]string{"users"}, []string{"tag:ci"}, "", nil)
+		_, client, err := srv.State().
+			CreateOAuthClient([]string{"users"}, []string{"tag:ci"}, "", nil)
 		if err != nil {
 			return "", err
 		}
 
-		token, _, err := srv.State().MintAccessToken(client.ClientID, []string{"users"}, []string{"tag:ci"}, new(time.Now().Add(time.Hour)))
+		token, _, err := srv.State().
+			MintAccessToken(client.ClientID, []string{"users"}, []string{"tag:ci"}, new(time.Now().Add(time.Hour)))
 
 		return token, err
 	}()
 	require.NoError(t, err)
 
 	noCore := del(t, clientv0.DeleteUserParams{WithNodes: new(true)}, bearer(token))
-	require.Equal(t, http.StatusForbidden, noCore.StatusCode(), string(noCore.Body))
-	require.Equal(t, []any{"devices:core"}, noCore.ApplicationproblemJSON403.Details["scopes"])
+	require.Equal(
+		t,
+		http.StatusForbidden,
+		noCore.StatusCode(),
+		string(noCore.Body),
+	)
+	require.Equal(
+		t,
+		[]any{"devices:core"},
+		noCore.ApplicationproblemJSON403.Details["scopes"],
+	)
 
 	dry := del(t, clientv0.DeleteUserParams{WithNodes: new(true), DryRun: new(true)})
 	require.Equal(t, http.StatusOK, dry.StatusCode(), string(dry.Body))
@@ -247,15 +332,30 @@ func TestAPIv0DeleteUser(t *testing.T) {
 	t.Run("a node that registers after the dry run", func(t *testing.T) {
 		servertest.NewClient(t, srv, "tablet", servertest.WithUser(alice))
 
-		stale := del(t, clientv0.DeleteUserParams{WithNodes: new(true), Expect: &dry.JSON200.Expect})
-		require.Equal(t, http.StatusConflict, stale.StatusCode(), string(stale.Body))
-		require.Equal(t, clientv0.ProblemCodeUserChanged, stale.ApplicationproblemJSON409.Code)
+		stale := del(
+			t,
+			clientv0.DeleteUserParams{WithNodes: new(true), Expect: &dry.JSON200.Expect},
+		)
+		require.Equal(
+			t,
+			http.StatusConflict,
+			stale.StatusCode(),
+			string(stale.Body),
+		)
+		require.Equal(
+			t,
+			clientv0.ProblemCodeUserChanged,
+			stale.ApplicationproblemJSON409.Code,
+		)
 	})
 
 	again := del(t, clientv0.DeleteUserParams{WithNodes: new(true), DryRun: new(true)})
 	require.Len(t, again.JSON200.Nodes, 3)
 
-	gone := del(t, clientv0.DeleteUserParams{WithNodes: new(true), Expect: &again.JSON200.Expect})
+	gone := del(
+		t,
+		clientv0.DeleteUserParams{WithNodes: new(true), Expect: &again.JSON200.Expect},
+	)
 	require.Equal(t, http.StatusOK, gone.StatusCode(), string(gone.Body))
 
 	if d := cmp.Diff(again.JSON200, gone.JSON200); d != "" {

@@ -48,13 +48,23 @@ func TestAPIV1CreateUser(t *testing.T) {
 	})
 
 	t.Run("parity", func(t *testing.T) {
-		assertParityIsolated(t, nil, http.MethodPost, "/api/v1/user",
-			[]byte(`{"name":"test","displayName":"Test","email":"t@example.com"}`))
+		assertParityIsolated(
+			t,
+			nil,
+			http.MethodPost,
+			"/api/v1/user",
+			[]byte(`{"name":"test","displayName":"Test","email":"t@example.com"}`),
+		)
 	})
 
 	t.Run("duplicate name parity", func(t *testing.T) {
-		res := assertParityIsolated(t, seedUsers("dup"), http.MethodPost, "/api/v1/user",
-			[]byte(`{"name":"dup"}`))
+		res := assertParityIsolated(
+			t,
+			seedUsers("dup"),
+			http.MethodPost,
+			"/api/v1/user",
+			[]byte(`{"name":"dup"}`),
+		)
 		assertStatus(t, res, http.StatusConflict)
 	})
 
@@ -105,8 +115,13 @@ func TestAPIV1RenameUser(t *testing.T) {
 	})
 
 	t.Run("parity", func(t *testing.T) {
-		assertParityIsolated(t, seedUsers("alice"), http.MethodPost,
-			"/api/v1/user/1/rename/bob", nil)
+		assertParityIsolated(
+			t,
+			seedUsers("alice"),
+			http.MethodPost,
+			"/api/v1/user/1/rename/bob",
+			nil,
+		)
 	})
 
 	t.Run("nonexistent parity", func(t *testing.T) {
@@ -127,7 +142,8 @@ func TestAPIV1RenameUser(t *testing.T) {
 		h.app.state.CreateUserForTest("alice")
 		oidc := h.app.state.CreateUserForTest("bob")
 		require.NoError(t, h.app.state.DB().DB.Model(oidc).Updates(map[string]any{
-			"provider": util.RegisterMethodOIDC, "provider_identifier": "https://idp.example.com/bob",
+			"provider":            util.RegisterMethodOIDC,
+			"provider_identifier": "https://idp.example.com/bob",
 		}).Error)
 
 		res := h.callHuma(http.MethodPost, "/api/v1/user/1/rename/bob", nil)
@@ -172,7 +188,13 @@ func TestAPIV1RenameUser(t *testing.T) {
 
 func TestAPIV1DeleteUser(t *testing.T) {
 	t.Run("parity", func(t *testing.T) {
-		assertParityIsolated(t, seedUsers("alice"), http.MethodDelete, "/api/v1/user/1", nil)
+		assertParityIsolated(
+			t,
+			seedUsers("alice"),
+			http.MethodDelete,
+			"/api/v1/user/1",
+			nil,
+		)
 	})
 
 	t.Run("nonexistent parity", func(t *testing.T) {
@@ -254,7 +276,9 @@ func TestAPIV1UserIDBeyondUint(t *testing.T) {
 // the OpenAPI document, so generated clients decode it.
 func TestAPIV1UserConflictDocumented(t *testing.T) {
 	app := createTestApp(t)
-	_, api := apiv1.Handler(apiv1.Backend{State: app.state, Change: app.Change, Cfg: app.cfg})
+	_, api := apiv1.Handler(
+		apiv1.Backend{State: app.state, Change: app.Change, Cfg: app.cfg},
+	)
 	paths := api.OpenAPI().Paths
 
 	for path, op := range map[string]*huma.Operation{

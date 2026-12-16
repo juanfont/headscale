@@ -32,7 +32,11 @@ func eachDatabase(t *testing.T, test func(t *testing.T, s *State)) {
 }
 
 // eachDatabaseWith is [eachDatabase] with the configuration changed by tune.
-func eachDatabaseWith(t *testing.T, tune func(*types.Config), test func(t *testing.T, s *State)) {
+func eachDatabaseWith(
+	t *testing.T,
+	tune func(*types.Config),
+	test func(t *testing.T, s *State),
+) {
 	t.Helper()
 
 	run := func(t *testing.T, cfg *types.Config) {
@@ -46,7 +50,10 @@ func eachDatabaseWith(t *testing.T, tune func(*types.Config), test func(t *testi
 		test(t, s)
 	}
 
-	t.Run("sqlite", func(t *testing.T) { run(t, persistTestConfig(t.TempDir()+"/headscale.db")) })
+	t.Run(
+		"sqlite",
+		func(t *testing.T) { run(t, persistTestConfig(t.TempDir()+"/headscale.db")) },
+	)
 	t.Run("postgres", func(t *testing.T) { run(t, postgresTestConfig(t)) })
 }
 
@@ -86,11 +93,14 @@ func recordUsers(s *State) *usersPM {
 }
 
 func registerWithKey(s *State, secret string) (types.NodeView, error) {
-	nv, _, err := s.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
-		NodeKey:  key.NewNode().Public(),
-		Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
-	}, key.NewMachine().Public())
+	nv, _, err := s.HandleNodeFromPreAuthKey(
+		tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
+			NodeKey:  key.NewNode().Public(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
+		},
+		key.NewMachine().Public(),
+	)
 
 	return nv, err
 }
@@ -99,7 +109,13 @@ func registerWithKey(s *State, secret string) (types.NodeView, error) {
 // in the database, the NodeStore, the address allocator or the policy
 // manager; that every node it removed was announced as removed; and that
 // every node that is left keeps its addresses.
-func requireUserGone(t *testing.T, s *State, pm *usersPM, del *UserDeletion, changes []change.Change) {
+func requireUserGone(
+	t *testing.T,
+	s *State,
+	pm *usersPM,
+	del *UserDeletion,
+	changes []change.Change,
+) {
 	t.Helper()
 
 	uid := del.User.ID
@@ -109,16 +125,37 @@ func requireUserGone(t *testing.T, s *State, pm *usersPM, del *UserDeletion, cha
 
 	var left int64
 
-	require.NoError(t, s.db.DB.Model(&types.Node{}).Where("user_id = ? OR created_by_user_id = ?", uid, uid).Count(&left).Error)
+	require.NoError(
+		t,
+		s.db.DB.Model(&types.Node{}).
+			Where("user_id = ? OR created_by_user_id = ?", uid, uid).
+			Count(&left).
+			Error,
+	)
 	require.Zero(t, left, "no node row names the user")
-	require.NoError(t, s.db.DB.Model(&types.Credential{}).Where("user_id = ? OR created_by_user_id = ?", uid, uid).Count(&left).Error)
+	require.NoError(
+		t,
+		s.db.DB.Model(&types.Credential{}).
+			Where("user_id = ? OR created_by_user_id = ?", uid, uid).
+			Count(&left).
+			Error,
+	)
 	require.Zero(t, left, "no credential row names the user")
 
-	require.Zero(t, s.ListNodesByUser(types.UserID(uid)).Len(), "the NodeStore has no node of the user")
+	require.Zero(
+		t,
+		s.ListNodesByUser(types.UserID(uid)).Len(),
+		"the NodeStore has no node of the user",
+	)
 
 	gone := set.SetOf(del.AuthKeys)
 	for _, n := range s.ListNodes().All() {
-		require.False(t, refersTo(n, uid, gone), "node %d names the user or a key of it", n.ID())
+		require.False(
+			t,
+			refersTo(n, uid, gone),
+			"node %d names the user or a key of it",
+			n.ID(),
+		)
 
 		for _, ip := range n.IPs() {
 			require.True(t, s.ipAlloc.InUseForTesting(ip), "node %d keeps %s", n.ID(), ip)
@@ -137,7 +174,13 @@ func requireUserGone(t *testing.T, s *State, pm *usersPM, del *UserDeletion, cha
 		require.True(t, removed.Contains(n.ID), "the delete of node %d is sent", n.ID)
 
 		for _, ip := range n.IPs() {
-			require.False(t, s.ipAlloc.InUseForTesting(ip), "node %d's %s is free", n.ID, ip)
+			require.False(
+				t,
+				s.ipAlloc.InUseForTesting(ip),
+				"node %d's %s is free",
+				n.ID,
+				ip,
+			)
 		}
 	}
 
@@ -148,17 +191,25 @@ func requireUserGone(t *testing.T, s *State, pm *usersPM, del *UserDeletion, cha
 func loginNewNode(s *State, user *types.User) (types.NodeView, error) {
 	authID := types.MustAuthID()
 
-	err := s.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
-		MachineKey: key.NewMachine().Public(),
-		NodeKey:    key.NewNode().Public(),
-		Hostname:   "login",
-		Hostinfo:   &tailcfg.Hostinfo{Hostname: "login"},
-	}))
+	err := s.SetAuthCacheEntry(
+		authID,
+		types.NewRegisterAuthRequest(&types.RegistrationData{
+			MachineKey: key.NewMachine().Public(),
+			NodeKey:    key.NewNode().Public(),
+			Hostname:   "login",
+			Hostinfo:   &tailcfg.Hostinfo{Hostname: "login"},
+		}),
+	)
 	if err != nil {
 		return types.NodeView{}, err
 	}
 
-	nv, _, err := s.HandleNodeFromAuthPath(authID, types.UserID(user.ID), nil, util.RegisterMethodOIDC)
+	nv, _, err := s.HandleNodeFromAuthPath(
+		authID,
+		types.UserID(user.ID),
+		nil,
+		util.RegisterMethodOIDC,
+	)
 
 	return nv, err
 }
@@ -210,7 +261,12 @@ func TestDeleteUserTakesANodeThatRegisters(t *testing.T) {
 				}
 
 				go func() {
-					del, changes, err := s.DeleteUserIf(types.UserID(user.ID), true, false, "")
+					del, changes, err := s.DeleteUserIf(
+						types.UserID(user.ID),
+						true,
+						false,
+						"",
+					)
 					done <- result{del, changes, err}
 				}()
 
@@ -230,7 +286,13 @@ func TestDeleteUserTakesANodeThatRegisters(t *testing.T) {
 
 			r := <-done
 			require.NoError(t, r.err, name)
-			require.Equal(t, []types.NodeID{first.ID(), second.ID()}, nodeIDs(r.del.Nodes), "%s: the delete reports both", name)
+			require.Equal(
+				t,
+				[]types.NodeID{first.ID(), second.ID()},
+				nodeIDs(r.del.Nodes),
+				"%s: the delete reports both",
+				name,
+			)
 			requireUserGone(t, s, pm, r.del, r.changes)
 		}
 	})
@@ -313,20 +375,44 @@ func TestDeleteUserRaces(t *testing.T) {
 			wg.Wait()
 
 			if nodeErr != nil {
-				require.ErrorIs(t, nodeErr, ErrNodeNotInNodeStore, "round %d: only the user deletion's removal lets the node delete fail", round)
+				require.ErrorIs(
+					t,
+					nodeErr,
+					ErrNodeNotInNodeStore,
+					"round %d: only the user deletion's removal lets the node delete fail",
+					round,
+				)
 			}
 
 			require.NoError(t, userDelErr)
 
 			reported := nodeIDs(del.Nodes)
-			require.Equal(t, !deleted, slices.Contains(reported, first.ID()), "round %d: the first node is removed once", round)
+			require.Equal(
+				t,
+				!deleted,
+				slices.Contains(reported, first.ID()),
+				"round %d: the first node is removed once",
+				round,
+			)
 
 			for _, id := range nodes {
-				require.Contains(t, reported, id, "round %d: a node that registered is reported", round)
+				require.Contains(
+					t,
+					reported,
+					id,
+					"round %d: a node that registered is reported",
+					round,
+				)
 			}
 
 			for _, id := range keys {
-				require.Contains(t, del.AuthKeys, id, "round %d: a key that was made is reported", round)
+				require.Contains(
+					t,
+					del.AuthKeys,
+					id,
+					"round %d: a key that was made is reported",
+					round,
+				)
 			}
 
 			requireUserGone(t, s, pm, del, changes)
@@ -431,7 +517,10 @@ func TestDeleteUserDryRunLocksNothing(t *testing.T) {
 		// SQLite has one connection, which a held transaction would take.
 		if s.db.DB.Name() == "postgres" {
 			row := s.db.DB.Begin()
-			require.NoError(t, row.Exec("SELECT id FROM users WHERE id = ? FOR UPDATE", uid).Error)
+			require.NoError(
+				t,
+				row.Exec("SELECT id FROM users WHERE id = ? FOR UPDATE", uid).Error,
+			)
 
 			defer row.Rollback()
 		}
@@ -513,36 +602,63 @@ func TestDeleteUserBesideATagWrite(t *testing.T) {
 
 			const hook = "test:tag-between-read-and-delete"
 
-			require.NoError(t, s.db.DB.Callback().Delete().Before("gorm:delete").Register(hook, func(db *gorm.DB) {
-				if db.Statement.Table != "nodes" {
-					return
-				}
+			require.NoError(
+				t,
+				s.db.DB.Callback().
+					Delete().
+					Before("gorm:delete").
+					Register(hook, func(db *gorm.DB) {
+						if db.Statement.Table != "nodes" {
+							return
+						}
 
-				once.Do(func() {
-					go func() {
-						_, _, err := s.SetNodeTags(node.ID(), []string{"tag:a"})
-						tagged <- err
-					}()
+						once.Do(func() {
+							go func() {
+								_, _, err := s.SetNodeTags(node.ID(), []string{"tag:a"})
+								tagged <- err
+							}()
 
-					// Until the tag write ended (PostgreSQL, once), waits
-					// on the owners lock, or, on SQLite, which has one
-					// connection, holds its persist with the node tagged.
-					require.Eventually(t, func() bool {
-						return len(tagged) > 0 || parkedIn("(*State).SetNodeTagsIf", "sync.RWMutex.RLock") || persistingTag(s, node.ID())
-					}, 5*time.Second, time.Millisecond)
-				})
-			}))
+							// Until the tag write ended (PostgreSQL, once), waits
+							// on the owners lock, or, on SQLite, which has one
+							// connection, holds its persist with the node tagged.
+							require.Eventually(t, func() bool {
+								return len(tagged) > 0 ||
+									parkedIn(
+										"(*State).SetNodeTagsIf",
+										"sync.RWMutex.RLock",
+									) ||
+									persistingTag(s, node.ID())
+							}, 5*time.Second, time.Millisecond)
+						})
+					}),
+			)
 			t.Cleanup(func() { _ = s.db.DB.Callback().Delete().Remove(hook) })
 
 			del, changes, err := s.DeleteUserIf(uid, true, false, "")
 			require.NoError(t, err)
-			require.Equal(t, []types.NodeID{node.ID()}, nodeIDs(del.Nodes), "the delete read the node as the user's")
-			require.ErrorIs(t, <-tagged, ErrNodeNotFound, "the tag write finds the node gone")
+			require.Equal(
+				t,
+				[]types.NodeID{node.ID()},
+				nodeIDs(del.Nodes),
+				"the delete read the node as the user's",
+			)
+			require.ErrorIs(
+				t,
+				<-tagged,
+				ErrNodeNotFound,
+				"the tag write finds the node gone",
+			)
 			requireUserGone(t, s, pm, del, changes)
 
 			var rows int64
 
-			require.NoError(t, s.db.DB.Model(&types.Node{}).Where("id = ?", node.ID()).Count(&rows).Error)
+			require.NoError(
+				t,
+				s.db.DB.Model(&types.Node{}).
+					Where("id = ?", node.ID()).
+					Count(&rows).
+					Error,
+			)
 			require.Zero(t, rows, "no row comes back")
 		})
 	})
@@ -632,11 +748,14 @@ func TestDeletePreAuthKeyForgetsItOnNodes(t *testing.T) {
 			k, err := s.CreatePreAuthKey(user.TypedID(), true, ephemeral, nil, nil)
 			require.NoError(t, err)
 
-			n, _, err := s.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
-				NodeKey:  key.NewNode().Public(),
-				Hostinfo: &tailcfg.Hostinfo{Hostname: "joined"},
-			}, key.NewMachine().Public())
+			n, _, err := s.HandleNodeFromPreAuthKey(
+				tailcfg.RegisterRequest{
+					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
+					NodeKey:  key.NewNode().Public(),
+					Hostinfo: &tailcfg.Hostinfo{Hostname: "joined"},
+				},
+				key.NewMachine().Public(),
+			)
 			require.NoError(t, err)
 			require.Equal(t, k.ID, n.AuthKeyID().Get())
 
@@ -654,11 +773,23 @@ func TestDeletePreAuthKeyForgetsItOnNodes(t *testing.T) {
 		require.Nil(t, row.AuthKeyID)
 
 		got, _ := s.GetNodeByID(plain.ID())
-		require.False(t, got.AuthKeyID().Valid(), "the NodeStore forgets the key the row forgot")
-		require.False(t, got.AuthKey().Valid())
+		require.False(
+			t,
+			got.AuthKeyID().Valid(),
+			"the NodeStore forgets the key the row forgot",
+		)
+		require.False(
+			t,
+			got.AuthKey().Valid(),
+		)
 
 		got, _ = s.GetNodeByID(eph.ID())
-		require.Equal(t, ephKey, got.AuthKeyID().Get(), "control: the kept ephemeral key stays referred to")
+		require.Equal(
+			t,
+			ephKey,
+			got.AuthKeyID().Get(),
+			"control: the kept ephemeral key stays referred to",
+		)
 	})
 }
 
@@ -703,7 +834,10 @@ func TestNodeExpiryWriteThatChangesNothingSendsNothing(t *testing.T) {
 	stored, err := s.DB().GetNodeByID(node.ID)
 	require.NoError(t, err)
 	require.NotNil(t, stored.Expiry)
-	assert.True(t, now.Truncate(time.Microsecond).Equal(stored.Expiry.Truncate(time.Microsecond)))
+	assert.True(
+		t,
+		now.Truncate(time.Microsecond).Equal(stored.Expiry.Truncate(time.Microsecond)),
+	)
 }
 
 // TestRegistrationCachesFirstUse: the node's copy of its auth key holds the
@@ -720,11 +854,14 @@ func TestRegistrationCachesFirstUse(t *testing.T) {
 			k, err := s.CreatePreAuthKey(user.TypedID(), reusable, false, nil, nil)
 			require.NoError(t, err)
 
-			n, _, err := s.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
-				NodeKey:  key.NewNode().Public(),
-				Hostinfo: &tailcfg.Hostinfo{Hostname: "first-use"},
-			}, machine)
+			n, _, err := s.HandleNodeFromPreAuthKey(
+				tailcfg.RegisterRequest{
+					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
+					NodeKey:  key.NewNode().Public(),
+					Hostinfo: &tailcfg.Hostinfo{Hostname: "first-use"},
+				},
+				machine,
+			)
 			require.NoError(t, err)
 
 			stored, err := s.GetPreAuthKeyByID(k.ID)
@@ -736,8 +873,18 @@ func TestRegistrationCachesFirstUse(t *testing.T) {
 			require.Equal(t, k.ID, cached.AuthKeyID().Get())
 
 			got, ok := cached.AuthKey().FirstUsed().GetOk()
-			require.True(t, ok, "the NodeStore's key holds it")
-			require.True(t, stored.FirstUsed.Equal(got), "as stored: %s, cached %s", stored.FirstUsed, got)
+			require.True(
+				t,
+				ok,
+				"the NodeStore's key holds it",
+			)
+			require.True(
+				t,
+				stored.FirstUsed.Equal(got),
+				"as stored: %s, cached %s",
+				stored.FirstUsed,
+				got,
+			)
 
 			return n
 		}
@@ -757,9 +904,17 @@ func TestMergeWriteKeepsALoginsKeyOverACopyChange(t *testing.T) {
 	prior := &types.Node{AuthKeyID: &oldID, AuthKey: &types.Credential{ID: oldID}}
 	candidate := &types.Node{AuthKeyID: &newID, AuthKey: &types.Credential{ID: newID}}
 
-	stamped := &types.Node{AuthKeyID: &oldID, AuthKey: &types.Credential{ID: oldID, FirstUsed: new(time.Now())}}
+	stamped := &types.Node{
+		AuthKeyID: &oldID,
+		AuthKey:   &types.Credential{ID: oldID, FirstUsed: new(time.Now())},
+	}
 	mergeWrite(stamped, prior, candidate)
-	require.Equal(t, newID, *stamped.AuthKeyID, "a change to the old key's copy does not undo the login")
+	require.Equal(
+		t,
+		newID,
+		*stamped.AuthKeyID,
+		"a change to the old key's copy does not undo the login",
+	)
 
 	replaced := &types.Node{AuthKeyID: &otherID, AuthKey: &types.Credential{ID: otherID}}
 	mergeWrite(replaced, prior, candidate)
@@ -778,7 +933,10 @@ func TestPersistLockSurvivesAPanic(t *testing.T) {
 
 	panicking := func(t *testing.T, register func(name string, fn func(*gorm.DB)) error) {
 		t.Helper()
-		require.NoError(t, register("test:panic", func(*gorm.DB) { panic("in the database") }))
+		require.NoError(
+			t,
+			register("test:panic", func(*gorm.DB) { panic("in the database") }),
+		)
 	}
 
 	holds := []struct {

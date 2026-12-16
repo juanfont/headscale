@@ -92,8 +92,14 @@ func approvalNewDevice(t *testing.T, s *State) {
 		t.Run(tt.name, func(t *testing.T) {
 			s.SetDeviceApprovalForTesting(tt.setting)
 
-			node := approvalLoginAs(t, s, approvalUser(t, s), tt.login,
-				key.NewMachine().Public(), key.NewNode().Public())
+			node := approvalLoginAs(
+				t,
+				s,
+				approvalUser(t, s),
+				tt.login,
+				key.NewMachine().Public(),
+				key.NewNode().Public(),
+			)
 
 			require.Equal(t, tt.want, node.Approved())
 			requireApproval(t, s, tt.want, node.ID())
@@ -123,30 +129,42 @@ func approvalKnownDevice(t *testing.T, s *State) {
 		want   bool
 	}{
 		{
-			name:  "re-auth with a pre-approved key approves",
-			first: loginKey, again: loginPreapprovedKey, rotate: true,
-			want: true,
+			name:   "re-auth with a pre-approved key approves",
+			first:  loginKey,
+			again:  loginPreapprovedKey,
+			rotate: true,
+			want:   true,
 		},
 		{
-			name:  "re-auth with an ordinary key stays pending",
-			first: loginKey, again: loginKey, rotate: true,
+			name:   "re-auth with an ordinary key stays pending",
+			first:  loginKey,
+			again:  loginKey,
+			rotate: true,
 		},
 		{
 			name:  "restart with a pre-approved key stays pending",
-			first: loginKey, again: loginPreapprovedKey,
+			first: loginKey,
+			again: loginPreapprovedKey,
 		},
 		{
-			name:  "oidc login again stays pending",
-			first: loginOIDC, again: loginOIDC, rotate: true,
+			name:   "oidc login again stays pending",
+			first:  loginOIDC,
+			again:  loginOIDC,
+			rotate: true,
 		},
 		{
-			name:  "manual registration approves a pending profile",
-			first: loginOIDC, again: loginManual, rotate: true,
-			want: true,
+			name:   "manual registration approves a pending profile",
+			first:  loginOIDC,
+			again:  loginManual,
+			rotate: true,
+			want:   true,
 		},
 		{
-			name:  "re-auth of a revoked device with an ordinary key stays revoked",
-			first: loginPreapprovedKey, unapprove: true, again: loginKey, rotate: true,
+			name:      "re-auth of a revoked device with an ordinary key stays revoked",
+			first:     loginPreapprovedKey,
+			unapprove: true,
+			again:     loginKey,
+			rotate:    true,
 		},
 		{
 			name:      "re-auth of a revoked device with a pre-approved key approves",
@@ -208,7 +226,14 @@ func approvalProfiles(t *testing.T, s *State) {
 	owner := approvalUser(t, s)
 	machine := key.NewMachine().Public()
 
-	a := approvalLoginAs(t, s, owner, loginKey, machine, key.NewNode().Public())
+	a := approvalLoginAs(
+		t,
+		s,
+		owner,
+		loginKey,
+		machine,
+		key.NewNode().Public(),
+	)
 	b := approvalLoginAs(
 		t,
 		s,
@@ -305,7 +330,9 @@ func approvalRegistrationChange(t *testing.T, s *State) {
 		})
 
 		nv, c, err := s.HandleNodeFromPreAuthKey(
-			approvalRegisterRequest(secret, key.NewNode().Public()), machine)
+			approvalRegisterRequest(secret, key.NewNode().Public()),
+			machine,
+		)
 		require.NoError(t, err)
 
 		return nv, c
@@ -432,8 +459,14 @@ func approvalConcurrentWrites(t *testing.T, s *State) {
 func approvalGuardedWrite(t *testing.T, s *State) {
 	t.Helper()
 
-	node := approvalLoginAs(t, s, approvalUser(t, s), loginKey,
-		key.NewMachine().Public(), key.NewNode().Public())
+	node := approvalLoginAs(
+		t,
+		s,
+		approvalUser(t, s),
+		loginKey,
+		key.NewMachine().Public(),
+		key.NewNode().Public(),
+	)
 
 	_, _, err := s.SetNodeApproval(node.ID(), "stale", true)
 	require.ErrorIs(t, err, ErrNodeRevisionChanged)
@@ -465,8 +498,14 @@ func approvalGuardedWrite(t *testing.T, s *State) {
 func approvalExpiredNode(t *testing.T, s *State) {
 	t.Helper()
 
-	node := approvalLoginAs(t, s, approvalUser(t, s), loginKey,
-		key.NewMachine().Public(), key.NewNode().Public())
+	node := approvalLoginAs(
+		t,
+		s,
+		approvalUser(t, s),
+		loginKey,
+		key.NewMachine().Public(),
+		key.NewNode().Public(),
+	)
 
 	expired, _, err := s.ExpireNodeAt(node.ID(), time.Now().Add(-time.Hour))
 	require.NoError(t, err)
@@ -494,7 +533,8 @@ func approvalRouter(t *testing.T, s *State) {
 	uid := types.UserID(approvalUser(t, s).ID)
 
 	req := approvalRegisterRequest(
-		approvalKey(t, s, hsdb.NewPreAuthKey{User: &uid}), key.NewNode().Public(),
+		approvalKey(t, s, hsdb.NewPreAuthKey{User: &uid}),
+		key.NewNode().Public(),
 	)
 	req.Hostinfo.RoutableIPs = []netip.Prefix{route}
 
@@ -556,7 +596,8 @@ func approvalWaitsForRegistration(t *testing.T, s *State) {
 
 	wg.Go(func() {
 		b, _, enrollErr = s.HandleNodeFromPreAuthKey(
-			approvalRegisterRequest(secret, key.NewNode().Public()), machine,
+			approvalRegisterRequest(secret, key.NewNode().Public()),
+			machine,
 		)
 	})
 	<-inserted
@@ -652,10 +693,22 @@ func TestDeviceApprovalSurvivesSettingAndRestart(t *testing.T) {
 			require.True(t, s.DeviceApproval())
 
 			user := approvalUser(t, s)
-			pending := approvalLoginAs(t, s, user, loginKey,
-				key.NewMachine().Public(), key.NewNode().Public())
-			approved := approvalLoginAs(t, s, user, loginPreapprovedKey,
-				key.NewMachine().Public(), key.NewNode().Public())
+			pending := approvalLoginAs(
+				t,
+				s,
+				user,
+				loginKey,
+				key.NewMachine().Public(),
+				key.NewNode().Public(),
+			)
+			approved := approvalLoginAs(
+				t,
+				s,
+				user,
+				loginPreapprovedKey,
+				key.NewMachine().Public(),
+				key.NewNode().Public(),
+			)
 
 			s.SetDeviceApprovalForTesting(false)
 			requireApproval(t, s, false, pending.ID())

@@ -53,7 +53,12 @@ func TestIssue3267ViaGrantBroaderDestination(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			aliceLaptop := node("alice-laptop", "100.64.0.10", "fd7a:115c:a1e0::a", users[0])
+			aliceLaptop := node(
+				"alice-laptop",
+				"100.64.0.10",
+				"fd7a:115c:a1e0::a",
+				users[0],
+			)
 			aliceLaptop.ID = 1
 
 			router := node("subnet-router", "100.64.0.11", "fd7a:115c:a1e0::b", users[0])
@@ -89,29 +94,52 @@ func TestIssue3267ViaGrantBroaderDestination(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, pol.validate())
 
-			t.Run("compileFilterRulesForNode_emits_rule_with_grant_dst", func(t *testing.T) {
-				t.Parallel()
+			t.Run(
+				"compileFilterRulesForNode_emits_rule_with_grant_dst",
+				func(t *testing.T) {
+					t.Parallel()
 
-				rules := pol.compileFilterRulesForNode(users, router.View(), nodes.ViewSlice())
+					rules := pol.compileFilterRulesForNode(
+						users,
+						router.View(),
+						nodes.ViewSlice(),
+					)
 
-				found := slices.ContainsFunc(rules, func(r tailcfg.FilterRule) bool {
-					return slices.ContainsFunc(r.DstPorts, func(d tailcfg.NetPortRange) bool {
-						return d.IP == tc.dst
+					found := slices.ContainsFunc(rules, func(r tailcfg.FilterRule) bool {
+						return slices.ContainsFunc(
+							r.DstPorts,
+							func(d tailcfg.NetPortRange) bool {
+								return d.IP == tc.dst
+							},
+						)
 					})
-				})
-				require.Truef(t, found,
-					"router %s must receive a via filter rule whose DstPorts.IP equals the grant dst %q; got rules=%+v",
-					router.Hostname, tc.dst, rules)
-			})
+					require.Truef(
+						t,
+						found,
+						"router %s must receive a via filter rule whose DstPorts.IP equals the grant dst %q; got rules=%+v",
+						router.Hostname,
+						tc.dst,
+						rules,
+					)
+				},
+			)
 
 			t.Run("ViaRoutesForPeer_includes_advertised_prefix", func(t *testing.T) {
 				t.Parallel()
 
 				result := pm.ViaRoutesForPeer(aliceLaptop.View(), router.View())
-				require.Contains(t, result.Include, route,
-					"alice viewing tag:subnet-router must Include advertised prefix %s — drives AllowedIPs in state.RoutesForPeer", route)
-				require.Empty(t, result.Exclude,
-					"alice viewing tag:subnet-router must not Exclude any prefix — there is no competing via tag")
+				require.Contains(
+					t,
+					result.Include,
+					route,
+					"alice viewing tag:subnet-router must Include advertised prefix %s — drives AllowedIPs in state.RoutesForPeer",
+					route,
+				)
+				require.Empty(
+					t,
+					result.Exclude,
+					"alice viewing tag:subnet-router must not Exclude any prefix — there is no competing via tag",
+				)
 			})
 		})
 	}

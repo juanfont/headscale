@@ -416,7 +416,11 @@ func TestRapidLeafOptionPlacement(t *testing.T) {
 		withAlias,
 		interleaved,
 	)
-	t.Logf("reached %d of %d canonical leaves", len(hit), len(leaves))
+	t.Logf(
+		"reached %d of %d canonical leaves",
+		len(hit),
+		len(leaves),
+	)
 }
 
 func TestAllLeafGlobalOptionPositions(t *testing.T) {

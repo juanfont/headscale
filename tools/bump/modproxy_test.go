@@ -26,44 +26,46 @@ type fakeProxy struct {
 func (p fakeProxy) serve(t *testing.T) {
 	t.Helper()
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		path := strings.TrimPrefix(r.URL.Path, "/")
+	srv := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			path := strings.TrimPrefix(r.URL.Path, "/")
 
-		if mod, ok := strings.CutSuffix(path, "/@latest"); ok {
-			writeInfo(w, p.latest, mod)
+			if mod, ok := strings.CutSuffix(path, "/@latest"); ok {
+				writeInfo(w, p.latest, mod)
 
-			return
-		}
+				return
+			}
 
-		mod, rest, ok := strings.Cut(path, "/@v/")
-		if !ok {
-			http.NotFound(w, r)
+			mod, rest, ok := strings.Cut(path, "/@v/")
+			if !ok {
+				http.NotFound(w, r)
 
-			return
-		}
+				return
+			}
 
-		if version, ok := strings.CutSuffix(rest, ".info"); ok {
-			writeInfo(w, p.info, mod+"@"+version)
+			if version, ok := strings.CutSuffix(rest, ".info"); ok {
+				writeInfo(w, p.info, mod+"@"+version)
 
-			return
-		}
+				return
+			}
 
-		version, found := strings.CutSuffix(rest, ".mod")
-		if !found {
-			http.NotFound(w, r)
+			version, found := strings.CutSuffix(rest, ".mod")
+			if !found {
+				http.NotFound(w, r)
 
-			return
-		}
+				return
+			}
 
-		body, ok := p.gomod[mod+"@"+version]
-		if !ok {
-			http.NotFound(w, r)
+			body, ok := p.gomod[mod+"@"+version]
+			if !ok {
+				http.NotFound(w, r)
 
-			return
-		}
+				return
+			}
 
-		_, _ = w.Write([]byte(body))
-	}))
+			_, _ = w.Write([]byte(body))
+		}),
+	)
 	t.Cleanup(srv.Close)
 
 	previous := proxyBase
@@ -116,9 +118,13 @@ func TestLatestVersion(t *testing.T) {
 		{
 			name: "upgrade",
 			proxy: fakeProxy{
-				latest: map[string]versionInfo{path: {Version: "v1.3.0", Time: day("2026-09-01")}},
-				info:   map[string]versionInfo{path + "@v1.2.0": {Version: "v1.2.0", Time: day("2026-06-01")}},
-				gomod:  map[string]string{path + "@v1.3.0": modOf(path)},
+				latest: map[string]versionInfo{
+					path: {Version: "v1.3.0", Time: day("2026-09-01")},
+				},
+				info: map[string]versionInfo{
+					path + "@v1.2.0": {Version: "v1.2.0", Time: day("2026-06-01")},
+				},
+				gomod: map[string]string{path + "@v1.3.0": modOf(path)},
 			},
 			current: "v1.2.0",
 			want:    "v1.3.0",
@@ -126,7 +132,9 @@ func TestLatestVersion(t *testing.T) {
 		{
 			name: "nothing newer",
 			proxy: fakeProxy{
-				latest: map[string]versionInfo{path: {Version: "v1.2.0", Time: day("2026-06-01")}},
+				latest: map[string]versionInfo{
+					path: {Version: "v1.2.0", Time: day("2026-06-01")},
+				},
 			},
 			current: "v1.2.0",
 			want:    "v1.2.0",
@@ -136,7 +144,9 @@ func TestLatestVersion(t *testing.T) {
 			// happens on. Semver says newer, the commit date says otherwise.
 			name: "stray tag dated before the pinned version",
 			proxy: fakeProxy{
-				latest: map[string]versionInfo{path: {Version: "v0.91.0", Time: day("2024-02-01")}},
+				latest: map[string]versionInfo{
+					path: {Version: "v0.91.0", Time: day("2024-02-01")},
+				},
 				info: map[string]versionInfo{
 					path + "@v0.90.0": {Version: "v0.90.0", Time: day("2026-06-01")},
 				},
@@ -150,8 +160,10 @@ func TestLatestVersion(t *testing.T) {
 			// the version string itself with no round trip.
 			name: "stray tag against a pseudo-version",
 			proxy: fakeProxy{
-				latest: map[string]versionInfo{path: {Version: "v1.9.0", Time: day("2024-01-01")}},
-				gomod:  map[string]string{path + "@v1.9.0": modOf(path)},
+				latest: map[string]versionInfo{
+					path: {Version: "v1.9.0", Time: day("2024-01-01")},
+				},
+				gomod: map[string]string{path + "@v1.9.0": modOf(path)},
 			},
 			current: "v1.8.1-0.20260601120000-abcdef123456",
 			wantErr: errStrayTag,
@@ -159,8 +171,10 @@ func TestLatestVersion(t *testing.T) {
 		{
 			name: "module moved to a new path",
 			proxy: fakeProxy{
-				latest: map[string]versionInfo{path: {Version: "v2.0.0", Time: day("2026-09-01")}},
-				gomod:  map[string]string{path + "@v2.0.0": modOf("example.org/thing")},
+				latest: map[string]versionInfo{
+					path: {Version: "v2.0.0", Time: day("2026-09-01")},
+				},
+				gomod: map[string]string{path + "@v2.0.0": modOf("example.org/thing")},
 			},
 			current: "v1.2.0",
 			wantErr: errModuleMoved,
@@ -168,8 +182,10 @@ func TestLatestVersion(t *testing.T) {
 		{
 			name: "not previously required",
 			proxy: fakeProxy{
-				latest: map[string]versionInfo{path: {Version: "v1.0.0", Time: day("2026-09-01")}},
-				gomod:  map[string]string{path + "@v1.0.0": modOf(path)},
+				latest: map[string]versionInfo{
+					path: {Version: "v1.0.0", Time: day("2026-09-01")},
+				},
+				gomod: map[string]string{path + "@v1.0.0": modOf(path)},
 			},
 			current: "",
 			want:    "v1.0.0",
@@ -281,7 +297,11 @@ func TestCheckDowngrades(t *testing.T) {
 	parse := func(t *testing.T, requires string) *modfile.File {
 		t.Helper()
 
-		f, err := modfile.Parse("go.mod", []byte("module example.com/app\n\ngo 1.24\n\nrequire (\n"+requires+")\n"), nil)
+		f, err := modfile.Parse(
+			"go.mod",
+			[]byte("module example.com/app\n\ngo 1.24\n\nrequire (\n"+requires+")\n"),
+			nil,
+		)
 		if err != nil {
 			t.Fatal(err)
 		}

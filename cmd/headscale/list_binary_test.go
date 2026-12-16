@@ -42,16 +42,23 @@ func TestListPagesThroughBinary(t *testing.T) {
 		{name: "a row empty", page: `{"users": [{}]}`, stderr: "it has no users[0].created.", code: 1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("Headscale-Version", version)
-				_, _ = w.Write([]byte(tt.page))
-			}))
+			s := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Headscale-Version", version)
+					_, _ = w.Write([]byte(tt.page))
+				}),
+			)
 			t.Cleanup(s.Close)
 
 			var stdout, stderr bytes.Buffer
 
 			cmd := exec.CommandContext(t.Context(), bin, "users", "list", "-o", "json")
-			cmd.Env = append(os.Environ(), "HEADSCALE_CLI_ADDRESS="+s.URL, "HEADSCALE_CLI_API_KEY=key", "HOME="+t.TempDir())
+			cmd.Env = append(
+				os.Environ(),
+				"HEADSCALE_CLI_ADDRESS="+s.URL,
+				"HEADSCALE_CLI_API_KEY=key",
+				"HOME="+t.TempDir(),
+			)
 			cmd.Stdout, cmd.Stderr = &stdout, &stderr
 
 			_ = cmd.Run()

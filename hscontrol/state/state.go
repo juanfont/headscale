@@ -456,7 +456,10 @@ func checkNodeAddresses(nodes types.Nodes) error {
 		if len(ips) == 0 {
 			errs = append(errs, fmt.Errorf(
 				"%w: node %d %q; set its ipv4 or ipv6 column in the nodes table to an unused address from the configured prefixes",
-				ErrNodeAddressMissing, node.ID, node.Hostname))
+				ErrNodeAddressMissing,
+				node.ID,
+				node.Hostname,
+			))
 		}
 
 		var outside []string
@@ -465,7 +468,13 @@ func checkNodeAddresses(nodes types.Nodes) error {
 			if other, ok := holder[ip]; ok {
 				errs = append(errs, fmt.Errorf(
 					"%w: %s is held by node %d %q and node %d %q; give one of them an unused address from the configured prefixes in the nodes table",
-					ErrNodeAddressShared, ip, other.ID, other.Hostname, node.ID, node.Hostname))
+					ErrNodeAddressShared,
+					ip,
+					other.ID,
+					other.Hostname,
+					node.ID,
+					node.Hostname,
+				))
 			} else {
 				holder[ip] = node
 			}
@@ -478,7 +487,11 @@ func checkNodeAddresses(nodes types.Nodes) error {
 		if len(outside) > 0 {
 			errs = append(errs, fmt.Errorf(
 				"%w: node %d %q holds %s; give it addresses from the configured prefixes, inside 100.64.0.0/10 (less 100.115.92.0/23) and fd7a:115c:a1e0::/48, in the nodes table",
-				ErrNodeAddressOutside, node.ID, node.Hostname, strings.Join(outside, ", ")))
+				ErrNodeAddressOutside,
+				node.ID,
+				node.Hostname,
+				strings.Join(outside, ", "),
+			))
 		}
 	}
 
@@ -490,7 +503,10 @@ func checkNodeAddresses(nodes types.Nodes) error {
 func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 	defaults := config.Default().Tuning
 
-	cacheExpiration := cmp.Or(cfg.Tuning.RegisterCacheExpiration, defaults.RegisterCacheExpiration)
+	cacheExpiration := cmp.Or(
+		cfg.Tuning.RegisterCacheExpiration,
+		defaults.RegisterCacheExpiration,
+	)
 
 	cacheMaxEntries := defaults.RegisterCacheMaxEntries
 	if cfg.Tuning.RegisterCacheMaxEntries > 0 {
@@ -508,7 +524,12 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 		}
 	}()
 
-	ipAlloc, err := hsdb.NewIPAllocator(db, cfg.Prefixes.V4, cfg.Prefixes.V6, cfg.Prefixes.Allocation)
+	ipAlloc, err := hsdb.NewIPAllocator(
+		db,
+		cfg.Prefixes.V4,
+		cfg.Prefixes.V6,
+		cfg.Prefixes.Allocation,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("initializing IP allocator: %w", err)
 	}
@@ -532,14 +553,20 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 		// Legacy reports must pass the same checks before entering the NodeStore.
 		// The next persist rewrites trimmed or discarded metadata.
 		if len(node.Hostname) > types.MaxHostnameLength {
-			log.Warn().Uint64(zf.NodeID, node.ID.Uint64()).Msg("trimming oversized stored hostname")
-			node.Hostname = strings.Clone(truncate.String(node.Hostname, types.MaxHostnameLength))
+			log.Warn().
+				Uint64(zf.NodeID, node.ID.Uint64()).
+				Msg("trimming oversized stored hostname")
+			node.Hostname = strings.Clone(
+				truncate.String(node.Hostname, types.MaxHostnameLength),
+			)
 		}
 
 		node.Endpoints = slices.DeleteFunc(node.Endpoints, func(ep netip.AddrPort) bool {
 			return ep.Addr().Zone() != ""
 		})
-		node.Endpoints = slices.Clone(node.Endpoints[:min(len(node.Endpoints), types.MaxEndpoints)])
+		node.Endpoints = slices.Clone(
+			node.Endpoints[:min(len(node.Endpoints), types.MaxEndpoints)],
+		)
 
 		if hi := node.Hostinfo; hi != nil {
 			if hi.NetInfo != nil {
@@ -547,19 +574,26 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 			}
 
 			if len(hi.Hostname) > types.MaxHostnameLength {
-				hi.Hostname = strings.Clone(truncate.String(hi.Hostname, types.MaxHostnameLength))
+				hi.Hostname = strings.Clone(
+					truncate.String(hi.Hostname, types.MaxHostnameLength),
+				)
 			}
 
 			if len(hi.RoutableIPs) > types.MaxRoutableIPs {
 				log.Warn().Uint64(zf.NodeID, node.ID.Uint64()).Msgf(
-					"too many stored routes, keeping the first %d", types.MaxRoutableIPs)
+					"too many stored routes, keeping the first %d",
+					types.MaxRoutableIPs,
+				)
 				hi.RoutableIPs = slices.Clone(hi.RoutableIPs[:types.MaxRoutableIPs])
 			}
 		}
 
 		err := types.ValidateHostinfo(node.Hostinfo)
 		if err != nil {
-			log.Warn().Uint64(zf.NodeID, node.ID.Uint64()).Err(err).Msg("discarding stored Hostinfo until the node reports again")
+			log.Warn().
+				Uint64(zf.NodeID, node.ID.Uint64()).
+				Err(err).
+				Msg("discarding stored Hostinfo until the node reports again")
 			node.Hostinfo = nil
 		}
 	}
@@ -595,7 +629,9 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 		}
 
 		if errors.Is(textErr, policyv2.ErrPolicyNUL) {
-			log.Warn().Err(textErr).Msg("the policy where it is kept is refused by a reload; it is in force as before")
+			log.Warn().
+				Err(textErr).
+				Msg("the policy where it is kept is refused by a reload; it is in force as before")
 
 			refused = &InvalidPolicyError{Policy: pol, Err: textErr}
 		} else if textErr != nil {
@@ -603,10 +639,15 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 			// it: a list or a scalar other than null still does.
 			_, err := policyv2.ParsePolicy(pol)
 			if err != nil {
-				return nil, fmt.Errorf("initializing policy manager: parsing policy: %w", err)
+				return nil, fmt.Errorf(
+					"initializing policy manager: parsing policy: %w",
+					err,
+				)
 			}
 
-			log.Warn().Err(textErr).Msg("the policy where it is kept is refused; no policy is in force")
+			log.Warn().
+				Err(textErr).
+				Msg("the policy where it is kept is refused; no policy is in force")
 
 			refused = &InvalidPolicyError{Policy: pol, Err: textErr}
 			pol, polUpdated = nil, time.Time{}
@@ -620,12 +661,16 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 
 	batchSize := cmp.Or(cfg.Tuning.NodeStoreBatchSize, defaults.NodeStoreBatchSize)
 
-	batchTimeout := cmp.Or(cfg.Tuning.NodeStoreBatchTimeout, defaults.NodeStoreBatchTimeout)
+	batchTimeout := cmp.Or(
+		cfg.Tuning.NodeStoreBatchTimeout,
+		defaults.NodeStoreBatchTimeout,
+	)
 
 	nodeStore := NewNodeStore(nodes, policyPeersFunc(polMan), batchSize, batchTimeout)
 	polMan.SetRouterSession(nodeStore.RouterSession)
 	nodeStore.reservedLabel = func(label string) bool {
-		return cfg.DNSConfig.BaseDomain != "" && cfg.HasExtraRecord(label+"."+cfg.DNSConfig.BaseDomain)
+		return cfg.DNSConfig.BaseDomain != "" &&
+			cfg.HasExtraRecord(label+"."+cfg.DNSConfig.BaseDomain)
 	}
 	nodeStore.Start()
 
@@ -815,7 +860,10 @@ func (s *State) userCreated(user types.User) (*types.User, change.Change, error)
 	c, err := s.updatePolicyManagerUsers()
 	if err != nil {
 		// The user is stored: peers get what a creation always sends.
-		return &user, change.PolicyChange(), fmt.Errorf("updating policy manager after user creation: %w", err)
+		return &user, change.PolicyChange(), fmt.Errorf(
+			"updating policy manager after user creation: %w",
+			err,
+		)
 	}
 
 	// Even if the policy manager doesn't detect a filter change, SSH policies
@@ -834,13 +882,22 @@ func (s *State) userCreated(user types.User) (*types.User, change.Change, error)
 
 // UpdateUser modifies an existing user using the provided update function within a transaction.
 // Returns the updated user, change set, and any error.
-func (s *State) UpdateUser(userID types.UserID, updateFn func(*types.User) error) (*types.User, change.Change, error) {
-	return s.updateUser(userID, func(_ *gorm.DB, u *types.User) error { return updateFn(u) })
+func (s *State) UpdateUser(
+	userID types.UserID,
+	updateFn func(*types.User) error,
+) (*types.User, change.Change, error) {
+	return s.updateUser(
+		userID,
+		func(_ *gorm.DB, u *types.User) error { return updateFn(u) },
+	)
 }
 
 // updateUser is [State.UpdateUser], with the transaction for updateFn's own
 // reads.
-func (s *State) updateUser(userID types.UserID, updateFn func(*gorm.DB, *types.User) error) (*types.User, change.Change, error) {
+func (s *State) updateUser(
+	userID types.UserID,
+	updateFn func(*gorm.DB, *types.User) error,
+) (*types.User, change.Change, error) {
 	s.userUpdateMu.Lock()
 	defer s.userUpdateMu.Unlock()
 
@@ -932,7 +989,8 @@ func (s *State) updateUser(userID types.UserID, updateFn func(*gorm.DB, *types.U
 }
 
 func credentialCreatedByUser(credential types.CredentialView, userID uint) bool {
-	return credential.Valid() && credential.User().Valid() && credential.User().ID() == userID
+	return credential.Valid() && credential.User().Valid() &&
+		credential.User().ID() == userID
 }
 
 // ErrUserChanged refuses the delete of a user whose nodes or keys are not
@@ -973,7 +1031,11 @@ func (s *State) DeleteUser(userID types.UserID) ([]change.Change, error) {
 // one NodeStore write, however many nodes the user has: every registration
 // in the server waits for it. A failure after the commit is logged; the
 // delete happened, and its answer says what it removed.
-func (s *State) DeleteUserIf(userID types.UserID, withNodes, dryRun bool, expect string) (*UserDeletion, []change.Change, error) {
+func (s *State) DeleteUserIf(
+	userID types.UserID,
+	withNodes, dryRun bool,
+	expect string,
+) (*UserDeletion, []change.Change, error) {
 	if dryRun {
 		var del *UserDeletion
 
@@ -1011,14 +1073,20 @@ func (s *State) DeleteUserIf(userID types.UserID, withNodes, dryRun bool, expect
 	unlockOwners()
 
 	log.Info().Uint64(zf.UserID, uint64(del.User.ID)).Str(zf.UserName, del.User.Name).
-		Int(zf.UserNodeCount, len(del.Nodes)).Int(zf.UserAuthKeyCount, len(del.AuthKeys)).Int(zf.UserAPIKeyCount, len(del.APIKeys)).
+		Int(zf.UserNodeCount, len(del.Nodes)).
+		Int(zf.UserAuthKeyCount, len(del.AuthKeys)).
+		Int(zf.UserAPIKeyCount, len(del.APIKeys)).
 		Msg("user deleted")
 
 	return del, append(changes, s.policyAfterUserDelete(genBefore)...), nil
 }
 
 // deletionOf is the deletion of c, or why it is refused.
-func deletionOf(c *hsdb.UserContents, withNodes bool, expect string) (*UserDeletion, error) {
+func deletionOf(
+	c *hsdb.UserContents,
+	withNodes bool,
+	expect string,
+) (*UserDeletion, error) {
 	del := &UserDeletion{UserContents: *c, Expect: c.Token()}
 
 	switch {
@@ -1033,7 +1101,11 @@ func deletionOf(c *hsdb.UserContents, withNodes bool, expect string) (*UserDelet
 
 // destroyUser is the transaction of [State.DeleteUserIf], under
 // userUpdateMu, which keeps a user write from committing around it.
-func (s *State) destroyUser(userID types.UserID, withNodes bool, expect string) (*UserDeletion, error) {
+func (s *State) destroyUser(
+	userID types.UserID,
+	withNodes bool,
+	expect string,
+) (*UserDeletion, error) {
 	s.userUpdateMu.Lock()
 	defer s.userUpdateMu.Unlock()
 
@@ -1157,7 +1229,10 @@ func forgetUser(n *types.Node, uid uint, gone set.Set[uint64]) {
 // username. OIDC users are refused: their name comes from the identity provider.
 //
 // TODO(0.33): remove with /api/v1, its only caller.
-func (s *State) RenameUser(userID types.UserID, newName string) (*types.User, change.Change, error) {
+func (s *State) RenameUser(
+	userID types.UserID,
+	newName string,
+) (*types.User, change.Change, error) {
 	return s.UpdateUser(userID, func(user *types.User) error {
 		err := types.ValidateUsername(newName)
 		if err != nil {
@@ -1178,7 +1253,10 @@ func (s *State) RenameUser(userID types.UserID, newName string) (*types.User, ch
 // A user from an identity provider is refused: the provider owns its
 // fields. A name or an email that changes must not equal a text of another
 // user ([hsdb.CheckLocalUserTexts]).
-func (s *State) UpdateLocalUser(userID types.UserID, updateFn func(*types.User)) (*types.User, change.Change, error) {
+func (s *State) UpdateLocalUser(
+	userID types.UserID,
+	updateFn func(*types.User),
+) (*types.User, change.Change, error) {
 	return s.updateUser(userID, func(tx *gorm.DB, user *types.User) error {
 		if user.FromIdentityProvider() {
 			return hsdb.ErrCannotChangeOIDCUser
@@ -1207,7 +1285,10 @@ func (s *State) GetUserByID(userID types.UserID) (*types.User, error) {
 
 // GetUserByIDContext is [State.GetUserByID] for a request: it gives up when
 // ctx ends.
-func (s *State) GetUserByIDContext(ctx context.Context, userID types.UserID) (*types.User, error) {
+func (s *State) GetUserByIDContext(
+	ctx context.Context,
+	userID types.UserID,
+) (*types.User, error) {
 	return hsdb.GetUserByID(s.db.DB.WithContext(ctx), userID)
 }
 
@@ -1232,13 +1313,20 @@ func (s *State) ListUsersWithFilter(filter *types.User) ([]types.User, error) {
 
 // ListNodesByUsers returns the nodes each user in ids owns, all from one
 // snapshot of the NodeStore, so a page of users shows one moment.
-func (s *State) ListNodesByUsers(ids []types.UserID) map[types.UserID]views.Slice[types.NodeView] {
+func (s *State) ListNodesByUsers(
+	ids []types.UserID,
+) map[types.UserID]views.Slice[types.NodeView] {
 	return s.nodeStore.ListNodesByUsers(ids)
 }
 
 // ListUsersPage retrieves at most limit users matching filter, in ID order,
 // after the user with ID after.
-func (s *State) ListUsersPage(ctx context.Context, filter *types.User, after types.UserID, limit int) ([]types.User, error) {
+func (s *State) ListUsersPage(
+	ctx context.Context,
+	filter *types.User,
+	after types.UserID,
+	limit int,
+) ([]types.User, error) {
 	return hsdb.ListUsersPage(s.db.DB.WithContext(ctx), filter, after, limit)
 }
 
@@ -1365,7 +1453,11 @@ func (s *State) persistThenPublish(
 	s.persistMu.Unlock()
 
 	if !ok || !before.Valid() {
-		return types.NodeView{}, types.NodeView{}, fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, id)
+		return types.NodeView{}, types.NodeView{}, fmt.Errorf(
+			"%w: %d",
+			ErrNodeNotInNodeStore,
+			id,
+		)
 	}
 
 	return before, after, nil
@@ -1431,19 +1523,33 @@ func (s *State) commitLogin(
 // name and requested tags, a map request its NetInfo, and neither is the
 // other's change.
 func mergeWrite(n, prior, candidate *types.Node) {
-	mergeFields(reflect.ValueOf(n).Elem(), reflect.ValueOf(prior).Elem(), reflect.ValueOf(candidate).Elem(),
-		"Tags", "UserID", "User", "AuthKeyID", "AuthKey", "Hostinfo")
+	mergeFields(
+		reflect.ValueOf(n).Elem(),
+		reflect.ValueOf(prior).Elem(),
+		reflect.ValueOf(candidate).Elem(),
+		"Tags",
+		"UserID",
+		"User",
+		"AuthKeyID",
+		"AuthKey",
+		"Hostinfo",
+	)
 
 	switch {
 	case n.Hostinfo != nil && prior.Hostinfo != nil && candidate.Hostinfo != nil:
 		hi := n.Hostinfo.Clone()
-		mergeFields(reflect.ValueOf(hi).Elem(), reflect.ValueOf(prior.Hostinfo).Elem(), reflect.ValueOf(candidate.Hostinfo).Elem())
+		mergeFields(
+			reflect.ValueOf(hi).Elem(),
+			reflect.ValueOf(prior.Hostinfo).Elem(),
+			reflect.ValueOf(candidate.Hostinfo).Elem(),
+		)
 		n.Hostinfo = hi
 	case !reflect.DeepEqual(prior.Hostinfo, candidate.Hostinfo) && reflect.DeepEqual(n.Hostinfo, prior.Hostinfo):
 		n.Hostinfo = candidate.Hostinfo
 	}
 
-	if !registrationOwnershipStillMatches(candidate, prior) && registrationOwnershipStillMatches(n, prior) {
+	if !registrationOwnershipStillMatches(candidate, prior) &&
+		registrationOwnershipStillMatches(n, prior) {
 		n.Tags, n.UserID, n.User = candidate.Tags, candidate.UserID, candidate.User
 	}
 
@@ -1473,7 +1579,8 @@ func mergeFields(cur, was, want reflect.Value, skip ...string) {
 // sameAuthKey says whether a and b hold the same auth key, in the same state,
 // whatever the user records it carries say.
 func sameAuthKey(a, b *types.Node) bool {
-	if !reflect.DeepEqual(a.AuthKeyID, b.AuthKeyID) || (a.AuthKey == nil) != (b.AuthKey == nil) {
+	if !reflect.DeepEqual(a.AuthKeyID, b.AuthKeyID) ||
+		(a.AuthKey == nil) != (b.AuthKey == nil) {
 		return false
 	}
 
@@ -1490,23 +1597,36 @@ func sameAuthKey(a, b *types.Node) bool {
 // sameKeyRef says whether a and b refer to the same auth key, whatever the
 // state of their copies.
 func sameKeyRef(a, b *types.Node) bool {
-	return reflect.DeepEqual(a.AuthKeyID, b.AuthKeyID) && (a.AuthKey == nil) == (b.AuthKey == nil)
+	return reflect.DeepEqual(a.AuthKeyID, b.AuthKeyID) &&
+		(a.AuthKey == nil) == (b.AuthKey == nil)
 }
 
 // persistNodeAndRefreshPolicy saves the given node state to the database and refreshes the
 // policy manager. The exact row written comes from [NodeStore]; see
 // [State.persistNode].
 // genBefore is as for [State.updatePolicyManagerNodes].
-func (s *State) persistNodeAndRefreshPolicy(node types.NodeView, genBefore uint64) (types.NodeView, change.Change, error) {
+func (s *State) persistNodeAndRefreshPolicy(
+	node types.NodeView,
+	genBefore uint64,
+) (types.NodeView, change.Change, error) {
 	fresh, err := s.persistNode(node)
 	if err != nil {
-		return types.NodeView{}, nodeWriteFailed(node.ID(), s.policyChangeSince(genBefore)), err
+		return types.NodeView{}, nodeWriteFailed(
+			node.ID(),
+			s.policyChangeSince(genBefore),
+		), err
 	}
 
 	// Check if policy manager needs updating
 	c, err := s.updatePolicyManagerNodes(genBefore)
 	if err != nil {
-		return fresh, nodeWriteFailed(node.ID(), c), fmt.Errorf("updating policy manager after node save: %w", err)
+		return fresh, nodeWriteFailed(
+				node.ID(),
+				c,
+			), fmt.Errorf(
+				"updating policy manager after node save: %w",
+				err,
+			)
 	}
 
 	return fresh, c, nil
@@ -1697,7 +1817,10 @@ func (s *State) Disconnect(id types.NodeID, epoch uint64) ([]change.Change, erro
 	// manager refresh.
 	_, err := s.persistNode(node)
 	if err != nil {
-		log.Error().Err(err).EmbedObject(node).Msg("failed to update last seen in database")
+		log.Error().
+			Err(err).
+			EmbedObject(node).
+			Msg("failed to update last seen in database")
 	}
 
 	// Subnet routers, relay targets, and via targets change what peers compute.
@@ -1731,7 +1854,9 @@ func (s *State) GetNodeByNodeKey(nodeKey key.NodePublic) (types.NodeView, bool) 
 // GetNodesByMachineKeyAllUsers returns every node sharing the machine key,
 // keyed by owning UserID (tagged nodes under UserID(0)). See
 // [NodeStore.GetNodesByMachineKeyAllUsers].
-func (s *State) GetNodesByMachineKeyAllUsers(machineKey key.MachinePublic) map[types.UserID]types.NodeView {
+func (s *State) GetNodesByMachineKeyAllUsers(
+	machineKey key.MachinePublic,
+) map[types.UserID]types.NodeView {
 	return s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey)
 }
 
@@ -1823,7 +1948,10 @@ func (s *State) ListNodesByUser(userID types.UserID) views.Slice[types.NodeView]
 }
 
 // ListPeers retrieves nodes that can communicate with the specified node based on policy.
-func (s *State) ListPeers(nodeID types.NodeID, peerIDs ...types.NodeID) views.Slice[types.NodeView] {
+func (s *State) ListPeers(
+	nodeID types.NodeID,
+	peerIDs ...types.NodeID,
+) views.Slice[types.NodeView] {
 	if len(peerIDs) == 0 {
 		return s.nodeStore.ListPeers(nodeID)
 	}
@@ -1867,7 +1995,10 @@ func (s *State) ListEphemeralNodes() views.Slice[types.NodeView] {
 
 // SetNodeExpiry updates the expiration time for a node and leaves the key
 // expiry switch as it is. A nil expiry never expires.
-func (s *State) SetNodeExpiry(nodeID types.NodeID, expiry *time.Time) (types.NodeView, change.Change, error) {
+func (s *State) SetNodeExpiry(
+	nodeID types.NodeID,
+	expiry *time.Time,
+) (types.NodeView, change.Change, error) {
 	if expiry != nil {
 		utc, err := types.ValidateExpiry(*expiry)
 		if err != nil {
@@ -1887,7 +2018,10 @@ func (s *State) SetNodeExpiry(nodeID types.NodeID, expiry *time.Time) (types.Nod
 // ExpireNodeAt sets the node's expiry and turns key expiry on, so the node
 // logs out at expiry whatever the switch held. `headscale nodes expire`
 // does this; a client logout is [State.LogoutNode].
-func (s *State) ExpireNodeAt(nodeID types.NodeID, expiry time.Time) (types.NodeView, change.Change, error) {
+func (s *State) ExpireNodeAt(
+	nodeID types.NodeID,
+	expiry time.Time,
+) (types.NodeView, change.Change, error) {
 	expiry, err := types.ValidateExpiry(expiry)
 	if err != nil {
 		return types.NodeView{}, change.Change{}, err
@@ -1903,7 +2037,10 @@ func (s *State) ExpireNodeAt(nodeID types.NodeID, expiry time.Time) (types.NodeV
 
 // SetNodeKeyExpiryDisabled turns key expiry off or on and keeps the stored
 // expiry, which counts again once expiry is on.
-func (s *State) SetNodeKeyExpiryDisabled(nodeID types.NodeID, disabled bool) (types.NodeView, change.Change, error) {
+func (s *State) SetNodeKeyExpiryDisabled(
+	nodeID types.NodeID,
+	disabled bool,
+) (types.NodeView, change.Change, error) {
 	return s.updateNodeExpiry(nodeID, "", false, func(node *types.Node) error {
 		node.KeyExpiryDisabled = disabled
 
@@ -1967,22 +2104,31 @@ func (s *State) LogoutNode(
 		return types.NodeView{}, changes, err
 	}
 
-	updated, c, err := s.updateNodeExpiry(node.ID(), "", false, func(n *types.Node) error {
-		err := holdsKey(n)
-		if err != nil {
-			return err
-		}
+	updated, c, err := s.updateNodeExpiry(
+		node.ID(),
+		"",
+		false,
+		func(n *types.Node) error {
+			err := holdsKey(n)
+			if err != nil {
+				return err
+			}
 
-		n.Expiry = &expiry
-		n.KeyExpiryDisabled = false
+			n.Expiry = &expiry
+			n.KeyExpiryDisabled = false
 
-		return nil
-	})
+			return nil
+		},
+	)
 
 	return updated, []change.Change{c}, err
 }
 
-func canBringExpiryForward(node *types.Node, nodeKey key.NodePublic, expiry time.Time) bool {
+func canBringExpiryForward(
+	node *types.Node,
+	nodeKey key.NodePublic,
+	expiry time.Time,
+) bool {
 	return node.NodeKey == nodeKey &&
 		(node.Expiry == nil || node.Expiry.IsZero() || expiry.Before(*node.Expiry))
 }
@@ -2008,30 +2154,35 @@ func (s *State) updateNodeExpiry(
 	// is blocking and will be the source of truth for the batcher. The database update
 	// must make the exact same change. If the database update fails, the [NodeStore]
 	// change will remain, and the change describing it is returned with the error.
-	n, err := s.nodeStore.UpdateNodeIf(nodeID, revision, bumpName, func(node *types.Node) error {
-		wasOnline := node.Online()
-		wasExpiry, _ := node.View().KeyExpiry()
-		wasName = node.GivenName
+	n, err := s.nodeStore.UpdateNodeIf(
+		nodeID,
+		revision,
+		bumpName,
+		func(node *types.Node) error {
+			wasOnline := node.Online()
+			wasExpiry, _ := node.View().KeyExpiry()
+			wasName = node.GivenName
 
-		err := update(node)
-		if err != nil {
-			return err
-		}
+			err := update(node)
+			if err != nil {
+				return err
+			}
 
-		// Peers see only the expiry in force, as TailNode sends it: none and
-		// a zero time are the same to them, and a time kept while key
-		// expiry is off, or a switch write that changes nothing, is not news.
-		nowExpiry, _ := node.View().KeyExpiry()
-		expiryChanged = !wasExpiry.Equal(nowExpiry)
-		// Control stays connected in NeedsLogin so an expiry extension can
-		// recover the client, but an expired key is not online.
-		node.IsOnline = new(node.ShouldBeOnline())
-		onlineChanged = wasOnline != node.Online()
-		// A relogin later in the batch can renew the node before n is read.
-		expired = node.IsExpired()
+			// Peers see only the expiry in force, as TailNode sends it: none and
+			// a zero time are the same to them, and a time kept while key
+			// expiry is off, or a switch write that changes nothing, is not news.
+			nowExpiry, _ := node.View().KeyExpiry()
+			expiryChanged = !wasExpiry.Equal(nowExpiry)
+			// Control stays connected in NeedsLogin so an expiry extension can
+			// recover the client, but an expired key is not online.
+			node.IsOnline = new(node.ShouldBeOnline())
+			onlineChanged = wasOnline != node.Online()
+			// A relogin later in the batch can renew the node before n is read.
+			expired = node.IsExpired()
 
-		return nil
-	})
+			return nil
+		},
+	)
 	if err != nil {
 		return types.NodeView{}, change.Change{}, nodeWriteRefused(nodeID, err)
 	}
@@ -2069,7 +2220,13 @@ func (s *State) updateNodeExpiry(
 	// Update policy manager and generate change notification.
 	c, err := s.updatePolicyManagerNodes(genBefore)
 	if err != nil {
-		return n, nodeWriteFailed(nodeID, c.Merge(recompute)), fmt.Errorf("updating policy manager after setting expiry: %w", err)
+		return n, nodeWriteFailed(
+				nodeID,
+				c.Merge(recompute),
+			), fmt.Errorf(
+				"updating policy manager after setting expiry: %w",
+				err,
+			)
 	}
 
 	// Resolve expiry and online status together from the current snapshot
@@ -2113,7 +2270,11 @@ var ErrNodePatchExpiryAndNever = errors.New("an expiry and never expires in one 
 // write, when the node still has revision ("" guards nothing). A name
 // another node has is [ErrNodeNameNotUnique] and changes nothing; a name
 // with a capital letter is [ErrGivenNameInvalid], never lowered on the quiet.
-func (s *State) PatchNode(nodeID types.NodeID, revision string, p NodePatch) (types.NodeView, change.Change, error) {
+func (s *State) PatchNode(
+	nodeID types.NodeID,
+	revision string,
+	p NodePatch,
+) (types.NodeView, change.Change, error) {
 	if p.Expiry != nil && p.NeverExpires {
 		return types.NodeView{}, change.Change{}, ErrNodePatchExpiryAndNever
 	}
@@ -2121,12 +2282,20 @@ func (s *State) PatchNode(nodeID types.NodeID, revision string, p NodePatch) (ty
 	if p.Name != nil && *p.Name != "" {
 		name := *p.Name
 		if name != strings.ToLower(name) {
-			return types.NodeView{}, change.Change{}, fmt.Errorf("%w: %q has a capital letter", ErrGivenNameInvalid, name)
+			return types.NodeView{}, change.Change{}, fmt.Errorf(
+				"%w: %q has a capital letter",
+				ErrGivenNameInvalid,
+				name,
+			)
 		}
 
 		err := types.ValidateGivenName(name, s.cfg.DNSConfig.BaseDomain)
 		if err != nil {
-			return types.NodeView{}, change.Change{}, fmt.Errorf("%w: %w", ErrGivenNameInvalid, err)
+			return types.NodeView{}, change.Change{}, fmt.Errorf(
+				"%w: %w",
+				ErrGivenNameInvalid,
+				err,
+			)
 		}
 	}
 
@@ -2148,28 +2317,37 @@ func (s *State) PatchNode(nodeID types.NodeID, revision string, p NodePatch) (ty
 
 	var before string
 
-	n, c, err := s.updateNodeExpiry(nodeID, revision, reset, func(node *types.Node) error {
-		before = node.GivenName
+	n, c, err := s.updateNodeExpiry(
+		nodeID,
+		revision,
+		reset,
+		func(node *types.Node) error {
+			before = node.GivenName
 
-		switch {
-		case reset:
-			node.GivenName = dnsname.SanitizeHostname(node.Hostname)
-		case p.Name != nil:
-			node.GivenName = *p.Name
-		}
+			switch {
+			case reset:
+				node.GivenName = dnsname.SanitizeHostname(node.Hostname)
+			case p.Name != nil:
+				node.GivenName = *p.Name
+			}
 
-		switch {
-		case p.Expiry != nil:
-			node.Expiry = &expiry
-			node.KeyExpiryDisabled = false
-		case p.NeverExpires:
-			node.KeyExpiryDisabled = true
-		}
+			switch {
+			case p.Expiry != nil:
+				node.Expiry = &expiry
+				node.KeyExpiryDisabled = false
+			case p.NeverExpires:
+				node.KeyExpiryDisabled = true
+			}
 
-		return nil
-	})
+			return nil
+		},
+	)
 	if errors.Is(err, ErrGivenNameTaken) {
-		return types.NodeView{}, change.Change{}, fmt.Errorf("name %q is %w", *p.Name, ErrNodeNameNotUnique)
+		return types.NodeView{}, change.Change{}, fmt.Errorf(
+			"name %q is %w",
+			*p.Name,
+			ErrNodeNameNotUnique,
+		)
 	}
 
 	// The name as stored, after a reset was bumped.
@@ -2185,7 +2363,10 @@ func (s *State) PatchNode(nodeID types.NodeID, revision string, p NodePatch) (ty
 
 // ExpireNodeIf expires the node now and turns key expiry on, so it must log
 // in again whatever the switch held, when the node still has revision.
-func (s *State) ExpireNodeIf(nodeID types.NodeID, revision string) (types.NodeView, change.Change, error) {
+func (s *State) ExpireNodeIf(
+	nodeID types.NodeID,
+	revision string,
+) (types.NodeView, change.Change, error) {
 	now := time.Now()
 
 	return s.PatchNode(nodeID, revision, NodePatch{Expiry: &now})
@@ -2197,7 +2378,10 @@ func (s *State) ExpireNodeIf(nodeID types.NodeID, revision string) (types.NodeVi
 // failed delete gives the node back untouched. When another delete removed
 // the row first, that delete frees the addresses and this one answers that
 // the node is gone.
-func (s *State) DeleteNodeIf(nodeID types.NodeID, revision string) ([]change.Change, error) {
+func (s *State) DeleteNodeIf(
+	nodeID types.NodeID,
+	revision string,
+) ([]change.Change, error) {
 	return s.deleteClaimed(nodeID, func() (types.NodeView, error) {
 		return s.nodeStore.BeginDeleteIf(nodeID, revision)
 	})
@@ -2273,8 +2457,15 @@ func (s *State) deleteNodeRow(node types.NodeView) error {
 // Setting tags clears UserID since tagged nodes are owned by their tags.
 //
 // TODO(0.33): remove with /api/v1, its only caller.
-func (s *State) SetNodeTags(nodeID types.NodeID, tags []string) (types.NodeView, change.Change, error) {
-	return s.SetNodeTagsIf(nodeID, tags, func(TagPolicy) (string, error) { return "", nil })
+func (s *State) SetNodeTags(
+	nodeID types.NodeID,
+	tags []string,
+) (types.NodeView, change.Change, error) {
+	return s.SetNodeTagsIf(
+		nodeID,
+		tags,
+		func(TagPolicy) (string, error) { return "", nil },
+	)
 }
 
 // SetNodeTagsIf is [State.SetNodeTags] when check passes, and the node still
@@ -2305,7 +2496,11 @@ func (s *State) SetNodeTagsIf(
 	return s.setNodeTags(nodeID, tags, revision)
 }
 
-func (s *State) setNodeTags(nodeID types.NodeID, tags []string, revision string) (types.NodeView, change.Change, error) {
+func (s *State) setNodeTags(
+	nodeID types.NodeID,
+	tags []string,
+	revision string,
+) (types.NodeView, change.Change, error) {
 	if len(tags) == 0 {
 		return types.NodeView{}, change.Change{}, types.ErrCannotRemoveAllTags
 	}
@@ -2313,7 +2508,11 @@ func (s *State) setNodeTags(nodeID types.NodeID, tags []string, revision string)
 	// Get node for validation
 	existingNode, exists := s.nodeStore.GetNode(nodeID)
 	if !exists {
-		return types.NodeView{}, change.Change{}, fmt.Errorf("%w: %d", ErrNodeNotFound, nodeID)
+		return types.NodeView{}, change.Change{}, fmt.Errorf(
+			"%w: %d",
+			ErrNodeNotFound,
+			nodeID,
+		)
 	}
 
 	// Validate tags: must have correct format and exist in policy
@@ -2331,7 +2530,11 @@ func (s *State) setNodeTags(nodeID types.NodeID, tags []string, revision string)
 	}
 
 	if len(invalidTags) > 0 {
-		return types.NodeView{}, change.Change{}, fmt.Errorf("%w %v are invalid or not permitted", ErrRequestedTagsInvalidOrNotPermitted, invalidTags)
+		return types.NodeView{}, change.Change{}, fmt.Errorf(
+			"%w %v are invalid or not permitted",
+			ErrRequestedTagsInvalidOrNotPermitted,
+			invalidTags,
+		)
 	}
 
 	slices.Sort(validatedTags)
@@ -2345,14 +2548,19 @@ func (s *State) setNodeTags(nodeID types.NodeID, tags []string, revision string)
 	// Update [NodeStore] before database to ensure consistency. The [NodeStore] update
 	// is blocking and will be the source of truth for the batcher. The database update
 	// must make the exact same change.
-	n, err := s.nodeStore.UpdateNodeIf(nodeID, revision, false, func(node *types.Node) error {
-		node.Tags = validatedTags
-		// Tagged nodes are owned by their tags, not a user.
-		node.UserID = nil
-		node.User = nil
+	n, err := s.nodeStore.UpdateNodeIf(
+		nodeID,
+		revision,
+		false,
+		func(node *types.Node) error {
+			node.Tags = validatedTags
+			// Tagged nodes are owned by their tags, not a user.
+			node.UserID = nil
+			node.User = nil
 
-		return nil
-	})
+			return nil
+		},
+	)
 	if err != nil {
 		return types.NodeView{}, change.Change{}, nodeWriteRefused(nodeID, err)
 	}
@@ -2393,7 +2601,10 @@ func (s *State) setNodeTags(nodeID types.NodeID, tags []string, revision string)
 // SetApprovedRoutes sets the network routes that a node is approved to advertise.
 // It returns a PolicyChange when a primary moved, the policy manager saw a
 // policy input change, or the node's peers changed; otherwise NodeAdded.
-func (s *State) SetApprovedRoutes(nodeID types.NodeID, routes []netip.Prefix) (types.NodeView, change.Change, error) {
+func (s *State) SetApprovedRoutes(
+	nodeID types.NodeID,
+	routes []netip.Prefix,
+) (types.NodeView, change.Change, error) {
 	// Every route an admin sets is the admin's, even one autoApprovers
 	// cover, so a withdrawal keeps it.
 	return s.SetApprovedRoutesIf(nodeID, routes, "")
@@ -2401,7 +2612,11 @@ func (s *State) SetApprovedRoutes(nodeID types.NodeID, routes []netip.Prefix) (t
 
 // SetApprovedRoutesIf is [State.SetApprovedRoutes] when the node still has
 // revision; else it writes nothing and returns [ErrNodeRevisionChanged].
-func (s *State) SetApprovedRoutesIf(nodeID types.NodeID, routes []netip.Prefix, revision string) (types.NodeView, change.Change, error) {
+func (s *State) SetApprovedRoutesIf(
+	nodeID types.NodeID,
+	routes []netip.Prefix,
+	revision string,
+) (types.NodeView, change.Change, error) {
 	return s.updateApprovedRoutes(nodeID, revision, func(node *types.Node) {
 		node.ApprovedRoutes = routes
 		node.AutoApprovedRoutes = nil
@@ -2417,17 +2632,22 @@ func (s *State) updateApprovedRoutes(
 	prevPeers := s.nodeStore.ListPeerIDs(nodeID)
 	genBefore := s.polMan.NodesGeneration()
 
-	n, err := s.nodeStore.UpdateNodeIf(nodeID, revision, false, func(node *types.Node) error {
-		set(node)
-		// A node with no approved routes is no longer an HA
-		// candidate; drop any stale Unhealthy bit (mirrors the
-		// legacy routes.SetRoutes(empty) auto-clear).
-		if len(node.AllApprovedRoutes()) == 0 {
-			node.Unhealthy = false
-		}
+	n, err := s.nodeStore.UpdateNodeIf(
+		nodeID,
+		revision,
+		false,
+		func(node *types.Node) error {
+			set(node)
+			// A node with no approved routes is no longer an HA
+			// candidate; drop any stale Unhealthy bit (mirrors the
+			// legacy routes.SetRoutes(empty) auto-clear).
+			if len(node.AllApprovedRoutes()) == 0 {
+				node.Unhealthy = false
+			}
 
-		return nil
-	})
+			return nil
+		},
+	)
 	if err != nil {
 		return types.NodeView{}, change.Change{}, nodeWriteRefused(nodeID, err)
 	}
@@ -2464,7 +2684,10 @@ func (s *State) updateApprovedRoutes(
 // the exact DNS label they want; malformed input is rejected (no
 // auto-sanitisation) and collisions error out rather than silently
 // bumping a user-facing label. See HOSTNAME.md for the CLI contract.
-func (s *State) RenameNode(nodeID types.NodeID, newName string) (types.NodeView, change.Change, error) {
+func (s *State) RenameNode(
+	nodeID types.NodeID,
+	newName string,
+) (types.NodeView, change.Change, error) {
 	asked := newName
 
 	// DNS is case-insensitive but uniqueness and the client's certificate
@@ -2476,7 +2699,11 @@ func (s *State) RenameNode(nodeID types.NodeID, newName string) (types.NodeView,
 	// an unmappable name would break this node and its peers (issue #3346).
 	err := types.ValidateGivenName(newName, s.cfg.DNSConfig.BaseDomain)
 	if err != nil {
-		return types.NodeView{}, change.Change{}, fmt.Errorf("%w: %w", ErrGivenNameInvalid, err)
+		return types.NodeView{}, change.Change{}, fmt.Errorf(
+			"%w: %w",
+			ErrGivenNameInvalid,
+			err,
+		)
 	}
 
 	genBefore := s.polMan.NodesGeneration()
@@ -2485,9 +2712,17 @@ func (s *State) RenameNode(nodeID types.NodeID, newName string) (types.NodeView,
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrGivenNameTaken):
-			return types.NodeView{}, change.Change{}, fmt.Errorf("name %q is %w", asked, ErrNodeNameNotUnique)
+			return types.NodeView{}, change.Change{}, fmt.Errorf(
+				"name %q is %w",
+				asked,
+				ErrNodeNameNotUnique,
+			)
 		case errors.Is(err, ErrNodeNotFound):
-			return types.NodeView{}, change.Change{}, fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, nodeID)
+			return types.NodeView{}, change.Change{}, fmt.Errorf(
+				"%w: %d",
+				ErrNodeNotInNodeStore,
+				nodeID,
+			)
 		default:
 			return types.NodeView{}, change.Change{}, fmt.Errorf("renaming node: %w", err)
 		}
@@ -2586,7 +2821,10 @@ func (s *State) backfillNodeIPsLocked() ([]string, []types.NodeID, error) {
 	if len(changes) > 0 {
 		nodes, err := s.db.ListNodes()
 		if err != nil {
-			return changes, nil, fmt.Errorf("refreshing NodeStore after IP backfill: %w", err)
+			return changes, nil, fmt.Errorf(
+				"refreshing NodeStore after IP backfill: %w",
+				err,
+			)
 		}
 
 		updates := make(map[types.NodeID]UpdateNodeFunc, len(nodes))
@@ -2610,7 +2848,9 @@ func (s *State) backfillNodeIPsLocked() ([]string, []types.NodeID, error) {
 
 // ExpireExpiredNodes finds and processes expired nodes since the last check.
 // Returns next check time, state update with expired nodes, and whether any were found.
-func (s *State) ExpireExpiredNodes(lastCheck time.Time) (time.Time, []change.Change, bool) {
+func (s *State) ExpireExpiredNodes(
+	lastCheck time.Time,
+) (time.Time, []change.Change, bool) {
 	// Why capture start time: We need to ensure we don't miss nodes that expire
 	// while this function is running by using a consistent timestamp for the next check
 	started := time.Now()
@@ -2648,7 +2888,10 @@ func (s *State) ExpireExpiredNodes(lastCheck time.Time) (time.Time, []change.Cha
 
 	for id, wasOnline := range expiredNodes {
 		c := change.NodeAdded(id)
-		if current, ok := s.nodeStore.GetNode(id); ok && wasOnline && s.polMan.NodeNeedsPeerRecompute(current) {
+		if current, ok := s.nodeStore.GetNode(
+			id,
+		); ok && wasOnline &&
+			s.polMan.NodeNeedsPeerRecompute(current) {
 			c = c.Merge(change.PolicyChange())
 		}
 
@@ -2714,7 +2957,9 @@ func (s *State) NodeCapMaps() map[types.NodeID]tailcfg.NodeCapMap {
 
 // NodeCapMapsForPeers returns one policy snapshot containing the requested peer caps.
 // It may include other entries; inner maps are shared and read-only.
-func (s *State) NodeCapMapsForPeers(peers views.Slice[types.NodeView]) map[types.NodeID]tailcfg.NodeCapMap {
+func (s *State) NodeCapMapsForPeers(
+	peers views.Slice[types.NodeView],
+) map[types.NodeID]tailcfg.NodeCapMap {
 	return s.polMan.NodeCapMapsForPeers(peers)
 }
 
@@ -2734,7 +2979,12 @@ func (s *State) SetPolicy(pol []byte) (bool, error) {
 // AutoApproveRoutes approves the announced routes the policy lets a node
 // approve, and drops the auto-approved routes it no longer announces.
 func (s *State) AutoApproveRoutes(nv types.NodeView) (change.Change, error) {
-	approved, changed := policy.ApproveRoutesWithPolicy(s.polMan, nv, nv.ApprovedRoutes().AsSlice(), nv.AnnouncedRoutes())
+	approved, changed := policy.ApproveRoutesWithPolicy(
+		s.polMan,
+		nv,
+		nv.ApprovedRoutes().AsSlice(),
+		nv.AnnouncedRoutes(),
+	)
 	withdrawn := nv.AutoApprovedRoutes().ContainsFunc(func(route netip.Prefix) bool {
 		return !views.SliceContains(nv.AnnouncedRoutes(), route)
 	})
@@ -2770,7 +3020,12 @@ func (s *State) AutoApproveRoutes(nv types.NodeView) (change.Change, error) {
 // approveAnnouncedRoutes approves the announced routes the policy lets n
 // approve, and records the ones it adds as auto-approved.
 func (s *State) approveAnnouncedRoutes(n *types.Node) bool {
-	approved, changed := policy.ApproveRoutesWithPolicy(s.polMan, n.View(), n.ApprovedRoutes, views.SliceOf(n.AnnouncedRoutes()))
+	approved, changed := policy.ApproveRoutesWithPolicy(
+		s.polMan,
+		n.View(),
+		n.ApprovedRoutes,
+		views.SliceOf(n.AnnouncedRoutes()),
+	)
 	if !changed {
 		return false
 	}
@@ -2791,7 +3046,8 @@ func (s *State) approveAnnouncedRoutes(n *types.Node) bool {
 func dropWithdrawnAutoApprovals(n *types.Node) bool {
 	announced := n.AnnouncedRoutes()
 	withdrawn := func(route netip.Prefix) bool {
-		return slices.Contains(n.AutoApprovedRoutes, route) && !slices.Contains(announced, route)
+		return slices.Contains(n.AutoApprovedRoutes, route) &&
+			!slices.Contains(announced, route)
 	}
 
 	if !slices.ContainsFunc(n.ApprovedRoutes, withdrawn) {
@@ -2799,9 +3055,12 @@ func dropWithdrawnAutoApprovals(n *types.Node) bool {
 	}
 
 	n.ApprovedRoutes = slices.DeleteFunc(slices.Clone(n.ApprovedRoutes), withdrawn)
-	n.AutoApprovedRoutes = slices.DeleteFunc(slices.Clone(n.AutoApprovedRoutes), func(route netip.Prefix) bool {
-		return !slices.Contains(announced, route)
-	})
+	n.AutoApprovedRoutes = slices.DeleteFunc(
+		slices.Clone(n.AutoApprovedRoutes),
+		func(route netip.Prefix) bool {
+			return !slices.Contains(announced, route)
+		},
+	)
 
 	return true
 }
@@ -3005,11 +3264,14 @@ func (s *State) viaNodeHasHealth(node types.NodeView, healthy bool) bool {
 // between the prober's own check and this write.
 // Bounded labels only: every requested health update lands in exactly one
 // outcome, so the series can be summed to the probe request count.
-var haHealthUpdates = promauto.NewCounterVec(prometheus.CounterOpts{
-	Namespace: prometheusNamespace,
-	Name:      "ha_health_updates_total",
-	Help:      "HA health updates by outcome: unchanged and skipped, applied, or rejected because the node left candidacy or the judged session ended.",
-}, []string{"result"})
+var haHealthUpdates = promauto.NewCounterVec(
+	prometheus.CounterOpts{
+		Namespace: prometheusNamespace,
+		Name:      "ha_health_updates_total",
+		Help:      "HA health updates by outcome: unchanged and skipped, applied, or rejected because the node left candidacy or the judged session ended.",
+	},
+	[]string{"result"},
+)
 
 func healthSetter(v HealthVerdict) UpdateNodeFunc {
 	return func(n *types.Node) {
@@ -3106,13 +3368,22 @@ func (s *State) DestroyAPIKey(key types.APIKey) error {
 
 // CreatePreAuthKey generates a new pre-authentication key for a user.
 // The userID parameter is now optional (can be nil) for system-created tagged keys.
-func (s *State) CreatePreAuthKey(userID *types.UserID, reusable bool, ephemeral bool, expiration *time.Time, aclTags []string) (*types.PreAuthKeyNew, error) {
+func (s *State) CreatePreAuthKey(
+	userID *types.UserID,
+	reusable bool,
+	ephemeral bool,
+	expiration *time.Time,
+	aclTags []string,
+) (*types.PreAuthKeyNew, error) {
 	return s.db.CreatePreAuthKey(userID, reusable, ephemeral, expiration, aclTags)
 }
 
 // CreateAuthKeyIf makes the key k describes when check passes, and returns
 // it as stored and once with its secret. See [underPolicy].
-func (s *State) CreateAuthKeyIf(k hsdb.NewPreAuthKey, check func(TagPolicy) error) (*types.PreAuthKey, *types.PreAuthKeyNew, error) {
+func (s *State) CreateAuthKeyIf(
+	k hsdb.NewPreAuthKey,
+	check func(TagPolicy) error,
+) (*types.PreAuthKey, *types.PreAuthKeyNew, error) {
 	type made struct {
 		stored *types.PreAuthKey
 		new    *types.PreAuthKeyNew
@@ -3129,7 +3400,10 @@ func (s *State) CreateAuthKeyIf(k hsdb.NewPreAuthKey, check func(TagPolicy) erro
 
 // CreateOAuthClientIf makes the client c describes when check passes, and
 // returns it as stored and once its secret. See [underPolicy].
-func (s *State) CreateOAuthClientIf(c hsdb.NewOAuthClient, check func(TagPolicy) error) (*types.Credential, string, error) {
+func (s *State) CreateOAuthClientIf(
+	c hsdb.NewOAuthClient,
+	check func(TagPolicy) error,
+) (*types.Credential, string, error) {
 	type made struct {
 		stored *types.Credential
 		secret string
@@ -3149,7 +3423,11 @@ func (s *State) CreateOAuthClientIf(c hsdb.NewOAuthClient, check func(TagPolicy)
 // policy, such as which tags a token may give, then holds for the write: a
 // policy that took a tag from the caller has either not been installed yet,
 // or the check sees it.
-func underPolicy[T any](s *State, check func(TagPolicy) error, write func(tx *gorm.DB) (T, error)) (T, error) {
+func underPolicy[T any](
+	s *State,
+	check func(TagPolicy) error,
+	write func(tx *gorm.DB) (T, error),
+) (T, error) {
 	s.policyMu.RLock()
 	defer s.policyMu.RUnlock()
 
@@ -3182,7 +3460,12 @@ func (s *State) CreateAPIKeyFrom(k hsdb.NewAPIKey) (*types.Credential, string, e
 
 // ListAPIKeysPage is up to limit API keys with an ID above after, in ID
 // order, expired and revoked too; owner 0 is every owner.
-func (s *State) ListAPIKeysPage(ctx context.Context, after uint64, limit int, owner types.UserID) ([]types.Credential, error) {
+func (s *State) ListAPIKeysPage(
+	ctx context.Context,
+	after uint64,
+	limit int,
+	owner types.UserID,
+) ([]types.Credential, error) {
 	return s.db.ListAPIKeysPage(ctx, after, limit, owner)
 }
 
@@ -3193,13 +3476,20 @@ func (s *State) GetAPIKeyCredential(id uint64) (*types.Credential, error) {
 
 // GetAPIKeyCredentialContext is [State.GetAPIKeyCredential] for a request:
 // it gives up when ctx ends.
-func (s *State) GetAPIKeyCredentialContext(ctx context.Context, id uint64) (*types.Credential, error) {
+func (s *State) GetAPIKeyCredentialContext(
+	ctx context.Context,
+	id uint64,
+) (*types.Credential, error) {
 	return hsdb.GetAPIKeyCredential(s.db.DB.WithContext(ctx), id)
 }
 
 // ListOAuthClientsPage is up to limit OAuth clients made after the one with
 // the row ID after, in the order they were made, revoked too.
-func (s *State) ListOAuthClientsPage(ctx context.Context, after uint64, limit int) ([]types.Credential, error) {
+func (s *State) ListOAuthClientsPage(
+	ctx context.Context,
+	after uint64,
+	limit int,
+) ([]types.Credential, error) {
 	return s.db.ListOAuthClientsPage(ctx, after, limit)
 }
 
@@ -3210,32 +3500,49 @@ func (s *State) GetOAuthClientCredential(clientID string) (*types.Credential, er
 
 // GetOAuthClientCredentialContext is [State.GetOAuthClientCredential] for a
 // request: it gives up when ctx ends.
-func (s *State) GetOAuthClientCredentialContext(ctx context.Context, clientID string) (*types.Credential, error) {
+func (s *State) GetOAuthClientCredentialContext(
+	ctx context.Context,
+	clientID string,
+) (*types.Credential, error) {
 	return hsdb.GetOAuthClientCredential(s.db.DB.WithContext(ctx), clientID)
 }
 
 // AuthenticateAPIKeyContext is [State.AuthenticateAPIKey] for a request: it
 // gives up when ctx ends.
-func (s *State) AuthenticateAPIKeyContext(ctx context.Context, keyStr string) (*types.APIKey, error) {
+func (s *State) AuthenticateAPIKeyContext(
+	ctx context.Context,
+	keyStr string,
+) (*types.APIKey, error) {
 	return hsdb.AuthenticateAPIKey(s.db.DB.WithContext(ctx), keyStr)
 }
 
 // AuthenticateAccessTokenContext is [State.AuthenticateAccessToken] for a
 // request: it gives up when ctx ends.
-func (s *State) AuthenticateAccessTokenContext(ctx context.Context, token string) (*types.OAuthAccessToken, error) {
+func (s *State) AuthenticateAccessTokenContext(
+	ctx context.Context,
+	token string,
+) (*types.OAuthAccessToken, error) {
 	return hsdb.AuthenticateAccessToken(s.db.DB.WithContext(ctx), token)
 }
 
 // ListAuthKeysPage is up to limit auth keys with an ID above after, in ID
 // order, revoked ones too, that f matches; and the IDs among them that a
 // node refers to. See [hsdb.HSDatabase.ListPreAuthKeysPage].
-func (s *State) ListAuthKeysPage(ctx context.Context, after uint64, limit int, f hsdb.PreAuthKeyFilter) ([]types.PreAuthKey, set.Set[uint64], error) {
+func (s *State) ListAuthKeysPage(
+	ctx context.Context,
+	after uint64,
+	limit int,
+	f hsdb.PreAuthKeyFilter,
+) ([]types.PreAuthKey, set.Set[uint64], error) {
 	return s.db.ListPreAuthKeysPage(ctx, after, limit, f)
 }
 
 // GetAuthKey is the auth key with id, revoked or not, and whether a node
 // refers to it.
-func (s *State) GetAuthKey(ctx context.Context, id uint64) (*types.PreAuthKey, bool, error) {
+func (s *State) GetAuthKey(
+	ctx context.Context,
+	id uint64,
+) (*types.PreAuthKey, bool, error) {
 	return s.db.GetPreAuthKeyWithReference(ctx, id)
 }
 
@@ -3276,7 +3583,9 @@ func (s *State) DeleteNodeFromStoreForTest(id types.NodeID) {
 // WrapPolicyManagerForTest replaces the policy manager with wrap(current) so
 // tests can fail a single method. The [NodeStore] keeps the original manager,
 // so wrap must delegate to its argument. Call before any map is served.
-func (s *State) WrapPolicyManagerForTest(wrap func(policy.PolicyManager) policy.PolicyManager) {
+func (s *State) WrapPolicyManagerForTest(
+	wrap func(policy.PolicyManager) policy.PolicyManager,
+) {
 	s.polMan = wrap(s.polMan)
 }
 
@@ -3297,12 +3606,19 @@ func (s *State) SkipAddressForTest() error {
 }
 
 // CreateRegisteredNodeForTest creates a test node with allocated IPs. This is a convenience wrapper around the database layer.
-func (s *State) CreateRegisteredNodeForTest(user *types.User, hostname ...string) *types.Node {
+func (s *State) CreateRegisteredNodeForTest(
+	user *types.User,
+	hostname ...string,
+) *types.Node {
 	return s.db.CreateRegisteredNodeForTest(user, hostname...)
 }
 
 // CreateNodesForTest creates multiple test nodes. This is a convenience wrapper around the database layer.
-func (s *State) CreateNodesForTest(user *types.User, count int, namePrefix ...string) []*types.Node {
+func (s *State) CreateNodesForTest(
+	user *types.User,
+	count int,
+	namePrefix ...string,
+) []*types.Node {
 	return s.db.CreateNodesForTest(user, count, namePrefix...)
 }
 
@@ -3387,7 +3703,11 @@ func (s *State) DeletePreAuthKey(id uint64) error {
 
 // CreateOAuthClient creates a new OAuth client-credentials client, returning the
 // plaintext secret (shown once) and the stored client.
-func (s *State) CreateOAuthClient(scopes, tags []string, description string, creatorUserID *uint) (string, *types.OAuthClient, error) {
+func (s *State) CreateOAuthClient(
+	scopes, tags []string,
+	description string,
+	creatorUserID *uint,
+) (string, *types.OAuthClient, error) {
 	return s.db.CreateOAuthClient(scopes, tags, description, creatorUserID)
 }
 
@@ -3412,7 +3732,11 @@ func (s *State) RevokeOAuthClient(clientID string) error {
 }
 
 // MintAccessToken stores a new scoped access token for an OAuth client.
-func (s *State) MintAccessToken(clientID string, scopes, tags []string, expiration *time.Time) (string, *types.OAuthAccessToken, error) {
+func (s *State) MintAccessToken(
+	clientID string,
+	scopes, tags []string,
+	expiration *time.Time,
+) (string, *types.OAuthAccessToken, error) {
 	return s.db.MintAccessToken(clientID, scopes, tags, expiration)
 }
 
@@ -3484,7 +3808,10 @@ func (s *State) NodeIndex() *SnapshotIndex {
 
 // GetUsersByIDs is the users with ids, by ID, read in one query; an ID no
 // user has is missing.
-func (s *State) GetUsersByIDs(ctx context.Context, ids []types.UserID) (map[types.UserID]types.UserView, error) {
+func (s *State) GetUsersByIDs(
+	ctx context.Context,
+	ids []types.UserID,
+) (map[types.UserID]types.UserView, error) {
 	users, err := s.db.GetUsersByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
@@ -3603,7 +3930,12 @@ func (s *State) AuthRequest(id types.AuthID) (*types.AuthRequest, bool) {
 // [State.HandleNodeFromAuthPath]. A request that timed out or was answered is
 // [hsdb.ErrNodeNotFoundRegistrationCache]. An answer that fails returns its
 // own error and leaves the verdict to another answer or to the timeout.
-func (s *State) AnswerAuthRequest(ctx context.Context, id types.AuthID, req *types.AuthRequest, approve bool) error {
+func (s *State) AnswerAuthRequest(
+	ctx context.Context,
+	id types.AuthID,
+	req *types.AuthRequest,
+	approve bool,
+) error {
 	req, err := s.claimAuthRequest(ctx, id, req)
 	if err != nil {
 		return err
@@ -3632,7 +3964,11 @@ func (s *State) AnswerAuthRequest(ctx context.Context, id types.AuthID, req *typ
 // not run yet: the claim records that, and is refused. A ctx that ends while
 // it waits, or before it hands the claim over, is its error (see
 // [types.AuthRequest.ClaimWait]): a caller that went away does not answer.
-func (s *State) claimAuthRequest(ctx context.Context, id types.AuthID, req *types.AuthRequest) (*types.AuthRequest, error) {
+func (s *State) claimAuthRequest(
+	ctx context.Context,
+	id types.AuthID,
+	req *types.AuthRequest,
+) (*types.AuthRequest, error) {
 	if req == nil {
 		var ok bool
 
@@ -3765,7 +4101,11 @@ func (s *State) ClearSSHCheckAuth() {
 
 // preserveNetInfo preserves NetInfo from an existing node for faster DERP connectivity.
 // If no existing node is provided, it creates new netinfo from the provided hostinfo.
-func preserveNetInfo(existingNode types.NodeView, nodeID types.NodeID, validHostinfo *tailcfg.Hostinfo) *tailcfg.NetInfo {
+func preserveNetInfo(
+	existingNode types.NodeView,
+	nodeID types.NodeID,
+	validHostinfo *tailcfg.Hostinfo,
+) *tailcfg.NetInfo {
 	var existingHostinfo *tailcfg.Hostinfo
 	if existingNode.Valid() {
 		existingHostinfo = existingNode.Hostinfo().AsStruct()
@@ -3828,14 +4168,17 @@ func sameOwner(a, b types.NodeView) bool {
 		return views.SliceEqualAnyOrder(a.Tags(), b.Tags())
 	}
 
-	return a.UserID().Valid() && b.UserID().Valid() && a.UserID().Get() == b.UserID().Get()
+	return a.UserID().Valid() && b.UserID().Valid() &&
+		a.UserID().Get() == b.UserID().Get()
 }
 
 // applyAuthNodeUpdate applies common update logic for re-authenticating or converting
 // an existing node. It updates the node in [NodeStore], processes RequestTags, and
 // persists changes to the database. It also returns the node the NodeStore
 // writer replaced.
-func (s *State) applyAuthNodeUpdate(params authNodeUpdateParams) (types.NodeView, types.NodeView, error) {
+func (s *State) applyAuthNodeUpdate(
+	params authNodeUpdateParams,
+) (types.NodeView, types.NodeView, error) {
 	regData := params.RegData
 	// Log the operation type
 	if params.IsConvertFromTag {
@@ -3874,9 +4217,15 @@ func (s *State) applyAuthNodeUpdate(params authNodeUpdateParams) (types.NodeView
 		authUser = params.User.View()
 	}
 
-	rejectedTags := s.validateRequestTagsForReauth(params.ExistingNode, authUser, requestTags)
+	rejectedTags := s.validateRequestTagsForReauth(
+		params.ExistingNode,
+		authUser,
+		requestTags,
+	)
 	if len(rejectedTags) > 0 {
-		return types.NodeView{}, types.NodeView{}, &TagsNotPermittedError{Tags: rejectedTags}
+		return types.NodeView{}, types.NodeView{}, &TagsNotPermittedError{
+			Tags: rejectedTags,
+		}
 	}
 
 	// Re-auth rotates the NodeKey to the client-supplied value. Enforce the
@@ -3894,116 +4243,121 @@ func (s *State) applyAuthNodeUpdate(params authNodeUpdateParams) (types.NodeView
 	// node as it was, in memory as on disk.
 	var siblings []types.NodeID
 
-	before, updatedNodeView, err := s.persistThenPublish(params.ExistingNode.ID(), func(node *types.Node) error {
-		hostinfo := cmp.Or(node.Hostinfo.Clone(), &tailcfg.Hostinfo{})
+	before, updatedNodeView, err := s.persistThenPublish(
+		params.ExistingNode.ID(),
+		func(node *types.Node) error {
+			hostinfo := cmp.Or(node.Hostinfo.Clone(), &tailcfg.Hostinfo{})
 
-		hostinfo.Hostname = params.Hostname
-		hostinfo.RequestTags = slices.Clone(requestTags)
+			hostinfo.Hostname = params.Hostname
+			hostinfo.RequestTags = slices.Clone(requestTags)
 
-		err := types.ValidateHostinfo(hostinfo)
-		if err != nil {
-			return err
-		}
+			err := types.ValidateHostinfo(hostinfo)
+			if err != nil {
+				return err
+			}
 
-		node.NodeKey = regData.NodeKey
-		if !regData.DiscoKey.IsZero() {
-			node.DiscoKey = regData.DiscoKey
-		}
+			node.NodeKey = regData.NodeKey
+			if !regData.DiscoKey.IsZero() {
+				node.DiscoKey = regData.DiscoKey
+			}
 
-		setHostname(node, params.Hostname)
-		node.Hostinfo = hostinfo
+			setHostname(node, params.Hostname)
+			node.Hostinfo = hostinfo
 
-		// Preserve the node's live endpoints when the register request carried
-		// none. Web/OIDC relogins report endpoints via MapRequest, not register,
-		// so RegData.Endpoints is empty; clearing the stored set would advertise
-		// the re-keyed node with no way for peers to reach it. The first
-		// MapRequest restores the live set.
-		if len(regData.Endpoints) > 0 {
-			node.Endpoints = regData.Endpoints
-		}
-		// Preserve online state during re-registration so a live node does
-		// not appear offline before the client restarts its map stream.
-		node.LastSeen = new(time.Now())
+			// Preserve the node's live endpoints when the register request carried
+			// none. Web/OIDC relogins report endpoints via MapRequest, not register,
+			// so RegData.Endpoints is empty; clearing the stored set would advertise
+			// the re-keyed node with no way for peers to reach it. The first
+			// MapRequest restores the live set.
+			if len(regData.Endpoints) > 0 {
+				node.Endpoints = regData.Endpoints
+			}
+			// Preserve online state during re-registration so a live node does
+			// not appear offline before the client restarts its map stream.
+			node.LastSeen = new(time.Now())
 
-		// On conversion (tagged → user) we set the new register method.
-		// On plain reauth we preserve the existing node.RegisterMethod;
-		// the cached RegistrationData no longer carries it because the
-		// producer never populated it.
-		if params.IsConvertFromTag {
-			node.RegisterMethod = params.RegisterMethod
-		}
+			// On conversion (tagged → user) we set the new register method.
+			// On plain reauth we preserve the existing node.RegisterMethod;
+			// the cached RegistrationData no longer carries it because the
+			// producer never populated it.
+			if params.IsConvertFromTag {
+				node.RegisterMethod = params.RegisterMethod
+			}
 
-		// Track tagged status BEFORE processing tags
-		wasTagged := node.IsTagged()
+			// Track tagged status BEFORE processing tags
+			wasTagged := node.IsTagged()
 
-		// Process tags - may change node.Tags and node.UserID
-		// Tags were pre-validated, so this will always succeed (no rejected tags)
-		_ = s.processReauthTags(node, requestTags, params.User, oldTags)
+			// Process tags - may change node.Tags and node.UserID
+			// Tags were pre-validated, so this will always succeed (no rejected tags)
+			_ = s.processReauthTags(node, requestTags, params.User, oldTags)
 
-		// The login that keeps the device makes it its user's, as on
-		// Tailscale (tag-claim).
-		if params.User != nil {
-			node.CreatedByUserID = new(params.User.ID)
-		}
+			// The login that keeps the device makes it its user's, as on
+			// Tailscale (tag-claim).
+			if params.User != nil {
+				node.CreatedByUserID = new(params.User.ID)
+			}
 
-		// Handle expiry AFTER tag processing, based on transition
-		// This ensures expiry is correctly set/cleared based on the NEW tagged status
-		isTagged := node.IsTagged()
+			// Handle expiry AFTER tag processing, based on transition
+			// This ensures expiry is correctly set/cleared based on the NEW tagged status
+			isTagged := node.IsTagged()
 
-		// Becoming tagged turns key expiry off and keeps a time for when it
-		// is turned on again, as on Tailscale SaaS.
-		if isTagged != wasTagged {
-			// A device a user takes back from its tags expires again.
-			node.KeyExpiryDisabled = isTagged
-		}
+			// Becoming tagged turns key expiry off and keeps a time for when it
+			// is turned on again, as on Tailscale SaaS.
+			if isTagged != wasTagged {
+				// A device a user takes back from its tags expires again.
+				node.KeyExpiryDisabled = isTagged
+			}
 
-		// A tagged node that has not expired keeps its expiry; every other
-		// node takes it from this authentication.
-		if !isTagged || !wasTagged || node.IsExpired() {
-			node.Expiry = cmp.Or(params.Expiry, regData.Expiry)
-		}
+			// A tagged node that has not expired keeps its expiry; every other
+			// node takes it from this authentication.
+			if !isTagged || !wasTagged || node.IsExpired() {
+				node.Expiry = cmp.Or(params.Expiry, regData.Expiry)
+			}
 
-		// Apply the default node expiry when the resolved expiry is still
-		// nil or zero (e.g., CLI registration where the client did not
-		// request a specific expiry).
-		if s.needsDefaultNodeExpiry(node) {
-			exp := time.Now().Add(s.cfg.Node.Expiry)
-			node.Expiry = &exp
-		}
+			// Apply the default node expiry when the resolved expiry is still
+			// nil or zero (e.g., CLI registration where the client did not
+			// request a specific expiry).
+			if s.needsDefaultNodeExpiry(node) {
+				exp := time.Now().Add(s.cfg.Node.Expiry)
+				node.Expiry = &exp
+			}
 
-		// Route approvals stay on an owner change, as on Tailscale SaaS;
-		// autoApprovers only add.
-		return nil
-	}, func(node *types.Node) []string {
-		// Explicitly select all node columns so GORM includes nil/zero-value
-		// fields (see nodeUpdateColumns comment).
-		//
-		// AuthKeyID is excluded from nodeUpdateColumns (#2862: never persist a
-		// possibly-deleted key's stale reference on the shared update path).
-		// But when a re-auth untags a node it clears AuthKeyID to nil (above),
-		// and that must persist or the node reloads bound to the tagged key
-		// after a restart. Writing NULL can never cause an FK error, so include
-		// the column only in that clearing case; the other transitions keep
-		// the #2862-safe column set untouched. The creator is written only
-		// by the logins that set it: an ordinary save could write back a
-		// user deleted since it read the node.
-		cols := append(slices.Clone(nodeUpdateColumns), "CreatedByUserID")
-		if node.AuthKeyID == nil {
-			cols = append(cols, "AuthKeyID")
-		}
-
-		return cols
-	}, func(tx *gorm.DB, node *types.Node) error {
-		if !params.Approve {
+			// Route approvals stay on an owner change, as on Tailscale SaaS;
+			// autoApprovers only add.
 			return nil
-		}
+		},
+		func(node *types.Node) []string {
+			// Explicitly select all node columns so GORM includes nil/zero-value
+			// fields (see nodeUpdateColumns comment).
+			//
+			// AuthKeyID is excluded from nodeUpdateColumns (#2862: never persist a
+			// possibly-deleted key's stale reference on the shared update path).
+			// But when a re-auth untags a node it clears AuthKeyID to nil (above),
+			// and that must persist or the node reloads bound to the tagged key
+			// after a restart. Writing NULL can never cause an FK error, so include
+			// the column only in that clearing case; the other transitions keep
+			// the #2862-safe column set untouched. The creator is written only
+			// by the logins that set it: an ordinary save could write back a
+			// user deleted since it read the node.
+			cols := append(slices.Clone(nodeUpdateColumns), "CreatedByUserID")
+			if node.AuthKeyID == nil {
+				cols = append(cols, "AuthKeyID")
+			}
 
-		var err error
+			return cols
+		},
+		func(tx *gorm.DB, node *types.Node) error {
+			if !params.Approve {
+				return nil
+			}
 
-		siblings, err = s.admit(tx, node, true)
+			var err error
 
-		return err
-	})
+			siblings, err = s.admit(tx, node, true)
+
+			return err
+		},
+	)
 	s.publishAdmitted(siblings, err)
 
 	if err != nil {
@@ -4110,9 +4464,13 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 
 	// Process RequestTags (from tailscale up --advertise-tags) ONLY for non-PreAuthKey registrations.
 	// Validate early before IP allocation to avoid resource leaks on failure.
-	if params.PreAuthKey == nil && params.Hostinfo != nil && len(params.Hostinfo.RequestTags) > 0 {
+	if params.PreAuthKey == nil && params.Hostinfo != nil &&
+		len(params.Hostinfo.RequestTags) > 0 {
 		// Validate all tags before applying - reject if any tag is not permitted
-		rejectedTags := s.validateRequestTags(nodeToRegister.View(), params.Hostinfo.RequestTags)
+		rejectedTags := s.validateRequestTags(
+			nodeToRegister.View(),
+			params.Hostinfo.RequestTags,
+		)
 		if len(rejectedTags) > 0 {
 			return types.NodeView{}, &TagsNotPermittedError{Tags: rejectedTags}
 		}
@@ -4121,7 +4479,9 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		approvedTags := params.Hostinfo.RequestTags
 		if len(approvedTags) > 0 {
 			// Sort a copy: approvedTags is the node's reported Hostinfo.
-			nodeToRegister.Tags = slices.Compact(slices.Sorted(slices.Values(approvedTags)))
+			nodeToRegister.Tags = slices.Compact(
+				slices.Sorted(slices.Values(approvedTags)),
+			)
 
 			// Node is now tagged, so clear user ownership.
 			// Tagged nodes are owned by their tags, not a user.
@@ -4186,7 +4546,11 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		}
 
 		if params.PreAuthKey != nil {
-			err := hsdb.ClaimPreAuthKey(tx, params.PreAuthKey, !params.PreAuthKey.Reusable)
+			err := hsdb.ClaimPreAuthKey(
+				tx,
+				params.PreAuthKey,
+				!params.PreAuthKey.Reusable,
+			)
 			if err != nil {
 				return nil, fmt.Errorf("using pre auth key: %w", err)
 			}
@@ -4250,7 +4614,11 @@ func (s *State) needsDefaultNodeExpiry(node *types.Node) bool {
 	return (node.Expiry == nil || node.Expiry.IsZero()) && s.cfg.Node.Expiry > 0
 }
 
-func (s *State) canApplyReauthTag(node types.NodeView, authUser types.UserView, tag string) bool {
+func (s *State) canApplyReauthTag(
+	node types.NodeView,
+	authUser types.UserView,
+	tag string,
+) bool {
 	return s.polMan.NodeCanHaveTag(node, tag) ||
 		(authUser.Valid() && s.polMan.UserCanHaveTag(authUser, tag))
 }
@@ -4260,7 +4628,11 @@ func (s *State) canApplyReauthTag(node types.NodeView, authUser types.UserView, 
 // autogroup:tagged while the user owns other requested tags (#3374).
 // Tags neither the node nor the user owns are still rejected, so this
 // authorises the user, it does not skip authorisation.
-func (s *State) validateRequestTagsForReauth(node types.NodeView, authUser types.UserView, requestTags []string) []string {
+func (s *State) validateRequestTagsForReauth(
+	node types.NodeView,
+	authUser types.UserView,
+	requestTags []string,
+) []string {
 	if len(requestTags) == 0 {
 		return nil
 	}
@@ -4392,7 +4764,14 @@ func (s *State) HandleNodeFromAuthPath(
 	expiry *time.Time,
 	registrationMethod string,
 ) (types.NodeView, change.Change, error) {
-	nv, _, c, err := s.HandleNodeFromAuthPathBy(context.Background(), authID, nil, userID, expiry, registrationMethod)
+	nv, _, c, err := s.HandleNodeFromAuthPathBy(
+		context.Background(),
+		authID,
+		nil,
+		userID,
+		expiry,
+		registrationMethod,
+	)
 
 	return nv, c, err
 }
@@ -4433,7 +4812,14 @@ func (s *State) HandleNodeFromAuthPathBy(
 
 	var by *types.User
 
-	nv, c, err := s.registerAuthRequest(authID, regEntry, userID, expiry, registrationMethod, &by)
+	nv, c, err := s.registerAuthRequest(
+		authID,
+		regEntry,
+		userID,
+		expiry,
+		registrationMethod,
+		&by,
+	)
 
 	return nv, by.View(), c, err
 }
@@ -4505,7 +4891,12 @@ func (s *State) registerAuthRequest(
 
 	user, err := s.db.GetUserByID(userID)
 	if err != nil {
-		return types.NodeView{}, s.policyChangeSince(genBefore), fmt.Errorf("finding user: %w", err)
+		return types.NodeView{}, s.policyChangeSince(
+				genBefore,
+			), fmt.Errorf(
+				"finding user: %w",
+				err,
+			)
 	}
 
 	*by = user
@@ -4514,7 +4905,13 @@ func (s *State) registerAuthRequest(
 	tagged := s.nodeStore.GetTaggedNodesByMachineKey(machineKey)
 
 	// Named conditions - describe WHAT we found, not HOW we check it.
-	existingNode, nodeExists := loginNode(all, tagged, types.UserID(user.ID), regData.NodeKey, regData.OldNodeKey)
+	existingNode, nodeExists := loginNode(
+		all,
+		tagged,
+		types.UserID(user.ID),
+		regData.NodeKey,
+		regData.OldNodeKey,
+	)
 
 	var existingNodeOtherUser types.NodeView
 
@@ -4586,8 +4983,15 @@ func (s *State) registerAuthRequest(
 			Msg("Creating new node for different user (same machine key exists for another user)")
 
 		finalNode, err = s.createNewNodeFromAuth(
-			logger, user, regData, hostname, hostinfo,
-			expiry, registrationMethod, approve, existingNodeOtherUser,
+			logger,
+			user,
+			regData,
+			hostname,
+			hostinfo,
+			expiry,
+			registrationMethod,
+			approve,
+			existingNodeOtherUser,
 		)
 		if err != nil && !finalNode.Valid() {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
@@ -4596,8 +5000,15 @@ func (s *State) registerAuthRequest(
 		committed = err
 	} else {
 		finalNode, err = s.createNewNodeFromAuth(
-			logger, user, regData, hostname, hostinfo,
-			expiry, registrationMethod, approve, types.NodeView{},
+			logger,
+			user,
+			regData,
+			hostname,
+			hostinfo,
+			expiry,
+			registrationMethod,
+			approve,
+			types.NodeView{},
 		)
 		if err != nil && !finalNode.Valid() {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
@@ -4615,12 +5026,22 @@ func (s *State) registerAuthRequest(
 	// Update policy managers
 	usersChange, err := s.updatePolicyManagerUsers()
 	if err != nil {
-		return finalNode, change.NodeAdded(finalNode.ID()).Merge(s.policyChangeSince(genBefore)), errors.Join(committed, fmt.Errorf("updating policy manager users: %w", err))
+		return finalNode, change.NodeAdded(finalNode.ID()).
+				Merge(s.policyChangeSince(genBefore)),
+			errors.Join(
+				committed,
+				fmt.Errorf("updating policy manager users: %w", err),
+			)
 	}
 
 	nodesChange, err := s.updatePolicyManagerNodes(genBefore)
 	if err != nil {
-		return finalNode, change.NodeAdded(finalNode.ID()).Merge(nodesChange), errors.Join(committed, fmt.Errorf("updating policy manager nodes: %w", err))
+		return finalNode, change.NodeAdded(finalNode.ID()).
+				Merge(nodesChange),
+			errors.Join(
+				committed,
+				fmt.Errorf("updating policy manager nodes: %w", err),
+			)
 	}
 
 	policyChanged := !usersChange.IsEmpty() || !nodesChange.IsEmpty()
@@ -4689,7 +5110,11 @@ func (s *State) findExistingNodeForPAK(
 	nodeKey, oldNodeKey key.NodePublic,
 ) (types.NodeView, bool, error) {
 	all := s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey)
-	tagged, hasTagged := machineTaggedNode(s.nodeStore.GetTaggedNodesByMachineKey(machineKey), nodeKey, oldNodeKey)
+	tagged, hasTagged := machineTaggedNode(
+		s.nodeStore.GetTaggedNodesByMachineKey(machineKey),
+		nodeKey,
+		oldNodeKey,
+	)
 
 	// A tagged key, whether or not it records its creator, re-registers the
 	// same machine regardless of how it is currently owned. An existing tagged node is a plain re-registration. A
@@ -4729,7 +5154,8 @@ func (s *State) findExistingNodeForPAK(
 			// The machine's tagged node, when the key speaks for it. Any other
 			// key under its own node key is the device restarting (#3312);
 			// pakReregister lets that key only wake it.
-			node, ok = tagged, hasTagged && canReuseTaggedNodeWithKey(tagged, pak, nodeKey)
+			node, ok = tagged, hasTagged &&
+				canReuseTaggedNodeWithKey(tagged, pak, nodeKey)
 		}
 
 		return node, ok, nil
@@ -4740,11 +5166,16 @@ func (s *State) findExistingNodeForPAK(
 
 // LoginNode returns the node that a login by userID on machineKey
 // re-authenticates. False means the login adds a new device.
-func (s *State) LoginNode(regData *types.RegistrationData, userID types.UserID) (types.NodeView, bool) {
+func (s *State) LoginNode(
+	regData *types.RegistrationData,
+	userID types.UserID,
+) (types.NodeView, bool) {
 	return loginNode(
 		s.nodeStore.GetNodesByMachineKeyAllUsers(regData.MachineKey),
 		s.nodeStore.GetTaggedNodesByMachineKey(regData.MachineKey),
-		userID, regData.NodeKey, regData.OldNodeKey,
+		userID,
+		regData.NodeKey,
+		regData.OldNodeKey,
 	)
 }
 
@@ -4764,7 +5195,10 @@ func loginNode(
 		return node, true
 	}
 
-	if node, ok := machineTaggedNode(tagged, presented...); ok && canClaimTaggedNode(node, userID) {
+	if node, ok := machineTaggedNode(
+		tagged,
+		presented...); ok &&
+		canClaimTaggedNode(node, userID) {
 		return node, true
 	}
 
@@ -4775,7 +5209,10 @@ func loginNode(
 // is: the node holding a key it presents, as node keys identify a node, or
 // the machine's only tagged node. Several, none of them presented, name no
 // node.
-func machineTaggedNode(tagged []types.NodeView, presented ...key.NodePublic) (types.NodeView, bool) {
+func machineTaggedNode(
+	tagged []types.NodeView,
+	presented ...key.NodePublic,
+) (types.NodeView, bool) {
 	for _, n := range tagged {
 		for _, k := range presented {
 			if !k.IsZero() && n.NodeKey() == k {
@@ -4795,12 +5232,17 @@ func isOtherUserOwnedNode(node types.NodeView, ownerID, userID types.UserID) boo
 	return ownerID != 0 && ownerID != userID && !node.IsTagged()
 }
 
-func canReuseTaggedNodeWithKey(node types.NodeView, pak *types.PreAuthKey, nodeKey key.NodePublic) bool {
+func canReuseTaggedNodeWithKey(
+	node types.NodeView,
+	pak *types.PreAuthKey,
+	nodeKey key.NodePublic,
+) bool {
 	return node.IsTagged() && (pak.CanReauthenticate(node) || node.NodeKey() == nodeKey)
 }
 
 func canClaimTaggedNode(node types.NodeView, userID types.UserID) bool {
-	return node.IsTagged() && (node.ClaimableBy(userID) || node.RegisterMethod() != util.RegisterMethodAuthKey)
+	return node.IsTagged() &&
+		(node.ClaimableBy(userID) || node.RegisterMethod() != util.RegisterMethodAuthKey)
 }
 
 // pakReregister reports whether re-registering n with pak at now logs it in
@@ -4815,7 +5257,12 @@ func canClaimTaggedNode(node types.NodeView, userID types.UserID) bool {
 //
 // It is a pure function of the node so the NodeStore writer can decide again
 // on the node it actually replaces.
-func pakReregister(n types.NodeView, pak *types.PreAuthKey, nodeKey key.NodePublic, now time.Time) (bool, error) {
+func pakReregister(
+	n types.NodeView,
+	pak *types.PreAuthKey,
+	nodeKey key.NodePublic,
+	now time.Time,
+) (bool, error) {
 	if n.NodeKey() == nodeKey {
 		if n.IsExpiredAt(now) {
 			return false, ErrNodeKeyExpired
@@ -4844,7 +5291,10 @@ func pakReregister(n types.NodeView, pak *types.PreAuthKey, nodeKey key.NodePubl
 // or a user's key's user owns it directly, as on Tailscale SaaS; otherwise
 // they are refused, ahead of the key's own error, so new nodes and
 // re-registrations are held to the same rule.
-func (s *State) requestedTagsForPreAuthKey(hostinfo *tailcfg.Hostinfo, pak *types.PreAuthKey) ([]string, error) {
+func (s *State) requestedTagsForPreAuthKey(
+	hostinfo *tailcfg.Hostinfo,
+	pak *types.PreAuthKey,
+) ([]string, error) {
 	if !requestsTagsOutsideKey(hostinfo, pak.Tags) {
 		return nil, nil
 	}
@@ -4858,7 +5308,11 @@ func (s *State) requestedTagsForPreAuthKey(hostinfo *tailcfg.Hostinfo, pak *type
 	}
 
 	if len(refused) > 0 {
-		return nil, fmt.Errorf("%w %v are invalid or not permitted", ErrRequestedTagsInvalidOrNotPermitted, refused)
+		return nil, fmt.Errorf(
+			"%w %v are invalid or not permitted",
+			ErrRequestedTagsInvalidOrNotPermitted,
+			refused,
+		)
 	}
 
 	// Sort a copy: RequestTags is the node's reported Hostinfo.
@@ -4866,9 +5320,10 @@ func (s *State) requestedTagsForPreAuthKey(hostinfo *tailcfg.Hostinfo, pak *type
 }
 
 func requestsTagsOutsideKey(hostinfo *tailcfg.Hostinfo, keyTags []string) bool {
-	return hostinfo != nil && slices.ContainsFunc(hostinfo.RequestTags, func(tag string) bool {
-		return !slices.Contains(keyTags, tag)
-	})
+	return hostinfo != nil &&
+		slices.ContainsFunc(hostinfo.RequestTags, func(tag string) bool {
+			return !slices.Contains(keyTags, tag)
+		})
 }
 
 func (s *State) preAuthKeyCanOwnTag(pak *types.PreAuthKey, tag string) bool {
@@ -4877,7 +5332,8 @@ func (s *State) preAuthKeyCanOwnTag(pak *types.PreAuthKey, tag string) bool {
 }
 
 func requestedTagsErrorTakesPrecedence(tagsErr, keyErr error, reauth bool) bool {
-	return tagsErr != nil && !errors.Is(keyErr, ErrNodeKeyExpired) && (reauth || keyErr != nil)
+	return tagsErr != nil && !errors.Is(keyErr, ErrNodeKeyExpired) &&
+		(reauth || keyErr != nil)
 }
 
 //nolint:gocyclo // sequential validation/update/create paths with security-sensitive ordering
@@ -4922,7 +5378,12 @@ func (s *State) HandleNodeFromPreAuthKey(
 
 	requestedTags, tagsErr := s.requestedTagsForPreAuthKey(regReq.Hostinfo, pak)
 
-	existingNodeSameUser, existsSameUser, err := s.findExistingNodeForPAK(machineKey, pak, regReq.NodeKey, regReq.OldNodeKey)
+	existingNodeSameUser, existsSameUser, err := s.findExistingNodeForPAK(
+		machineKey,
+		pak,
+		regReq.NodeKey,
+		regReq.OldNodeKey,
+	)
 	if err != nil {
 		return types.NodeView{}, s.policyChangeSince(genBefore), err
 	}
@@ -4940,7 +5401,10 @@ func (s *State) HandleNodeFromPreAuthKey(
 	// As on Tailscale SaaS, a key is refused once one of its tags leaves the
 	// policy; it stays valid, and the nodes that hold the tag keep it. A
 	// wake-up does not use the key.
-	if tag, undefined := s.polMan.UndefinedTag(pak.Tags); err == nil && reauth && undefined {
+	if tag, undefined := s.polMan.UndefinedTag(
+		pak.Tags,
+	); err == nil && reauth &&
+		undefined {
 		err = types.PAKError("key tagged with non-existent tag: " + tag)
 	}
 
@@ -4984,7 +5448,15 @@ func (s *State) HandleNodeFromPreAuthKey(
 	// a tagged node (findExistingNodeForPAK matches it under UserID 0); for a
 	// user-owned key it is true when the same user already has the node.
 	if existsSameUser && existingNodeSameUser.Valid() {
-		finalNode, before, err = s.reregisterNodeWithPAK(existingNodeSameUser, pak, requestedTags, regReq, machineKey, hostname, validHostinfo)
+		finalNode, before, err = s.reregisterNodeWithPAK(
+			existingNodeSameUser,
+			pak,
+			requestedTags,
+			regReq,
+			machineKey,
+			hostname,
+			validHostinfo,
+		)
 		if err != nil {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
 		}
@@ -5079,12 +5551,22 @@ func (s *State) HandleNodeFromPreAuthKey(
 	// Update policy managers
 	usersChange, err := s.updatePolicyManagerUsers()
 	if err != nil {
-		return finalNode, change.NodeAdded(finalNode.ID()).Merge(s.policyChangeSince(genBefore)), fmt.Errorf("updating policy manager users: %w", err)
+		return finalNode, change.NodeAdded(finalNode.ID()).
+				Merge(s.policyChangeSince(genBefore)),
+			fmt.Errorf(
+				"updating policy manager users: %w",
+				err,
+			)
 	}
 
 	nodesChange, err := s.updatePolicyManagerNodes(genBefore)
 	if err != nil {
-		return finalNode, change.NodeAdded(finalNode.ID()).Merge(nodesChange), fmt.Errorf("updating policy manager nodes: %w", err)
+		return finalNode, change.NodeAdded(finalNode.ID()).
+				Merge(nodesChange),
+			fmt.Errorf(
+				"updating policy manager nodes: %w",
+				err,
+			)
 	}
 
 	policyChanged := !usersChange.IsEmpty() || !nodesChange.IsEmpty()
@@ -5125,11 +5607,20 @@ func (s *State) approveRoutesAfterRegistration(
 
 func registrationPreservesRouteInputs(before, node types.NodeView) bool {
 	return before.Valid() && before.NodeKey() == node.NodeKey() &&
-		slices.Equal(sortedPrefixes(before.AnnouncedRoutes()), sortedPrefixes(node.AnnouncedRoutes()))
+		slices.Equal(
+			sortedPrefixes(before.AnnouncedRoutes()),
+			sortedPrefixes(node.AnnouncedRoutes()),
+		)
 }
 
-func preAuthKeyClaimsTaggedNode(node *types.Node, pak *types.PreAuthKey, requestedTags []string, previousNodeKey key.NodePublic) bool {
-	return requestedTags == nil && node.IsTagged() && !pak.IsTagged() && previousNodeKey != node.NodeKey
+func preAuthKeyClaimsTaggedNode(
+	node *types.Node,
+	pak *types.PreAuthKey,
+	requestedTags []string,
+	previousNodeKey key.NodePublic,
+) bool {
+	return requestedTags == nil && node.IsTagged() && !pak.IsTagged() &&
+		previousNodeKey != node.NodeKey
 }
 
 func shouldConsumePreAuthKey(pak *types.PreAuthKey) bool {
@@ -5186,182 +5677,191 @@ func (s *State) reregisterNodeWithPAK(
 	// never reach a peer, nor the row through another persist.
 	var siblings []types.NodeID
 
-	before, updatedNodeView, err := s.persistThenPublish(existingNodeSameUser.ID(), func(node *types.Node) error {
-		written = node
+	before, updatedNodeView, err := s.persistThenPublish(
+		existingNodeSameUser.ID(),
+		func(node *types.Node) error {
+			written = node
 
-		// One clock read, so the whole mutation is decided at one instant.
-		now := time.Now()
+			// One clock read, so the whole mutation is decided at one instant.
+			now := time.Now()
 
-		prior := node.Clone()
+			prior := node.Clone()
 
-		reauth, authErr = pakReregister(node.View(), pak, regReq.NodeKey, now)
-		if authErr != nil {
-			log.Debug().
-				Caller().
-				Uint64(zf.NodeID, existingNodeSameUser.ID().Uint64()).
-				Str(zf.MachineKey, machineKey.ShortString()).
-				Uint64(zf.AuthKeyID, pak.ID).
-				Err(authErr).
-				Msg("Re-registration needs a valid auth key when it applies, rejecting")
+			reauth, authErr = pakReregister(node.View(), pak, regReq.NodeKey, now)
+			if authErr != nil {
+				log.Debug().
+					Caller().
+					Uint64(zf.NodeID, existingNodeSameUser.ID().Uint64()).
+					Str(zf.MachineKey, machineKey.ShortString()).
+					Uint64(zf.AuthKeyID, pak.ID).
+					Err(authErr).
+					Msg("Re-registration needs a valid auth key when it applies, rejecting")
 
-			return authErr
-		}
+				return authErr
+			}
 
-		setHostname(node, hostname)
+			setHostname(node, hostname)
 
-		// TODO(kradalby): We should ensure we use the same hostinfo and node merge semantics
-		// when a node re-registers as we do when it sends a map request (UpdateNodeFromMapRequest).
+			// TODO(kradalby): We should ensure we use the same hostinfo and node merge semantics
+			// when a node re-registers as we do when it sends a map request (UpdateNodeFromMapRequest).
 
-		// Preserve NetInfo from existing node when re-registering
-		node.Hostinfo = validHostinfo
-		node.Hostinfo.NetInfo = preserveNetInfo(prior.View(), prior.ID, validHostinfo)
+			// Preserve NetInfo from existing node when re-registering
+			node.Hostinfo = validHostinfo
+			node.Hostinfo.NetInfo = preserveNetInfo(prior.View(), prior.ID, validHostinfo)
 
-		// Preserve online state during re-registration so a live node does
-		// not appear offline before the client restarts its map stream.
-		node.LastSeen = new(now)
+			// Preserve online state during re-registration so a live node does
+			// not appear offline before the client restarts its map stream.
+			node.LastSeen = new(now)
 
-		if !reauth {
+			if !reauth {
+				return nil
+			}
+
+			node.NodeKey = regReq.NodeKey
+
+			node.RegisterMethod = util.RegisterMethodAuthKey
+
+			// Tags from a PreAuthKey are applied on initial registration and
+			// re-applied when a login with a new node key (--force-reauth)
+			// presents a *different* key: re-keying is Tailscale's documented way
+			// to change an auth-key device's tags, replacing its existing ones.
+			// Logging in with the SAME key again preserves the node's current
+			// tags and any admin override. A tagged key presented for a
+			// user-owned node also converts it, dropping user ownership.
+			// See https://tailscale.com/kb/1068/tags#apply-a-tag-to-a-device-with-the-cli.
+			//
+			// node.AuthKeyID still holds the prior key's ID here (it is reassigned
+			// below), and SetNodeTags leaves AuthKeyID intact, so an admin retag
+			// cannot masquerade as a new key.
+			//
+			// Tags the login was allowed to request replace the node's instead.
+			tags := pak.Tags
+			retag := pak.ConvertsNodeToTagged(node.View()) || pak.RetagsNode(node.View())
+
+			if requestedTags != nil {
+				tags, retag = requestedTags, !slices.Equal(node.Tags, requestedTags)
+			}
+
+			// Read before the switch below can hide it.
+			wasExpired := node.IsExpiredAt(now)
+			becameTagged := retag && !node.IsTagged()
+			claimedWithoutExpiry := false
+
+			if retag {
+				node.Tags = tags
+				node.UserID = nil
+				node.User = nil
+			} else if preAuthKeyClaimsTaggedNode(node, pak, requestedTags, prior.NodeKey) {
+				// A user key that speaks for a tagged node, with a new node key,
+				// takes it back as that user's device, as on Tailscale SaaS. A
+				// relogin under the same node key keeps it tagged. As at a login
+				// that untags it, the claimed device is not ephemeral. Its key
+				// expiry stays as it was, off for a tagged node (tag-claim).
+				node.Tags = nil
+				node.UserID = &pak.User.ID
+				node.User = pak.User
+				node.Ephemeral = false
+				claimedWithoutExpiry = prior.KeyExpiryDisabled
+			}
+
+			// A login that tags the node, or with a tagged key, turns key expiry
+			// off, as on Tailscale SaaS; an admin may turn it on again.
+			if node.IsTagged() && (becameTagged || len(pak.Tags) > 0) {
+				node.KeyExpiryDisabled = true
+			}
+
+			node.AuthKey = pak.AsCredential()
+			node.AuthKeyID = &pak.ID
+
+			// The node is the key's user's now, as Tailscale's device user
+			// follows the login that keeps the device (tag-claim): see
+			// createAndSaveNewNode.
+			node.CreatedByUserID = keyUser(pak)
+
+			// If this registration will consume a single-use key (the tx below
+			// calls UsePreAuthKey under the same condition), reflect that in the
+			// cached AuthKey so the NodeStore copy matches the database.
+			if shouldConsumePreAuthKey(pak) {
+				node.AuthKey.Used = true
+			}
+
+			// User-owned nodes update expiry from the client request,
+			// falling back to the configured default if the client
+			// did not request a specific expiry. If neither is set,
+			// clear the expiry so the database holds NULL instead of
+			// a pointer to zero time.
+			switch {
+			case claimedWithoutExpiry:
+				// Tailscale leaves a device taken back with key expiry off no
+				// expiry time (tag-claim). A tagged node that stays tagged keeps
+				// a stored time, which an admin may have set.
+				node.Expiry = nil
+			case node.IsTagged() && !becameTagged && !wasExpired:
+				// A tagged node keeps its expiry: a future administrative one has
+				// not taken effect. A valid key renews a past one below.
+			case !node.IsTagged() && prior.NodeKey == regReq.NodeKey:
+				// A node that keeps its node key keeps its expiry, as on Tailscale
+				// SaaS: renewal comes with a new node key.
+			case !regReq.Expiry.IsZero():
+				node.Expiry = &regReq.Expiry
+			case s.cfg.Node.Expiry > 0:
+				exp := now.Add(s.cfg.Node.Expiry)
+				node.Expiry = &exp
+			default:
+				node.Expiry = nil
+			}
+
+			// Route approvals stay on an owner change, as on Tailscale SaaS;
+			// autoApprovers only add.
 			return nil
-		}
-
-		node.NodeKey = regReq.NodeKey
-
-		node.RegisterMethod = util.RegisterMethodAuthKey
-
-		// Tags from a PreAuthKey are applied on initial registration and
-		// re-applied when a login with a new node key (--force-reauth)
-		// presents a *different* key: re-keying is Tailscale's documented way
-		// to change an auth-key device's tags, replacing its existing ones.
-		// Logging in with the SAME key again preserves the node's current
-		// tags and any admin override. A tagged key presented for a
-		// user-owned node also converts it, dropping user ownership.
-		// See https://tailscale.com/kb/1068/tags#apply-a-tag-to-a-device-with-the-cli.
-		//
-		// node.AuthKeyID still holds the prior key's ID here (it is reassigned
-		// below), and SetNodeTags leaves AuthKeyID intact, so an admin retag
-		// cannot masquerade as a new key.
-		//
-		// Tags the login was allowed to request replace the node's instead.
-		tags := pak.Tags
-		retag := pak.ConvertsNodeToTagged(node.View()) || pak.RetagsNode(node.View())
-
-		if requestedTags != nil {
-			tags, retag = requestedTags, !slices.Equal(node.Tags, requestedTags)
-		}
-
-		// Read before the switch below can hide it.
-		wasExpired := node.IsExpiredAt(now)
-		becameTagged := retag && !node.IsTagged()
-		claimedWithoutExpiry := false
-
-		if retag {
-			node.Tags = tags
-			node.UserID = nil
-			node.User = nil
-		} else if preAuthKeyClaimsTaggedNode(node, pak, requestedTags, prior.NodeKey) {
-			// A user key that speaks for a tagged node, with a new node key,
-			// takes it back as that user's device, as on Tailscale SaaS. A
-			// relogin under the same node key keeps it tagged. As at a login
-			// that untags it, the claimed device is not ephemeral. Its key
-			// expiry stays as it was, off for a tagged node (tag-claim).
-			node.Tags = nil
-			node.UserID = &pak.User.ID
-			node.User = pak.User
-			node.Ephemeral = false
-			claimedWithoutExpiry = prior.KeyExpiryDisabled
-		}
-
-		// A login that tags the node, or with a tagged key, turns key expiry
-		// off, as on Tailscale SaaS; an admin may turn it on again.
-		if node.IsTagged() && (becameTagged || len(pak.Tags) > 0) {
-			node.KeyExpiryDisabled = true
-		}
-
-		node.AuthKey = pak.AsCredential()
-		node.AuthKeyID = &pak.ID
-
-		// The node is the key's user's now, as Tailscale's device user
-		// follows the login that keeps the device (tag-claim): see
-		// createAndSaveNewNode.
-		node.CreatedByUserID = keyUser(pak)
-
-		// If this registration will consume a single-use key (the tx below
-		// calls UsePreAuthKey under the same condition), reflect that in the
-		// cached AuthKey so the NodeStore copy matches the database.
-		if shouldConsumePreAuthKey(pak) {
-			node.AuthKey.Used = true
-		}
-
-		// User-owned nodes update expiry from the client request,
-		// falling back to the configured default if the client
-		// did not request a specific expiry. If neither is set,
-		// clear the expiry so the database holds NULL instead of
-		// a pointer to zero time.
-		switch {
-		case claimedWithoutExpiry:
-			// Tailscale leaves a device taken back with key expiry off no
-			// expiry time (tag-claim). A tagged node that stays tagged keeps
-			// a stored time, which an admin may have set.
-			node.Expiry = nil
-		case node.IsTagged() && !becameTagged && !wasExpired:
-			// A tagged node keeps its expiry: a future administrative one has
-			// not taken effect. A valid key renews a past one below.
-		case !node.IsTagged() && prior.NodeKey == regReq.NodeKey:
-			// A node that keeps its node key keeps its expiry, as on Tailscale
-			// SaaS: renewal comes with a new node key.
-		case !regReq.Expiry.IsZero():
-			node.Expiry = &regReq.Expiry
-		case s.cfg.Node.Expiry > 0:
-			exp := now.Add(s.cfg.Node.Expiry)
-			node.Expiry = &exp
-		default:
-			node.Expiry = nil
-		}
-
-		// Route approvals stay on an owner change, as on Tailscale SaaS;
-		// autoApprovers only add.
-		return nil
-	}, func(*types.Node) []string {
-		// Only re-authentication writes a newly loaded key's reference, and
-		// the creator it sets. A wake-up keeps the prior key, which may have
-		// been deleted (#2862).
-		if reauth {
-			return append(slices.Clone(nodeUpdateColumns), "AuthKeyID", "CreatedByUserID")
-		}
-
-		return nodeUpdateColumns
-	}, func(tx *gorm.DB, node *types.Node) error {
-		// Only mark the key used on the *first* registration. On
-		// re-registration the same key is already used and the
-		// atomic compare-and-set in [hsdb.ClaimPreAuthKey] would otherwise
-		// reject it as "authkey already used", locking out containers
-		// that restart with the same one-shot key. A revoke since the
-		// check holds either way.
-		if reauth {
-			err := hsdb.ClaimPreAuthKey(tx, pak, shouldConsumePreAuthKey(pak))
-			if err != nil {
-				return fmt.Errorf("using pre auth key: %w", err)
+		},
+		func(*types.Node) []string {
+			// Only re-authentication writes a newly loaded key's reference, and
+			// the creator it sets. A wake-up keeps the prior key, which may have
+			// been deleted (#2862).
+			if reauth {
+				return append(
+					slices.Clone(nodeUpdateColumns),
+					"AuthKeyID",
+					"CreatedByUserID",
+				)
 			}
 
-			// The mutation copied the key before the claim stored its first use.
-			if written.AuthKey != nil {
-				written.AuthKey.FirstUsed = pak.FirstUsed
+			return nodeUpdateColumns
+		},
+		func(tx *gorm.DB, node *types.Node) error {
+			// Only mark the key used on the *first* registration. On
+			// re-registration the same key is already used and the
+			// atomic compare-and-set in [hsdb.ClaimPreAuthKey] would otherwise
+			// reject it as "authkey already used", locking out containers
+			// that restart with the same one-shot key. A revoke since the
+			// check holds either way.
+			if reauth {
+				err := hsdb.ClaimPreAuthKey(tx, pak, shouldConsumePreAuthKey(pak))
+				if err != nil {
+					return fmt.Errorf("using pre auth key: %w", err)
+				}
+
+				// The mutation copied the key before the claim stored its first use.
+				if written.AuthKey != nil {
+					written.AuthKey.FirstUsed = pak.FirstUsed
+				}
+
+				// As on Tailscale SaaS, a new login with a pre-approved key
+				// approves the device again. A restart with the same node key
+				// is not a login and keeps the decision.
+				if pak.Preapproved {
+					var err error
+
+					siblings, err = s.admit(tx, node, true)
+
+					return err
+				}
 			}
 
-			// As on Tailscale SaaS, a new login with a pre-approved key
-			// approves the device again. A restart with the same node key
-			// is not a login and keeps the decision.
-			if pak.Preapproved {
-				var err error
-
-				siblings, err = s.admit(tx, node, true)
-
-				return err
-			}
-		}
-
-		return nil
-	})
+			return nil
+		},
+	)
 	s.publishAdmitted(siblings, err)
 
 	if authErr != nil || errors.Is(err, ErrNodeNotInNodeStore) {
@@ -5369,7 +5869,10 @@ func (s *State) reregisterNodeWithPAK(
 	}
 
 	if err != nil {
-		return types.NodeView{}, types.NodeView{}, fmt.Errorf("writing node to database: %w", err)
+		return types.NodeView{}, types.NodeView{}, fmt.Errorf(
+			"writing node to database: %w",
+			err,
+		)
 	}
 
 	log.Trace().
@@ -5388,7 +5891,8 @@ func (s *State) reregisterNodeWithPAK(
 // owner: the tags and the user ID, not the user's profile, which a refresh
 // changes under the same owner.
 func registrationOwnershipStillMatches(node, written *types.Node) bool {
-	return slices.Equal(node.Tags, written.Tags) && reflect.DeepEqual(node.UserID, written.UserID)
+	return slices.Equal(node.Tags, written.Tags) &&
+		reflect.DeepEqual(node.UserID, written.UserID)
 }
 
 // relogin is what a same-user relogin changed that its peers read.
@@ -5445,7 +5949,8 @@ func reloginChanged(before, after types.NodeView, now time.Time) relogin {
 	expiryRemoved := hadExpiry && !hasExpiry
 
 	// What a peer patch carries.
-	keysSame := before.NodeKey() == after.NodeKey() && before.DiscoKey() == after.DiscoKey()
+	keysSame := before.NodeKey() == after.NodeKey() &&
+		before.DiscoKey() == after.DiscoKey()
 	expirySame := expiry(before).Equal(expiry(after))
 	endpointsSame := views.SliceEqual(before.Endpoints(), after.Endpoints())
 
@@ -5489,7 +5994,10 @@ func (s *State) updatePolicyManagerUsers() (change.Change, error) {
 		return change.Change{}, fmt.Errorf("listing users for policy update: %w", err)
 	}
 
-	log.Debug().Caller().Int("user.count", len(users)).Msg("policy manager user update initiated because user list modification detected")
+	log.Debug().
+		Caller().
+		Int("user.count", len(users)).
+		Msg("policy manager user update initiated because user list modification detected")
 
 	changed, peerMapChanged, err := s.polMan.SetUsers(users)
 	if err != nil {
@@ -5501,7 +6009,10 @@ func (s *State) updatePolicyManagerUsers() (change.Change, error) {
 	// What an earlier failed refresh missed is not known: recompute all.
 	changed = s.policyUsersStale.Swap(false) || changed
 
-	log.Debug().Caller().Bool("policy.changed", changed).Msg("policy manager user update completed because SetUsers operation finished")
+	log.Debug().
+		Caller().
+		Bool("policy.changed", changed).
+		Msg("policy manager user update completed because SetUsers operation finished")
 
 	key := usersKey(users)
 	usersChanged := key != s.policyUsers
@@ -5609,7 +6120,12 @@ func (s *State) updatePolicyManagerNodes(genBefore uint64) (change.Change, error
 
 	changed, err := s.polMan.SetNodes(nodes)
 	if err != nil {
-		return s.policyChangeSince(genBefore), fmt.Errorf("updating policy manager nodes: %w", err)
+		return s.policyChangeSince(
+				genBefore,
+			), fmt.Errorf(
+				"updating policy manager nodes: %w",
+				err,
+			)
 	}
 
 	if changed {
@@ -5705,7 +6221,8 @@ func isAutoDerivedGivenName(given, hostname string) bool {
 }
 
 func dnsMetadataChanged(previous, reported *tailcfg.Hostinfo) bool {
-	return reported != nil && (previous == nil || previous.Hostname != reported.Hostname || previous.OS != reported.OS)
+	return reported != nil &&
+		(previous == nil || previous.Hostname != reported.Hostname || previous.OS != reported.OS)
 }
 
 func hasReportedHostnameChange(hostname string, reported *tailcfg.Hostinfo) bool {
@@ -5726,7 +6243,10 @@ func hasReportedHostnameChange(hostname string, reported *tailcfg.Hostinfo) bool
 // [types.NodeView.HasPolicyChange].
 //
 //nolint:gocyclo // central map-request reconciliation; the sequential branch flow reads clearer as one function than split across helpers
-func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest) (change.Change, error) {
+func (s *State) UpdateNodeFromMapRequest(
+	id types.NodeID,
+	req tailcfg.MapRequest,
+) (change.Change, error) {
 	log.Trace().
 		Caller().
 		Uint64(zf.NodeID, id.Uint64()).
@@ -5796,7 +6316,11 @@ func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest
 		// STUN-only churn and pure shrinks are suppressed to keep peers'
 		// views stable. See endpointBroadcastWorthy.
 		delta.endpointBroadcast = delta.peerChange.Endpoints != nil &&
-			endpointBroadcastWorthy(currentNode.Endpoints, req.Endpoints, req.EndpointTypes)
+			endpointBroadcastWorthy(
+				currentNode.Endpoints,
+				req.Endpoints,
+				req.EndpointTypes,
+			)
 
 		// Routes are policy and election inputs, so they are compared on
 		// their own. Any other Hostinfo change is stored, but only fields
@@ -5913,7 +6437,13 @@ func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest
 
 		updatedNode, err = s.persistNode(updatedNode)
 		if err != nil {
-			return nodeWriteFailed(id, s.policyChangeSince(genBefore).Merge(nodeRouteChange)), fmt.Errorf("saving to database: %w", err)
+			return nodeWriteFailed(
+					id,
+					s.policyChangeSince(genBefore).Merge(nodeRouteChange),
+				), fmt.Errorf(
+					"saving to database: %w",
+					err,
+				)
 		}
 
 		// Only refresh the policy manager when something it depends on
@@ -5922,7 +6452,13 @@ func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest
 		if delta.peerHostinfoChanged || delta.routesChanged || routeChange {
 			policyChange, err = s.updatePolicyManagerNodes(genBefore)
 			if err != nil {
-				return nodeWriteFailed(id, policyChange.Merge(nodeRouteChange)), fmt.Errorf("updating policy manager after node save: %w", err)
+				return nodeWriteFailed(
+						id,
+						policyChange.Merge(nodeRouteChange),
+					), fmt.Errorf(
+						"updating policy manager after node save: %w",
+						err,
+					)
 			}
 		}
 	}
@@ -6121,7 +6657,15 @@ func usersKey(users []types.User) string {
 	var b strings.Builder
 
 	for _, u := range users {
-		fmt.Fprintf(&b, "%d\x00%s\x00%s\x00%s\x00%t\n", u.ID, u.Name, u.Email, u.ProviderIdentifier.String, u.ProviderIdentifier.Valid)
+		fmt.Fprintf(
+			&b,
+			"%d\x00%s\x00%s\x00%s\x00%t\n",
+			u.ID,
+			u.Name,
+			u.Email,
+			u.ProviderIdentifier.String,
+			u.ProviderIdentifier.Valid,
+		)
 	}
 
 	return b.String()

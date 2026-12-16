@@ -28,13 +28,23 @@ const (
 )
 
 var (
-	errOIDCClientIDRequired     = errors.New("oidc.client_id is required when oidc.issuer is set")
-	errOIDCClientSecretRequired = errors.New("oidc.client_secret is required when oidc.issuer is set")
-	errServerURLSuffix          = errors.New("server_url cannot be part of base_domain in a way that could make the DERP and headscale server unreachable")
-	errServerURLSame            = errors.New("server_url cannot use the same domain as base_domain in a way that could make the DERP and headscale server unreachable")
-	errInvalidPKCEMethod        = errors.New("pkce.method must be either 'plain' or 'S256'")
-	errTrustedProxyZeroRange    = errors.New("0.0.0.0/0 and ::/0 are not allowed")
-	errURLSyntax                = errors.New("invalid URL syntax")
+	errOIDCClientIDRequired = errors.New(
+		"oidc.client_id is required when oidc.issuer is set",
+	)
+	errOIDCClientSecretRequired = errors.New(
+		"oidc.client_secret is required when oidc.issuer is set",
+	)
+	errServerURLSuffix = errors.New(
+		"server_url cannot be part of base_domain in a way that could make the DERP and headscale server unreachable",
+	)
+	errServerURLSame = errors.New(
+		"server_url cannot use the same domain as base_domain in a way that could make the DERP and headscale server unreachable",
+	)
+	errInvalidPKCEMethod = errors.New(
+		"pkce.method must be either 'plain' or 'S256'",
+	)
+	errTrustedProxyZeroRange = errors.New("0.0.0.0/0 and ::/0 are not allowed")
+	errURLSyntax             = errors.New("invalid URL syntax")
 )
 
 // Validate reports every rule c breaks, in one error. It reads no file and
@@ -163,8 +173,13 @@ func Validate(c *types.Config) error {
 
 	if ephemeralTimeout := c.Node.Ephemeral.InactivityTimeout; ephemeralTimeout <= minInactivityTimeout {
 		v.Add(&types.ConfigError{
-			Reason:  "node.ephemeral.inactivity_timeout is below the minimum",
-			Current: []types.KV{{Key: "node.ephemeral.inactivity_timeout", Value: ephemeralTimeout.String()}},
+			Reason: "node.ephemeral.inactivity_timeout is below the minimum",
+			Current: []types.KV{
+				{
+					Key:   "node.ephemeral.inactivity_timeout",
+					Value: ephemeralTimeout.String(),
+				},
+			},
 			Minimum: minInactivityTimeout.String(),
 			Hint:    "raise the value above the keepalive interval (60s) plus a safety margin",
 		})
@@ -174,8 +189,13 @@ func Validate(c *types.Config) error {
 	if ha := c.Node.Routes.HA; ha.ProbeInterval > 0 {
 		if ha.ProbeInterval < 2*time.Second {
 			v.Add(&types.ConfigError{
-				Reason:  "node.routes.ha.probe_interval is below the minimum",
-				Current: []types.KV{{Key: "node.routes.ha.probe_interval", Value: ha.ProbeInterval.String()}},
+				Reason: "node.routes.ha.probe_interval is below the minimum",
+				Current: []types.KV{
+					{
+						Key:   "node.routes.ha.probe_interval",
+						Value: ha.ProbeInterval.String(),
+					},
+				},
 				Minimum: "2s",
 				Hint:    "raise the value to at least the minimum",
 			})
@@ -183,8 +203,13 @@ func Validate(c *types.Config) error {
 
 		if ha.ProbeTimeout < 1*time.Second {
 			v.Add(&types.ConfigError{
-				Reason:  "node.routes.ha.probe_timeout is below the minimum",
-				Current: []types.KV{{Key: "node.routes.ha.probe_timeout", Value: ha.ProbeTimeout.String()}},
+				Reason: "node.routes.ha.probe_timeout is below the minimum",
+				Current: []types.KV{
+					{
+						Key:   "node.routes.ha.probe_timeout",
+						Value: ha.ProbeTimeout.String(),
+					},
+				},
 				Minimum: "1s",
 				Hint:    "raise the value to at least the minimum",
 			})
@@ -194,8 +219,14 @@ func Validate(c *types.Config) error {
 			v.Add(&types.ConfigError{
 				Reason: "node.routes.ha.probe_timeout must be less than node.routes.ha.probe_interval",
 				Current: []types.KV{
-					{Key: "node.routes.ha.probe_timeout", Value: ha.ProbeTimeout.String()},
-					{Key: "node.routes.ha.probe_interval", Value: ha.ProbeInterval.String()},
+					{
+						Key:   "node.routes.ha.probe_timeout",
+						Value: ha.ProbeTimeout.String(),
+					},
+					{
+						Key:   "node.routes.ha.probe_interval",
+						Value: ha.ProbeInterval.String(),
+					},
 				},
 				Hint: "lower probe_timeout below probe_interval (a probe must finish before the next one starts)",
 			})
@@ -206,9 +237,11 @@ func Validate(c *types.Config) error {
 	// The batcher's ticker panics on a non-positive interval.
 	if delay := c.Tuning.BatchChangeDelay; delay <= 0 {
 		v.Add(&types.ConfigError{
-			Reason:  "tuning.batch_change_delay must be positive",
-			Current: []types.KV{{Key: "tuning.batch_change_delay", Value: delay.String()}},
-			Hint:    "set to a positive duration (default: 800ms)",
+			Reason: "tuning.batch_change_delay must be positive",
+			Current: []types.KV{
+				{Key: "tuning.batch_change_delay", Value: delay.String()},
+			},
+			Hint: "set to a positive duration (default: 800ms)",
 		})
 	}
 
@@ -222,9 +255,11 @@ func Validate(c *types.Config) error {
 
 	if timeout := c.Tuning.NodeStoreBatchTimeout; timeout <= 0 {
 		v.Add(&types.ConfigError{
-			Reason:  "tuning.node_store_batch_timeout must be positive",
-			Current: []types.KV{{Key: "tuning.node_store_batch_timeout", Value: timeout.String()}},
-			Hint:    "set to a positive duration (default: 500ms)",
+			Reason: "tuning.node_store_batch_timeout must be positive",
+			Current: []types.KV{
+				{Key: "tuning.node_store_batch_timeout", Value: timeout.String()},
+			},
+			Hint: "set to a positive duration (default: 500ms)",
 		})
 	}
 
@@ -275,7 +310,12 @@ func validateValues(c *types.Config, v *configValidator) {
 			// No list gives "" a meaning: a resolver would be the local one,
 			// an allowed user one without an email.
 			if elem.Kind() == reflect.String && elem.Len() == 0 {
-				v.Add(&types.ConfigError{Reason: key + " is empty", Hint: "remove the empty entry"})
+				v.Add(
+					&types.ConfigError{
+						Reason: key + " is empty",
+						Hint:   "remove the empty entry",
+					},
+				)
 
 				continue
 			}
@@ -385,7 +425,9 @@ func validateValue(v *configValidator, key string, val reflect.Value) {
 
 	if err == nil {
 		//nolint:forcetypeassert // checked above
-		err = reflect.New(val.Type()).Interface().(encoding.TextUnmarshaler).UnmarshalText(text)
+		err = reflect.New(val.Type()).Interface().(encoding.TextUnmarshaler).UnmarshalText(
+			text,
+		)
 	}
 
 	if err == nil {
@@ -414,16 +456,20 @@ func validateRateLimit(c *types.Config, v *configValidator) {
 	rl := c.API.RateLimit
 	if rl.Requests < 0 {
 		v.Add(&types.ConfigError{
-			Reason:  "api.rate_limit.requests is negative",
-			Current: []types.KV{{Key: "api.rate_limit.requests", Value: strconv.Itoa(rl.Requests)}},
-			Hint:    "set a positive count, or 0 to turn the limit off",
+			Reason: "api.rate_limit.requests is negative",
+			Current: []types.KV{
+				{Key: "api.rate_limit.requests", Value: strconv.Itoa(rl.Requests)},
+			},
+			Hint: "set a positive count, or 0 to turn the limit off",
 		})
 	}
 
 	if rl.Requests > 0 && rl.Window < time.Second {
 		v.Add(&types.ConfigError{
-			Reason:  "api.rate_limit.window is below the minimum",
-			Current: []types.KV{{Key: "api.rate_limit.window", Value: rl.Window.String()}},
+			Reason: "api.rate_limit.window is below the minimum",
+			Current: []types.KV{
+				{Key: "api.rate_limit.window", Value: rl.Window.String()},
+			},
 			Minimum: "1s",
 			Hint:    "raise the value to at least the minimum",
 		})
@@ -465,7 +511,11 @@ func originProblem(o string) string {
 		return "it has no host"
 	case strings.ContainsFunc(u.Hostname(), func(r rune) bool { return r > unicode.MaxASCII }):
 		return "a browser sends a host that is not ASCII in its xn-- form"
-	case u.User != nil, u.Path != "", u.ForceQuery, u.RawQuery != "", strings.Contains(o, "#"):
+	case u.User != nil,
+		u.Path != "",
+		u.ForceQuery,
+		u.RawQuery != "",
+		strings.Contains(o, "#"):
 		return "it has more than scheme, host and port"
 	case strings.HasSuffix(u.Host, ":"):
 		return "the port is empty"
@@ -524,7 +574,8 @@ func addressProblem(hostport, host string) string {
 	last := labels[len(labels)-1]
 	hex, isHex := strings.CutPrefix(strings.ToLower(last), "0x")
 
-	if strings.Trim(last, "0123456789") != "" && (!isHex || strings.Trim(hex, "0123456789abcdef") != "") {
+	if strings.Trim(last, "0123456789") != "" &&
+		(!isHex || strings.Trim(hex, "0123456789abcdef") != "") {
 		return ""
 	}
 
@@ -691,19 +742,25 @@ func validateTLS(c *types.Config, v *configValidator) {
 		switch {
 		case cert != "" && key == "":
 			v.Add(&types.ConfigError{
-				Reason:  "tls.key_path is required when tls.cert_path is set",
-				Current: []types.KV{{Key: "tls.cert_path", Value: cert}, {Key: "tls.key_path", Value: ""}},
-				Hint:    "set tls.key_path to the certificate's PEM private key, or remove tls.cert_path to serve plain HTTP",
-				See:     see,
+				Reason: "tls.key_path is required when tls.cert_path is set",
+				Current: []types.KV{
+					{Key: "tls.cert_path", Value: cert},
+					{Key: "tls.key_path", Value: ""},
+				},
+				Hint: "set tls.key_path to the certificate's PEM private key, or remove tls.cert_path to serve plain HTTP",
+				See:  see,
 			})
 		case key != "" && cert == "":
 			// Without a certificate the key is ignored and headscale serves
 			// plain HTTP.
 			v.Add(&types.ConfigError{
-				Reason:  "tls.cert_path is required when tls.key_path is set",
-				Current: []types.KV{{Key: "tls.cert_path", Value: ""}, {Key: "tls.key_path", Value: key}},
-				Hint:    "set tls.cert_path to the PEM certificate, or remove tls.key_path to serve plain HTTP",
-				See:     see,
+				Reason: "tls.cert_path is required when tls.key_path is set",
+				Current: []types.KV{
+					{Key: "tls.cert_path", Value: ""},
+					{Key: "tls.key_path", Value: key},
+				},
+				Hint: "set tls.cert_path to the PEM certificate, or remove tls.key_path to serve plain HTTP",
+				See:  see,
 			})
 		}
 
@@ -712,10 +769,13 @@ func validateTLS(c *types.Config, v *configValidator) {
 
 	if acme.ChallengeType == types.HTTP01ChallengeType && acme.HTTPListenAddr == "" {
 		v.Add(&types.ConfigError{
-			Reason:  "tls.acme.http_listen_addr is required when tls.acme.challenge_type is HTTP-01",
-			Current: []types.KV{{Key: "tls.acme.challenge_type", Value: string(acme.ChallengeType)}, {Key: "tls.acme.http_listen_addr", Value: ""}},
-			Hint:    `set tls.acme.http_listen_addr, e.g. ":http", or remove it for that default`,
-			See:     see,
+			Reason: "tls.acme.http_listen_addr is required when tls.acme.challenge_type is HTTP-01",
+			Current: []types.KV{
+				{Key: "tls.acme.challenge_type", Value: string(acme.ChallengeType)},
+				{Key: "tls.acme.http_listen_addr", Value: ""},
+			},
+			Hint: `set tls.acme.http_listen_addr, e.g. ":http", or remove it for that default`,
+			See:  see,
 		})
 	}
 
@@ -723,10 +783,13 @@ func validateTLS(c *types.Config, v *configValidator) {
 	// working directory.
 	if acme.CacheDir == "" {
 		v.Add(&types.ConfigError{
-			Reason:  "tls.acme.cache_dir is required when tls.acme.hostname is set",
-			Current: []types.KV{{Key: "tls.acme.hostname", Value: acme.Hostname}, {Key: "tls.acme.cache_dir", Value: ""}},
-			Hint:    `set tls.acme.cache_dir, e.g. "/var/lib/headscale/cache", or remove it for that default`,
-			See:     see,
+			Reason: "tls.acme.cache_dir is required when tls.acme.hostname is set",
+			Current: []types.KV{
+				{Key: "tls.acme.hostname", Value: acme.Hostname},
+				{Key: "tls.acme.cache_dir", Value: ""},
+			},
+			Hint: `set tls.acme.cache_dir, e.g. "/var/lib/headscale/cache", or remove it for that default`,
+			See:  see,
 		})
 	}
 }
@@ -837,9 +900,11 @@ func validateCertificates(c *types.Config, v *configValidator) {
 	ch := c.DNSConfig.Challenge
 	if timeout := ch.PropagationTimeout; timeout < 0 {
 		v.Add(&types.ConfigError{
-			Reason:  "dns.challenge.propagation_timeout must not be negative",
-			Current: []types.KV{{Key: "dns.challenge.propagation_timeout", Value: timeout.String()}},
-			Hint:    "use 0 to skip waiting for the record on the zone's nameservers",
+			Reason: "dns.challenge.propagation_timeout must not be negative",
+			Current: []types.KV{
+				{Key: "dns.challenge.propagation_timeout", Value: timeout.String()},
+			},
+			Hint: "use 0 to skip waiting for the record on the zone's nameservers",
 		})
 	}
 
@@ -847,10 +912,14 @@ func validateCertificates(c *types.Config, v *configValidator) {
 	challengeType := c.TLS.ACME.ChallengeType
 	ownDNS01 := c.TLS.ACME.Hostname != "" && challengeType == types.DNS01ChallengeType
 
-	if name, ok := ch.ProviderNameText(); (enabled || ownDNS01) && ok && name == "" && ch.Provider == nil {
+	if name, ok := ch.ProviderNameText(); (enabled || ownDNS01) && ok && name == "" &&
+		ch.Provider == nil {
 		v.Add(&types.ConfigError{
-			Reason:  "dns.certificates and tls.acme DNS-01 require dns.challenge.provider",
-			Current: []types.KV{{Key: "dns.certificates.enabled", Value: enabled}, {Key: "tls.acme.challenge_type", Value: string(challengeType)}},
+			Reason: "dns.certificates and tls.acme DNS-01 require dns.challenge.provider",
+			Current: []types.KV{
+				{Key: "dns.certificates.enabled", Value: enabled},
+				{Key: "tls.acme.challenge_type", Value: string(challengeType)},
+			},
 			Allowed: dns.ProviderNames(),
 			Hint:    "configure the DNS provider that hosts dns.base_domain or tls.acme.hostname under dns.challenge.provider",
 			See:     dnsDocsURL,
@@ -863,16 +932,20 @@ func validateCertificates(c *types.Config, v *configValidator) {
 
 	if !c.DNSConfig.MagicDNS {
 		v.Add(&types.ConfigError{
-			Reason:  "dns.certificates requires dns.magic_dns",
-			Current: []types.KV{{Key: "dns.certificates.enabled", Value: true}, {Key: "dns.magic_dns", Value: false}},
-			Hint:    "certificates are issued for MagicDNS names; set dns.magic_dns: true",
-			See:     dnsDocsURL,
+			Reason: "dns.certificates requires dns.magic_dns",
+			Current: []types.KV{
+				{Key: "dns.certificates.enabled", Value: true},
+				{Key: "dns.magic_dns", Value: false},
+			},
+			Hint: "certificates are issued for MagicDNS names; set dns.magic_dns: true",
+			See:  dnsDocsURL,
 		})
 	}
 
 	// validateBaseDomain reports a non-empty name that is not a DNS name.
 	base := strings.TrimSuffix(c.DNSConfig.BaseDomain, ".")
-	if base == "" || (base != strings.ToLower(base) && dnsname.ValidHostname(base) == nil) {
+	if base == "" ||
+		(base != strings.ToLower(base) && dnsname.ValidHostname(base) == nil) {
 		v.Add(&types.ConfigError{
 			Reason:  "dns.base_domain must be a lowercase DNS name for dns.certificates",
 			Current: []types.KV{{Key: "dns.base_domain", Value: base}},
@@ -884,10 +957,13 @@ func validateCertificates(c *types.Config, v *configValidator) {
 	zone := strings.TrimSuffix(c.DNSConfig.Certificates.Zone, ".")
 	if zone != "" && base != zone && !strings.HasSuffix(base, "."+zone) {
 		v.Add(&types.ConfigError{
-			Reason:  "dns.base_domain is not inside dns.certificates.zone",
-			Current: []types.KV{{Key: "dns.base_domain", Value: base}, {Key: "dns.certificates.zone", Value: zone}},
-			Hint:    "set zone to the DNS zone that contains base_domain, or leave it empty to use base_domain",
-			See:     dnsDocsURL,
+			Reason: "dns.base_domain is not inside dns.certificates.zone",
+			Current: []types.KV{
+				{Key: "dns.base_domain", Value: base},
+				{Key: "dns.certificates.zone", Value: zone},
+			},
+			Hint: "set zone to the DNS zone that contains base_domain, or leave it empty to use base_domain",
+			See:  dnsDocsURL,
 		})
 	}
 }
@@ -900,7 +976,12 @@ func validatePrefixes(c *types.Config, v *configValidator) {
 	// indicate misconfiguration.
 	for i, p := range c.TrustedProxies {
 		if p.Bits() == 0 {
-			err := fmt.Errorf("trusted_proxies[%d] %q: %w", i, p.String(), errTrustedProxyZeroRange)
+			err := fmt.Errorf(
+				"trusted_proxies[%d] %q: %w",
+				i,
+				p.String(),
+				errTrustedProxyZeroRange,
+			)
 			v.Add(&types.ConfigError{
 				Reason:  "trusted_proxies contains an invalid CIDR",
 				Current: []types.KV{{Key: "trusted_proxies", Value: c.TrustedProxies}},
@@ -945,7 +1026,11 @@ func validatePrefixes(c *types.Config, v *configValidator) {
 		case outsideRange(*p.prefix, p.within):
 			reason = fmt.Sprintf("%s is outside %s", p.key, p.within)
 		case !outsideRange(*p.prefix, tsaddr.ChromeOSVMRange()):
-			reason = fmt.Sprintf("%s is inside %s, which Tailscale reserves for ChromeOS VMs", p.key, tsaddr.ChromeOSVMRange())
+			reason = fmt.Sprintf(
+				"%s is inside %s, which Tailscale reserves for ChromeOS VMs",
+				p.key,
+				tsaddr.ChromeOSVMRange(),
+			)
 		default:
 			continue
 		}
@@ -953,9 +1038,12 @@ func validatePrefixes(c *types.Config, v *configValidator) {
 		v.Add(&types.ConfigError{
 			Reason:  reason,
 			Current: []types.KV{{Key: p.key, Value: p.prefix.String()}},
-			Hint:    fmt.Sprintf("use %s or a range inside it; nodes already holding other addresses must be given new ones", p.within),
-			See:     prefixesDocsURL,
-			Cause:   types.ErrPrefixOutsideTailscaleRanges,
+			Hint: fmt.Sprintf(
+				"use %s or a range inside it; nodes already holding other addresses must be given new ones",
+				p.within,
+			),
+			See:   prefixesDocsURL,
+			Cause: types.ErrPrefixOutsideTailscaleRanges,
 		})
 	}
 
@@ -997,10 +1085,16 @@ func validateDNSProvider(c *types.Config, v *configValidator) {
 	provider, err := ch.NewProvider(keepSecret)
 	// Only node certificates let a client pick what is published; a record
 	// shared by headscale's own certificate alone is harmless.
-	if iso, ok := provider.(dns.Isolator); ok && err == nil && c.DNSConfig.Certificates.Enabled {
+	if iso, ok := provider.(dns.Isolator); ok && err == nil &&
+		c.DNSConfig.Certificates.Enabled {
 		err = iso.CheckIsolation()
 		if err != nil {
-			err = fmt.Errorf("%w for %s: %w", dns.ErrProviderConfig, ch.ProviderName(), err)
+			err = fmt.Errorf(
+				"%w for %s: %w",
+				dns.ErrProviderConfig,
+				ch.ProviderName(),
+				err,
+			)
 		}
 	}
 
@@ -1015,8 +1109,10 @@ func validateDNSProvider(c *types.Config, v *configValidator) {
 	}
 
 	v.Add(&types.ConfigError{
-		Reason:  "dns.challenge.provider is invalid",
-		Current: []types.KV{{Key: "dns.challenge.provider.name", Value: ch.ProviderName()}},
+		Reason: "dns.challenge.provider is invalid",
+		Current: []types.KV{
+			{Key: "dns.challenge.provider.name", Value: ch.ProviderName()},
+		},
 		Detail:  err.Error(),
 		Allowed: allowed,
 		Hint:    `check the provider name and its settings; any setting can be read from a file with "file:<path>", a non-string one as JSON`,
@@ -1029,11 +1125,15 @@ func validateDNSProvider(c *types.Config, v *configValidator) {
 func Warnings(c *types.Config) []string {
 	var warnings []string
 
-	if c.TLS.ACME.Hostname != "" && c.TLS.ACME.ChallengeType == types.TLSALPN01ChallengeType &&
+	if c.TLS.ACME.Hostname != "" &&
+		c.TLS.ACME.ChallengeType == types.TLSALPN01ChallengeType &&
 		!strings.HasSuffix(string(c.Addr), ":443") {
 		// Only a warning: something in front of headscale may redirect the
 		// traffic (e.g. an iptables rule).
-		warnings = append(warnings, "Warning: when using tls.acme.hostname with TLS-ALPN-01 as challenge type, headscale must be reachable on port 443, i.e. listen_addr should probably end in :443")
+		warnings = append(
+			warnings,
+			"Warning: when using tls.acme.hostname with TLS-ALPN-01 as challenge type, headscale must be reachable on port 443, i.e. listen_addr should probably end in :443",
+		)
 	}
 
 	return append(warnings, c.DNSConfig.NameserverWarnings()...)
@@ -1121,8 +1221,16 @@ func validateListenerCollisions(c *types.Config, v *configValidator) {
 	acmeAddr := string(c.TLS.ACME.HTTPListenAddr)
 
 	listeners := []spec{
-		{key: "listen_addr", addr: listenAddr, active: listenAddr != ""},
-		{key: "metrics_listen_addr", addr: metricsAddr, active: metricsAddr != ""},
+		{
+			key:    "listen_addr",
+			addr:   listenAddr,
+			active: listenAddr != "",
+		},
+		{
+			key:    "metrics_listen_addr",
+			addr:   metricsAddr,
+			active: metricsAddr != "",
+		},
 		{
 			key:  "tls.acme.http_listen_addr",
 			addr: acmeAddr,
@@ -1161,7 +1269,11 @@ func validateListenerCollisions(c *types.Config, v *configValidator) {
 			}
 
 			v.Add(&types.ConfigError{
-				Reason:        fmt.Sprintf("%s and %s would bind the same TCP socket", a.key, b.key),
+				Reason: fmt.Sprintf(
+					"%s and %s would bind the same TCP socket",
+					a.key,
+					b.key,
+				),
 				Current:       []types.KV{{Key: a.key, Value: a.addr}},
 				ConflictsWith: []types.KV{{Key: b.key, Value: b.addr}},
 				Hint:          "give each listener a distinct port, or bind them to different non-wildcard hosts",
@@ -1174,7 +1286,11 @@ func validateListenerCollisions(c *types.Config, v *configValidator) {
 // addServerURLConfigError pushes a structured ConfigError onto v for
 // each isSafeServerURL failure mode so the operator sees the issue
 // rendered consistently with the rest of the config-load report.
-func addServerURLConfigError(v *configValidator, serverURL, baseDomain string, err error) {
+func addServerURLConfigError(
+	v *configValidator,
+	serverURL, baseDomain string,
+	err error,
+) {
 	current := []types.KV{
 		{Key: "server_url", Value: serverURL},
 		{Key: "dns.base_domain", Value: baseDomain},

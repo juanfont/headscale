@@ -61,7 +61,11 @@ func TestResolvedDstPortsBounded(t *testing.T) {
 			// A growing tailnet must not fail node writes or lose rules.
 			_, err = pm.SetNodes(big.ViewSlice())
 			require.NoError(t, err)
-			require.Greater(t, compiledDstPorts(pm.compiledGrants, pm.nodes), maxResolvedDstPorts)
+			require.Greater(
+				t,
+				compiledDstPorts(pm.compiledGrants, pm.nodes),
+				maxResolvedDstPorts,
+			)
 		}
 	})
 }

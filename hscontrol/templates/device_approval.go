@@ -17,6 +17,10 @@ func DeviceApproval() *elem.Element {
 		codeBlockText("headscale nodes list --filter approved=false"),
 		P(elem.Text("Approve a device:")),
 		codeBlockText("headscale nodes approve <NODE>"),
-		P(elem.Text("The device starts to work as soon as it is approved, without a new login.")),
+		P(
+			elem.Text(
+				"The device starts to work as soon as it is approved, without a new login.",
+			),
+		),
 	)
 }

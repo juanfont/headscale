@@ -56,9 +56,17 @@ func TestCheckData(t *testing.T) {
 	}
 }
 
-func derpCheck(ext, data string) error { return CheckDERPMapData("(stdin)", ext, []byte(data)) }
+func derpCheck(
+	ext, data string,
+) error {
+	return CheckDERPMapData("(stdin)", ext, []byte(data))
+}
 
-func recordsCheck(ext, data string) error { return CheckExtraRecordsData("(stdin)", ext, []byte(data)) }
+func recordsCheck(
+	ext, data string,
+) error {
+	return CheckExtraRecordsData("(stdin)", ext, []byte(data))
+}
 
 func configCheck(ext, data string) error {
 	l, err := CheckConfigData("(stdin)", ext, []byte(data), nil)
@@ -73,7 +81,16 @@ func configCheck(ext, data string) error {
 // that holds a stdin gives it a meaning.
 func TestCheckFileNamedDash(t *testing.T) {
 	t.Chdir(t.TempDir())
-	require.NoError(t, os.WriteFile("-", []byte(`{"Regions": {"900": {"RegionID": 900, "RegionCode": "t", "Nodes": [{"Name": "a", "RegionID": 900, "HostName": "d.example.com"}]}}}`), 0o600))
+	require.NoError(
+		t,
+		os.WriteFile(
+			"-",
+			[]byte(
+				`{"Regions": {"900": {"RegionID": 900, "RegionCode": "t", "Nodes": [{"Name": "a", "RegionID": 900, "HostName": "d.example.com"}]}}}`,
+			),
+			0o600,
+		),
+	)
 
 	require.ErrorIs(t, CheckDERPMapFile("-"), util.ErrUnknownFileFormat)
 	require.ErrorIs(t, CheckExtraRecordsFile("-"), util.ErrUnknownFileFormat)
@@ -84,8 +101,16 @@ func TestCheckFileNamedDash(t *testing.T) {
 }
 
 func TestCheckConfigSource(t *testing.T) {
-	require.Equal(t, "(defaults and environment)", (&Loaded{}).Source())
-	require.Equal(t, "/etc/headscale/config.yaml", (&Loaded{File: "/etc/headscale/config.yaml"}).Source())
+	require.Equal(
+		t,
+		"(defaults and environment)",
+		(&Loaded{}).Source(),
+	)
+	require.Equal(
+		t,
+		"/etc/headscale/config.yaml",
+		(&Loaded{File: "/etc/headscale/config.yaml"}).Source(),
+	)
 }
 
 // TestCheckReadsAtMost: a check of an endless file or stdin ends with an
@@ -99,18 +124,38 @@ func TestCheckReadsAtMost(t *testing.T) {
 	}
 
 	_, err = CheckPolicy(zero)
-	require.EqualError(t, err, "reading policy file: /dev/zero is larger than 16 MiB, more than a command reads")
-	require.EqualError(t, CheckPolicyFile(zero), "/dev/zero is larger than 16 MiB, more than a command reads")
+	require.EqualError(
+		t,
+		err,
+		"reading policy file: /dev/zero is larger than 16 MiB, more than a command reads",
+	)
+	require.EqualError(
+		t,
+		CheckPolicyFile(zero),
+		"/dev/zero is larger than 16 MiB, more than a command reads",
+	)
 	// A DERP map is read as startup reads it, which refuses a device.
-	require.EqualError(t, CheckDERPMapFile(zero), "DERP map is not a regular file: /dev/zero")
-	require.EqualError(t, CheckExtraRecordsFile(zero), "reading path: /dev/zero, err: /dev/zero is larger than 16 MiB, more than a command reads")
+	require.EqualError(
+		t,
+		CheckDERPMapFile(zero),
+		"DERP map is not a regular file: /dev/zero",
+	)
+	require.EqualError(
+		t,
+		CheckExtraRecordsFile(zero),
+		"reading path: /dev/zero, err: /dev/zero is larger than 16 MiB, more than a command reads",
+	)
 
 	// The format comes from the name.
 	config := filepath.Join(t.TempDir(), "zero.yaml")
 	require.NoError(t, os.Symlink(zero, config))
 
 	_, err = CheckConfig(config, nil)
-	require.ErrorContains(t, err, "fatal error reading config file: "+config+" is larger than 16 MiB, more than a command reads")
+	require.ErrorContains(
+		t,
+		err,
+		"fatal error reading config file: "+config+" is larger than 16 MiB, more than a command reads",
+	)
 
 	_, err = ReadAtMost("(stdin)", strings.NewReader("12345"), 4)
 	require.ErrorContains(t, err, "(stdin) is larger than")
@@ -118,7 +163,19 @@ func TestCheckReadsAtMost(t *testing.T) {
 	// The server reads a policy of any size; a check takes what the API
 	// would refuse, 1 MiB and more.
 	big := filepath.Join(t.TempDir(), "policy.hujson")
-	require.NoError(t, os.WriteFile(big, []byte(`{"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]}`+strings.Repeat(" ", 2<<20)), 0o600))
+	require.NoError(
+		t,
+		os.WriteFile(
+			big,
+			[]byte(
+				`{"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]}`+strings.Repeat(
+					" ",
+					2<<20,
+				),
+			),
+			0o600,
+		),
+	)
 	_, err = CheckPolicy(big)
 	require.NoError(t, err)
 	require.NoError(t, CheckPolicyFile(big))

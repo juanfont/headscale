@@ -77,7 +77,10 @@ func TestConfigSource(t *testing.T) {
 		{
 			name: "unknown file key",
 			file: "server_url: http://x\ndns:\n  magic_dsn: true\n",
-			errs: []string{"unknown configuration key dns.magic_dsn (", "config.yaml:3:3)"},
+			errs: []string{
+				"unknown configuration key dns.magic_dsn (",
+				"config.yaml:3:3)",
+			},
 		},
 		{
 			name: "removed file key",
@@ -95,9 +98,11 @@ func TestConfigSource(t *testing.T) {
 			errs: []string{"grpc_listen_addr", "bogus"},
 		},
 		{
-			name:  "removed env warns",
-			env:   []string{"HEADSCALE_EPHEMERAL_NODE_INACTIVITY_TIMEOUT=30m"},
-			warns: []string{"configuration variable HEADSCALE_EPHEMERAL_NODE_INACTIVITY_TIMEOUT was removed in 0.30; use HEADSCALE_NODE_EPHEMERAL_INACTIVITY_TIMEOUT"},
+			name: "removed env warns",
+			env:  []string{"HEADSCALE_EPHEMERAL_NODE_INACTIVITY_TIMEOUT=30m"},
+			warns: []string{
+				"configuration variable HEADSCALE_EPHEMERAL_NODE_INACTIVITY_TIMEOUT was removed in 0.30; use HEADSCALE_NODE_EPHEMERAL_INACTIVITY_TIMEOUT",
+			},
 		},
 		{
 			name:  "unknown env warns",
@@ -107,16 +112,23 @@ func TestConfigSource(t *testing.T) {
 		{
 			name: "reserved env is silent",
 			env: []string{
-				"HEADSCALE_PORT=tcp://10.0.0.1:8080", "HEADSCALE_SERVICE_HOST=x", "HEADSCALE_DEBUG_FOO=1",
-				"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN=x", "HEADSCALE_CONFIG=/x", "HEADSCALE_TEST_X=1",
-				"HEADSCALE_INTEGRATION_X=1", "HEADSCALE_UPDATE_GOLDEN=1",
+				"HEADSCALE_PORT=tcp://10.0.0.1:8080",
+				"HEADSCALE_SERVICE_HOST=x",
+				"HEADSCALE_DEBUG_FOO=1",
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN=x",
+				"HEADSCALE_CONFIG=/x",
+				"HEADSCALE_TEST_X=1",
+				"HEADSCALE_INTEGRATION_X=1",
+				"HEADSCALE_UPDATE_GOLDEN=1",
 			},
 		},
 		{
 			// What Kubernetes sets for a Service named headscale-db.
-			name:  "service variable named like a removed key warns",
-			env:   []string{"HEADSCALE_DB_PORT=tcp://10.0.0.5:5432"},
-			warns: []string{"configuration variable HEADSCALE_DB_PORT was removed in 0.30; use HEADSCALE_DATABASE_POSTGRES_PORT"},
+			name: "service variable named like a removed key warns",
+			env:  []string{"HEADSCALE_DB_PORT=tcp://10.0.0.5:5432"},
+			warns: []string{
+				"configuration variable HEADSCALE_DB_PORT was removed in 0.30; use HEADSCALE_DATABASE_POSTGRES_PORT",
+			},
 		},
 		{
 			name: "env shared with a removed key still sets the new key",
@@ -162,8 +174,16 @@ func TestConfigSource(t *testing.T) {
 			},
 			check: func(t *testing.T, cfg *types.Config) {
 				t.Helper()
-				assert.Equal(t, []string{"1.1.1.1", "8.8.8.8"}, cfg.DNSConfig.Nameservers.Global)
-				assert.Equal(t, map[string]string{"domain_hint": "example.com"}, cfg.OIDC.ExtraParams)
+				assert.Equal(
+					t,
+					[]string{"1.1.1.1", "8.8.8.8"},
+					cfg.DNSConfig.Nameservers.Global,
+				)
+				assert.Equal(
+					t,
+					map[string]string{"domain_hint": "example.com"},
+					cfg.OIDC.ExtraParams,
+				)
 			},
 		},
 		{
@@ -210,19 +230,28 @@ func TestConfigSource(t *testing.T) {
 			name:     "toml is found and rejected",
 			fileName: "config.toml",
 			file:     "server_url = \"https://x\"\n",
-			errs:     []string{`unsupported config file format ".toml": use .json, .yaml, .yml or .hujson`, "config.toml)"},
+			errs: []string{
+				`unsupported config file format ".toml": use .json, .yaml, .yml or .hujson`,
+				"config.toml)",
+			},
 		},
 		{
 			name:     ".env is found and rejected",
 			fileName: "config.env",
 			file:     "SERVER_URL=https://x\n",
-			errs:     []string{`unsupported config file format ".env": use .json, .yaml, .yml or .hujson`, "config.env)"},
+			errs: []string{
+				`unsupported config file format ".env": use .json, .yaml, .yml or .hujson`,
+				"config.env)",
+			},
 		},
 		{
 			name:     ".dotenv is found and rejected",
 			fileName: "config.dotenv",
 			file:     "SERVER_URL=https://x\n",
-			errs:     []string{`unsupported config file format ".dotenv": use .json, .yaml, .yml or .hujson`, "config.dotenv)"},
+			errs: []string{
+				`unsupported config file format ".dotenv": use .json, .yaml, .yml or .hujson`,
+				"config.dotenv)",
+			},
 		},
 		{
 			name: "nested keys that share leaf names with removed keys",
@@ -243,7 +272,11 @@ func TestConfigSource(t *testing.T) {
 				t.Helper()
 				assert.Equal(t, types.LogLevel("debug"), cfg.Log.Level)
 				assert.False(t, cfg.DNSConfig.MagicDNS)
-				assert.Equal(t, map[string][]string{"corp.example.com": {"10.0.0.1"}}, cfg.DNSConfig.Nameservers.Split)
+				assert.Equal(
+					t,
+					map[string][]string{"corp.example.com": {"10.0.0.1"}},
+					cfg.DNSConfig.Nameservers.Split,
+				)
 			},
 		},
 		{
@@ -254,21 +287,32 @@ func TestConfigSource(t *testing.T) {
 		{
 			name: "mapping under a plain setting",
 			file: "tuning:\n  batcher_workers:\n    bogus: 1\nserver_url:\n  bogus: x\n",
-			errs: []string{"unknown configuration key tuning.batcher_workers.bogus", "unknown configuration key server_url.bogus"},
+			errs: []string{
+				"unknown configuration key tuning.batcher_workers.bogus",
+				"unknown configuration key server_url.bogus",
+			},
 		},
 		{
 			name: "non-string yaml keys are normalised",
 			file: "dns:\n  nameservers:\n    split:\n      123: [1.1.1.1]\n      Corp.Example.com: [10.0.0.1]\n      Empty.Example.com: ~\n",
 			check: func(t *testing.T, cfg *types.Config) {
 				t.Helper()
-				assert.Equal(t,
-					map[string][]string{"123": {"1.1.1.1"}, "corp.example.com": {"10.0.0.1"}},
-					cfg.DNSConfig.Nameservers.Split)
+				assert.Equal(
+					t,
+					map[string][]string{
+						"123":              {"1.1.1.1"},
+						"corp.example.com": {"10.0.0.1"},
+					},
+					cfg.DNSConfig.Nameservers.Split,
+				)
 			},
 		},
 		{
 			name: "removed dns_config env warns",
-			env:  []string{"HEADSCALE_DNS_CONFIG_MAGIC_DNS=false", "HEADSCALE_DNS_CONFIG_NAMESERVERS=1.1.1.1"},
+			env: []string{
+				"HEADSCALE_DNS_CONFIG_MAGIC_DNS=false",
+				"HEADSCALE_DNS_CONFIG_NAMESERVERS=1.1.1.1",
+			},
 			warns: []string{
 				"variable HEADSCALE_DNS_CONFIG_MAGIC_DNS was removed in 0.30; use HEADSCALE_DNS_MAGIC_DNS",
 				"variable HEADSCALE_DNS_CONFIG_NAMESERVERS was removed in 0.30; use HEADSCALE_DNS_NAMESERVERS_GLOBAL",
@@ -276,7 +320,10 @@ func TestConfigSource(t *testing.T) {
 		},
 		{
 			name: "removed block env names the variables replacing it",
-			env:  []string{`HEADSCALE_DNS_CONFIG={"magic_dns":true}`, "HEADSCALE_RANDOMIZE_CLIENT_PORT=true"},
+			env: []string{
+				`HEADSCALE_DNS_CONFIG={"magic_dns":true}`,
+				"HEADSCALE_RANDOMIZE_CLIENT_PORT=true",
+			},
 			warns: []string{
 				"variable HEADSCALE_DNS_CONFIG was removed in 0.30; use HEADSCALE_DNS_MAGIC_DNS, HEADSCALE_DNS_BASE_DOMAIN, " +
 					"HEADSCALE_DNS_OVERRIDE_LOCAL_DNS, HEADSCALE_DNS_NAMESERVERS_GLOBAL, HEADSCALE_DNS_NAMESERVERS_SPLIT, " +
@@ -285,8 +332,14 @@ func TestConfigSource(t *testing.T) {
 			},
 		},
 		{
-			name:  "exact reserved names do not exempt near misses",
-			env:   []string{"HEADSCALE_CONFIG=/x", "HEADSCALE_UPDATE_GOLDEN=1", "HEADSCALE_DNS_CHALLENGE_PROVIDER={}", "HEADSCALE_CONFIG_TYPO=1", "HEADSCALE_UPDATE_GOLDEN_BOGUS=1"},
+			name: "exact reserved names do not exempt near misses",
+			env: []string{
+				"HEADSCALE_CONFIG=/x",
+				"HEADSCALE_UPDATE_GOLDEN=1",
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER={}",
+				"HEADSCALE_CONFIG_TYPO=1",
+				"HEADSCALE_UPDATE_GOLDEN_BOGUS=1",
+			},
 			warns: []string{"HEADSCALE_CONFIG_TYPO", "HEADSCALE_UPDATE_GOLDEN_BOGUS"},
 		},
 		{
@@ -312,7 +365,10 @@ func TestConfigSource(t *testing.T) {
 
 			if tt.file != "" || tt.fileName != "" || tt.emptyFile {
 				name := cmp.Or(tt.fileName, "config.yaml")
-				require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(tt.file), 0o600))
+				require.NoError(
+					t,
+					os.WriteFile(filepath.Join(dir, name), []byte(tt.file), 0o600),
+				)
 
 				// .ini is not searched for, so it has to be named.
 				if filepath.Ext(name) == ".ini" {
@@ -390,22 +446,69 @@ func checkSameValues(t *testing.T, cfg *types.Config) {
 }
 
 func TestConfigSearchDirs(t *testing.T) {
-	got := configSearchDirs([]string{"HOME=/h", "XDG_CONFIG_HOME=/xh", "XDG_CONFIG_DIRS=/a:/b"})
-	assert.Equal(t, []string{"/etc/headscale", "/xh/headscale", "/a/headscale", "/b/headscale", "/h/.headscale", "."}, got)
+	got := configSearchDirs(
+		[]string{"HOME=/h", "XDG_CONFIG_HOME=/xh", "XDG_CONFIG_DIRS=/a:/b"},
+	)
+	assert.Equal(
+		t,
+		[]string{
+			"/etc/headscale",
+			"/xh/headscale",
+			"/a/headscale",
+			"/b/headscale",
+			"/h/.headscale",
+			".",
+		},
+		got,
+	)
 
 	got = configSearchDirs([]string{"HOME=/h"})
-	assert.Equal(t, []string{"/etc/headscale", "/h/.config/headscale", "/etc/xdg/headscale", "/h/.headscale", "."}, got)
+	assert.Equal(
+		t,
+		[]string{
+			"/etc/headscale",
+			"/h/.config/headscale",
+			"/etc/xdg/headscale",
+			"/h/.headscale",
+			".",
+		},
+		got,
+	)
 
 	xdg := t.TempDir()
-	require.NoError(t, os.MkdirAll(filepath.Join(xdg, "headscale"), 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(xdg, "headscale", "config.yaml"), nil, 0o600))
-	assert.Equal(t, filepath.Join(xdg, "headscale", "config.yaml"), findConfigFile("", false, []string{"XDG_CONFIG_HOME=" + xdg}))
+	require.NoError(
+		t,
+		os.MkdirAll(filepath.Join(xdg, "headscale"), 0o700),
+	)
+	require.NoError(
+		t,
+		os.WriteFile(filepath.Join(xdg, "headscale", "config.yaml"), nil, 0o600),
+	)
+	assert.Equal(
+		t,
+		filepath.Join(xdg, "headscale", "config.yaml"),
+		findConfigFile("", false, []string{"XDG_CONFIG_HOME=" + xdg}),
+	)
 }
 
 func TestConfigSourceSearch(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("server_url: http://yaml\n"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"server_url":"http://json"}`), 0o600))
+	require.NoError(
+		t,
+		os.WriteFile(
+			filepath.Join(dir, "config.yaml"),
+			[]byte("server_url: http://yaml\n"),
+			0o600,
+		),
+	)
+	require.NoError(
+		t,
+		os.WriteFile(
+			filepath.Join(dir, "config.json"),
+			[]byte(`{"server_url":"http://json"}`),
+			0o600,
+		),
+	)
 
 	l, err := Load(dir, false, nil)
 	require.NoError(t, err)
@@ -422,17 +525,45 @@ func TestConfigSourceSearch(t *testing.T) {
 // order differs per load, so a single load could hide a nondeterministic result.
 func TestConfigSourceDottedOverlap(t *testing.T) {
 	tests := []struct{ name, file, a, b string }{
-		{"scalar", "log:\n  level: info\nlog.level: debug\n", `"log.level"`, `"log > level"`},
-		{"map shadow", "oidc:\n  extra_params:\n    a: nested\noidc.extra_params:\n  b: dotted\n", `"oidc.extra_params"`, `"oidc > extra_params"`},
-		{"split fallback", "dns:\n  nameservers:\n    split:\n      a.example.com: [10.0.0.1]\ndns.nameservers:\n  global: [1.1.1.1]\n", `"dns.nameservers"`, `"dns > nameservers"`},
-		{"parent map and dotted child", "oidc.extra_params:\n  prompt: login\noidc.extra_params.prompt: consent\n", `"oidc.extra_params"`, `"oidc.extra_params.prompt"`},
-		{"open map entry twice", "dns:\n  nameservers:\n    split.corp.example.com: [10.0.0.1]\ndns.nameservers.split.corp.example.com: [10.0.0.2]\n", `"dns > nameservers > split.corp.example.com"`, `"dns.nameservers.split.corp.example.com"`},
+		{
+			"scalar",
+			"log:\n  level: info\nlog.level: debug\n",
+			`"log.level"`,
+			`"log > level"`,
+		},
+		{
+			"map shadow",
+			"oidc:\n  extra_params:\n    a: nested\noidc.extra_params:\n  b: dotted\n",
+			`"oidc.extra_params"`,
+			`"oidc > extra_params"`,
+		},
+		{
+			"split fallback",
+			"dns:\n  nameservers:\n    split:\n      a.example.com: [10.0.0.1]\ndns.nameservers:\n  global: [1.1.1.1]\n",
+			`"dns.nameservers"`,
+			`"dns > nameservers"`,
+		},
+		{
+			"parent map and dotted child",
+			"oidc.extra_params:\n  prompt: login\noidc.extra_params.prompt: consent\n",
+			`"oidc.extra_params"`,
+			`"oidc.extra_params.prompt"`,
+		},
+		{
+			"open map entry twice",
+			"dns:\n  nameservers:\n    split.corp.example.com: [10.0.0.1]\ndns.nameservers.split.corp.example.com: [10.0.0.2]\n",
+			`"dns > nameservers > split.corp.example.com"`,
+			`"dns.nameservers.split.corp.example.com"`,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.file), 0o600))
+			require.NoError(
+				t,
+				os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.file), 0o600),
+			)
 
 			for range 50 {
 				_, err := newConfigSource(dir, false, read{}, nil)
@@ -447,8 +578,13 @@ func TestConfigSourceDottedOverlap(t *testing.T) {
 
 func TestConfigSourceDottedKeyAlone(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"),
-		[]byte("log.level: debug\ndns:\n  magic_dns: false\ndns.nameservers.global: [1.1.1.1]\n"), 0o600))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(dir, "config.yaml"),
+		[]byte(
+			"log.level: debug\ndns:\n  magic_dns: false\ndns.nameservers.global: [1.1.1.1]\n",
+		),
+		0o600,
+	))
 
 	for range 50 {
 		s, err := newConfigSource(dir, false, read{}, nil)
@@ -474,9 +610,14 @@ func TestConfigSourceDottedNoOverlap(t *testing.T) {
 			file: "dns.nameservers.split.corp.example.com: [10.0.0.1]\ndns.nameservers.split.corp.example.com.au: [10.0.0.2]\n",
 			check: func(t *testing.T, cfg *types.Config) {
 				t.Helper()
-				assert.Equal(t,
-					map[string][]string{"corp.example.com": {"10.0.0.1"}, "corp.example.com.au": {"10.0.0.2"}},
-					cfg.DNSConfig.Nameservers.Split)
+				assert.Equal(
+					t,
+					map[string][]string{
+						"corp.example.com":    {"10.0.0.1"},
+						"corp.example.com.au": {"10.0.0.2"},
+					},
+					cfg.DNSConfig.Nameservers.Split,
+				)
 			},
 		},
 		{
@@ -484,7 +625,11 @@ func TestConfigSourceDottedNoOverlap(t *testing.T) {
 			file: "oidc.extra_params.domain_hint: a\noidc.extra_params.domain_hint.extra: b\n",
 			check: func(t *testing.T, cfg *types.Config) {
 				t.Helper()
-				assert.Equal(t, map[string]string{"domain_hint": "a", "domain_hint.extra": "b"}, cfg.OIDC.ExtraParams)
+				assert.Equal(
+					t,
+					map[string]string{"domain_hint": "a", "domain_hint.extra": "b"},
+					cfg.OIDC.ExtraParams,
+				)
 			},
 		},
 		{
@@ -492,9 +637,14 @@ func TestConfigSourceDottedNoOverlap(t *testing.T) {
 			file: "dns:\n  nameservers:\n    split:\n      corp.example.com: [10.0.0.1]\n      corp.example.com.au: [10.0.0.2]\n",
 			check: func(t *testing.T, cfg *types.Config) {
 				t.Helper()
-				assert.Equal(t,
-					map[string][]string{"corp.example.com": {"10.0.0.1"}, "corp.example.com.au": {"10.0.0.2"}},
-					cfg.DNSConfig.Nameservers.Split)
+				assert.Equal(
+					t,
+					map[string][]string{
+						"corp.example.com":    {"10.0.0.1"},
+						"corp.example.com.au": {"10.0.0.2"},
+					},
+					cfg.DNSConfig.Nameservers.Split,
+				)
 			},
 		},
 		{
@@ -512,7 +662,10 @@ func TestConfigSourceDottedNoOverlap(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.file), 0o600))
+			require.NoError(
+				t,
+				os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.file), 0o600),
+			)
 
 			for range 50 {
 				s, err := newConfigSource(dir, false, read{}, nil)
@@ -545,7 +698,14 @@ func TestConfigSourceShapeErrorsHideValues(t *testing.T) {
 
 func TestConfigSourceStrictBeforeExpansion(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("log:\n  format:\n    typo: json\nlog.format: json\n"), 0o600))
+	require.NoError(
+		t,
+		os.WriteFile(
+			filepath.Join(dir, "config.yaml"),
+			[]byte("log:\n  format:\n    typo: json\nlog.format: json\n"),
+			0o600,
+		),
+	)
 
 	for range 50 {
 		_, err := newConfigSource(dir, false, read{}, nil)
@@ -555,8 +715,13 @@ func TestConfigSourceStrictBeforeExpansion(t *testing.T) {
 
 func TestConfigSourceProviderEnv(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"),
-		[]byte("dns:\n  challenge:\n    provider:\n      name: file\n      other: x\n"), 0o600))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(dir, "config.yaml"),
+		[]byte(
+			"dns:\n  challenge:\n    provider:\n      name: file\n      other: x\n",
+		),
+		0o600,
+	))
 
 	t.Setenv("HEADSCALE_DNS_CHALLENGE_PROVIDER", `{"api_token":"x"}`)
 	t.Setenv("HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME", "cloudflare")
@@ -617,7 +782,9 @@ dns:
 		{
 			name: "named in the json variable",
 			yaml: base,
-			env:  map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"name":"cloudflare","api_token":"json"}`},
+			env: map[string]string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"name":"cloudflare","api_token":"json"}`,
+			},
 			want: map[string]any{"name": "cloudflare", "api_token": "json"},
 		},
 		{
@@ -658,7 +825,10 @@ dns:
 			}
 
 			dir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.yaml), 0o600))
+			require.NoError(
+				t,
+				os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.yaml), 0o600),
+			)
 			l, err := Load(dir, false, os.Environ())
 			require.NoError(t, err)
 			assert.Empty(t, l.Warnings)
@@ -679,7 +849,11 @@ dns:
 
 // decodeInput writes content as name (none when empty) and decodes it with
 // env, as Load does.
-func decodeInput(t *testing.T, name, content string, env ...string) (*types.Config, error) {
+func decodeInput(
+	t *testing.T,
+	name, content string,
+	env ...string,
+) (*types.Config, error) {
 	t.Helper()
 
 	dir := t.TempDir()
@@ -701,71 +875,230 @@ func TestDecodeScalars(t *testing.T) {
 		check   func(t *testing.T, cfg *types.Config)
 		wantErr []string
 	}{
-		{name: "yaml expiry 0", file: "node:\n  expiry: 0\n", check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Zero(t, c.Node.Expiry) }},
-		{name: "json expiry 0", file: `{"node": {"expiry": 0}}`, check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Zero(t, c.Node.Expiry) }},
-		{name: "env expiry 0", env: []string{"HEADSCALE_NODE_EXPIRY=0"}, check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Zero(t, c.Node.Expiry) }},
-		{name: "prometheus duration", file: "node:\n  expiry: 90d\n", check: func(t *testing.T, c *types.Config) {
-			t.Helper()
-			assert.Equal(t, 2160*time.Hour, c.Node.Expiry)
-		}},
-		{name: "duration without unit", file: "node:\n  expiry: 90\n", wantErr: []string{"node.expiry needs a unit (", "config.yaml:2:3)"}},
-		{name: "env duration without unit", env: []string{"HEADSCALE_TUNING_BATCH_CHANGE_DELAY=800"}, wantErr: []string{"tuning.batch_change_delay needs a unit (env HEADSCALE_TUNING_BATCH_CHANGE_DELAY)"}},
-		{name: "unquoted file mode", file: "unix_socket_permission: 0770\n", wantErr: []string{"unix_socket_permission must be quoted"}},
-		{name: "quoted file mode", file: "unix_socket_permission: \"0770\"\n", check: func(t *testing.T, c *types.Config) {
-			t.Helper()
-			assert.Equal(t, types.FileMode(0o770), c.UnixSocketPermission)
-		}},
-		{name: "bool in a string field", file: "database:\n  postgres:\n    ssl: false\n", check: func(t *testing.T, c *types.Config) {
-			t.Helper()
-			assert.Equal(t, "false", c.Database.Postgres.Ssl)
-		}},
-		{name: "milliseconds stay a number", file: "database:\n  gorm:\n    slow_threshold: 1000\n", check: func(t *testing.T, c *types.Config) {
-			t.Helper()
-			assert.Equal(t, 1000, c.Database.Gorm.SlowThreshold)
-		}},
-		{name: "json integer", file: `{"database": {"postgres": {"port": 5432}}}`, check: func(t *testing.T, c *types.Config) {
-			t.Helper()
-			assert.Equal(t, 5432, c.Database.Postgres.Port)
-		}},
-		{name: "json fraction", file: `{"database": {"postgres": {"port": 5432.5}}}`, wantErr: []string{"database.postgres.port is not an integer"}},
-		{name: "json out of range", file: `{"database": {"postgres": {"port": 1e20}}}`, wantErr: []string{"database.postgres.port is out of range"}},
-		{name: "number 1 for a bool", file: "taildrop:\n  enabled: 1\nlogtail:\n  enabled: 1\n", check: func(t *testing.T, c *types.Config) {
-			t.Helper()
-			assert.True(t, c.Taildrop.Enabled)
-			assert.True(t, c.LogTail.Enabled)
-		}},
-		{name: "number 0 for a bool", file: "taildrop:\n  enabled: 0\n", check: func(t *testing.T, c *types.Config) { t.Helper(); assert.False(t, c.Taildrop.Enabled) }},
-		{name: "number 2 for a bool", file: "taildrop:\n  enabled: 2\n", wantErr: []string{"taildrop.enabled is not a boolean"}},
-		{name: "env yes for a bool", env: []string{"HEADSCALE_TAILDROP_ENABLED=yes"}, wantErr: []string{"taildrop.enabled is not a boolean (env HEADSCALE_TAILDROP_ENABLED)"}},
-		{name: "empty prefix is unset", file: "prefixes:\n  v4: \"\"\n", check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Nil(t, c.Prefixes.V4) }},
-		{name: "empty enum is unset", file: "log:\n  format: \"\"\n", check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Empty(t, c.Log.Format) }},
-		{name: "env json list", env: []string{`HEADSCALE_DNS_SEARCH_DOMAINS=["a","b"]`}, check: func(t *testing.T, c *types.Config) {
-			t.Helper()
-			assert.Equal(t, []string{"a", "b"}, c.DNSConfig.SearchDomains)
-		}},
-		{name: "env whitespace list", env: []string{"HEADSCALE_DNS_SEARCH_DOMAINS=a  b"}, check: func(t *testing.T, c *types.Config) {
-			t.Helper()
-			assert.Equal(t, []string{"a", "b"}, c.DNSConfig.SearchDomains)
-		}},
-		{name: "env map not json", env: []string{"HEADSCALE_DNS_NAMESERVERS_SPLIT=x=y"}, wantErr: []string{"dns.nameservers.split is not a JSON object (env HEADSCALE_DNS_NAMESERVERS_SPLIT)"}},
-		{name: "level is case-insensitive", file: "log:\n  level: INFO\n", check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Equal(t, types.LogLevel("info"), c.Log.Level) }},
-		{name: "unknown extra record field", file: "dns:\n  extra_records:\n    - {name: a.example.com, type: A, value: 100.64.0.1, ttl: 60}\n", wantErr: []string{
-			"dns.extra_records has invalid keys: ttl",
-			`current: dns.extra_records: [{"name":"a.example.com","ttl":60,"type":"A","value":"100.64.0.1"}]`,
-		}},
-		{name: "empty duration", file: "node:\n  expiry: \"\"\n", wantErr: []string{"node.expiry is not a duration"}},
-		{name: "empty integer", file: "database:\n  postgres:\n    port: \"\"\n", wantErr: []string{"database.postgres.port is not an integer"}},
-		{name: "empty bool", file: "taildrop:\n  enabled: \"\"\n", wantErr: []string{"taildrop.enabled is not a boolean"}},
-		{name: "empty string is a value", file: "server_url: \"\"\n", check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Empty(t, c.ServerURL) }},
-		{name: "env list not json", env: []string{"HEADSCALE_DNS_SEARCH_DOMAINS=[a"}, wantErr: []string{"dns.search_domains is not a JSON list", `hint: write the list as JSON, e.g. ["a", "b"]`}},
-		{name: "dotted top-level key", file: "log.level: verbose\n", wantErr: []string{"log.level has an unsupported value (", "config.yaml:1:1)"}},
-		{name: "nested then dotted key", file: "dns:\n  magic_dns: false\n  certificates.enabled: maybe\n", wantErr: []string{"dns.certificates.enabled is not a boolean (", "config.yaml:3:3)"}},
-		{name: "dotted then nested key", file: "dns:\n  magic_dns: false\ndns.certificates:\n  enabled: maybe\n", wantErr: []string{"dns.certificates.enabled is not a boolean (", "config.yaml:4:3)"}},
-		{name: "dotted inner list", file: "dns:\n  nameservers.global: 1\n", wantErr: []string{"dns.nameservers.global ", "config.yaml:2:3)"}},
-		{name: "env extra records", env: []string{`HEADSCALE_DNS_EXTRA_RECORDS=[{"name":"a.example.com","type":"A","value":"100.64.0.1"}]`}, check: func(t *testing.T, c *types.Config) {
-			t.Helper()
-			assert.Equal(t, []tailcfg.DNSRecord{{Name: "a.example.com", Type: "A", Value: "100.64.0.1"}}, c.DNSConfig.ExtraRecords)
-		}},
+		{
+			name:  "yaml expiry 0",
+			file:  "node:\n  expiry: 0\n",
+			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Zero(t, c.Node.Expiry) },
+		},
+		{
+			name:  "json expiry 0",
+			file:  `{"node": {"expiry": 0}}`,
+			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Zero(t, c.Node.Expiry) },
+		},
+		{
+			name:  "env expiry 0",
+			env:   []string{"HEADSCALE_NODE_EXPIRY=0"},
+			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Zero(t, c.Node.Expiry) },
+		},
+		{
+			name: "prometheus duration",
+			file: "node:\n  expiry: 90d\n",
+			check: func(t *testing.T, c *types.Config) {
+				t.Helper()
+				assert.Equal(t, 2160*time.Hour, c.Node.Expiry)
+			},
+		},
+		{
+			name:    "duration without unit",
+			file:    "node:\n  expiry: 90\n",
+			wantErr: []string{"node.expiry needs a unit (", "config.yaml:2:3)"},
+		},
+		{
+			name: "env duration without unit",
+			env:  []string{"HEADSCALE_TUNING_BATCH_CHANGE_DELAY=800"},
+			wantErr: []string{
+				"tuning.batch_change_delay needs a unit (env HEADSCALE_TUNING_BATCH_CHANGE_DELAY)",
+			},
+		},
+		{
+			name:    "unquoted file mode",
+			file:    "unix_socket_permission: 0770\n",
+			wantErr: []string{"unix_socket_permission must be quoted"},
+		},
+		{
+			name: "quoted file mode",
+			file: "unix_socket_permission: \"0770\"\n",
+			check: func(t *testing.T, c *types.Config) {
+				t.Helper()
+				assert.Equal(t, types.FileMode(0o770), c.UnixSocketPermission)
+			},
+		},
+		{
+			name: "bool in a string field",
+			file: "database:\n  postgres:\n    ssl: false\n",
+			check: func(t *testing.T, c *types.Config) {
+				t.Helper()
+				assert.Equal(t, "false", c.Database.Postgres.Ssl)
+			},
+		},
+		{
+			name: "milliseconds stay a number",
+			file: "database:\n  gorm:\n    slow_threshold: 1000\n",
+			check: func(t *testing.T, c *types.Config) {
+				t.Helper()
+				assert.Equal(t, 1000, c.Database.Gorm.SlowThreshold)
+			},
+		},
+		{
+			name: "json integer",
+			file: `{"database": {"postgres": {"port": 5432}}}`,
+			check: func(t *testing.T, c *types.Config) {
+				t.Helper()
+				assert.Equal(t, 5432, c.Database.Postgres.Port)
+			},
+		},
+		{
+			name:    "json fraction",
+			file:    `{"database": {"postgres": {"port": 5432.5}}}`,
+			wantErr: []string{"database.postgres.port is not an integer"},
+		},
+		{
+			name:    "json out of range",
+			file:    `{"database": {"postgres": {"port": 1e20}}}`,
+			wantErr: []string{"database.postgres.port is out of range"},
+		},
+		{
+			name: "number 1 for a bool",
+			file: "taildrop:\n  enabled: 1\nlogtail:\n  enabled: 1\n",
+			check: func(t *testing.T, c *types.Config) {
+				t.Helper()
+				assert.True(t, c.Taildrop.Enabled)
+				assert.True(t, c.LogTail.Enabled)
+			},
+		},
+		{
+			name:  "number 0 for a bool",
+			file:  "taildrop:\n  enabled: 0\n",
+			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.False(t, c.Taildrop.Enabled) },
+		},
+		{
+			name:    "number 2 for a bool",
+			file:    "taildrop:\n  enabled: 2\n",
+			wantErr: []string{"taildrop.enabled is not a boolean"},
+		},
+		{
+			name: "env yes for a bool",
+			env:  []string{"HEADSCALE_TAILDROP_ENABLED=yes"},
+			wantErr: []string{
+				"taildrop.enabled is not a boolean (env HEADSCALE_TAILDROP_ENABLED)",
+			},
+		},
+		{
+			name:  "empty prefix is unset",
+			file:  "prefixes:\n  v4: \"\"\n",
+			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Nil(t, c.Prefixes.V4) },
+		},
+		{
+			name:  "empty enum is unset",
+			file:  "log:\n  format: \"\"\n",
+			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Empty(t, c.Log.Format) },
+		},
+		{
+			name: "env json list",
+			env:  []string{`HEADSCALE_DNS_SEARCH_DOMAINS=["a","b"]`},
+			check: func(t *testing.T, c *types.Config) {
+				t.Helper()
+				assert.Equal(t, []string{"a", "b"}, c.DNSConfig.SearchDomains)
+			},
+		},
+		{
+			name: "env whitespace list",
+			env:  []string{"HEADSCALE_DNS_SEARCH_DOMAINS=a  b"},
+			check: func(t *testing.T, c *types.Config) {
+				t.Helper()
+				assert.Equal(t, []string{"a", "b"}, c.DNSConfig.SearchDomains)
+			},
+		},
+		{
+			name: "env map not json",
+			env:  []string{"HEADSCALE_DNS_NAMESERVERS_SPLIT=x=y"},
+			wantErr: []string{
+				"dns.nameservers.split is not a JSON object (env HEADSCALE_DNS_NAMESERVERS_SPLIT)",
+			},
+		},
+		{
+			name:  "level is case-insensitive",
+			file:  "log:\n  level: INFO\n",
+			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Equal(t, types.LogLevel("info"), c.Log.Level) },
+		},
+		{
+			name: "unknown extra record field",
+			file: "dns:\n  extra_records:\n    - {name: a.example.com, type: A, value: 100.64.0.1, ttl: 60}\n",
+			wantErr: []string{
+				"dns.extra_records has invalid keys: ttl",
+				`current: dns.extra_records: [{"name":"a.example.com","ttl":60,"type":"A","value":"100.64.0.1"}]`,
+			},
+		},
+		{
+			name:    "empty duration",
+			file:    "node:\n  expiry: \"\"\n",
+			wantErr: []string{"node.expiry is not a duration"},
+		},
+		{
+			name:    "empty integer",
+			file:    "database:\n  postgres:\n    port: \"\"\n",
+			wantErr: []string{"database.postgres.port is not an integer"},
+		},
+		{
+			name:    "empty bool",
+			file:    "taildrop:\n  enabled: \"\"\n",
+			wantErr: []string{"taildrop.enabled is not a boolean"},
+		},
+		{
+			name:  "empty string is a value",
+			file:  "server_url: \"\"\n",
+			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Empty(t, c.ServerURL) },
+		},
+		{
+			name: "env list not json",
+			env:  []string{"HEADSCALE_DNS_SEARCH_DOMAINS=[a"},
+			wantErr: []string{
+				"dns.search_domains is not a JSON list",
+				`hint: write the list as JSON, e.g. ["a", "b"]`,
+			},
+		},
+		{
+			name:    "dotted top-level key",
+			file:    "log.level: verbose\n",
+			wantErr: []string{"log.level has an unsupported value (", "config.yaml:1:1)"},
+		},
+		{
+			name: "nested then dotted key",
+			file: "dns:\n  magic_dns: false\n  certificates.enabled: maybe\n",
+			wantErr: []string{
+				"dns.certificates.enabled is not a boolean (",
+				"config.yaml:3:3)",
+			},
+		},
+		{
+			name: "dotted then nested key",
+			file: "dns:\n  magic_dns: false\ndns.certificates:\n  enabled: maybe\n",
+			wantErr: []string{
+				"dns.certificates.enabled is not a boolean (",
+				"config.yaml:4:3)",
+			},
+		},
+		{
+			name:    "dotted inner list",
+			file:    "dns:\n  nameservers.global: 1\n",
+			wantErr: []string{"dns.nameservers.global ", "config.yaml:2:3)"},
+		},
+		{
+			name: "env extra records",
+			env: []string{
+				`HEADSCALE_DNS_EXTRA_RECORDS=[{"name":"a.example.com","type":"A","value":"100.64.0.1"}]`,
+			},
+			check: func(t *testing.T, c *types.Config) {
+				t.Helper()
+				assert.Equal(
+					t,
+					[]tailcfg.DNSRecord{
+						{Name: "a.example.com", Type: "A", Value: "100.64.0.1"},
+					},
+					c.DNSConfig.ExtraRecords,
+				)
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -794,7 +1127,13 @@ func TestDecodeScalars(t *testing.T) {
 // any rule runs, and that a credential's value never is.
 func TestDecodeErrors(t *testing.T) {
 	t.Run("all bad values in one error", func(t *testing.T) {
-		_, err := loadServer(writeConfig(t, "log:\n  level: verbose\nnode:\n  expiry: 90\ntaildrop:\n  enabled: maybe\n"), true)
+		_, err := loadServer(
+			writeConfig(
+				t,
+				"log:\n  level: verbose\nnode:\n  expiry: 90\ntaildrop:\n  enabled: maybe\n",
+			),
+			true,
+		)
 		require.Error(t, err)
 
 		got := reasons(types.ConfigErrors(err))
@@ -891,13 +1230,26 @@ func TestDefaultsFitTypes(t *testing.T) {
 		}
 
 		v := f.Value.String()
-		assert.Truef(t, v == "" || slices.Contains(e.Allowed(), v), "%s defaults to %q, not in %v", f.Path, v, e.Allowed())
+		assert.Truef(
+			t,
+			v == "" || slices.Contains(e.Allowed(), v),
+			"%s defaults to %q, not in %v",
+			f.Path,
+			v,
+			e.Allowed(),
+		)
 	}
 
 	cfg, err := decodeInput(t, "", "")
 	require.NoError(t, err)
 
-	if diff := gocmp.Diff(d, *cfg, cmpopts.IgnoreFields(types.Config{}, "ConfigDir"), cmpopts.IgnoreUnexported(types.Config{}), cmpopts.EquateComparable(netip.Prefix{})); diff != "" {
+	if diff := gocmp.Diff(
+		d,
+		*cfg,
+		cmpopts.IgnoreFields(types.Config{}, "ConfigDir"),
+		cmpopts.IgnoreUnexported(types.Config{}),
+		cmpopts.EquateComparable(netip.Prefix{}),
+	); diff != "" {
 		t.Errorf("defaults layer (-Default +decoded):\n%s", diff)
 	}
 }
@@ -957,8 +1309,11 @@ func TestDefaultsCanBeCleared(t *testing.T) {
 			},
 		},
 		{
-			name:  "env base domain",
-			env:   []string{"HEADSCALE_DNS_MAGIC_DNS=false", `HEADSCALE_DNS_BASE_DOMAIN=""`},
+			name: "env base domain",
+			env: []string{
+				"HEADSCALE_DNS_MAGIC_DNS=false",
+				`HEADSCALE_DNS_BASE_DOMAIN=""`,
+			},
 			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Empty(t, c.DNSConfig.BaseDomain) },
 		},
 		{
@@ -1022,21 +1377,71 @@ func TestEnvEmptyLikeFile(t *testing.T) {
 		file string
 		env  []string
 	}{
-		{name: "text", file: "dns:\n  magic_dns: false\n  base_domain: \"\"\n", env: []string{"HEADSCALE_DNS_MAGIC_DNS=false", `HEADSCALE_DNS_BASE_DOMAIN=""`}},
-		{name: "prefix", file: "prefixes:\n  v6: \"\"\n", env: []string{`HEADSCALE_PREFIXES_V6=""`}},
-		{name: "list", file: "derp:\n  urls: \"\"\n", env: []string{`HEADSCALE_DERP_URLS=""`}},
-		{name: "list of objects", file: "dns:\n  extra_records: \"\"\n", env: []string{`HEADSCALE_DNS_EXTRA_RECORDS=""`}},
-		{name: "enum", file: "log:\n  level: \"\"\n", env: []string{`HEADSCALE_LOG_LEVEL=""`}},
-		{name: "integer", file: "database:\n  postgres:\n    port: \"\"\n", env: []string{`HEADSCALE_DATABASE_POSTGRES_PORT=""`}},
-		{name: "boolean", file: "dns:\n  magic_dns: \"\"\n", env: []string{`HEADSCALE_DNS_MAGIC_DNS=""`}},
-		{name: "duration", file: "node:\n  expiry: \"\"\n", env: []string{`HEADSCALE_NODE_EXPIRY=""`}},
-		{name: "map", file: "dns:\n  nameservers:\n    split: \"\"\n", env: []string{`HEADSCALE_DNS_NAMESERVERS_SPLIT=""`}},
-		{name: "secret", file: "oidc:\n  client_secret: \"\"\n", env: []string{`HEADSCALE_OIDC_CLIENT_SECRET=""`}},
-		{name: "dns provider", file: "dns:\n  challenge:\n    provider: \"\"\n", env: []string{`HEADSCALE_DNS_CHALLENGE_PROVIDER=""`}},
+		{
+			name: "text",
+			file: "dns:\n  magic_dns: false\n  base_domain: \"\"\n",
+			env: []string{
+				"HEADSCALE_DNS_MAGIC_DNS=false",
+				`HEADSCALE_DNS_BASE_DOMAIN=""`,
+			},
+		},
+		{
+			name: "prefix",
+			file: "prefixes:\n  v6: \"\"\n",
+			env:  []string{`HEADSCALE_PREFIXES_V6=""`},
+		},
+		{
+			name: "list",
+			file: "derp:\n  urls: \"\"\n",
+			env:  []string{`HEADSCALE_DERP_URLS=""`},
+		},
+		{
+			name: "list of objects",
+			file: "dns:\n  extra_records: \"\"\n",
+			env:  []string{`HEADSCALE_DNS_EXTRA_RECORDS=""`},
+		},
+		{
+			name: "enum",
+			file: "log:\n  level: \"\"\n",
+			env:  []string{`HEADSCALE_LOG_LEVEL=""`},
+		},
+		{
+			name: "integer",
+			file: "database:\n  postgres:\n    port: \"\"\n",
+			env:  []string{`HEADSCALE_DATABASE_POSTGRES_PORT=""`},
+		},
+		{
+			name: "boolean",
+			file: "dns:\n  magic_dns: \"\"\n",
+			env:  []string{`HEADSCALE_DNS_MAGIC_DNS=""`},
+		},
+		{
+			name: "duration",
+			file: "node:\n  expiry: \"\"\n",
+			env:  []string{`HEADSCALE_NODE_EXPIRY=""`},
+		},
+		{
+			name: "map",
+			file: "dns:\n  nameservers:\n    split: \"\"\n",
+			env:  []string{`HEADSCALE_DNS_NAMESERVERS_SPLIT=""`},
+		},
+		{
+			name: "secret",
+			file: "oidc:\n  client_secret: \"\"\n",
+			env:  []string{`HEADSCALE_OIDC_CLIENT_SECRET=""`},
+		},
+		{
+			name: "dns provider",
+			file: "dns:\n  challenge:\n    provider: \"\"\n",
+			env:  []string{`HEADSCALE_DNS_CHALLENGE_PROVIDER=""`},
+		},
 		{
 			name: "dns provider setting",
 			file: "dns:\n  challenge:\n    provider:\n      name: cloudflare\n      api_token: \"\"\n",
-			env:  []string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME=cloudflare", `HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN=""`},
+			env: []string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME=cloudflare",
+				`HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN=""`,
+			},
 		},
 	}
 
@@ -1054,7 +1459,9 @@ func TestEnvEmptyLikeFile(t *testing.T) {
 
 			require.NoError(t, envErr)
 
-			diff := gocmp.Diff(fromFile.Config, fromEnv.Config,
+			diff := gocmp.Diff(
+				fromFile.Config,
+				fromEnv.Config,
 				cmpopts.IgnoreFields(types.Config{}, "ConfigDir"),
 				cmpopts.IgnoreUnexported(types.Config{}),
 				cmpopts.EquateComparable(netip.Prefix{}),
@@ -1063,7 +1470,11 @@ func TestEnvEmptyLikeFile(t *testing.T) {
 				t.Errorf("file and variable differ (-file +env):\n%s", diff)
 			}
 
-			assert.Equal(t, reasons(types.ConfigErrors(Validate(fromFile.Config))), reasons(types.ConfigErrors(Validate(fromEnv.Config))))
+			assert.Equal(
+				t,
+				reasons(types.ConfigErrors(Validate(fromFile.Config))),
+				reasons(types.ConfigErrors(Validate(fromEnv.Config))),
+			)
 		})
 	}
 }
@@ -1083,57 +1494,77 @@ func TestNullTakesDefault(t *testing.T) {
 		check func(*testing.T, *types.Config)
 	}{
 		{
-			name:  "list",
-			file:  serverURL + "derp:\n  urls:\n",
-			warns: []string{"derp.urls has no value in $FILE, so it takes its default ['https://controlplane.tailscale.com/derpmap/default']"},
+			name: "list",
+			file: serverURL + "derp:\n  urls:\n",
+			warns: []string{
+				"derp.urls has no value in $FILE, so it takes its default ['https://controlplane.tailscale.com/derpmap/default']",
+			},
 			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.Equal(t, Default().DERP.URLs, c.DERP.URLs) },
 		},
 		{
-			name:  "prefix",
-			file:  serverURL + "prefixes:\n  v6:\n",
-			warns: []string{`prefixes.v6 has no value in $FILE, so it takes its default fd7a:115c:a1e0::/48`},
+			name: "prefix",
+			file: serverURL + "prefixes:\n  v6:\n",
+			warns: []string{
+				`prefixes.v6 has no value in $FILE, so it takes its default fd7a:115c:a1e0::/48`,
+			},
 			check: func(t *testing.T, c *types.Config) { t.Helper(); assert.NotNil(t, c.Prefixes.V6) },
 		},
 		{
-			name:  "text, dotted",
-			file:  serverURL + "dns.magic_dns: false\ndns.base_domain:\n",
-			warns: []string{`dns.base_domain has no value in $FILE, so it takes its default tailnet.internal`},
+			name: "text, dotted",
+			file: serverURL + "dns.magic_dns: false\ndns.base_domain:\n",
+			warns: []string{
+				`dns.base_domain has no value in $FILE, so it takes its default tailnet.internal`,
+			},
 		},
 		{
-			name:  "required while magic_dns is on",
-			file:  serverURL + "dns:\n  base_domain:\n",
-			warns: []string{`dns.base_domain has no value in $FILE, so it takes its default tailnet.internal`},
+			name: "required while magic_dns is on",
+			file: serverURL + "dns:\n  base_domain:\n",
+			warns: []string{
+				`dns.base_domain has no value in $FILE, so it takes its default tailnet.internal`,
+			},
 		},
 		{
-			name:  "required",
-			file:  serverURL + "noise:\n  private_key_path:\n",
-			warns: []string{`noise.private_key_path has no value in $FILE, so it takes its default /var/lib/headscale/noise_private.key`},
+			name: "required",
+			file: serverURL + "noise:\n  private_key_path:\n",
+			warns: []string{
+				`noise.private_key_path has no value in $FILE, so it takes its default /var/lib/headscale/noise_private.key`,
+			},
 		},
 		{
-			name:  "required listen address",
-			file:  serverURL + "listen_addr:\n",
-			warns: []string{`listen_addr has no value in $FILE, so it takes its default 0.0.0.0:8080`},
+			name: "required listen address",
+			file: serverURL + "listen_addr:\n",
+			warns: []string{
+				`listen_addr has no value in $FILE, so it takes its default 0.0.0.0:8080`,
+			},
 		},
 		{
-			name:  "required unix socket",
-			file:  serverURL + "unix_socket:\n",
-			warns: []string{`unix_socket has no value in $FILE, so it takes its default /var/run/headscale/headscale.sock`},
+			name: "required unix socket",
+			file: serverURL + "unix_socket:\n",
+			warns: []string{
+				`unix_socket has no value in $FILE, so it takes its default /var/run/headscale/headscale.sock`,
+			},
 		},
 		{
-			name:  "required sqlite path",
-			file:  serverURL + "database:\n  sqlite:\n    path:\n",
-			warns: []string{`database.sqlite.path has no value in $FILE, so it takes its default /var/lib/headscale/db.sqlite`},
+			name: "required sqlite path",
+			file: serverURL + "database:\n  sqlite:\n    path:\n",
+			warns: []string{
+				`database.sqlite.path has no value in $FILE, so it takes its default /var/lib/headscale/db.sqlite`,
+			},
 		},
 		{
-			name:  "sqlite path unused by postgres",
-			file:  serverURL + "database:\n  type: postgres\n  sqlite:\n    path:\n",
-			warns: []string{`database.sqlite.path has no value in $FILE, so it takes its default /var/lib/headscale/db.sqlite`},
+			name: "sqlite path unused by postgres",
+			file: serverURL + "database:\n  type: postgres\n  sqlite:\n    path:\n",
+			warns: []string{
+				`database.sqlite.path has no value in $FILE, so it takes its default /var/lib/headscale/db.sqlite`,
+			},
 		},
 		{
-			name:  "json null",
-			file:  `{"server_url": "https://headscale.example.com", "dns": {"magic_dns": false, "base_domain": null}}`,
-			ext:   ".json",
-			warns: []string{`dns.base_domain has no value in $FILE, so it takes its default tailnet.internal`},
+			name: "json null",
+			file: `{"server_url": "https://headscale.example.com", "dns": {"magic_dns": false, "base_domain": null}}`,
+			ext:  ".json",
+			warns: []string{
+				`dns.base_domain has no value in $FILE, so it takes its default tailnet.internal`,
+			},
 		},
 		{
 			name: "set by a variable",
@@ -1141,13 +1572,29 @@ func TestNullTakesDefault(t *testing.T) {
 			env:  []string{`HEADSCALE_DERP_URLS=["https://d.example.com/m.json"]`},
 			check: func(t *testing.T, c *types.Config) {
 				t.Helper()
-				assert.Equal(t, []types.HTTPURL{"https://d.example.com/m.json"}, c.DERP.URLs)
+				assert.Equal(
+					t,
+					[]types.HTTPURL{"https://d.example.com/m.json"},
+					c.DERP.URLs,
+				)
 			},
 		},
-		{name: "enum", file: serverURL + "log:\n  level:\n"},
-		{name: "empty default", file: serverURL + "derp:\n  paths:\n"},
-		{name: "section", file: serverURL + "derp:\n"},
-		{name: "empty list", file: serverURL + "derp:\n  urls: []\n"},
+		{
+			name: "enum",
+			file: serverURL + "log:\n  level:\n",
+		},
+		{
+			name: "empty default",
+			file: serverURL + "derp:\n  paths:\n",
+		},
+		{
+			name: "section",
+			file: serverURL + "derp:\n",
+		},
+		{
+			name: "empty list",
+			file: serverURL + "derp:\n  urls: []\n",
+		},
 	}
 
 	for _, tt := range tests {
@@ -1180,25 +1627,37 @@ func TestPlainMap(t *testing.T) {
 		TrustedProxies:       []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Prefixes:             types.PrefixesConfig{V4: &v4},
 		Node:                 types.NodeConfig{Expiry: 90 * time.Minute},
-		DERP:                 types.DERPConfig{URLs: []types.HTTPURL{"https://user:pass@derp.example/map"}},
-		Database:             types.DatabaseConfig{Postgres: types.PostgresConfig{Pass: "marker-pass"}},
-		OIDC:                 types.OIDCConfig{ClientSecret: "file:/run/secret"},
+		DERP: types.DERPConfig{
+			URLs: []types.HTTPURL{"https://user:pass@derp.example/map"},
+		},
+		Database: types.DatabaseConfig{
+			Postgres: types.PostgresConfig{Pass: "marker-pass"},
+		},
+		OIDC: types.OIDCConfig{ClientSecret: "file:/run/secret"},
 		DNSConfig: types.DNSConfig{
-			ExtraRecords: []tailcfg.DNSRecord{{Name: "a.example.com", Type: "A", Value: "100.64.0.1"}},
+			ExtraRecords: []tailcfg.DNSRecord{
+				{Name: "a.example.com", Type: "A", Value: "100.64.0.1"},
+			},
 			//nolint:gosec // test markers, not credentials
 			Challenge: types.DNSChallengeConfig{ProviderSettings: map[string]any{
 				"name":      "acmedns",
 				"api_token": 123456,
 				"token":     "file:/run/token",
-				"config":    map[string]any{"a.example.com": map[string]any{"password": "marker-pw", "name": "x"}},
-				"list":      []any{"marker-item"},
+				"config": map[string]any{
+					"a.example.com": map[string]any{"password": "marker-pw", "name": "x"},
+				},
+				"list": []any{"marker-item"},
 			}},
 		},
 	}
 
 	cfg.OIDC.Issuer = "https://client:marker-issuer@idp.example.com/realm"
 	cfg.TLS.ACME.URL = "https://marker-token@acme.example.com/dir?x=1"
-	cfg.DERP.URLs = append(cfg.DERP.URLs, "https://marker-only@derp.example/token", "https://h/%zz")
+	cfg.DERP.URLs = append(
+		cfg.DERP.URLs,
+		"https://marker-only@derp.example/token",
+		"https://h/%zz",
+	)
 	cfg.DNSConfig.Challenge.ProviderSettings["unset"] = (*netip.Prefix)(nil)
 	cfg.DNSConfig.Challenge.ProviderSettings["nothing"] = (*string)(nil)
 
@@ -1216,9 +1675,16 @@ func TestPlainMap(t *testing.T) {
 	assert.Equal(t, "1h30m", node["expiry"])
 
 	derp, _ := plain["derp"].(map[string]any)
-	assert.Equal(t, []any{
-		"https://user:pass@derp.example/map", "https://marker-only@derp.example/token", "https://h/%zz",
-	}, derp["urls"], "written as is, not as its JSON")
+	assert.Equal(
+		t,
+		[]any{
+			"https://user:pass@derp.example/map",
+			"https://marker-only@derp.example/token",
+			"https://h/%zz",
+		},
+		derp["urls"],
+		"written as is, not as its JSON",
+	)
 
 	oidc, _ := plain["oidc"].(map[string]any)
 	assert.Equal(t, "https://client:marker-issuer@idp.example.com/realm", oidc["issuer"])
@@ -1233,7 +1699,13 @@ func TestPlainMap(t *testing.T) {
 	assert.Equal(t, "marker-pass", pg["pass"])
 
 	dns, _ := plain["dns"].(map[string]any)
-	assert.Equal(t, []any{map[string]any{"name": "a.example.com", "type": "A", "value": "100.64.0.1"}}, dns["extra_records"])
+	assert.Equal(
+		t,
+		[]any{
+			map[string]any{"name": "a.example.com", "type": "A", "value": "100.64.0.1"},
+		},
+		dns["extra_records"],
+	)
 
 	redacted := plainMap(cfg, true)
 	db, _ = redacted["database"].(map[string]any)
@@ -1249,7 +1721,11 @@ func TestPlainMap(t *testing.T) {
 	assert.Equal(t, "https://acme.example.com/dir?x=1", acme["url"])
 
 	derp, _ = redacted["derp"].(map[string]any)
-	assert.Equal(t, []any{"https://derp.example/map", "https://derp.example/token", "<redacted>"}, derp["urls"])
+	assert.Equal(
+		t,
+		[]any{"https://derp.example/map", "https://derp.example/token", "<redacted>"},
+		derp["urls"],
+	)
 
 	dns, _ = redacted["dns"].(map[string]any)
 	challenge, _ := dns["challenge"].(map[string]any)
@@ -1257,13 +1733,30 @@ func TestPlainMap(t *testing.T) {
 		"name":      "acmedns",
 		"api_token": "<redacted>",
 		"token":     "file:/run/token",
-		"config":    map[string]any{"a.example.com": map[string]any{"password": "<redacted>", "name": "<redacted>"}},
-		"list":      []any{"<redacted>"},
+		"config": map[string]any{
+			"a.example.com": map[string]any{
+				"password": "<redacted>",
+				"name":     "<redacted>",
+			},
+		},
+		"list": []any{"<redacted>"},
 	}, challenge["provider"])
 	// The caller's config is left alone.
-	assert.Equal(t, 123456, cfg.DNSConfig.Challenge.ProviderSettings["api_token"])
-	assert.Equal(t, types.HTTPURL("https://user:pass@derp.example/map"), cfg.DERP.URLs[0])
-	assert.Equal(t, types.HTTPURL("https://client:marker-issuer@idp.example.com/realm"), cfg.OIDC.Issuer)
+	assert.Equal(
+		t,
+		123456,
+		cfg.DNSConfig.Challenge.ProviderSettings["api_token"],
+	)
+	assert.Equal(
+		t,
+		types.HTTPURL("https://user:pass@derp.example/map"),
+		cfg.DERP.URLs[0],
+	)
+	assert.Equal(
+		t,
+		types.HTTPURL("https://client:marker-issuer@idp.example.com/realm"),
+		cfg.OIDC.Issuer,
+	)
 
 	plainProvider, _ := plain["dns"].(map[string]any)["challenge"].(map[string]any)["provider"].(map[string]any)
 	assert.NotContains(t, plainProvider, "unset", "a typed nil is left out")
@@ -1338,7 +1831,11 @@ func TestPlainMapLargeIntegers(t *testing.T) {
 	for _, n := range []int{1<<53 + 1, math.MaxInt64} {
 		for _, ext := range []string{".json", ".hujson"} {
 			t.Run(fmt.Sprintf("%d%s", n, ext), func(t *testing.T) {
-				loaded, err := decodeInput(t, "config.yaml", fmt.Sprintf("tuning:\n  register_cache_max_entries: %d\n", n))
+				loaded, err := decodeInput(
+					t,
+					"config.yaml",
+					fmt.Sprintf("tuning:\n  register_cache_max_entries: %d\n", n),
+				)
 				require.NoError(t, err)
 				require.Equal(t, n, loaded.Tuning.RegisterCacheMaxEntries)
 
@@ -1396,7 +1893,12 @@ func TestBadConfigs(t *testing.T) {
 			}
 
 			want, err := os.ReadFile(gpath)
-			require.NoErrorf(t, err, "missing golden %s: run with HEADSCALE_UPDATE_GOLDEN=1", gpath)
+			require.NoErrorf(
+				t,
+				err,
+				"missing golden %s: run with HEADSCALE_UPDATE_GOLDEN=1",
+				gpath,
+			)
 			assert.Equal(t, string(want), got)
 		})
 	}
@@ -1455,11 +1957,22 @@ func TestReadConfig(t *testing.T) {
 					},
 				},
 				ExtraRecords: []tailcfg.DNSRecord{
-					{Name: "grafana.myvpn.example.com", Type: "A", Value: "100.64.0.3"},
-					{Name: "prometheus.myvpn.example.com", Type: "A", Value: "100.64.0.4"},
+					{
+						Name:  "grafana.myvpn.example.com",
+						Type:  "A",
+						Value: "100.64.0.3",
+					},
+					{
+						Name:  "prometheus.myvpn.example.com",
+						Type:  "A",
+						Value: "100.64.0.4",
+					},
 				},
 				SearchDomains: []string{"test.com", "bar.com"},
-				Challenge:     types.DNSChallengeConfig{PropagationTimeout: 2 * time.Minute, Resolvers: types.DefaultChallengeResolvers()},
+				Challenge: types.DNSChallengeConfig{
+					PropagationTimeout: 2 * time.Minute,
+					Resolvers:          types.DefaultChallengeResolvers(),
+				},
 			},
 		},
 		{
@@ -1483,8 +1996,16 @@ func TestReadConfig(t *testing.T) {
 					"foo.bar.com":        {{Addr: "1.1.1.1"}},
 				},
 				ExtraRecords: []tailcfg.DNSRecord{
-					{Name: "grafana.myvpn.example.com", Type: "A", Value: "100.64.0.3"},
-					{Name: "prometheus.myvpn.example.com", Type: "A", Value: "100.64.0.4"},
+					{
+						Name:  "grafana.myvpn.example.com",
+						Type:  "A",
+						Value: "100.64.0.3",
+					},
+					{
+						Name:  "prometheus.myvpn.example.com",
+						Type:  "A",
+						Value: "100.64.0.4",
+					},
 				},
 			},
 		},
@@ -1512,11 +2033,22 @@ func TestReadConfig(t *testing.T) {
 					},
 				},
 				ExtraRecords: []tailcfg.DNSRecord{
-					{Name: "grafana.myvpn.example.com", Type: "A", Value: "100.64.0.3"},
-					{Name: "prometheus.myvpn.example.com", Type: "A", Value: "100.64.0.4"},
+					{
+						Name:  "grafana.myvpn.example.com",
+						Type:  "A",
+						Value: "100.64.0.3",
+					},
+					{
+						Name:  "prometheus.myvpn.example.com",
+						Type:  "A",
+						Value: "100.64.0.4",
+					},
 				},
 				SearchDomains: []string{"test.com", "bar.com"},
-				Challenge:     types.DNSChallengeConfig{PropagationTimeout: 2 * time.Minute, Resolvers: types.DefaultChallengeResolvers()},
+				Challenge: types.DNSChallengeConfig{
+					PropagationTimeout: 2 * time.Minute,
+					Resolvers:          types.DefaultChallengeResolvers(),
+				},
 			},
 		},
 		{
@@ -1540,8 +2072,16 @@ func TestReadConfig(t *testing.T) {
 					"foo.bar.com":        {{Addr: "1.1.1.1"}},
 				},
 				ExtraRecords: []tailcfg.DNSRecord{
-					{Name: "grafana.myvpn.example.com", Type: "A", Value: "100.64.0.3"},
-					{Name: "prometheus.myvpn.example.com", Type: "A", Value: "100.64.0.4"},
+					{
+						Name:  "grafana.myvpn.example.com",
+						Type:  "A",
+						Value: "100.64.0.3",
+					},
+					{
+						Name:  "prometheus.myvpn.example.com",
+						Type:  "A",
+						Value: "100.64.0.4",
+					},
 				},
 			},
 		},
@@ -1696,7 +2236,10 @@ func TestReadConfigFromEnv(t *testing.T) {
 				// 	{Name: "prometheus.myvpn.example.com", Type: "A", Value: "100.64.0.4"},
 				// },
 				SearchDomains: []string{"test.com", "bar.com"},
-				Challenge:     types.DNSChallengeConfig{PropagationTimeout: 2 * time.Minute, Resolvers: types.DefaultChallengeResolvers()},
+				Challenge: types.DNSChallengeConfig{
+					PropagationTimeout: 2 * time.Minute,
+					Resolvers:          types.DefaultChallengeResolvers(),
+				},
 			},
 		},
 	}
@@ -1866,7 +2409,10 @@ database:
   type: sqlite
 oidc:` + tt.oidcBlock + "\n")
 
-			require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "config.yaml"), configYaml, 0o600))
+			require.NoError(
+				t,
+				os.WriteFile(filepath.Join(tmpDir, "config.yaml"), configYaml, 0o600),
+			)
 
 			_, err := loadServer(tmpDir, false)
 			if tt.wantErr == "" {
@@ -1890,18 +2436,68 @@ func TestTLSACMEListenAddrCollision(t *testing.T) {
 		challengeType string
 		wantErr       string // empty = expect no error
 	}{
-		{"collision-numeric", ":80", ":80", "example.com", "HTTP-01", "would bind the same TCP socket"},
-		{"collision-named-vs-numeric", "0.0.0.0:80", ":http", "example.com", "HTTP-01", "would bind the same TCP socket"},
-		{"collision-https-named", ":443", ":https", "example.com", "HTTP-01", "would bind the same TCP socket"},
-		{"canonical", "0.0.0.0:443", ":http", "example.com", "HTTP-01", ""},
-		{"no-hostname-skipped", "0.0.0.0:80", ":http", "", "HTTP-01", ""},
-		{"tls-alpn-01-skipped", "0.0.0.0:80", ":http", "example.com", "TLS-ALPN-01", ""},
-		{"different-numeric", ":8080", ":8081", "example.com", "HTTP-01", ""},
+		{
+			"collision-numeric",
+			":80",
+			":80",
+			"example.com",
+			"HTTP-01",
+			"would bind the same TCP socket",
+		},
+		{
+			"collision-named-vs-numeric",
+			"0.0.0.0:80",
+			":http",
+			"example.com",
+			"HTTP-01",
+			"would bind the same TCP socket",
+		},
+		{
+			"collision-https-named",
+			":443",
+			":https",
+			"example.com",
+			"HTTP-01",
+			"would bind the same TCP socket",
+		},
+		{
+			"canonical",
+			"0.0.0.0:443",
+			":http",
+			"example.com",
+			"HTTP-01",
+			"",
+		},
+		{
+			"no-hostname-skipped",
+			"0.0.0.0:80",
+			":http",
+			"",
+			"HTTP-01",
+			"",
+		},
+		{
+			"tls-alpn-01-skipped",
+			"0.0.0.0:80",
+			":http",
+			"example.com",
+			"TLS-ALPN-01",
+			"",
+		},
+		{
+			"different-numeric",
+			":8080",
+			":8081",
+			"example.com",
+			"HTTP-01",
+			"",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tmpDir := t.TempDir()
-			cfg := fmt.Sprintf(`---
+			cfg := fmt.Sprintf(
+				`---
 server_url: https://example.com
 listen_addr: %q
 tls:
@@ -1918,9 +2514,17 @@ database:
 dns:
   magic_dns: false
   override_local_dns: false
-`, tt.listenAddr, tt.hostname, tt.challengeType, tt.acmeListen)
+`,
+				tt.listenAddr,
+				tt.hostname,
+				tt.challengeType,
+				tt.acmeListen,
+			)
 			require.NoError(t, os.WriteFile(
-				filepath.Join(tmpDir, "config.yaml"), []byte(cfg), 0o600))
+				filepath.Join(tmpDir, "config.yaml"),
+				[]byte(cfg),
+				0o600,
+			))
 
 			_, err := loadServer(tmpDir, false)
 			if tt.wantErr == "" {
@@ -1953,18 +2557,30 @@ dns:
   base_domain: example.com
 `
 	require.NoError(t, os.WriteFile(
-		filepath.Join(tmpDir, "config.yaml"), []byte(cfg), 0o600))
+		filepath.Join(tmpDir, "config.yaml"),
+		[]byte(cfg),
+		0o600,
+	))
 	_, err := loadServer(tmpDir, false)
 	require.Error(t, err)
 
 	got := types.ConfigErrors(err)
-	assert.GreaterOrEqual(t, len(got), 3,
+	assert.GreaterOrEqual(
+		t,
+		len(got),
+		3,
 		"expected sub-builder errors collected into one report; got %d: %v",
-		len(got), reasons(got))
+		len(got),
+		reasons(got),
+	)
 
 	// Sentinels stay reachable through ConfigError.Cause.
-	require.ErrorIs(t, err, types.ErrInvalidAllocationStrategy,
-		"wrapped ErrInvalidAllocationStrategy not in chain")
+	require.ErrorIs(
+		t,
+		err,
+		types.ErrInvalidAllocationStrategy,
+		"wrapped ErrInvalidAllocationStrategy not in chain",
+	)
 
 	// Each sub-builder failure surfaces its YAML key in the rendered output.
 	rendered := err.Error()
@@ -1973,8 +2589,7 @@ dns:
 		"prefixes.v6",
 		"prefixes.allocation",
 	} {
-		assert.Contains(t, rendered, want,
-			"expected rendered error to mention %q", want)
+		assert.Contains(t, rendered, want, "expected rendered error to mention %q", want)
 	}
 }
 
@@ -2002,7 +2617,11 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 		{
 			name: "deprecated keys",
 			file: "oidc:\n  expiry: 1h\ndns_config:\n  use_username_in_magic_dns: true\n",
-			want: []string{"oidc.expiry was removed", "use node.expiry", "dns_config was removed"},
+			want: []string{
+				"oidc.expiry was removed",
+				"use node.expiry",
+				"dns_config was removed",
+			},
 		},
 		{
 			name: "ignored gorm key",
@@ -2012,47 +2631,75 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 		{
 			name: "ephemeral timeout",
 			file: "ephemeral_node_inactivity_timeout: 30m\n",
-			want: []string{"ephemeral_node_inactivity_timeout was removed", "use node.ephemeral.inactivity_timeout"},
+			want: []string{
+				"ephemeral_node_inactivity_timeout was removed",
+				"use node.ephemeral.inactivity_timeout",
+			},
 		},
 		{
-			name:  "ephemeral timeout env",
-			env:   map[string]string{"HEADSCALE_EPHEMERAL_NODE_INACTIVITY_TIMEOUT": "30m"},
-			warns: []string{"HEADSCALE_EPHEMERAL_NODE_INACTIVITY_TIMEOUT was removed", "use HEADSCALE_NODE_EPHEMERAL_INACTIVITY_TIMEOUT"},
+			name: "ephemeral timeout env",
+			env: map[string]string{
+				"HEADSCALE_EPHEMERAL_NODE_INACTIVITY_TIMEOUT": "30m",
+			},
+			warns: []string{
+				"HEADSCALE_EPHEMERAL_NODE_INACTIVITY_TIMEOUT was removed",
+				"use HEADSCALE_NODE_EPHEMERAL_INACTIVITY_TIMEOUT",
+			},
 		},
 		{
 			name: "oidc client secret path",
 			file: "oidc:\n  client_secret_path: /run/secret\n",
-			want: []string{"oidc.client_secret_path was removed", `oidc.client_secret: "file:<path>"`},
+			want: []string{
+				"oidc.client_secret_path was removed",
+				`oidc.client_secret: "file:<path>"`,
+			},
 		},
 		{
-			name:  "oidc client secret path env",
-			env:   map[string]string{"HEADSCALE_OIDC_CLIENT_SECRET_PATH": "/run/secret"},
-			warns: []string{"HEADSCALE_OIDC_CLIENT_SECRET_PATH was removed", "use HEADSCALE_OIDC_CLIENT_SECRET=file:<path>"},
+			name: "oidc client secret path env",
+			env:  map[string]string{"HEADSCALE_OIDC_CLIENT_SECRET_PATH": "/run/secret"},
+			warns: []string{
+				"HEADSCALE_OIDC_CLIENT_SECRET_PATH was removed",
+				"use HEADSCALE_OIDC_CLIENT_SECRET=file:<path>",
+			},
 		},
 		{
 			// The warning alone would let OIDC start without its secret; the
 			// consumer's own check stops it.
-			name:      "removed secret variable leaves the secret unset",
-			file:      "server_url: https://headscale.example.com\nnoise:\n  private_key_path: noise_private.key\nprefixes:\n  v4: 100.64.0.0/10\ndns:\n  magic_dns: false\noidc:\n  issuer: https://idp.example.com\n  client_id: headscale\n",
-			env:       map[string]string{"HEADSCALE_OIDC_CLIENT_SECRET_PATH": "/run/secret"},
-			warns:     []string{"HEADSCALE_OIDC_CLIENT_SECRET_PATH was removed in 0.30; use HEADSCALE_OIDC_CLIENT_SECRET=file:<path>"},
+			name: "removed secret variable leaves the secret unset",
+			file: "server_url: https://headscale.example.com\nnoise:\n  private_key_path: noise_private.key\nprefixes:\n  v4: 100.64.0.0/10\ndns:\n  magic_dns: false\noidc:\n  issuer: https://idp.example.com\n  client_id: headscale\n",
+			env: map[string]string{
+				"HEADSCALE_OIDC_CLIENT_SECRET_PATH": "/run/secret",
+			},
+			warns: []string{
+				"HEADSCALE_OIDC_CLIENT_SECRET_PATH was removed in 0.30; use HEADSCALE_OIDC_CLIENT_SECRET=file:<path>",
+			},
 			serverErr: "oidc.client_secret is required when oidc.issuer is set",
 		},
 		{
-			name:  "postgres password file env",
-			env:   map[string]string{"HEADSCALE_DATABASE_POSTGRES_PASSWORD_FILE": "/run/secret"},
-			warns: []string{"HEADSCALE_DATABASE_POSTGRES_PASSWORD_FILE was removed", "use HEADSCALE_DATABASE_POSTGRES_PASS=file:<path>"},
+			name: "postgres password file env",
+			env: map[string]string{
+				"HEADSCALE_DATABASE_POSTGRES_PASSWORD_FILE": "/run/secret",
+			},
+			warns: []string{
+				"HEADSCALE_DATABASE_POSTGRES_PASSWORD_FILE was removed",
+				"use HEADSCALE_DATABASE_POSTGRES_PASS=file:<path>",
+			},
 		},
 		{
 			name: "revoked retention",
 			file: "preauth_keys:\n  revoked_retention: 0s\n",
-			want: []string{"preauth_keys was removed", "move preauth_keys.revoked_retention to credentials.revoked_retention"},
+			want: []string{
+				"preauth_keys was removed",
+				"move preauth_keys.revoked_retention to credentials.revoked_retention",
+			},
 		},
 		{
 			// Variables only warn: the default retention applies.
-			name:  "revoked retention env",
-			env:   map[string]string{"HEADSCALE_PREAUTH_KEYS_REVOKED_RETENTION": "0s"},
-			warns: []string{"HEADSCALE_PREAUTH_KEYS_REVOKED_RETENTION was removed in 0.30; use HEADSCALE_CREDENTIALS_REVOKED_RETENTION"},
+			name: "revoked retention env",
+			env:  map[string]string{"HEADSCALE_PREAUTH_KEYS_REVOKED_RETENTION": "0s"},
+			warns: []string{
+				"HEADSCALE_PREAUTH_KEYS_REVOKED_RETENTION was removed in 0.30; use HEADSCALE_CREDENTIALS_REVOKED_RETENTION",
+			},
 			check: func(t *testing.T, cfg *types.Config) {
 				t.Helper()
 				assert.Equal(t, 168*time.Hour, cfg.Credentials.RevokedRetention)
@@ -2062,7 +2709,10 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 		{
 			name: "nixos db password file",
 			file: "db_password_file: /run/x\n",
-			want: []string{"db_password_file was removed", `database.postgres.pass: "file:<path>"`},
+			want: []string{
+				"db_password_file was removed",
+				`database.postgres.pass: "file:<path>"`,
+			},
 		},
 		{
 			name: "nixos dns split",
@@ -2070,9 +2720,12 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 			want: []string{"dns.split was removed", "use dns.nameservers.split"},
 		},
 		{
-			name:  "nixos dns split env",
-			env:   map[string]string{"HEADSCALE_DNS_SPLIT": `{"corp":["192.0.2.53"]}`},
-			warns: []string{"HEADSCALE_DNS_SPLIT was removed", "use HEADSCALE_DNS_NAMESERVERS_SPLIT"},
+			name: "nixos dns split env",
+			env:  map[string]string{"HEADSCALE_DNS_SPLIT": `{"corp":["192.0.2.53"]}`},
+			warns: []string{
+				"HEADSCALE_DNS_SPLIT was removed",
+				"use HEADSCALE_DNS_NAMESERVERS_SPLIT",
+			},
 			check: func(t *testing.T, cfg *types.Config) {
 				t.Helper()
 				assert.Empty(t, cfg.DNSConfig.Nameservers.Split)
@@ -2094,27 +2747,45 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 		{
 			name: "file hints name keys",
 			file: "ip_prefixes: [100.64.0.0/10]\njson_logs: true\nmetrics_enabled: true\n",
-			want: []string{"use prefixes.v4 and prefixes.v6", `use log.format: "json"`, "remove metrics_enabled"},
+			want: []string{
+				"use prefixes.v4 and prefixes.v6",
+				`use log.format: "json"`,
+				"remove metrics_enabled",
+			},
 		},
 		{
 			name: "provider path key",
 			file: "dns:\n  challenge:\n    provider:\n      name: cloudflare\n      api_token_path: /run/secret\n",
-			want: []string{"dns.challenge.provider.api_token_path was removed", `dns.challenge.provider.api_token: "file:<path>"`},
+			want: []string{
+				"dns.challenge.provider.api_token_path was removed",
+				`dns.challenge.provider.api_token: "file:<path>"`,
+			},
 		},
 		{
 			name: "acme-dns registrations path key",
 			file: "dns:\n  challenge:\n    provider:\n      name: acmedns\n      config_path: /run/acmedns.json\n",
-			want: []string{"dns.challenge.provider.config_path was removed", `dns.challenge.provider.config: "file:<path>"`},
+			want: []string{
+				"dns.challenge.provider.config_path was removed",
+				`dns.challenge.provider.config: "file:<path>"`,
+			},
 		},
 		{
 			name: "provider path key without provider",
 			file: "dns:\n  challenge:\n    provider:\n      api_token_path: /run/secret\n",
-			want: []string{"dns.challenge.provider.api_token_path was removed", `dns.challenge.provider.api_token: "file:<path>"`},
+			want: []string{
+				"dns.challenge.provider.api_token_path was removed",
+				`dns.challenge.provider.api_token: "file:<path>"`,
+			},
 		},
 		{
-			name:  "provider path env without provider",
-			env:   map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN_PATH": "/run/secret"},
-			warns: []string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN_PATH was removed", "use HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN=file:<path>"},
+			name: "provider path env without provider",
+			env: map[string]string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN_PATH": "/run/secret",
+			},
+			warns: []string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN_PATH was removed",
+				"use HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN=file:<path>",
+			},
 		},
 		{
 			name: "provider path env for another provider",
@@ -2122,12 +2793,20 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 				"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME":     "rfc2136",
 				"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY_PATH": "/run/secret",
 			},
-			warns: []string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY_PATH was removed", "use HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY=file:<path>"},
+			warns: []string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY_PATH was removed",
+				"use HEADSCALE_DNS_CHALLENGE_PROVIDER_KEY=file:<path>",
+			},
 		},
 		{
-			name:  "provider path in env json",
-			env:   map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"api_token_path":"/run/secret"}`},
-			warns: []string{"dns.challenge.provider.api_token_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed", `dns.challenge.provider.api_token: "file:<path>"`},
+			name: "provider path in env json",
+			env: map[string]string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"api_token_path":"/run/secret"}`,
+			},
+			warns: []string{
+				"dns.challenge.provider.api_token_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed",
+				`dns.challenge.provider.api_token: "file:<path>"`,
+			},
 		},
 		{
 			name: "provider path in env json with provider",
@@ -2135,7 +2814,10 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 				"HEADSCALE_DNS_CHALLENGE_PROVIDER":      `{"API_Token_Path":"/run/secret"}`,
 				"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME": "cloudflare",
 			},
-			warns: []string{"dns.challenge.provider.api_token_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed", `dns.challenge.provider.api_token: "file:<path>"`},
+			warns: []string{
+				"dns.challenge.provider.api_token_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed",
+				`dns.challenge.provider.api_token: "file:<path>"`,
+			},
 		},
 		{
 			name: "registration path key",
@@ -2152,11 +2834,15 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 		},
 		{
 			name: "registration named like a path key in env json",
-			env:  map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"config":{"Node.Example_path":{"username":"user"}}}`},
+			env: map[string]string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"config":{"Node.Example_path":{"username":"user"}}}`,
+			},
 		},
 		{
 			name: "path key in a registration named like one",
-			env:  map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"config":{"Node.Example_path":{"Password_Path":"/run/secret"}}}`},
+			env: map[string]string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"config":{"Node.Example_path":{"Password_Path":"/run/secret"}}}`,
+			},
 			warns: []string{
 				"dns.challenge.provider.config.Node.Example_path.password_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed",
 				`dns.challenge.provider.config.Node.Example_path.password: "file:<path>"`,
@@ -2164,7 +2850,9 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 		},
 		{
 			name: "registration path in env json",
-			env:  map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"config":{"laptop.example.com":{"password_path":"/run/secret"}}}`},
+			env: map[string]string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"config":{"laptop.example.com":{"password_path":"/run/secret"}}}`,
+			},
 			warns: []string{
 				"dns.challenge.provider.config.laptop.example.com.password_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed",
 				`dns.challenge.provider.config.laptop.example.com.password: "file:<path>"`,
@@ -2235,7 +2923,10 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 		{
 			name: "postgres password file",
 			file: "database:\n  postgres:\n    password_file: /run/secret\n",
-			want: []string{"database.postgres.password_file was removed", `database.postgres.pass: "file:<path>"`},
+			want: []string{
+				"database.postgres.password_file was removed",
+				`database.postgres.pass: "file:<path>"`,
+			},
 		},
 	}
 
@@ -2246,7 +2937,10 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 			}
 
 			dir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.file), 0o600))
+			require.NoError(
+				t,
+				os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.file), 0o600),
+			)
 
 			l, err := Load(dir, false, os.Environ())
 			if len(tt.want) == 0 {
@@ -2317,7 +3011,14 @@ oidc:
 			t.Setenv("HEADSCALE_CLI_API_KEY", value)
 
 			tmpDir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "config.yaml"), []byte(base+"  client_secret: "+value+"\n"), 0o600))
+			require.NoError(
+				t,
+				os.WriteFile(
+					filepath.Join(tmpDir, "config.yaml"),
+					[]byte(base+"  client_secret: "+value+"\n"),
+					0o600,
+				),
+			)
 			cfg, err := loadServer(tmpDir, false)
 			require.NoError(t, err)
 			assert.Equal(t, types.Secret(value), cfg.OIDC.ClientSecret)
@@ -2338,26 +3039,102 @@ func TestUnixSocketPermission(t *testing.T) {
 		want    types.FileMode
 		wantErr bool
 	}{
-		{name: "unset-uses-default", want: 0o770},
-		{name: "null-uses-default", yaml: `unix_socket_permission: null`, want: 0o770},
-		{name: "quoted-leading-zero", yaml: `unix_socket_permission: "0770"`, want: 0o770},
-		{name: "quoted-plain", yaml: `unix_socket_permission: "770"`, want: 0o770},
-		{name: "quoted-0o-prefix", yaml: `unix_socket_permission: "0o770"`, want: 0o770},
-		{name: "quoted-0o-prefix-owner-only", yaml: `unix_socket_permission: "0o700"`, want: 0o700},
-		{name: "quoted-zero", yaml: `unix_socket_permission: "0000"`, want: 0},
-		{name: "env", env: "0660", want: 0o660},
-		{name: "env-0o-prefix", env: "0o660", want: 0o660},
-		{name: "env-overrides-file", yaml: `unix_socket_permission: "0770"`, env: "0700", want: 0o700},
-		{name: "env-invalid-is-error", env: "bogus", wantErr: true},
-		{name: "empty-is-error", yaml: `unix_socket_permission: ""`, wantErr: true},
-		{name: "symbolic-is-error", yaml: `unix_socket_permission: "rwxrwx---"`, wantErr: true},
-		{name: "special-bits-are-error", yaml: `unix_socket_permission: "1770"`, wantErr: true},
-		{name: "out-of-range-is-error", yaml: `unix_socket_permission: "17777"`, wantErr: true},
+		{
+			name: "unset-uses-default",
+			want: 0o770,
+		},
+		{
+			name: "null-uses-default",
+			yaml: `unix_socket_permission: null`,
+			want: 0o770,
+		},
+		{
+			name: "quoted-leading-zero",
+			yaml: `unix_socket_permission: "0770"`,
+			want: 0o770,
+		},
+		{
+			name: "quoted-plain",
+			yaml: `unix_socket_permission: "770"`,
+			want: 0o770,
+		},
+		{
+			name: "quoted-0o-prefix",
+			yaml: `unix_socket_permission: "0o770"`,
+			want: 0o770,
+		},
+		{
+			name: "quoted-0o-prefix-owner-only",
+			yaml: `unix_socket_permission: "0o700"`,
+			want: 0o700,
+		},
+		{
+			name: "quoted-zero",
+			yaml: `unix_socket_permission: "0000"`,
+			want: 0,
+		},
+		{
+			name: "env",
+			env:  "0660",
+			want: 0o660,
+		},
+		{
+			name: "env-0o-prefix",
+			env:  "0o660",
+			want: 0o660,
+		},
+		{
+			name: "env-overrides-file",
+			yaml: `unix_socket_permission: "0770"`,
+			env:  "0700",
+			want: 0o700,
+		},
+		{
+			name:    "env-invalid-is-error",
+			env:     "bogus",
+			wantErr: true,
+		},
+		{
+			name:    "empty-is-error",
+			yaml:    `unix_socket_permission: ""`,
+			wantErr: true,
+		},
+		{
+			name:    "symbolic-is-error",
+			yaml:    `unix_socket_permission: "rwxrwx---"`,
+			wantErr: true,
+		},
+		{
+			name:    "special-bits-are-error",
+			yaml:    `unix_socket_permission: "1770"`,
+			wantErr: true,
+		},
+		{
+			name:    "out-of-range-is-error",
+			yaml:    `unix_socket_permission: "17777"`,
+			wantErr: true,
+		},
 		// YAML reads unquoted 0770 as int 504, indistinguishable from a literal 504.
-		{name: "unquoted-leading-zero-is-error", yaml: `unix_socket_permission: 0770`, wantErr: true},
-		{name: "unquoted-0o-prefix-is-error", yaml: `unix_socket_permission: 0o770`, wantErr: true},
-		{name: "unquoted-plain-is-error", yaml: `unix_socket_permission: 770`, wantErr: true},
-		{name: "float-is-error", yaml: `unix_socket_permission: 770.0`, wantErr: true},
+		{
+			name:    "unquoted-leading-zero-is-error",
+			yaml:    `unix_socket_permission: 0770`,
+			wantErr: true,
+		},
+		{
+			name:    "unquoted-0o-prefix-is-error",
+			yaml:    `unix_socket_permission: 0o770`,
+			wantErr: true,
+		},
+		{
+			name:    "unquoted-plain-is-error",
+			yaml:    `unix_socket_permission: 770`,
+			wantErr: true,
+		},
+		{
+			name:    "float-is-error",
+			yaml:    `unix_socket_permission: 770.0`,
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -2381,20 +3158,33 @@ dns:
   override_local_dns: false
 ` + tt.yaml + "\n"
 			require.NoError(t, os.WriteFile(
-				filepath.Join(tmpDir, "config.yaml"), []byte(cfg), 0o600))
+				filepath.Join(tmpDir, "config.yaml"),
+				[]byte(cfg),
+				0o600,
+			))
 
 			got, err := loadServer(tmpDir, false)
 			if tt.wantErr {
-				require.ErrorIs(t, err, util.ErrInvalidFileMode,
-					"invalid unix_socket_permission must not silently fall back")
+				require.ErrorIs(
+					t,
+					err,
+					util.ErrInvalidFileMode,
+					"invalid unix_socket_permission must not silently fall back",
+				)
 				assert.Contains(t, err.Error(), "unix_socket_permission")
 
 				return
 			}
 
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got.UnixSocketPermission,
-				"got %#o, want %#o", got.UnixSocketPermission, tt.want)
+			assert.Equal(
+				t,
+				tt.want,
+				got.UnixSocketPermission,
+				"got %#o, want %#o",
+				got.UnixSocketPermission,
+				tt.want,
+			)
 		})
 	}
 }
@@ -2523,7 +3313,12 @@ func TestTrustedProxies(t *testing.T) {
 
 			require.NoError(t, err)
 
-			if diff := gocmp.Diff(tt.want, got, cmpopts.EquateComparable(netip.Prefix{}), cmpopts.EquateEmpty()); diff != "" {
+			if diff := gocmp.Diff(
+				tt.want,
+				got,
+				cmpopts.EquateComparable(netip.Prefix{}),
+				cmpopts.EquateEmpty(),
+			); diff != "" {
 				t.Errorf("trusted_proxies mismatch (-want +got):\n%s", diff)
 			}
 		})
@@ -2552,13 +3347,24 @@ dns:
       corp.example.com: ["[2606:4700::1111]:53"]
 `
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(yaml), 0o600))
+	require.NoError(
+		t,
+		os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(yaml), 0o600),
+	)
 	cfg, err := loadServer(dir, false)
 	require.NoError(t, err)
 
 	warnings := strings.Join(Warnings(cfg), "\n")
-	assert.Contains(t, warnings, `invalid nameserver "1.1.1.1:53" in dns.nameservers.global, ignoring`)
-	assert.Contains(t, warnings, `invalid nameserver "[2606:4700::1111]:53" in dns.nameservers.split.corp.example.com, ignoring`)
+	assert.Contains(
+		t,
+		warnings,
+		`invalid nameserver "1.1.1.1:53" in dns.nameservers.global, ignoring`,
+	)
+	assert.Contains(
+		t,
+		warnings,
+		`invalid nameserver "[2606:4700::1111]:53" in dns.nameservers.split.corp.example.com, ignoring`,
+	)
 	assert.NotContains(t, warnings, `"1.1.1.1" in`)
 
 	var buf bytes.Buffer
@@ -2574,7 +3380,11 @@ dns:
 
 	cfg.StartDNS(nil)
 
-	assert.Equal(t, []*dnstype.Resolver{{Addr: "1.1.1.1"}}, cfg.CloneTailcfgDNSConfig().Resolvers)
+	assert.Equal(
+		t,
+		[]*dnstype.Resolver{{Addr: "1.1.1.1"}},
+		cfg.CloneTailcfgDNSConfig().Resolvers,
+	)
 	assert.Empty(t, buf.String(), "built once, reported once: by Warnings")
 }
 
@@ -2592,16 +3402,38 @@ func TestDNSChallengeConfig(t *testing.T) {
 		return `"` + name + `": {"username": ` + username + `, "password": "` + password + `", "subdomain": "` +
 			subdomain + `", "server_url": "https://auth.acme-dns.io"}`
 	}
-	regs := regsFile("{" + reg("laptop.ts.example.com", `"user"`, "pass", "reg-laptop") + "}")
+	regs := regsFile(
+		"{" + reg("laptop.ts.example.com", `"user"`, "pass", "reg-laptop") + "}",
+	)
 
 	// What these files hold must stay out of errors, marker- strings most of all.
-	unknownField := regsFile(`{"marker-name.ts.example.com": {"username": "user", "password": "pass", ` +
-		`"subdomain": "reg", "server_url": "https://auth.acme-dns.io", "marker-field": 1}}`)
-	wrongFieldType := regsFile("{" + reg("marker-name.ts.example.com", `{"marker-field": 1}`, "pass", "reg") + "}")
-	wrongType := regsFile(`"file:/nonexistent/marker-path"`)
-	nestedMissing := regsFile("{" + reg("marker-name.ts.example.com", `"user"`, "file:/nonexistent/marker-path", "reg") + "}")
-	shared := regsFile("{" + reg("marker-one.ts.example.com", `"user"`, "pass", "reg") + ", " +
-		reg("marker-two.ts.example.com", `"user"`, "pass", "reg") + "}")
+	unknownField := regsFile(
+		`{"marker-name.ts.example.com": {"username": "user", "password": "pass", ` +
+			`"subdomain": "reg", "server_url": "https://auth.acme-dns.io", "marker-field": 1}}`,
+	)
+	wrongFieldType := regsFile(
+		"{" + reg(
+			"marker-name.ts.example.com",
+			`{"marker-field": 1}`,
+			"pass",
+			"reg",
+		) + "}",
+	)
+	wrongType := regsFile(
+		`"file:/nonexistent/marker-path"`,
+	)
+	nestedMissing := regsFile(
+		"{" + reg(
+			"marker-name.ts.example.com",
+			`"user"`,
+			"file:/nonexistent/marker-path",
+			"reg",
+		) + "}",
+	)
+	shared := regsFile(
+		"{" + reg("marker-one.ts.example.com", `"user"`, "pass", "reg") + ", " +
+			reg("marker-two.ts.example.com", `"user"`, "pass", "reg") + "}",
+	)
 
 	empty := filepath.Join(t.TempDir(), "empty")
 	require.NoError(t, os.WriteFile(empty, []byte("\n"), 0o600))
@@ -2882,7 +3714,9 @@ dns:
 				"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME": "cloudflare",
 				"HEADSCALE_DNS_CHALLENGE_PROVIDER":      `{"name":"cloudflare","api_token":"good","api_token_path":"/old"}`,
 			},
-			wantWarns: []string{"dns.challenge.provider.api_token_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed"},
+			wantWarns: []string{
+				"dns.challenge.provider.api_token_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed",
+			},
 			wantZone:  "ts.example.com",
 			wantToken: "good",
 		},
@@ -2895,7 +3729,9 @@ dns:
 				"HEADSCALE_DNS_CHALLENGE_PROVIDER": `{"config":{"laptop.ts.example.com":{"username":"user","password":"pass",` +
 					`"subdomain":"reg-laptop","server_url":"https://auth.acme-dns.io","password_path":"/old"}}}`,
 			},
-			wantWarns:    []string{"dns.challenge.provider.config.laptop.ts.example.com.password_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed"},
+			wantWarns: []string{
+				"dns.challenge.provider.config.laptop.ts.example.com.password_path in HEADSCALE_DNS_CHALLENGE_PROVIDER was removed",
+			},
 			wantZone:     "ts.example.com",
 			wantIsolates: "laptop.ts.example.com",
 		},
@@ -2916,9 +3752,13 @@ dns:
       name: cloudflare
       zone_token: marker-zone-token
 `,
-			env:       map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN_PATH": "/run/token"},
-			wantWarns: []string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN_PATH was removed"},
-			wantErr:   "cloudflare: missing api_token",
+			env: map[string]string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN_PATH": "/run/token",
+			},
+			wantWarns: []string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN_PATH was removed",
+			},
+			wantErr: "cloudflare: missing api_token",
 		},
 		{
 			name: "powerdns without api_token",
@@ -2966,7 +3806,11 @@ dns:
       name: ovh
       endpoint: ovh-eu
 `,
-			env:     map[string]string{"OVH_APPLICATION_KEY": "", "OVH_APPLICATION_SECRET": "", "OVH_CONSUMER_KEY": ""},
+			env: map[string]string{
+				"OVH_APPLICATION_KEY":    "",
+				"OVH_APPLICATION_SECRET": "",
+				"OVH_CONSUMER_KEY":       "",
+			},
 			wantErr: "ovh: missing application_key, application_secret, consumer_key",
 		},
 		{
@@ -3017,7 +3861,9 @@ dns:
       name: porkbun
       api_key: marker-key
 `,
-			env:          map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_SECRET_KEY": "marker-secret"},
+			env: map[string]string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_SECRET_KEY": "marker-secret",
+			},
 			wantZone:     "ts.example.com",
 			wantProvider: "*porkbun.Provider",
 		},
@@ -3028,7 +3874,9 @@ dns:
       name: cloudflare
       api_token: yaml-token
 `,
-			env:       map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN": "env-token"},
+			env: map[string]string{
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_TOKEN": "env-token",
+			},
 			wantZone:  "ts.example.com",
 			wantToken: "env-token",
 		},
@@ -3149,7 +3997,12 @@ tls:
 		},
 		{
 			name: "enabled without magic dns",
-			yaml: strings.Replace(base, "magic_dns: true", "magic_dns: false", 1) + `  certificates:
+			yaml: strings.Replace(
+				base,
+				"magic_dns: true",
+				"magic_dns: false",
+				1,
+			) + `  certificates:
     enabled: true
   challenge:
     provider:
@@ -3191,7 +4044,12 @@ tls:
 		},
 		{
 			name: "uppercase base_domain",
-			yaml: strings.Replace(base, "ts.example.com", "TS.example.com", 1) + `  certificates:
+			yaml: strings.Replace(
+				base,
+				"ts.example.com",
+				"TS.example.com",
+				1,
+			) + `  certificates:
     enabled: true
   challenge:
     provider:
@@ -3225,7 +4083,14 @@ tls:
 			}
 
 			tmpDir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "config.yaml"), []byte(tt.yaml), 0o600))
+			require.NoError(
+				t,
+				os.WriteFile(
+					filepath.Join(tmpDir, "config.yaml"),
+					[]byte(tt.yaml),
+					0o600,
+				),
+			)
 			l, err := Load(tmpDir, false, os.Environ())
 			require.Len(t, l.Warnings, len(tt.wantWarns))
 
@@ -3342,9 +4207,13 @@ acme_url: https://acme.example.com/directory
 acme_email: admin@example.com
 `,
 			wantErr: []string{
-				"tls_letsencrypt_hostname was removed", "use tls.acme.hostname",
-				"tls_letsencrypt_challenge_type was removed", "tls_letsencrypt_listen was removed",
-				"tls_letsencrypt_cache_dir was removed", "acme_url was removed", "acme_email was removed",
+				"tls_letsencrypt_hostname was removed",
+				"use tls.acme.hostname",
+				"tls_letsencrypt_challenge_type was removed",
+				"tls_letsencrypt_listen was removed",
+				"tls_letsencrypt_cache_dir was removed",
+				"acme_url was removed",
+				"acme_email was removed",
 			},
 		},
 		{
@@ -3355,7 +4224,11 @@ tls:
   cert_path: /new/cert.pem
   key_path: /new/key.pem
 `,
-			wantErr: []string{"tls_cert_path was removed", "use tls.cert_path", "tls_key_path was removed"},
+			wantErr: []string{
+				"tls_cert_path was removed",
+				"use tls.cert_path",
+				"tls_key_path was removed",
+			},
 		},
 		{
 			// What the NixOS module wrote when TLS was off.
@@ -3365,7 +4238,10 @@ tls_letsencrypt_challenge_type: HTTP-01
 tls_letsencrypt_listen: ":http"
 tls_letsencrypt_cache_dir: /var/lib/headscale/.cache
 `,
-			wantErr: []string{"tls_letsencrypt_hostname was removed", "tls_letsencrypt_cache_dir was removed"},
+			wantErr: []string{
+				"tls_letsencrypt_hostname was removed",
+				"tls_letsencrypt_cache_dir was removed",
+			},
 		},
 		{
 			name: "env",
@@ -3393,7 +4269,14 @@ tls_letsencrypt_cache_dir: /var/lib/headscale/.cache
 			}
 
 			tmpDir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "config.yaml"), []byte(tt.yaml), 0o600))
+			require.NoError(
+				t,
+				os.WriteFile(
+					filepath.Join(tmpDir, "config.yaml"),
+					[]byte(tt.yaml),
+					0o600,
+				),
+			)
 
 			cfg, err := loadServer(tmpDir, false)
 
@@ -3486,7 +4369,8 @@ dns:
 // as the CLI config does, for Marshal and embedders.
 func TestServerConfigCheckUpdates(t *testing.T) {
 	for _, want := range []bool{true, false} {
-		path := writeConfig(t, fmt.Sprintf(`server_url: https://headscale.example.com
+		path := writeConfig(t, fmt.Sprintf(
+			`server_url: https://headscale.example.com
 noise:
   private_key_path: noise_private.key
 prefixes:
@@ -3497,7 +4381,9 @@ dns:
   magic_dns: false
   override_local_dns: false
 check_updates: %t
-`, want))
+`,
+			want,
+		))
 		cfg, err := loadServer(path, true)
 		require.NoError(t, err)
 		assert.Equal(t, want, cfg.CheckUpdates)
@@ -3551,7 +4437,8 @@ func compatRows(t *testing.T) []compatRow {
 
 	for _, e := range entries {
 		f, ext := e.Name(), filepath.Ext(e.Name())
-		if strings.HasSuffix(f, ".golden.json") || (ext != ".yaml" && ext != ".json" && ext != ".env") {
+		if strings.HasSuffix(f, ".golden.json") ||
+			(ext != ".yaml" && ext != ".json" && ext != ".env") {
 			continue
 		}
 
@@ -3575,7 +4462,13 @@ func compatRows(t *testing.T) []compatRow {
 	require.NoError(t, err)
 
 	for _, f := range legacy {
-		rows = append(rows, compatRow{name: "testdata-" + strings.TrimSuffix(filepath.Base(f), ".yaml"), file: f})
+		rows = append(
+			rows,
+			compatRow{
+				name: "testdata-" + strings.TrimSuffix(filepath.Base(f), ".yaml"),
+				file: f,
+			},
+		)
 	}
 
 	return rows
@@ -3644,7 +4537,12 @@ func TestConfigCompat(t *testing.T) {
 			}
 
 			want, err := os.ReadFile(gpath)
-			require.NoErrorf(t, err, "missing golden %s: run with HEADSCALE_UPDATE_GOLDEN=1", gpath)
+			require.NoErrorf(
+				t,
+				err,
+				"missing golden %s: run with HEADSCALE_UPDATE_GOLDEN=1",
+				gpath,
+			)
 
 			if d := gocmp.Diff(string(want), string(out)); d != "" {
 				t.Errorf("config compat mismatch (-golden +got):\n%s", d)
@@ -3905,8 +4803,10 @@ func compatView(cfg *types.Config) compatConfig {
 			Type:  string(dbType),
 			Debug: cfg.Database.Debug,
 			Gorm: compatGormConfig{
-				Debug:                 cfg.Database.Debug,
-				SlowThreshold:         time.Duration(cfg.Database.Gorm.SlowThreshold) * time.Millisecond,
+				Debug: cfg.Database.Debug,
+				SlowThreshold: time.Duration(
+					cfg.Database.Gorm.SlowThreshold,
+				) * time.Millisecond,
 				SkipErrRecordNotFound: cfg.Database.Gorm.SkipErrRecordNotFound,
 				ParameterizedQueries:  cfg.Database.Gorm.ParameterizedQueries,
 			},
@@ -3987,7 +4887,10 @@ func compatView(cfg *types.Config) compatConfig {
 			AllowedGroups:              oidc.AllowedGroups,
 			EmailVerifiedRequired:      oidc.RequireVerifiedEmail,
 			UseExpiryFromToken:         oidc.UseExpiryFromToken,
-			PKCE:                       compatPKCEConfig{Enabled: oidc.PKCE.Enabled, Method: string(oidc.PKCE.Method)},
+			PKCE: compatPKCEConfig{
+				Enabled: oidc.PKCE.Enabled,
+				Method:  string(oidc.PKCE.Method),
+			},
 		},
 		LogTail:    compatLogTailConfig(cfg.LogTail),
 		Taildrop:   compatTaildropConfig(cfg.Taildrop),
@@ -4073,9 +4976,18 @@ func loadCompat(t *testing.T, file, envFile string, cli bool) compatRecord {
 			return v
 		}
 		rec.Secrets = map[string]string{
-			"database.postgres.pass": secret(cfg.Database.Postgres.Pass, cfg.Database.Type == types.DatabasePostgres),
-			"oidc.client_secret":     secret(cfg.OIDC.ClientSecret, cfg.OIDC.Issuer != ""),
-			"cli.api_key":            secret(cfg.CLI.APIKey, cfg.CLI.Address != ""),
+			"database.postgres.pass": secret(
+				cfg.Database.Postgres.Pass,
+				cfg.Database.Type == types.DatabasePostgres,
+			),
+			"oidc.client_secret": secret(
+				cfg.OIDC.ClientSecret,
+				cfg.OIDC.Issuer != "",
+			),
+			"cli.api_key": secret(
+				cfg.CLI.APIKey,
+				cfg.CLI.Address != "",
+			),
 		}
 		maps.DeleteFunc(rec.Secrets, func(_, v string) bool { return v == "" })
 	}
@@ -4094,7 +5006,10 @@ func stageCompat(t *testing.T, file, envFile string) string {
 		data, err := os.ReadFile(file)
 		require.NoError(t, err)
 		//nolint:gosec // dir is t.TempDir()
-		require.NoError(t, os.WriteFile(filepath.Join(dir, "config"+filepath.Ext(file)), data, 0o600))
+		require.NoError(
+			t,
+			os.WriteFile(filepath.Join(dir, "config"+filepath.Ext(file)), data, 0o600),
+		)
 	}
 
 	if envFile != "" {
@@ -4123,16 +5038,34 @@ func TestDERPServerPrivateKeyPath(t *testing.T) {
 		derpKey string // derp.server.private_key_path line, if any
 		wantErr string
 	}{
-		{"missing", "", "derp.server.private_key_path is required"},
-		{"distinct", "    private_key_path: derp_server_private.key\n", ""},
-		{"same as noise", "    private_key_path: noise_private.key\n", "must differ from noise.private_key_path"},
-		{"same as noise after cleaning", "    private_key_path: ./noise_private.key\n", "must differ from noise.private_key_path"},
+		{
+			"missing",
+			"",
+			"derp.server.private_key_path is required",
+		},
+		{
+			"distinct",
+			"    private_key_path: derp_server_private.key\n",
+			"",
+		},
+		{
+			"same as noise",
+			"    private_key_path: noise_private.key\n",
+			"must differ from noise.private_key_path",
+		},
+		{
+			"same as noise after cleaning",
+			"    private_key_path: ./noise_private.key\n",
+			"must differ from noise.private_key_path",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(`---
+			require.NoError(t, os.WriteFile(
+				filepath.Join(dir, "config.yaml"),
+				[]byte(`---
 noise:
   private_key_path: noise_private.key
 server_url: http://127.0.0.1:8080
@@ -4148,7 +5081,9 @@ derp:
     enabled: true
     region_id: 999
     stun_listen_addr: "0.0.0.0:3478"
-`+tt.derpKey), 0o600))
+`+tt.derpKey),
+				0o600,
+			))
 
 			_, err := loadServer(dir, false)
 			if tt.wantErr == "" {
@@ -4175,7 +5110,9 @@ func TestPolicyMode(t *testing.T) {
 	} {
 		t.Run(tt.mode, func(t *testing.T) {
 			dir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(`---
+			require.NoError(t, os.WriteFile(
+				filepath.Join(dir, "config.yaml"),
+				[]byte(`---
 noise:
   private_key_path: noise_private.key
 server_url: http://127.0.0.1:8080
@@ -4187,7 +5124,9 @@ dns:
   magic_dns: false
   override_local_dns: false
 policy:
-  mode: `+tt.mode+"\n"), 0o600))
+  mode: `+tt.mode+"\n"),
+				0o600,
+			))
 
 			_, err := loadServer(dir, false)
 			if !tt.wantErr {
@@ -4241,7 +5180,9 @@ func loadCLI(path string) (*types.Config, error) {
 // the config file was found in, not the working directory.
 func TestConfigDirRelativePaths(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(`
+	require.NoError(t, os.WriteFile(
+		filepath.Join(dir, "config.yaml"),
+		[]byte(`
 server_url: https://headscale.example.com
 noise:
   private_key_path: ./noise.key
@@ -4254,17 +5195,35 @@ database:
 dns:
   magic_dns: false
   override_local_dns: false
-`), 0o600))
+`),
+		0o600,
+	))
 
 	t.Chdir(t.TempDir())
 
 	cfg, err := loadServer(dir, false)
 	require.NoError(t, err)
 
-	assert.Equal(t, "./noise.key", cfg.Noise.PrivateKeyPath)
-	assert.Equal(t, filepath.Join(dir, "noise.key"), cfg.AbsPath(cfg.Noise.PrivateKeyPath))
-	assert.Equal(t, "./policy.hujson", cfg.Policy.Path)
-	assert.Equal(t, filepath.Join(dir, "policy.hujson"), cfg.AbsPath(cfg.Policy.Path))
+	assert.Equal(
+		t,
+		"./noise.key",
+		cfg.Noise.PrivateKeyPath,
+	)
+	assert.Equal(
+		t,
+		filepath.Join(dir, "noise.key"),
+		cfg.AbsPath(cfg.Noise.PrivateKeyPath),
+	)
+	assert.Equal(
+		t,
+		"./policy.hujson",
+		cfg.Policy.Path,
+	)
+	assert.Equal(
+		t,
+		filepath.Join(dir, "policy.hujson"),
+		cfg.AbsPath(cfg.Policy.Path),
+	)
 }
 
 // TestSQLiteMemoryPath: ":memory:" names SQLite's in-memory database, not a
@@ -4286,13 +5245,20 @@ func TestSQLiteMemoryPath(t *testing.T) {
 
 			dir := t.TempDir()
 			if withFile {
-				require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), nil, 0o600))
+				require.NoError(
+					t,
+					os.WriteFile(filepath.Join(dir, "config.yaml"), nil, 0o600),
+				)
 			}
 
 			cfg, err := loadServer(dir, false)
 			require.NoError(t, err)
 			assert.Equal(t, ":memory:", cfg.SQLitePath())
-			assert.True(t, filepath.IsAbs(cfg.AbsPath(cfg.Noise.PrivateKeyPath)), cfg.AbsPath(cfg.Noise.PrivateKeyPath))
+			assert.True(
+				t,
+				filepath.IsAbs(cfg.AbsPath(cfg.Noise.PrivateKeyPath)),
+				cfg.AbsPath(cfg.Noise.PrivateKeyPath),
+			)
 		})
 	}
 }
@@ -4384,7 +5350,10 @@ tailsql:
 		file string
 		want []string // reasons, in order
 	}{
-		{name: "valid", file: valid},
+		{
+			name: "valid",
+			file: valid,
+		},
 		{
 			// What the NixOS module writes: an explicit empty default.
 			name: "empty extra records next to a path",
@@ -4393,12 +5362,22 @@ tailsql:
 		{
 			name: "extra records next to a path",
 			file: valid + "  extra_records: [{name: a.example.com, type: A, value: 100.64.0.1}]\n  extra_records_path: /var/lib/headscale/records.json\n",
-			want: []string{"dns.extra_records and dns.extra_records_path are mutually exclusive"},
+			want: []string{
+				"dns.extra_records and dns.extra_records_path are mutually exclusive",
+			},
 		},
-		{name: "tailsql on sqlite", file: valid + "tailsql:\n  enabled: true\n"},
+		{
+			name: "tailsql on sqlite",
+			file: valid + "tailsql:\n  enabled: true\n",
+		},
 		{
 			name: "tailsql on postgres",
-			file: strings.Replace(valid, "type: sqlite", "type: postgres", 1) + "tailsql:\n  enabled: true\n",
+			file: strings.Replace(
+				valid,
+				"type: sqlite",
+				"type: postgres",
+				1,
+			) + "tailsql:\n  enabled: true\n",
 			want: []string{"tailsql.enabled needs database.type sqlite"},
 		},
 		{
@@ -4420,7 +5399,10 @@ tailsql:
 			name: "embedded derp with both addresses",
 			file: valid + derpServer + "    ipv4: 198.51.100.1\n    ipv6: 2001:db8::1\n",
 		},
-		{name: "embedded derp left to DNS", file: valid + derpServer},
+		{
+			name: "embedded derp left to DNS",
+			file: valid + derpServer,
+		},
 		{
 			name: "rate limit with a negative count",
 			file: valid + "api:\n  rate_limit:\n    requests: -1\n",
@@ -4473,8 +5455,10 @@ tailsql:
 			// rule their set value broke.
 			name: "every rule, in order, required values empty",
 			file: strings.NewReplacer(
-				"server_url: headscale.example.com\nlisten_addr: 0.0.0.0:8080\n", "server_url: \"\"\nlisten_addr: \"\"\n",
-				"database:\n  type: \"\"\n", "database:\n  type: sqlite\n  sqlite:\n    path: \"\"\n",
+				"server_url: headscale.example.com\nlisten_addr: 0.0.0.0:8080\n",
+				"server_url: \"\"\nlisten_addr: \"\"\n",
+				"database:\n  type: \"\"\n",
+				"database:\n  type: sqlite\n  sqlite:\n    path: \"\"\n",
 			).Replace(everyRule),
 			want: []string{
 				"dns.challenge.resolvers[0] is empty",
@@ -4564,13 +5548,23 @@ dns:
 
 			err = Validate(cfg)
 			require.Error(t, err)
-			assert.Equal(t, []string{"dns.challenge.provider.name must be a provider name"}, reasons(types.ConfigErrors(err)))
+			assert.Equal(
+				t,
+				[]string{"dns.challenge.provider.name must be a provider name"},
+				reasons(types.ConfigErrors(err)),
+			)
 			assert.NotContains(t, err.Error(), "marker-secret")
 		})
 	}
 
 	// A scalar name is coerced to its text, as before.
-	assert.Equal(t, "123", types.DNSChallengeConfig{ProviderSettings: map[string]any{"name": 123}}.ProviderName())
+	assert.Equal(
+		t,
+		"123",
+		types.DNSChallengeConfig{
+			ProviderSettings: map[string]any{"name": 123},
+		}.ProviderName(),
+	)
 }
 
 // TestDERPURLsMalformed: a malformed derp.urls entry stops the load, naming
@@ -4608,7 +5602,15 @@ func TestEnvNames(t *testing.T) {
 
 	for _, k := range keys {
 		name := configEnvName(k.Path)
-		require.NotContainsf(t, byName, name, "%s and %s share %s", byName[name], k.Path, name)
+		require.NotContainsf(
+			t,
+			byName,
+			name,
+			"%s and %s share %s",
+			byName[name],
+			k.Path,
+			name,
+		)
 		byName[name] = k.Path
 	}
 
@@ -4642,7 +5644,10 @@ func TestEnvNames(t *testing.T) {
 			switch e, enum := reflect.TypeAssert[interface{ Allowed() []string }](def); {
 			case ok:
 			case enum:
-				i := slices.IndexFunc(e.Allowed(), func(v string) bool { return v != def.String() })
+				i := slices.IndexFunc(
+					e.Allowed(),
+					func(v string) bool { return v != def.String() },
+				)
 				val = e.Allowed()[i]
 			case def.Kind() == reflect.Bool:
 				val = strconv.FormatBool(!def.Bool())
@@ -4659,8 +5664,19 @@ func TestEnvNames(t *testing.T) {
 			assert.Empty(t, l.Warnings)
 
 			for j, f := range types.ConfigFields(l.Config) {
-				same := reflect.DeepEqual(f.Value.Interface(), defaults[j].Value.Interface())
-				assert.Equalf(t, f.Path != k.Path, same, "%s=%s: %s", configEnvName(k.Path), val, f.Path)
+				same := reflect.DeepEqual(
+					f.Value.Interface(),
+					defaults[j].Value.Interface(),
+				)
+				assert.Equalf(
+					t,
+					f.Path != k.Path,
+					same,
+					"%s=%s: %s",
+					configEnvName(k.Path),
+					val,
+					f.Path,
+				)
 			}
 		})
 	}
@@ -4715,7 +5731,11 @@ func FuzzLoad(f *testing.F) {
 		out, err := GenerateExample(l.Config, ExampleOptions{Docs: true})
 		require.NoError(t, err)
 
-		if diff := gocmp.Diff(l.Config, loadGenerated(t, out), roundTripOpts); diff != "" {
+		if diff := gocmp.Diff(
+			l.Config,
+			loadGenerated(t, out),
+			roundTripOpts,
+		); diff != "" {
 			t.Errorf("example round trip (-written +loaded):\n%s", diff)
 		}
 	})
@@ -4732,18 +5752,30 @@ func TestMapKeyCase(t *testing.T) {
 		ext, file string
 		env       []string
 	}{
-		"yaml": {ext: ".yaml", file: "oidc:\n  extra_params:\n    Login_Hint: a\n    login_hint: b\n" +
-			"dns:\n  nameservers:\n    split:\n      Corp.Example.COM: [10.0.0.1]\n" +
-			"  challenge:\n    provider:\n      Name: acmedns\n      Config:\n        Laptop.Example.com:\n          Password: x\n"},
-		"yaml dotted": {ext: ".yaml", file: "oidc.extra_params.Login_Hint: a\noidc.extra_params.login_hint: b\n" +
-			"dns.nameservers.split.Corp.Example.COM: [10.0.0.1]\n" +
-			"dns.challenge.provider: {Name: acmedns, Config: {Laptop.Example.com: {Password: x}}}\n"},
-		"json": {ext: ".json", file: `{"oidc": {"extra_params": {"Login_Hint": "a", "login_hint": "b"}},
+		"yaml": {
+			ext: ".yaml",
+			file: "oidc:\n  extra_params:\n    Login_Hint: a\n    login_hint: b\n" +
+				"dns:\n  nameservers:\n    split:\n      Corp.Example.COM: [10.0.0.1]\n" +
+				"  challenge:\n    provider:\n      Name: acmedns\n      Config:\n        Laptop.Example.com:\n          Password: x\n",
+		},
+		"yaml dotted": {
+			ext: ".yaml",
+			file: "oidc.extra_params.Login_Hint: a\noidc.extra_params.login_hint: b\n" +
+				"dns.nameservers.split.Corp.Example.COM: [10.0.0.1]\n" +
+				"dns.challenge.provider: {Name: acmedns, Config: {Laptop.Example.com: {Password: x}}}\n",
+		},
+		"json": {
+			ext: ".json",
+			file: `{"oidc": {"extra_params": {"Login_Hint": "a", "login_hint": "b"}},
 			"dns": {"nameservers": {"split": {"Corp.Example.COM": ["10.0.0.1"]}},
-			"challenge": {"provider": {"Name": "acmedns", "Config": {"Laptop.Example.com": {"Password": "x"}}}}}}`},
-		"yaml string objects": {ext: ".yaml", file: "oidc:\n  extra_params: '{\"Login_Hint\": \"a\", \"login_hint\": \"b\"}'\n" +
-			"dns:\n  nameservers:\n    split: '{\"Corp.Example.COM\": [\"10.0.0.1\"]}'\n" +
-			"  challenge:\n    provider: '{\"Name\": \"acmedns\", \"Config\": {\"Laptop.Example.com\": {\"Password\": \"x\"}}}'\n"},
+			"challenge": {"provider": {"Name": "acmedns", "Config": {"Laptop.Example.com": {"Password": "x"}}}}}}`,
+		},
+		"yaml string objects": {
+			ext: ".yaml",
+			file: "oidc:\n  extra_params: '{\"Login_Hint\": \"a\", \"login_hint\": \"b\"}'\n" +
+				"dns:\n  nameservers:\n    split: '{\"Corp.Example.COM\": [\"10.0.0.1\"]}'\n" +
+				"  challenge:\n    provider: '{\"Name\": \"acmedns\", \"Config\": {\"Laptop.Example.com\": {\"Password\": \"x\"}}}'\n",
+		},
 		"env": {env: []string{
 			`HEADSCALE_OIDC_EXTRA_PARAMS={"Login_Hint":"a","login_hint":"b"}`,
 			`HEADSCALE_DNS_NAMESERVERS_SPLIT={"Corp.Example.COM":["10.0.0.1"]}`,
@@ -4761,12 +5793,26 @@ func TestMapKeyCase(t *testing.T) {
 			require.NoError(t, err)
 
 			cfg := l.Config
-			assert.Equal(t, map[string]string{"Login_Hint": "a", "login_hint": "b"}, cfg.OIDC.ExtraParams)
-			assert.Equal(t, map[string][]string{"corp.example.com": {"10.0.0.1"}}, cfg.DNSConfig.Nameservers.Split)
-			assert.Equal(t, map[string]any{
-				"name":   "acmedns",
-				"config": map[string]any{"laptop.example.com": map[string]any{"password": "x"}},
-			}, cfg.DNSConfig.Challenge.ProviderSettings)
+			assert.Equal(
+				t,
+				map[string]string{"Login_Hint": "a", "login_hint": "b"},
+				cfg.OIDC.ExtraParams,
+			)
+			assert.Equal(
+				t,
+				map[string][]string{"corp.example.com": {"10.0.0.1"}},
+				cfg.DNSConfig.Nameservers.Split,
+			)
+			assert.Equal(
+				t,
+				map[string]any{
+					"name": "acmedns",
+					"config": map[string]any{
+						"laptop.example.com": map[string]any{"password": "x"},
+					},
+				},
+				cfg.DNSConfig.Challenge.ProviderSettings,
+			)
 
 			for _, ext := range fileFormats {
 				got, err := roundTrip(t, cfg, ext)
@@ -4820,7 +5866,14 @@ func TestMapKeyCollision(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			if tt.file != "" {
-				require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.file), 0o600))
+				require.NoError(
+					t,
+					os.WriteFile(
+						filepath.Join(dir, "config.yaml"),
+						[]byte(tt.file),
+						0o600,
+					),
+				)
 			}
 
 			_, err := Load(dir, false, tt.env)
@@ -4863,8 +5916,20 @@ func TestTextFieldTakesOneValue(t *testing.T) {
 		require.ErrorContains(t, err, "log.level takes", value)
 	}
 
-	l, err := Load(writeConfig(t, "trusted_proxies: [10.0.0.0/8, null]\nprefixes:\n  v4: ~\n"), true, nil)
+	l, err := Load(
+		writeConfig(t, "trusted_proxies: [10.0.0.0/8, null]\nprefixes:\n  v4: ~\n"),
+		true,
+		nil,
+	)
 	require.NoError(t, err)
-	require.Equal(t, []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}, l.Config.TrustedProxies)
-	require.Equal(t, Default().Prefixes.V4, l.Config.Prefixes.V4)
+	require.Equal(
+		t,
+		[]netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
+		l.Config.TrustedProxies,
+	)
+	require.Equal(
+		t,
+		Default().Prefixes.V4,
+		l.Config.Prefixes.V4,
+	)
 }

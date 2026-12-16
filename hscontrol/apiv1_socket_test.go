@@ -45,7 +45,12 @@ func TestAPIV1SocketClient(t *testing.T) {
 	call := func(method, path, body string, out any) {
 		t.Helper()
 
-		req, err := http.NewRequestWithContext(t.Context(), method, "http://local"+path, strings.NewReader(body))
+		req, err := http.NewRequestWithContext(
+			t.Context(),
+			method,
+			"http://local"+path,
+			strings.NewReader(body),
+		)
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
 

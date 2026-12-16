@@ -43,7 +43,9 @@ var ErrPolicyNotObject = errors.New("the policy must be an object, such as {}")
 
 // ErrPolicyNUL is a policy text with a NUL byte, which PostgreSQL cannot
 // store, even in a comment.
-var ErrPolicyNUL = errors.New("the text has a NUL byte, which a policy cannot hold; remove it")
+var ErrPolicyNUL = errors.New(
+	"the text has a NUL byte, which a policy cannot hold; remove it",
+)
 
 // CheckPolicyText is what the text b is as a policy, the one answer that
 // start-up, a reload, the watch of the file and a write of API v0 give for
@@ -56,7 +58,12 @@ func CheckPolicyText(b []byte) error {
 	if i := bytes.IndexByte(b, 0); i >= 0 {
 		line, col := lineColumn(b, i)
 
-		return &placedError{err: ErrPolicyNUL, message: ErrPolicyNUL.Error(), line: line, column: col}
+		return &placedError{
+			err:     ErrPolicyNUL,
+			message: ErrPolicyNUL.Error(),
+			line:    line,
+			column:  col,
+		}
 	}
 
 	ast, err := hujson.Parse(bytes.Clone(b))
@@ -74,7 +81,12 @@ func CheckPolicyText(b []byte) error {
 
 	line, col := lineColumn(b, ast.StartOffset)
 
-	return &placedError{err: ErrPolicyNotObject, message: ErrPolicyNotObject.Error(), line: line, column: col}
+	return &placedError{
+		err:     ErrPolicyNotObject,
+		message: ErrPolicyNotObject.Error(),
+		line:    line,
+		column:  col,
+	}
 }
 
 type PolicyManager struct {
@@ -184,7 +196,10 @@ func validateUserReferences(pol *Policy, users types.Users) error {
 
 	for u, matches := range ambiguousUsers(pol, users) {
 		_, err := u.resolveUser(users)
-		errs = append(errs, &ambiguousUserError{err: err, token: string(*u), users: matches})
+		errs = append(
+			errs,
+			&ambiguousUserError{err: err, token: string(*u), users: matches},
+		)
 	}
 
 	return multierr.New(errs...)
@@ -300,7 +315,11 @@ func (pm *PolicyManager) AmbiguousUsers() []string {
 // NewPolicyManager creates a new [PolicyManager] from a policy file and a list of users and nodes.
 // It returns an error if the policy file is invalid.
 // The policy manager will update the filter rules based on the users and nodes.
-func NewPolicyManager(b []byte, users []types.User, nodes views.Slice[types.NodeView]) (*PolicyManager, error) {
+func NewPolicyManager(
+	b []byte,
+	users []types.User,
+	nodes views.Slice[types.NodeView],
+) (*PolicyManager, error) {
 	policy, err := unmarshalPolicy(b)
 	if err != nil {
 		return nil, fmt.Errorf("parsing policy: %w", err)
@@ -336,12 +355,16 @@ func NewPolicyManager(b []byte, users []types.User, nodes views.Slice[types.Node
 	// boundary when they are ready.
 	//nolint:noinlineerr // boot path: warn-and-continue, not return
 	if testErr := pm.RunTests(); testErr != nil {
-		log.Warn().Err(testErr).Msg("policy tests failed at boot; server starting anyway, fix the policy and reload")
+		log.Warn().
+			Err(testErr).
+			Msg("policy tests failed at boot; server starting anyway, fix the policy and reload")
 	}
 
 	//nolint:noinlineerr // boot path: warn-and-continue, not return
 	if testErr := pm.RunSSHTests(); testErr != nil {
-		log.Warn().Err(testErr).Msg("policy sshTests failed at boot; server starting anyway, fix the policy and reload")
+		log.Warn().
+			Err(testErr).
+			Msg("policy sshTests failed at boot; server starting anyway, fix the policy and reload")
 	}
 
 	return &pm, nil
@@ -500,7 +523,8 @@ func (pm *PolicyManager) updateLocked() (bool, error) {
 	// Determine if we need to send updates to nodes
 	// filterChanged now includes policy content changes (via combined hash),
 	// so it will detect changes even for autogroup:self where compiled filter is empty
-	needsUpdate := filterChanged || tagOwnerChanged || autoApproveChanged || exitSetChanged
+	needsUpdate := filterChanged || tagOwnerChanged || autoApproveChanged ||
+		exitSetChanged
 
 	// Only clear caches if we're actually going to send updates
 	// This prevents clearing caches when nothing changed, which would leave nodes
@@ -595,7 +619,10 @@ func (pm *PolicyManager) isViaTargetLocked(node types.NodeView) bool {
 // auto-approval) and emit check URLs of the form
 // /machine/ssh/action/{src}/to/{dst}?local_user={local_user} per the
 // SaaS wire format. Cache is invalidated on policy reload.
-func (pm *PolicyManager) SSHPolicy(baseURL string, node types.NodeView) (*tailcfg.SSHPolicy, error) {
+func (pm *PolicyManager) SSHPolicy(
+	baseURL string,
+	node types.NodeView,
+) (*tailcfg.SSHPolicy, error) {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
 
@@ -754,7 +781,11 @@ func sshNodesShareUser(srcNode, dstNode types.NodeView) bool {
 // other users via autogroup:nonroot or a literal name, and anyone, root
 // included, whose name is the source user's localpart. Login "0" only the
 // last way: the rule that maps root maps it to no local user.
-func (pm *PolicyManager) sshRuleAllowsUser(rule SSH, srcNode types.NodeView, localUser string) bool {
+func (pm *PolicyManager) sshRuleAllowsUser(
+	rule SSH,
+	srcNode types.NodeView,
+	localUser string,
+) bool {
 	isRoot := localUser == "root"
 
 	switch {
@@ -783,7 +814,11 @@ func (pm *PolicyManager) SetPolicy(polB []byte) (bool, error) {
 
 	pol, err := unmarshalPolicy(polB)
 	if err != nil {
-		return false, &contextError{context: "parsing policy", err: err, beforeTests: true}
+		return false, &contextError{
+			context:     "parsing policy",
+			err:         err,
+			beforeTests: true,
+		}
 	}
 
 	pm.mu.RLock()
@@ -792,13 +827,23 @@ func (pm *PolicyManager) SetPolicy(polB []byte) (bool, error) {
 
 	err = validateUserReferences(pol, users)
 	if err != nil {
-		return false, &contextError{context: "validating policy user references", err: err, beforeTests: true}
+		return false, &contextError{
+			context:     "validating policy user references",
+			err:         err,
+			beforeTests: true,
+		}
 	}
 
 	// Before the tests, which compile the policy too.
-	err = pol.withNodesByTag(nodes).withResolvedGroups(users, nodes).checkResolvedDstPorts(users, nodes)
+	err = pol.withNodesByTag(nodes).
+		withResolvedGroups(users, nodes).
+		checkResolvedDstPorts(users, nodes)
 	if err != nil {
-		return false, &contextError{context: "resolving policy destinations", err: err, beforeTests: true}
+		return false, &contextError{
+			context:     "resolving policy destinations",
+			err:         err,
+			beforeTests: true,
+		}
 	}
 
 	// SetPolicy is the user-write boundary. Tests evaluate against a
@@ -866,7 +911,11 @@ type PreparedPolicy struct {
 // PreparePolicy runs every check of a policy write of b against users and
 // nodes on a throwaway manager, tests included, and keeps the parsed policy
 // so that an install need not run them again.
-func PreparePolicy(b []byte, users types.Users, nodes views.Slice[types.NodeView]) (*PreparedPolicy, error) {
+func PreparePolicy(
+	b []byte,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (*PreparedPolicy, error) {
 	pm, err := NewPolicyManager(nil, users, nodes)
 	if err != nil {
 		return nil, fmt.Errorf("creating policy manager: %w", err)
@@ -907,7 +956,10 @@ func (pm *PolicyManager) InstallPolicy(p *PreparedPolicy) (bool, error) {
 
 	err := validateUserReferences(p.pol, pm.users)
 	if err != nil {
-		return false, &contextError{context: "validating policy user references", err: err}
+		return false, &contextError{
+			context: "validating policy user references",
+			err:     err,
+		}
 	}
 
 	changed, err := pm.swapLocked(p.pol)
@@ -1001,7 +1053,9 @@ func (pm *PolicyManager) Filter() ([]tailcfg.FilterRule, []matcher.Match) {
 // O(n^2/2) in the end, but with less work per node.
 //
 //nolint:gocyclo // global and autogroup:self paths, each with a per-node matcher index
-func (pm *PolicyManager) BuildPeerMap(nodes views.Slice[types.NodeView]) map[types.NodeID][]types.NodeID {
+func (pm *PolicyManager) BuildPeerMap(
+	nodes views.Slice[types.NodeView],
+) map[types.NodeID][]types.NodeID {
 	if pm == nil {
 		return nil
 	}
@@ -1128,7 +1182,12 @@ func (pm *PolicyManager) BuildPeerMap(nodes views.Slice[types.NodeView]) map[typ
 	capSrc := make(map[types.NodeID]bool, nodes.Len())
 
 	viaSrcs := make(map[types.NodeID][]matcher.Match)
-	siblingSrcs := siblingSelfSources(pm.compiledGrants, nodes, pm.userNodeIdx, pm.ownerIdx)
+	siblingSrcs := siblingSelfSources(
+		pm.compiledGrants,
+		nodes,
+		pm.userNodeIdx,
+		pm.ownerIdx,
+	)
 
 	for _, node := range nodes.All() {
 		ms := pm.nodeMatchersLocked(node, noViaRules)
@@ -1169,10 +1228,38 @@ func (pm *PolicyManager) BuildPeerMap(nodes views.Slice[types.NodeView]) map[typ
 			//      using nodeI's matchers? (reverse direction: the matchers
 			//      on the via node accept traffic FROM the source)
 			// Same for matchersJ in both directions.
-			canIAccessJ := hasFilterI && nodeI.CanAccessWithRoutes(matchersI, nodeJ, riI.subnet, riJ.subnet, riJ.isExit)
-			canJAccessI := hasFilterJ && nodeJ.CanAccessWithRoutes(matchersJ, nodeI, riJ.subnet, riI.subnet, riI.isExit)
-			canJReachI := hasFilterI && nodeJ.CanAccessWithRoutes(matchersI, nodeI, riJ.subnet, riI.subnet, riI.isExit)
-			canIReachJ := hasFilterJ && nodeI.CanAccessWithRoutes(matchersJ, nodeJ, riI.subnet, riJ.subnet, riJ.isExit)
+			canIAccessJ := hasFilterI &&
+				nodeI.CanAccessWithRoutes(
+					matchersI,
+					nodeJ,
+					riI.subnet,
+					riJ.subnet,
+					riJ.isExit,
+				)
+			canJAccessI := hasFilterJ &&
+				nodeJ.CanAccessWithRoutes(
+					matchersJ,
+					nodeI,
+					riJ.subnet,
+					riI.subnet,
+					riI.isExit,
+				)
+			canJReachI := hasFilterI &&
+				nodeJ.CanAccessWithRoutes(
+					matchersI,
+					nodeI,
+					riJ.subnet,
+					riI.subnet,
+					riI.isExit,
+				)
+			canIReachJ := hasFilterJ &&
+				nodeI.CanAccessWithRoutes(
+					matchersJ,
+					nodeJ,
+					riI.subnet,
+					riJ.subnet,
+					riJ.isExit,
+				)
 
 			linked := canIAccessJ || canJAccessI || canJReachI || canIReachJ ||
 				isViaSource(viaSrcs[nodeI.ID()], nodeJ, riJ.subnet) ||
@@ -1237,19 +1324,30 @@ func loneExitSource(via []matcher.Match, lone []netipx.IPRange) bool {
 // selfSourceOfSibling reports whether peer is another user's device that a
 // subnet route of a device of viewer's user covers and that is a source of
 // its user's autogroup:self rules, see [siblingSelfSources].
-func selfSourceOfSibling(srcs map[uint]map[types.NodeID]bool, viewer, peer types.NodeView) bool {
+func selfSourceOfSibling(
+	srcs map[uint]map[types.NodeID]bool,
+	viewer, peer types.NodeView,
+) bool {
 	return nodeHasUserIdentity(viewer) && srcs[viewer.User().ID()][peer.ID()]
 }
 
 // isViaSource reports whether node, or a subnet it routes, is a source of one
 // of a router's via grants, see [viaSources].
-func isViaSource(srcs []matcher.Match, node types.NodeView, routes []netipx.IPRange) bool {
+func isViaSource(
+	srcs []matcher.Match,
+	node types.NodeView,
+	routes []netipx.IPRange,
+) bool {
 	return slices.ContainsFunc(srcs, func(m matcher.Match) bool {
 		return matcherReachesSource(&m, node.IPs(), routes)
 	})
 }
 
-func matcherReachesSource(m *matcher.Match, ips []netip.Addr, routes []netipx.IPRange) bool {
+func matcherReachesSource(
+	m *matcher.Match,
+	ips []netip.Addr,
+	routes []netipx.IPRange,
+) bool {
 	return m.SrcsContainsIPs(ips...) || (len(routes) > 0 && m.SrcsOverlapsRanges(routes))
 }
 
@@ -1259,7 +1357,8 @@ func matcherReachesDestination(
 	routes []netipx.IPRange,
 	isExit bool,
 ) bool {
-	return m.DestsContainsIP(ips...) || (len(routes) > 0 && m.DestsOverlapsRanges(routes)) ||
+	return m.DestsContainsIP(ips...) ||
+		(len(routes) > 0 && m.DestsOverlapsRanges(routes)) ||
 		(isExit && m.DestsIsTheInternet())
 }
 
@@ -1284,9 +1383,7 @@ func sameUser(a, b types.NodeView) bool {
 func (pm *PolicyManager) filterRulesForNodeLocked(
 	node types.NodeView,
 ) []tailcfg.FilterRule {
-	return filterRulesForNode(
-		pm.compiledGrants, node, pm.userNodeIdx, pm.ownerIdx,
-	)
+	return filterRulesForNode(pm.compiledGrants, node, pm.userNodeIdx, pm.ownerIdx)
 }
 
 // nodeMatchersLocked returns the global matchers plus matchers for the self
@@ -1297,8 +1394,10 @@ func (pm *PolicyManager) nodeMatchersLocked(
 	node types.NodeView,
 	viaRules func(*compiledGrant, types.NodeView) []tailcfg.FilterRule,
 ) []matcher.Match {
-	return slices.Concat(pm.matchers,
-		nodeOnlyMatchers(pm.compiledGrants, node, pm.userNodeIdx, viaRules))
+	return slices.Concat(
+		pm.matchers,
+		nodeOnlyMatchers(pm.compiledGrants, node, pm.userNodeIdx, viaRules),
+	)
 }
 
 // filterForNodeLocked returns the filter rules for a specific node,
@@ -1345,7 +1444,9 @@ func (pm *PolicyManager) filterForNodeLocked(
 //
 // Cache is invalidated by [PolicyManager.updateLocked] on policy reload,
 // node-set change, or tag-state change.
-func (pm *PolicyManager) FilterForNode(node types.NodeView) ([]tailcfg.FilterRule, error) {
+func (pm *PolicyManager) FilterForNode(
+	node types.NodeView,
+) ([]tailcfg.FilterRule, error) {
 	if pm == nil {
 		return nil, nil
 	}
@@ -1461,7 +1562,13 @@ func equalUsers(a, b []types.User) bool {
 	}
 
 	byID := func(l, r types.User) int { return cmp.Compare(l.ID, r.ID) }
-	a, b = slices.SortedFunc(slices.Values(a), byID), slices.SortedFunc(slices.Values(b), byID)
+	a, b = slices.SortedFunc(
+		slices.Values(a),
+		byID,
+	), slices.SortedFunc(
+		slices.Values(b),
+		byID,
+	)
 
 	return slices.EqualFunc(a, b, func(l, r types.User) bool { return l.PolicyEqual(&r) })
 }
@@ -1561,7 +1668,9 @@ func nodeIDViewMap(s views.Slice[types.NodeView]) map[types.NodeID]types.NodeVie
 	return m
 }
 
-func (pm *PolicyManager) nodesHavePolicyAffectingChanges(newNodes views.Slice[types.NodeView]) bool {
+func (pm *PolicyManager) nodesHavePolicyAffectingChanges(
+	newNodes views.Slice[types.NodeView],
+) bool {
 	if pm.nodes.Len() != newNodes.Len() {
 		return true
 	}
@@ -1843,7 +1952,10 @@ func (pm *PolicyManager) UndefinedTag(tags []string) (string, bool) {
 	return "", false
 }
 
-func (pm *PolicyManager) NodeCanApproveRoute(node types.NodeView, route netip.Prefix) bool {
+func (pm *PolicyManager) NodeCanApproveRoute(
+	node types.NodeView,
+	route netip.Prefix,
+) bool {
 	if pm == nil {
 		return false
 	}
@@ -1920,7 +2032,9 @@ func (pm *PolicyManager) SetRouterSession(session func(types.NodeID) (time.Time,
 // this per-pair.
 //
 //nolint:gocyclo // three-pass via-grant resolution (match, primary election, regular-overlap)
-func (pm *PolicyManager) ViaRoutesForPeer(viewer, peer types.NodeView) types.ViaRouteResult {
+func (pm *PolicyManager) ViaRoutesForPeer(
+	viewer, peer types.NodeView,
+) types.ViaRouteResult {
 	var result types.ViaRouteResult
 
 	if pm == nil {
@@ -2014,7 +2128,10 @@ func (pm *PolicyManager) ViaRoutesForPeer(viewer, peer types.NodeView) types.Via
 
 		if viewerMatchesGrant[i] {
 			resolvedDstPrefixes[i], autogroupInternet[i] = resolveViaDestinations(
-				pm.resolvedPol, pm.users, pm.nodes, grants[i].Destinations,
+				pm.resolvedPol,
+				pm.users,
+				pm.nodes,
+				grants[i].Destinations,
 			)
 		}
 
@@ -2207,9 +2324,12 @@ func (pm *PolicyManager) ViaRoutesForPeer(viewer, peer types.NodeView) types.Via
 
 				// Every address overlaps an exit route, so overlap
 				// only decides for subnet routes.
-				result.Exclude = slices.DeleteFunc(result.Exclude, func(p netip.Prefix) bool {
-					return !tsaddr.IsExitRoute(p) && dstPrefix.Overlaps(p)
-				})
+				result.Exclude = slices.DeleteFunc(
+					result.Exclude,
+					func(p netip.Prefix) bool {
+						return !tsaddr.IsExitRoute(p) && dstPrefix.Overlaps(p)
+					},
+				)
 			}
 
 			// A regular grant to the internet lets the viewer use any
@@ -2349,7 +2469,9 @@ func (pm *PolicyManager) DebugString() string {
 // invalidateAutogroupSelfCache intelligently clears only the cache entries that need to be
 // invalidated when using autogroup:self policies. This is much more efficient than clearing
 // the entire cache.
-func (pm *PolicyManager) invalidateAutogroupSelfCache(oldNodes, newNodes views.Slice[types.NodeView]) {
+func (pm *PolicyManager) invalidateAutogroupSelfCache(
+	oldNodes, newNodes views.Slice[types.NodeView],
+) {
 	// Build maps for efficient lookup
 	oldNodeMap := nodeIDViewMap(oldNodes)
 	newNodeMap := nodeIDViewMap(newNodes)
@@ -2476,7 +2598,9 @@ func (pm *PolicyManager) invalidateNodeCache(newNodes views.Slice[types.NodeView
 
 // invalidateGlobalPolicyCache invalidates only nodes whose properties affecting
 // [policyutil.ReduceFilterRules] changed. For global policies, each node's filter is independent.
-func (pm *PolicyManager) invalidateGlobalPolicyCache(newNodes views.Slice[types.NodeView]) {
+func (pm *PolicyManager) invalidateGlobalPolicyCache(
+	newNodes views.Slice[types.NodeView],
+) {
 	oldNodeMap := nodeIDViewMap(pm.nodes)
 	newNodeMap := nodeIDViewMap(newNodes)
 
@@ -2519,7 +2643,11 @@ func (pm *PolicyManager) invalidateGlobalPolicyCache(newNodes views.Slice[types.
 // Only a tag's own users and groups count: owning a tag does not give the
 // tags it owns, as on Tailscale SaaS. A tag listed as owner is answered by
 // [PolicyManager.TagOwnedByTags].
-func resolveTagOwners(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (map[Tag]*netipx.IPSet, error) {
+func resolveTagOwners(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (map[Tag]*netipx.IPSet, error) {
 	ret := make(map[Tag]*netipx.IPSet)
 	if p == nil {
 		return ret, nil
@@ -2539,8 +2667,12 @@ func resolveTagOwners(p *Policy, users types.Users, nodes views.Slice[types.Node
 				// validate refuses this; a policy built in code can still
 				// name one.
 				if _, ok := p.TagOwners[*o]; !ok {
-					return nil, fmt.Errorf("tagOwners[%q]: %q: %w",
-						string(tag), string(*o), ErrUndefinedTagReference)
+					return nil, fmt.Errorf(
+						"tagOwners[%q]: %q: %w",
+						string(tag),
+						string(*o),
+						ErrUndefinedTagReference,
+					)
 				}
 			case Alias:
 				// If it does not resolve, that means the tag is not associated with any IP addresses.
@@ -2575,7 +2707,9 @@ func resolveTagOwners(p *Policy, users types.Users, nodes views.Slice[types.Node
 // drain cannot clobber the policy-reload diff.
 //
 // Caller must hold pm.mu.
-func (pm *PolicyManager) refreshNodeAttrsLocked(newMap map[types.NodeID]tailcfg.NodeCapMap) {
+func (pm *PolicyManager) refreshNodeAttrsLocked(
+	newMap map[types.NodeID]tailcfg.NodeCapMap,
+) {
 	newHashes := make(map[types.NodeID]deephash.Sum, len(newMap))
 	for id, capMap := range newMap {
 		newHashes[id] = deephash.Hash(&capMap)
@@ -2653,7 +2787,9 @@ func (pm *PolicyManager) NodeCapMaps() map[types.NodeID]tailcfg.NodeCapMap {
 // include unselected entries when copying the whole compiled table is less work.
 // The outer map is caller-owned; inner maps are shared and read-only.
 // Empty selections or no compiled policy capabilities return nil; missing IDs read nil.
-func (pm *PolicyManager) NodeCapMapsForPeers(peers views.Slice[types.NodeView]) map[types.NodeID]tailcfg.NodeCapMap {
+func (pm *PolicyManager) NodeCapMapsForPeers(
+	peers views.Slice[types.NodeView],
+) map[types.NodeID]tailcfg.NodeCapMap {
 	if pm == nil || peers.Len() == 0 {
 		return nil
 	}
@@ -2665,7 +2801,10 @@ func (pm *PolicyManager) NodeCapMapsForPeers(peers views.Slice[types.NodeView]) 
 		return nil
 	}
 
-	out := make(map[types.NodeID]tailcfg.NodeCapMap, min(peers.Len(), len(pm.nodeAttrsMap)))
+	out := make(
+		map[types.NodeID]tailcfg.NodeCapMap,
+		min(peers.Len(), len(pm.nodeAttrsMap)),
+	)
 	if peers.Len() >= len(pm.nodeAttrsMap) {
 		maps.Copy(out, pm.nodeAttrsMap)
 	} else {

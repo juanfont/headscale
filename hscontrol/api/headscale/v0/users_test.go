@@ -137,7 +137,11 @@ func TestListUsers(t *testing.T) {
 			},
 			ids[:5],
 		)
-		require.Equal(t, 3, pages)
+		require.Equal(
+			t,
+			3,
+			pages,
+		)
 	})
 
 	t.Run("walk a filter", func(t *testing.T) {
@@ -268,24 +272,28 @@ func TestGetUser(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
 	got := decodeUser(t, rec.Body.Bytes())
-	require.Equal(t, User{
-		ID:        strconv.FormatUint(uint64(alice.ID), 10),
-		Name:      "alice",
-		LoginName: "alice",
-		Provider:  "local",
-		NodeCount: 2,
-		Nodes: []NodeReference{
-			{
-				ID:   strconv.FormatUint(uint64(nodes[0].ID), 10),
-				Name: stored[0].GivenName(),
+	require.Equal(
+		t,
+		User{
+			ID:        strconv.FormatUint(uint64(alice.ID), 10),
+			Name:      "alice",
+			LoginName: "alice",
+			Provider:  "local",
+			NodeCount: 2,
+			Nodes: []NodeReference{
+				{
+					ID:   strconv.FormatUint(uint64(nodes[0].ID), 10),
+					Name: stored[0].GivenName(),
+				},
+				{
+					ID:   strconv.FormatUint(uint64(nodes[1].ID), 10),
+					Name: stored[1].GivenName(),
+				},
 			},
-			{
-				ID:   strconv.FormatUint(uint64(nodes[1].ID), 10),
-				Name: stored[1].GivenName(),
-			},
+			Created: micro(alice.CreatedAt),
 		},
-		Created: micro(alice.CreatedAt),
-	}, got)
+		got,
+	)
 
 	for _, path := range []string{"999", "abc", "-1", "1.0", "0", "007", "+7", "9223372036854775808", "18446744073709551616"} {
 		t.Run("not found "+path, func(t *testing.T) {
@@ -416,11 +424,15 @@ func TestCreateUser(t *testing.T) {
 	}
 
 	t.Run("every bad field at once", func(t *testing.T) {
-		p := decodeProblem(t, api.Post(Prefix+"/users", auth, map[string]any{
-			"name":          "-x",
-			"email":         "Dave <dave@example.com>",
-			"profilePicUrl": "javascript:alert(1)",
-		}), CodeInvalidField)
+		p := decodeProblem(
+			t,
+			api.Post(Prefix+"/users", auth, map[string]any{
+				"name":          "-x",
+				"email":         "Dave <dave@example.com>",
+				"profilePicUrl": "javascript:alert(1)",
+			}),
+			CodeInvalidField,
+		)
 		require.Equal(
 			t,
 			[]string{"body.email", "body.name", "body.profilePicUrl"},
@@ -975,7 +987,11 @@ func TestUpdateUserTokenRule(t *testing.T) {
 				"token_cannot_change_user_name_or_email",
 				p.Details["rule"],
 			)
-			require.Equal(t, []any{}, p.Details["scopes"])
+			require.Equal(
+				t,
+				[]any{},
+				p.Details["scopes"],
+			)
 		})
 	}
 
@@ -1176,10 +1192,14 @@ func TestDeleteUser(t *testing.T) {
 
 		dry := api.Delete(userPath(u, "?withNodes=true&dryRun=true"), auth)
 		d := decodeDeletedUser(t, dry)
-		requireAnswer(t, `{
+		requireAnswer(
+			t,
+			`{
 			"nodes": `+refsJSON(t, nodes)+`,
 			"authKeyCount": 2, "apiKeyCount": 1, "expect": "`+d.Expect+`"
-		}`, dry.Body.Bytes())
+		}`,
+			dry.Body.Bytes(),
+		)
 		require.Equal(
 			t,
 			2,

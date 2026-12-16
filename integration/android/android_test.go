@@ -146,7 +146,13 @@ func setup(t *testing.T, apk string, ca caStore, extra ...hsic.Option) *env {
 
 	// The TLS certificate only names the hostname.
 	if ca != noTLS {
-		require.NoError(t, android.AddHost(headscale.GetHostname(), headscale.GetIPInNetwork(scenario.Networks()[0])))
+		require.NoError(
+			t,
+			android.AddHost(
+				headscale.GetHostname(),
+				headscale.GetIPInNetwork(scenario.Networks()[0]),
+			),
+		)
 	}
 
 	switch ca {
@@ -299,7 +305,11 @@ func (e *env) assertReachable(t *testing.T, node *clientv0.Node) {
 	}, 2*time.Minute, 5*time.Second, "peer cannot reach android node")
 }
 
-func clientFor(t *testing.T, clients []integration.TailscaleClient, hostname string) integration.TailscaleClient {
+func clientFor(
+	t *testing.T,
+	clients []integration.TailscaleClient,
+	hostname string,
+) integration.TailscaleClient {
 	t.Helper()
 
 	for _, c := range clients {
@@ -370,11 +380,16 @@ func (e *env) loginInteractive(t *testing.T) *clientv0.Node {
 // twoNamedPeers adds a second Linux peer, gives both peers recognisable
 // names and waits until the app lists them. It returns their nodes, the
 // scenario's clients and the names, in the same order as the nodes.
-func (e *env) twoNamedPeers(t *testing.T) ([]*clientv0.Node, []integration.TailscaleClient, []string) {
+func (e *env) twoNamedPeers(
+	t *testing.T,
+) ([]*clientv0.Node, []integration.TailscaleClient, []string) {
 	t.Helper()
 
 	require.NoError(t, e.scenario.CreateTailscaleNodesInUser(
-		user, "unstable", 1, tsic.WithNetwork(e.scenario.Networks()[0]),
+		user,
+		"unstable",
+		1,
+		tsic.WithNetwork(e.scenario.Networks()[0]),
 	))
 
 	clients, err := e.scenario.ListTailscaleClients(user)
@@ -565,7 +580,11 @@ func (e *env) useControlURL(t *testing.T) {
 	t.Helper()
 
 	e.setControlURL(t)
-	require.NoError(t, e.android.WaitForBrowser(), "app did not start an interactive login")
+	require.NoError(
+		t,
+		e.android.WaitForBrowser(),
+		"app did not start an interactive login",
+	)
 	e.leaveBrowser(t)
 }
 
@@ -632,8 +651,15 @@ func TestAndroidLoginAuthKeyRejected(t *testing.T) {
 
 	e.tapPast(t, "Open settings", "Accounts")
 	e.tapPast(t, "Accounts", "Reauthenticate")
-	require.NoError(t, e.android.Tap("Reauthenticate"))
-	require.NoError(t, e.android.WaitForBrowser(), "Reauthenticate did not start an interactive login")
+	require.NoError(
+		t,
+		e.android.Tap("Reauthenticate"),
+	)
+	require.NoError(
+		t,
+		e.android.WaitForBrowser(),
+		"Reauthenticate did not start an interactive login",
+	)
 	e.leaveBrowser(t)
 
 	e.enterAuthKey(t, e.authKey(t))
@@ -676,7 +702,10 @@ func TestAndroidExpiredAuthKey(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		assert.Error(c, e.peer.Ping(before.Addresses[0], tsic.WithPingTimeout(3*time.Second)))
+		assert.Error(
+			c,
+			e.peer.Ping(before.Addresses[0], tsic.WithPingTimeout(3*time.Second)),
+		)
 	}, time.Minute, 3*time.Second, "expired device still reachable")
 
 	e.openProfile(t)
@@ -689,8 +718,11 @@ func TestAndroidExpiredAuthKey(t *testing.T) {
 
 	stdout, stderr, err := e.headscale.ReadLog()
 	require.NoError(t, err)
-	assert.Zero(t, strings.Count(stdout+stderr, "authkey already used"),
-		"app presented its auth key again after spending it")
+	assert.Zero(
+		t,
+		strings.Count(stdout+stderr, "authkey already used"),
+		"app presented its auth key again after spending it",
+	)
 }
 
 func TestAndroidLoginMDM(t *testing.T) {
@@ -832,7 +864,9 @@ const routedTarget = "10.99.0.1"
 func (e *env) addRoutedTarget(t *testing.T) {
 	t.Helper()
 
-	_, _, err := e.peer.Execute([]string{"ip", "addr", "add", routedTarget + "/32", "dev", "lo"})
+	_, _, err := e.peer.Execute(
+		[]string{"ip", "addr", "add", routedTarget + "/32", "dev", "lo"},
+	)
 	require.NoError(t, err)
 }
 
@@ -874,11 +908,18 @@ func TestAndroidMagicDNS(t *testing.T) {
 		recordIP   = "100.64.99.99"
 	)
 
-	records, err := json.Marshal([]tailcfg.DNSRecord{{Name: record, Type: "A", Value: recordIP}})
+	records, err := json.Marshal(
+		[]tailcfg.DNSRecord{{Name: record, Type: "A", Value: recordIP}},
+	)
 	require.NoError(t, err)
 
-	e := setup(t, apk, noTLS,
-		hsic.WithConfigEnv(map[string]string{"HEADSCALE_DNS_EXTRA_RECORDS_PATH": recordPath}),
+	e := setup(
+		t,
+		apk,
+		noTLS,
+		hsic.WithConfigEnv(
+			map[string]string{"HEADSCALE_DNS_EXTRA_RECORDS_PATH": recordPath},
+		),
 		hsic.WithFileInContainer(recordPath, records),
 	)
 
@@ -921,7 +962,9 @@ func TestAndroidSubnetRoute(t *testing.T) {
 	_, err := e.android.Fetch(url)
 	require.Error(t, err, "%s reachable before any route exists", routedTarget)
 
-	_, _, err = e.peer.Execute([]string{"tailscale", "set", "--advertise-routes=10.99.0.0/24"})
+	_, _, err = e.peer.Execute(
+		[]string{"tailscale", "set", "--advertise-routes=10.99.0.0/24"},
+	)
 	require.NoError(t, err)
 	e.approveRoutes(t, "10.99.0.0/24")
 
@@ -929,7 +972,11 @@ func TestAndroidSubnetRoute(t *testing.T) {
 	// own tailnet address tells a broken tunnel from broken forwarding.
 	peerIP, err := e.peer.IPv4()
 	require.NoError(t, err)
-	e.assertFetch(t, "http://"+peerIP.String()+"/", "tunnel broken after the route was added")
+	e.assertFetch(
+		t,
+		"http://"+peerIP.String()+"/",
+		"tunnel broken after the route was added",
+	)
 
 	e.assertFetch(t, url, "cannot reach %s through the subnet router", routedTarget)
 }
@@ -949,8 +996,21 @@ func TestAndroidExitNode(t *testing.T) {
 	require.NoError(t, err)
 
 	_, _, err = e.peer.Execute([]string{
-		"iptables", "-t", "nat", "-A", "PREROUTING", "-d", target, "-p", "tcp", "--dport", "80",
-		"-j", "DNAT", "--to-destination", peerIP.String() + ":80",
+		"iptables",
+		"-t",
+		"nat",
+		"-A",
+		"PREROUTING",
+		"-d",
+		target,
+		"-p",
+		"tcp",
+		"--dport",
+		"80",
+		"-j",
+		"DNAT",
+		"--to-destination",
+		peerIP.String() + ":80",
 	})
 	require.NoError(t, err)
 
@@ -986,7 +1046,9 @@ func TestAndroidTaildrop(t *testing.T) {
 
 	body := "hello android " + e.peer.Hostname()
 
-	_, _, err := e.peer.Execute([]string{"sh", "-c", fmt.Sprintf("printf %%s %q > /tmp/%s", body, file)})
+	_, _, err := e.peer.Execute(
+		[]string{"sh", "-c", fmt.Sprintf("printf %%s %q > /tmp/%s", body, file)},
+	)
 	require.NoError(t, err)
 
 	sent := make(chan error, 1)
@@ -1009,8 +1071,13 @@ func TestAndroidTaildrop(t *testing.T) {
 	// Documents; Android 10 opens in Downloads and allows it.
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		tapped, err := e.android.TapAnyOf(
-			"Open Directory Picker", "USE THIS FOLDER", "Use this folder",
-			`ALLOW ACCESS TO "DOWNLOADS"`, "ALLOW", "Allow", "Documents",
+			"Open Directory Picker",
+			"USE THIS FOLDER",
+			"Use this folder",
+			`ALLOW ACCESS TO "DOWNLOADS"`,
+			"ALLOW",
+			"Allow",
+			"Documents",
 		)
 		t.Logf("taildrop prompt: tapped %q, err %v", tapped, err)
 
@@ -1033,7 +1100,10 @@ func TestAndroidNetworkChange(t *testing.T) {
 	require.NoError(t, e.android.SetNetwork(false))
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		assert.Error(c, e.peer.Ping(node.Addresses[0], tsic.WithPingTimeout(3*time.Second)))
+		assert.Error(
+			c,
+			e.peer.Ping(node.Addresses[0], tsic.WithPingTimeout(3*time.Second)),
+		)
 	}, time.Minute, 3*time.Second, "device still reachable with its network off")
 
 	require.NoError(t, e.android.SetNetwork(true))

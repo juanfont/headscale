@@ -114,11 +114,14 @@ func getKey(t *testing.T, api humatest.TestAPI, auth, id string) AuthKey {
 func join(t *testing.T, b Backend, secret string) error {
 	t.Helper()
 
-	_, _, err := b.State.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
-		NodeKey:  key.NewNode().Public(),
-		Hostinfo: &tailcfg.Hostinfo{Hostname: "joiner"},
-	}, key.NewMachine().Public())
+	_, _, err := b.State.HandleNodeFromPreAuthKey(
+		tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
+			NodeKey:  key.NewNode().Public(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "joiner"},
+		},
+		key.NewMachine().Public(),
+	)
 
 	return err
 }
@@ -164,7 +167,11 @@ func TestCreateAuthKey(t *testing.T) {
 			strings.HasPrefix(k.Key, "hskey-auth-"+k.Prefix+"-"),
 			"the secret carries its prefix",
 		)
-		require.Equal(t, &UserOrTags{Tags: []string{"tag:build", "tag:ci"}}, k.Owner)
+		require.Equal(
+			t,
+			&UserOrTags{Tags: []string{"tag:build", "tag:ci"}},
+			k.Owner,
+		)
 		require.Equal(
 			t,
 			&UserReference{
@@ -174,7 +181,11 @@ func TestCreateAuthKey(t *testing.T) {
 			k.CreatedBy,
 			"the owner of the API key",
 		)
-		require.Equal(t, AuthKeyValid, k.State)
+		require.Equal(
+			t,
+			AuthKeyValid,
+			k.State,
+		)
 		require.True(t, k.Ephemeral)
 		require.False(t, k.Reusable)
 		require.Equal(t, expiry, *k.Expiry)
@@ -203,8 +214,16 @@ func TestCreateAuthKey(t *testing.T) {
 				)+`", "reusable": true, "expiry": "`+inAnHour()+`"}`,
 			),
 		)
-		require.Equal(t, "alice", k.Owner.User.LoginName)
-		require.Equal(t, []string{}, k.Owner.Tags)
+		require.Equal(
+			t,
+			"alice",
+			k.Owner.User.LoginName,
+		)
+		require.Equal(
+			t,
+			[]string{},
+			k.Owner.Tags,
+		)
 		require.Equal(
 			t,
 			"bob",
@@ -510,7 +529,9 @@ func TestListAuthKeys(t *testing.T) {
 		return decodeCreated(t, postKey(api, auth, body))
 	}
 
-	valid := create(`{"tags": ["tag:ci"], "expiry": "` + inAnHour() + `"}`)
+	valid := create(
+		`{"tags": ["tag:ci"], "expiry": "` + inAnHour() + `"}`,
+	)
 	used := create(
 		`{"userId": "` + strconv.FormatUint(
 			uint64(alice.ID),
@@ -567,10 +588,17 @@ func TestListAuthKeys(t *testing.T) {
 		ids,
 		"every key once, in ID order",
 	)
-	require.Equal(t, map[string]AuthKeyState{
-		valid.ID: AuthKeyValid, used.ID: AuthKeyUsed, reusedReusable.ID: AuthKeyValid,
-		revoked.ID: AuthKeyRevoked, strconv.FormatUint(expired.ID, 10): AuthKeyExpired,
-	}, state)
+	require.Equal(
+		t,
+		map[string]AuthKeyState{
+			valid.ID:                           AuthKeyValid,
+			used.ID:                            AuthKeyUsed,
+			reusedReusable.ID:                  AuthKeyValid,
+			revoked.ID:                         AuthKeyRevoked,
+			strconv.FormatUint(expired.ID, 10): AuthKeyExpired,
+		},
+		state,
+	)
 	require.True(
 		t,
 		usedFlag[reusedReusable.ID],
@@ -602,7 +630,11 @@ func TestListAuthKeys(t *testing.T) {
 			http.StatusNoContent,
 			api.Delete(Prefix+"/auth-keys/"+used.ID, auth).Code,
 		)
-		require.Equal(t, AuthKeyRevoked, getKey(t, api, auth, used.ID).State)
+		require.Equal(
+			t,
+			AuthKeyRevoked,
+			getKey(t, api, auth, used.ID).State,
+		)
 
 		gone := time.Now().Add(-time.Minute)
 		k, err := b.State.CreatePreAuthKey(
@@ -848,7 +880,11 @@ func TestGetAuthKey(t *testing.T) {
 		require.NotContains(t, b.State.PolicyTags(), "tag:prod")
 
 		got := getKey(t, api, auth, k.ID)
-		require.Equal(t, []string{"tag:prod"}, got.Owner.Tags)
+		require.Equal(
+			t,
+			[]string{"tag:prod"},
+			got.Owner.Tags,
+		)
 		require.Equal(
 			t,
 			AuthKeyValid,

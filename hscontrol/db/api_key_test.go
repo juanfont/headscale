@@ -195,14 +195,23 @@ func TestAPIKeyWithPrefix(t *testing.T) {
 				legacyPrefix := "abcdefg"
 				legacySecret := strings.Repeat("x", 32)
 				legacyKey := legacyPrefix + "." + legacySecret
-				hash, err := bcrypt.GenerateFromPassword([]byte(legacySecret), bcrypt.MinCost)
+				hash, err := bcrypt.GenerateFromPassword(
+					[]byte(legacySecret),
+					bcrypt.MinCost,
+				)
 				require.NoError(t, err)
 
 				now := time.Now()
-				err = db.DB.Exec(`
+				err = db.DB.Exec(
+					`
 					INSERT INTO credentials (kind, identifier, hash, created_at)
 					VALUES (?, ?, ?, ?)
-				`, types.CredentialAPIKey, legacyPrefix, hash, now).Error
+				`,
+					types.CredentialAPIKey,
+					legacyPrefix,
+					hash,
+					now,
+				).Error
 				require.NoError(t, err)
 
 				// Validate legacy key through the v2 path, which must also
@@ -213,8 +222,11 @@ func TestAPIKeyWithPrefix(t *testing.T) {
 
 				stored, err := db.GetAPIKey(legacyPrefix)
 				require.NoError(t, err)
-				assert.True(t, strings.HasPrefix(string(stored.Hash), hashPrefixSHA256),
-					"legacy key must be rehashed on first auth")
+				assert.True(
+					t,
+					strings.HasPrefix(string(stored.Hash), hashPrefixSHA256),
+					"legacy key must be rehashed on first auth",
+				)
 
 				valid, err := db.ValidateAPIKey(legacyKey)
 				require.NoError(t, err)
@@ -312,7 +324,10 @@ func TestAPIKeyLazyRehashesBcrypt(t *testing.T) {
 
 	err = db.DB.Exec(
 		`INSERT INTO credentials (kind, identifier, hash, created_at) VALUES (?, ?, ?, ?)`,
-		types.CredentialAPIKey, prefix, hash, time.Now(),
+		types.CredentialAPIKey,
+		prefix,
+		hash,
+		time.Now(),
 	).Error
 	require.NoError(t, err)
 
@@ -322,8 +337,11 @@ func TestAPIKeyLazyRehashesBcrypt(t *testing.T) {
 
 	stored, err := db.GetAPIKey(prefix)
 	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(string(stored.Hash), hashPrefixSHA256),
-		"a bcrypt-stored key must be rehashed to SHA-256 on first auth")
+	assert.True(
+		t,
+		strings.HasPrefix(string(stored.Hash), hashPrefixSHA256),
+		"a bcrypt-stored key must be rehashed to SHA-256 on first auth",
+	)
 
 	valid, err = db.ValidateAPIKey(keyStr)
 	require.NoError(t, err)
@@ -387,7 +405,13 @@ func TestAPIKeyLastSeen(t *testing.T) {
 	}
 
 	setSeen := func(at time.Time) {
-		require.NoError(t, db.DB.Model(&types.Credential{}).Where("id = ?", key.ID).Update("last_seen", at).Error)
+		require.NoError(
+			t,
+			db.DB.Model(&types.Credential{}).
+				Where("id = ?", key.ID).
+				Update("last_seen", at).
+				Error,
+		)
 	}
 
 	require.Nil(t, seen(), "never used")
@@ -449,10 +473,18 @@ func TestAPIKeyLastSeenFromTheRow(t *testing.T) {
 
 		require.NoError(t, recordAPIKeyUse(db.DB, late, later))
 		require.NoError(t, recordAPIKeyUse(db.DB, early, t0))
-		require.True(t, later.UTC().Truncate(time.Microsecond).Equal(*read().LastSeen), "a late earlier use moved it back")
+		require.True(
+			t,
+			later.UTC().Truncate(time.Microsecond).Equal(*read().LastSeen),
+			"a late earlier use moved it back",
+		)
 
 		require.NoError(t, recordAPIKeyUse(db.DB, again, later.Add(time.Second)))
-		require.True(t, later.UTC().Truncate(time.Microsecond).Equal(*read().LastSeen), "a second write inside the interval")
+		require.True(
+			t,
+			later.UTC().Truncate(time.Microsecond).Equal(*read().LastSeen),
+			"a second write inside the interval",
+		)
 	}
 
 	t.Run("sqlite", func(t *testing.T) {
@@ -475,12 +507,20 @@ func TestAPIKeyUseWaitsForAnEnd(t *testing.T) {
 			hold func(tx *gorm.DB, id uint64) error
 			want error
 		}{
-			{"revoke", func(tx *gorm.DB, id uint64) error {
-				return revokeCredential(tx, types.CredentialAPIKey, "id = ?", id, ErrAPIKeyNotFound)
-			}, ErrAPIKeyRevoked},
-			{"expire", func(tx *gorm.DB, id uint64) error {
-				return tx.Model(&types.Credential{}).Where("id = ?", id).Update("expiration", time.Now().Add(-time.Second)).Error
-			}, ErrAPIKeyExpired},
+			{
+				"revoke",
+				func(tx *gorm.DB, id uint64) error {
+					return revokeCredential(tx, types.CredentialAPIKey, "id = ?", id, ErrAPIKeyNotFound)
+				},
+				ErrAPIKeyRevoked,
+			},
+			{
+				"expire",
+				func(tx *gorm.DB, id uint64) error {
+					return tx.Model(&types.Credential{}).Where("id = ?", id).Update("expiration", time.Now().Add(-time.Second)).Error
+				},
+				ErrAPIKeyExpired,
+			},
 		} {
 			secret, key, err := db.CreateAPIKey(new(time.Now().Add(time.Hour)))
 			require.NoError(t, err)
@@ -532,17 +572,27 @@ func TestCredentialTimesInAnyZone(t *testing.T) {
 				time.Local = server
 				name := "server " + serverName + ", stored " + storedName
 
-				soon, _, err := db.CreateAPIKey(new(time.Now().Add(30 * time.Minute).In(stored)))
+				soon, _, err := db.CreateAPIKey(
+					new(time.Now().Add(30 * time.Minute).In(stored)),
+				)
 				require.NoError(t, err)
 
 				_, err = db.AuthenticateAPIKey(soon)
 				require.NoError(t, err, "%s: expires in 30 minutes", name)
 
-				gone, _, err := db.CreateAPIKey(new(time.Now().Add(-30 * time.Minute).In(stored)))
+				gone, _, err := db.CreateAPIKey(
+					new(time.Now().Add(-30 * time.Minute).In(stored)),
+				)
 				require.NoError(t, err)
 
 				_, err = db.AuthenticateAPIKey(gone)
-				require.ErrorIs(t, err, ErrAPIKeyExpired, "%s: expired 30 minutes ago", name)
+				require.ErrorIs(
+					t,
+					err,
+					ErrAPIKeyExpired,
+					"%s: expired 30 minutes ago",
+					name,
+				)
 			}
 
 			//nolint:gosmopolitan // the server's zone is what the test varies
@@ -552,13 +602,23 @@ func TestCredentialTimesInAnyZone(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, db.RevokeAPIKey(key.ID))
 
-			removed, err := db.DestroyRevokedCredentialsBefore(time.Now().Add(-30 * time.Minute))
+			removed, err := db.DestroyRevokedCredentialsBefore(
+				time.Now().Add(-30 * time.Minute),
+			)
 			require.NoError(t, err)
 			require.Zero(t, removed, "server %s: revoked after the cutoff", serverName)
 
-			removed, err = db.DestroyRevokedCredentialsBefore(time.Now().Add(30 * time.Minute))
+			removed, err = db.DestroyRevokedCredentialsBefore(
+				time.Now().Add(30 * time.Minute),
+			)
 			require.NoError(t, err)
-			require.Equal(t, int64(1), removed, "server %s: revoked before the cutoff", serverName)
+			require.Equal(
+				t,
+				int64(1),
+				removed,
+				"server %s: revoked before the cutoff",
+				serverName,
+			)
 		}
 	}
 

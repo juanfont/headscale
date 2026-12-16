@@ -118,7 +118,10 @@ func TestGrantCapRelay(t *testing.T) {
 			// This generates cap/relay on the relay's filter and cap/relay-target
 			// (companion) on the clients' filters.
 			{
-				Sources:      policyv2.Aliases{tagp("tag:client-a"), tagp("tag:client-b")},
+				Sources: policyv2.Aliases{
+					tagp("tag:client-a"),
+					tagp("tag:client-b"),
+				},
 				Destinations: policyv2.Aliases{tagp("tag:relay")},
 				App: tailcfg.PeerCapMap{
 					peercap.Relay: {tailcfg.RawMessage("{}")},
@@ -153,15 +156,16 @@ func TestGrantCapRelay(t *testing.T) {
 	require.NoError(t, err)
 
 	// --- Create Relay R on usernet3, dual-homed to usernet1+usernet2 ---
-	relayR, err := scenario.CreateTailscaleNode("head",
-		tsic.WithNetwork(usernet3),
-	)
+	relayR, err := scenario.CreateTailscaleNode("head", tsic.WithNetwork(usernet3))
 	require.NoError(t, err)
 
 	defer func() { _, _, _ = relayR.Shutdown() }()
 
 	pakRelay, err := scenario.CreatePreAuthKeyWithTags(
-		mustParseID(userMap["relay"].Id), false, false, []string{"tag:relay"},
+		mustParseID(userMap["relay"].Id),
+		false,
+		false,
+		[]string{"tag:relay"},
 	)
 	require.NoError(t, err)
 	err = relayR.Login(headscale.GetEndpoint(), pakRelay.Key)
@@ -186,15 +190,16 @@ func TestGrantCapRelay(t *testing.T) {
 	require.NoError(t, err)
 
 	// --- Create Client A on usernet1 only ---
-	clientA, err := scenario.CreateTailscaleNode("head",
-		tsic.WithNetwork(usernet1),
-	)
+	clientA, err := scenario.CreateTailscaleNode("head", tsic.WithNetwork(usernet1))
 	require.NoError(t, err)
 
 	defer func() { _, _, _ = clientA.Shutdown() }()
 
 	pakClientA, err := scenario.CreatePreAuthKeyWithTags(
-		mustParseID(userMap["clienta"].Id), false, false, []string{"tag:client-a"},
+		mustParseID(userMap["clienta"].Id),
+		false,
+		false,
+		[]string{"tag:client-a"},
 	)
 	require.NoError(t, err)
 	err = clientA.Login(headscale.GetEndpoint(), pakClientA.Key)
@@ -203,15 +208,16 @@ func TestGrantCapRelay(t *testing.T) {
 	require.NoError(t, err)
 
 	// --- Create Client B on usernet2 only ---
-	clientB, err := scenario.CreateTailscaleNode("head",
-		tsic.WithNetwork(usernet2),
-	)
+	clientB, err := scenario.CreateTailscaleNode("head", tsic.WithNetwork(usernet2))
 	require.NoError(t, err)
 
 	defer func() { _, _, _ = clientB.Shutdown() }()
 
 	pakClientB, err := scenario.CreatePreAuthKeyWithTags(
-		mustParseID(userMap["clientb"].Id), false, false, []string{"tag:client-b"},
+		mustParseID(userMap["clientb"].Id),
+		false,
+		false,
+		[]string{"tag:client-b"},
 	)
 	require.NoError(t, err)
 	err = clientB.Login(headscale.GetEndpoint(), pakClientB.Key)
@@ -238,7 +244,12 @@ func TestGrantCapRelay(t *testing.T) {
 
 	for _, node := range allNodes {
 		err = node.WaitForPeers(len(allNodes)-1, 60*time.Second, 1*time.Second)
-		require.NoErrorf(t, err, "node %s failed to see all peers after restart", node.Hostname())
+		require.NoErrorf(
+			t,
+			err,
+			"node %s failed to see all peers after restart",
+			node.Hostname(),
+		)
 	}
 
 	// Capture keys and IPs for assertions.
@@ -282,24 +293,36 @@ func TestGrantCapRelay(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := relayR.PacketFilter()
 		assert.NoError(c, err)
-		assert.True(c, hasCapMatchForIP(pf, peercap.Relay, relayIPv4),
-			"Relay R should have cap/relay with Dst matching relay's IP %s", relayIPv4)
+		assert.True(
+			c,
+			hasCapMatchForIP(pf, peercap.Relay, relayIPv4),
+			"Relay R should have cap/relay with Dst matching relay's IP %s",
+			relayIPv4,
+		)
 	}, assertTimeout, 500*time.Millisecond, "R should have cap/relay targeting its own IP")
 
 	// Client A should have cap/relay-target targeting client A's IP.
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := clientA.PacketFilter()
 		assert.NoError(c, err)
-		assert.True(c, hasCapMatchForIP(pf, peercap.RelayTarget, clientAIPv4),
-			"Client A should have cap/relay-target with Dst matching A's IP %s", clientAIPv4)
+		assert.True(
+			c,
+			hasCapMatchForIP(pf, peercap.RelayTarget, clientAIPv4),
+			"Client A should have cap/relay-target with Dst matching A's IP %s",
+			clientAIPv4,
+		)
 	}, assertTimeout, 500*time.Millisecond, "A should have cap/relay-target targeting its own IP")
 
 	// Client B should have cap/relay-target targeting client B's IP.
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := clientB.PacketFilter()
 		assert.NoError(c, err)
-		assert.True(c, hasCapMatchForIP(pf, peercap.RelayTarget, clientBIPv4),
-			"Client B should have cap/relay-target with Dst matching B's IP %s", clientBIPv4)
+		assert.True(
+			c,
+			hasCapMatchForIP(pf, peercap.RelayTarget, clientBIPv4),
+			"Client B should have cap/relay-target with Dst matching B's IP %s",
+			clientBIPv4,
+		)
 	}, assertTimeout, 500*time.Millisecond, "B should have cap/relay-target targeting its own IP")
 
 	// --- Negative checks: wrong caps must NOT be present ---
@@ -308,24 +331,33 @@ func TestGrantCapRelay(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := relayR.PacketFilter()
 		assert.NoError(c, err)
-		assert.False(c, hasCapMatchInPacketFilter(pf, peercap.RelayTarget),
-			"Relay R should NOT have cap/relay-target")
+		assert.False(
+			c,
+			hasCapMatchInPacketFilter(pf, peercap.RelayTarget),
+			"Relay R should NOT have cap/relay-target",
+		)
 	}, 10*time.Second, 500*time.Millisecond, "R should not have cap/relay-target")
 
 	// Client A should NOT have cap/relay (it's a client, not a relay server).
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := clientA.PacketFilter()
 		assert.NoError(c, err)
-		assert.False(c, hasCapMatchInPacketFilter(pf, peercap.Relay),
-			"Client A should NOT have cap/relay")
+		assert.False(
+			c,
+			hasCapMatchInPacketFilter(pf, peercap.Relay),
+			"Client A should NOT have cap/relay",
+		)
 	}, 10*time.Second, 500*time.Millisecond, "A should not have cap/relay")
 
 	// Client B should NOT have cap/relay (it's a client, not a relay server).
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := clientB.PacketFilter()
 		assert.NoError(c, err)
-		assert.False(c, hasCapMatchInPacketFilter(pf, peercap.Relay),
-			"Client B should NOT have cap/relay")
+		assert.False(
+			c,
+			hasCapMatchInPacketFilter(pf, peercap.Relay),
+			"Client B should NOT have cap/relay",
+		)
 	}, 10*time.Second, 500*time.Millisecond, "B should not have cap/relay")
 
 	// ===== Phase 3: Validate peer relay active (not DERP) =====
@@ -339,7 +371,9 @@ func TestGrantCapRelay(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		// Fire a ping to trigger relay path discovery (ignore output).
 		//nolint:errcheck
-		clientA.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientBIPv4.String()})
+		clientA.Execute(
+			[]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientBIPv4.String()},
+		)
 
 		status, err := clientA.Status()
 		assert.NoError(c, err)
@@ -348,35 +382,42 @@ func TestGrantCapRelay(t *testing.T) {
 		assert.NotNil(c, peerB, "A should see B as a peer")
 
 		if peerB != nil {
-			assert.NotEmpty(c, peerB.PeerRelay,
-				"A->B should use peer relay, not DERP")
-			assert.Empty(c, peerB.CurAddr,
-				"A->B should not have direct connection")
+			assert.NotEmpty(c, peerB.PeerRelay, "A->B should use peer relay, not DERP")
+			assert.Empty(c, peerB.CurAddr, "A->B should not have direct connection")
 
 			if peerB.PeerRelay != "" {
 				peerRelayAtoB = peerB.PeerRelay
 
 				// Validate PeerRelay format: ip:port:vni:N
 				ap, vni, ok := parsePeerRelay(peerB.PeerRelay)
-				assert.True(c, ok,
-					"PeerRelay %q should be parseable as ip:port:vni:N", peerB.PeerRelay)
+				assert.True(
+					c,
+					ok,
+					"PeerRelay %q should be parseable as ip:port:vni:N",
+					peerB.PeerRelay,
+				)
 
 				if ok {
-					assert.NotZero(c, ap.Port(),
-						"PeerRelay port should be non-zero")
-					assert.NotEmpty(c, vni,
-						"PeerRelay VNI should be non-empty")
+					assert.NotZero(c, ap.Port(), "PeerRelay port should be non-zero")
+					assert.NotEmpty(c, vni, "PeerRelay VNI should be non-empty")
 				}
 			}
 
-			t.Logf("Phase 3 - A->B: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
-				peerB.PeerRelay, peerB.Relay, peerB.CurAddr, peerB.Active)
+			t.Logf(
+				"Phase 3 - A->B: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
+				peerB.PeerRelay,
+				peerB.Relay,
+				peerB.CurAddr,
+				peerB.Active,
+			)
 		}
 	}, assertTimeout, 2*time.Second, "A should show peer relay to B")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		//nolint:errcheck
-		clientB.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientAIPv4.String()})
+		clientB.Execute(
+			[]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientAIPv4.String()},
+		)
 
 		status, err := clientB.Status()
 		assert.NoError(c, err)
@@ -385,26 +426,32 @@ func TestGrantCapRelay(t *testing.T) {
 		assert.NotNil(c, peerA, "B should see A as a peer")
 
 		if peerA != nil {
-			assert.NotEmpty(c, peerA.PeerRelay,
-				"B->A should use peer relay, not DERP")
+			assert.NotEmpty(c, peerA.PeerRelay, "B->A should use peer relay, not DERP")
 
 			if peerA.PeerRelay != "" {
 				peerRelayBtoA = peerA.PeerRelay
 
 				ap, vni, ok := parsePeerRelay(peerA.PeerRelay)
-				assert.True(c, ok,
-					"PeerRelay %q should be parseable as ip:port:vni:N", peerA.PeerRelay)
+				assert.True(
+					c,
+					ok,
+					"PeerRelay %q should be parseable as ip:port:vni:N",
+					peerA.PeerRelay,
+				)
 
 				if ok {
-					assert.NotZero(c, ap.Port(),
-						"PeerRelay port should be non-zero")
-					assert.NotEmpty(c, vni,
-						"PeerRelay VNI should be non-empty")
+					assert.NotZero(c, ap.Port(), "PeerRelay port should be non-zero")
+					assert.NotEmpty(c, vni, "PeerRelay VNI should be non-empty")
 				}
 			}
 
-			t.Logf("Phase 3 - B->A: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
-				peerA.PeerRelay, peerA.Relay, peerA.CurAddr, peerA.Active)
+			t.Logf(
+				"Phase 3 - B->A: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
+				peerA.PeerRelay,
+				peerA.Relay,
+				peerA.CurAddr,
+				peerA.Active,
+			)
 		}
 	}, assertTimeout, 2*time.Second, "B should show peer relay to A")
 
@@ -415,12 +462,24 @@ func TestGrantCapRelay(t *testing.T) {
 
 		apB, vniB, okB := parsePeerRelay(peerRelayBtoA)
 		if okA && okB {
-			assert.Equal(t, vniA, vniB,
-				"A->B and B->A should share the same VNI (same relay allocation)")
-			assert.Equal(t, apA.Port(), apB.Port(),
-				"A->B and B->A should use the same relay port")
-			assert.NotEqual(t, apA.Addr(), apB.Addr(),
-				"A->B and B->A relay IPs should differ (dual-homed relay)")
+			assert.Equal(
+				t,
+				vniA,
+				vniB,
+				"A->B and B->A should share the same VNI (same relay allocation)",
+			)
+			assert.Equal(
+				t,
+				apA.Port(),
+				apB.Port(),
+				"A->B and B->A should use the same relay port",
+			)
+			assert.NotEqual(
+				t,
+				apA.Addr(),
+				apB.Addr(),
+				"A->B and B->A relay IPs should differ (dual-homed relay)",
+			)
 		}
 	}
 
@@ -438,12 +497,15 @@ func TestGrantCapRelay(t *testing.T) {
 		assert.NotNil(c, peerB, "A should still see B as a peer")
 
 		if peerB != nil {
-			assert.Empty(c, peerB.PeerRelay,
-				"A->B peer relay should be gone")
-			assert.NotEmpty(c, peerB.Relay,
-				"A->B should fall back to DERP")
-			t.Logf("Phase 4 - A->B: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
-				peerB.PeerRelay, peerB.Relay, peerB.CurAddr, peerB.Active)
+			assert.Empty(c, peerB.PeerRelay, "A->B peer relay should be gone")
+			assert.NotEmpty(c, peerB.Relay, "A->B should fall back to DERP")
+			t.Logf(
+				"Phase 4 - A->B: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
+				peerB.PeerRelay,
+				peerB.Relay,
+				peerB.CurAddr,
+				peerB.Active,
+			)
 		}
 	}, assertTimeout, 500*time.Millisecond, "A should fall back to DERP for B")
 
@@ -455,10 +517,14 @@ func TestGrantCapRelay(t *testing.T) {
 		assert.NotNil(c, peerA, "B should still see A as a peer")
 
 		if peerA != nil {
-			assert.Empty(c, peerA.PeerRelay,
-				"B->A peer relay should be gone")
-			t.Logf("Phase 4 - B->A: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
-				peerA.PeerRelay, peerA.Relay, peerA.CurAddr, peerA.Active)
+			assert.Empty(c, peerA.PeerRelay, "B->A peer relay should be gone")
+			t.Logf(
+				"Phase 4 - B->A: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
+				peerA.PeerRelay,
+				peerA.Relay,
+				peerA.CurAddr,
+				peerA.Active,
+			)
 		}
 	}, assertTimeout, 500*time.Millisecond, "B should fall back to DERP for A")
 
@@ -484,7 +550,9 @@ func TestGrantCapRelay(t *testing.T) {
 	// Verify peer relay resumes. Ping to trigger relay re-discovery.
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		//nolint:errcheck
-		clientA.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientBIPv4.String()})
+		clientA.Execute(
+			[]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientBIPv4.String()},
+		)
 
 		status, err := clientA.Status()
 		assert.NoError(c, err)
@@ -493,16 +561,26 @@ func TestGrantCapRelay(t *testing.T) {
 		assert.NotNil(c, peerB, "A should see B as a peer")
 
 		if peerB != nil {
-			assert.NotEmpty(c, peerB.PeerRelay,
-				"A->B peer relay should resume after R comes back")
-			t.Logf("Phase 5 - A->B: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
-				peerB.PeerRelay, peerB.Relay, peerB.CurAddr, peerB.Active)
+			assert.NotEmpty(
+				c,
+				peerB.PeerRelay,
+				"A->B peer relay should resume after R comes back",
+			)
+			t.Logf(
+				"Phase 5 - A->B: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
+				peerB.PeerRelay,
+				peerB.Relay,
+				peerB.CurAddr,
+				peerB.Active,
+			)
 		}
 	}, assertTimeout, 2*time.Second, "A should resume peer relay to B")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		//nolint:errcheck
-		clientB.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientAIPv4.String()})
+		clientB.Execute(
+			[]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientAIPv4.String()},
+		)
 
 		status, err := clientB.Status()
 		assert.NoError(c, err)
@@ -511,20 +589,25 @@ func TestGrantCapRelay(t *testing.T) {
 		assert.NotNil(c, peerA, "B should see A as a peer")
 
 		if peerA != nil {
-			assert.NotEmpty(c, peerA.PeerRelay,
-				"B->A peer relay should resume after R comes back")
-			t.Logf("Phase 5 - B->A: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
-				peerA.PeerRelay, peerA.Relay, peerA.CurAddr, peerA.Active)
+			assert.NotEmpty(
+				c,
+				peerA.PeerRelay,
+				"B->A peer relay should resume after R comes back",
+			)
+			t.Logf(
+				"Phase 5 - B->A: PeerRelay=%q Relay=%q CurAddr=%q Active=%v",
+				peerA.PeerRelay,
+				peerA.Relay,
+				peerA.CurAddr,
+				peerA.Active,
+			)
 		}
 	}, assertTimeout, 2*time.Second, "B should resume peer relay to A")
 }
 
 // driveURL constructs a Taildrive WebDAV URL via the local proxy.
 func driveURL(domain, sharerName, path string) string {
-	return fmt.Sprintf(
-		"http://100.100.100.100:8080/%s/%s/%s",
-		domain, sharerName, path,
-	)
+	return fmt.Sprintf("http://100.100.100.100:8080/%s/%s/%s", domain, sharerName, path)
 }
 
 // TestGrantCapDrive validates Taildrive (cap/drive) grant-based access control:
@@ -635,15 +718,16 @@ func TestGrantCapDrive(t *testing.T) {
 	require.NoError(t, err)
 
 	// --- Create Sharer node ---
-	sharer, err := scenario.CreateTailscaleNode("head",
-		tsic.WithNetwork(usernet1),
-	)
+	sharer, err := scenario.CreateTailscaleNode("head", tsic.WithNetwork(usernet1))
 	require.NoError(t, err)
 
 	defer func() { _, _, _ = sharer.Shutdown() }()
 
 	pakSharer, err := scenario.CreatePreAuthKeyWithTags(
-		mustParseID(userMap["sharer"].Id), false, false, []string{"tag:sharer"},
+		mustParseID(userMap["sharer"].Id),
+		false,
+		false,
+		[]string{"tag:sharer"},
 	)
 	require.NoError(t, err)
 	err = sharer.Login(headscale.GetEndpoint(), pakSharer.Key)
@@ -652,15 +736,16 @@ func TestGrantCapDrive(t *testing.T) {
 	require.NoError(t, err)
 
 	// --- Create RW client node ---
-	rwClient, err := scenario.CreateTailscaleNode("head",
-		tsic.WithNetwork(usernet1),
-	)
+	rwClient, err := scenario.CreateTailscaleNode("head", tsic.WithNetwork(usernet1))
 	require.NoError(t, err)
 
 	defer func() { _, _, _ = rwClient.Shutdown() }()
 
 	pakRW, err := scenario.CreatePreAuthKeyWithTags(
-		mustParseID(userMap["rwclient"].Id), false, false, []string{"tag:rw-client"},
+		mustParseID(userMap["rwclient"].Id),
+		false,
+		false,
+		[]string{"tag:rw-client"},
 	)
 	require.NoError(t, err)
 	err = rwClient.Login(headscale.GetEndpoint(), pakRW.Key)
@@ -669,15 +754,16 @@ func TestGrantCapDrive(t *testing.T) {
 	require.NoError(t, err)
 
 	// --- Create RO client node ---
-	roClient, err := scenario.CreateTailscaleNode("head",
-		tsic.WithNetwork(usernet1),
-	)
+	roClient, err := scenario.CreateTailscaleNode("head", tsic.WithNetwork(usernet1))
 	require.NoError(t, err)
 
 	defer func() { _, _, _ = roClient.Shutdown() }()
 
 	pakRO, err := scenario.CreatePreAuthKeyWithTags(
-		mustParseID(userMap["roclient"].Id), false, false, []string{"tag:ro-client"},
+		mustParseID(userMap["roclient"].Id),
+		false,
+		false,
+		[]string{"tag:ro-client"},
 	)
 	require.NoError(t, err)
 	err = roClient.Login(headscale.GetEndpoint(), pakRO.Key)
@@ -686,15 +772,16 @@ func TestGrantCapDrive(t *testing.T) {
 	require.NoError(t, err)
 
 	// --- Create No-access node ---
-	noAccess, err := scenario.CreateTailscaleNode("head",
-		tsic.WithNetwork(usernet1),
-	)
+	noAccess, err := scenario.CreateTailscaleNode("head", tsic.WithNetwork(usernet1))
 	require.NoError(t, err)
 
 	defer func() { _, _, _ = noAccess.Shutdown() }()
 
 	pakNA, err := scenario.CreatePreAuthKeyWithTags(
-		mustParseID(userMap["noaccess"].Id), false, false, []string{"tag:no-access"},
+		mustParseID(userMap["noaccess"].Id),
+		false,
+		false,
+		[]string{"tag:no-access"},
 	)
 	require.NoError(t, err)
 	err = noAccess.Login(headscale.GetEndpoint(), pakNA.Key)
@@ -725,14 +812,26 @@ func TestGrantCapDrive(t *testing.T) {
 				return
 			}
 
-			assert.True(c, nm.SelfNode.Valid(),
-				"%s: SelfNode should be valid", node.Hostname())
+			assert.True(
+				c,
+				nm.SelfNode.Valid(),
+				"%s: SelfNode should be valid",
+				node.Hostname(),
+			)
 
 			if nm.SelfNode.Valid() {
-				assert.True(c, nm.SelfNode.HasCap(nodecap.TaildriveShare),
-					"%s: should have drive:share cap", node.Hostname())
-				assert.True(c, nm.SelfNode.HasCap(nodecap.TaildriveAccess),
-					"%s: should have drive:access cap", node.Hostname())
+				assert.True(
+					c,
+					nm.SelfNode.HasCap(nodecap.TaildriveShare),
+					"%s: should have drive:share cap",
+					node.Hostname(),
+				)
+				assert.True(
+					c,
+					nm.SelfNode.HasCap(nodecap.TaildriveAccess),
+					"%s: should have drive:access cap",
+					node.Hostname(),
+				)
 			}
 		}, assertTimeout, 500*time.Millisecond,
 			"all nodes should have Taildrive node attributes")
@@ -747,8 +846,12 @@ func TestGrantCapDrive(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := sharer.PacketFilter()
 		assert.NoError(c, err)
-		assert.True(c, hasCapMatchForIP(pf, peercap.Taildrive, sharerIPv4),
-			"Sharer should have cap/drive with Dst matching sharer's IP %s", sharerIPv4)
+		assert.True(
+			c,
+			hasCapMatchForIP(pf, peercap.Taildrive, sharerIPv4),
+			"Sharer should have cap/drive with Dst matching sharer's IP %s",
+			sharerIPv4,
+		)
 	}, assertTimeout, 500*time.Millisecond, "sharer should have cap/drive targeting its own IP")
 
 	// RW client should have cap/drive-sharer (companion) targeting rw-client's IP.
@@ -757,8 +860,12 @@ func TestGrantCapDrive(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := rwClient.PacketFilter()
 		assert.NoError(c, err)
-		assert.True(c, hasCapMatchForIP(pf, peercap.TaildriveSharer, rwClientIPv4),
-			"RW client should have cap/drive-sharer with Dst matching rw-client's IP %s", rwClientIPv4)
+		assert.True(
+			c,
+			hasCapMatchForIP(pf, peercap.TaildriveSharer, rwClientIPv4),
+			"RW client should have cap/drive-sharer with Dst matching rw-client's IP %s",
+			rwClientIPv4,
+		)
 	}, assertTimeout, 500*time.Millisecond, "rw-client should have cap/drive-sharer")
 
 	// RO client should have cap/drive-sharer (companion) targeting ro-client's IP.
@@ -767,8 +874,12 @@ func TestGrantCapDrive(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := roClient.PacketFilter()
 		assert.NoError(c, err)
-		assert.True(c, hasCapMatchForIP(pf, peercap.TaildriveSharer, roClientIPv4),
-			"RO client should have cap/drive-sharer with Dst matching ro-client's IP %s", roClientIPv4)
+		assert.True(
+			c,
+			hasCapMatchForIP(pf, peercap.TaildriveSharer, roClientIPv4),
+			"RO client should have cap/drive-sharer with Dst matching ro-client's IP %s",
+			roClientIPv4,
+		)
 	}, assertTimeout, 500*time.Millisecond, "ro-client should have cap/drive-sharer")
 
 	// --- Negative checks ---
@@ -777,34 +888,49 @@ func TestGrantCapDrive(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := noAccess.PacketFilter()
 		assert.NoError(c, err)
-		assert.False(c, hasCapMatchInPacketFilter(pf, peercap.Taildrive),
-			"no-access should NOT have cap/drive")
-		assert.False(c, hasCapMatchInPacketFilter(pf, peercap.TaildriveSharer),
-			"no-access should NOT have cap/drive-sharer")
+		assert.False(
+			c,
+			hasCapMatchInPacketFilter(pf, peercap.Taildrive),
+			"no-access should NOT have cap/drive",
+		)
+		assert.False(
+			c,
+			hasCapMatchInPacketFilter(pf, peercap.TaildriveSharer),
+			"no-access should NOT have cap/drive-sharer",
+		)
 	}, 10*time.Second, 500*time.Millisecond, "no-access should have no drive caps")
 
 	// Sharer should NOT have cap/drive-sharer (it's a destination, not a source).
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := sharer.PacketFilter()
 		assert.NoError(c, err)
-		assert.False(c, hasCapMatchInPacketFilter(pf, peercap.TaildriveSharer),
-			"sharer should NOT have cap/drive-sharer")
+		assert.False(
+			c,
+			hasCapMatchInPacketFilter(pf, peercap.TaildriveSharer),
+			"sharer should NOT have cap/drive-sharer",
+		)
 	}, 10*time.Second, 500*time.Millisecond, "sharer should not have cap/drive-sharer")
 
 	// RW client should NOT have cap/drive (it's a source, not a destination).
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := rwClient.PacketFilter()
 		assert.NoError(c, err)
-		assert.False(c, hasCapMatchInPacketFilter(pf, peercap.Taildrive),
-			"rw-client should NOT have cap/drive")
+		assert.False(
+			c,
+			hasCapMatchInPacketFilter(pf, peercap.Taildrive),
+			"rw-client should NOT have cap/drive",
+		)
 	}, 10*time.Second, 500*time.Millisecond, "rw-client should not have cap/drive")
 
 	// RO client should NOT have cap/drive (it's a source, not a destination).
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		pf, err := roClient.PacketFilter()
 		assert.NoError(c, err)
-		assert.False(c, hasCapMatchInPacketFilter(pf, peercap.Taildrive),
-			"ro-client should NOT have cap/drive")
+		assert.False(
+			c,
+			hasCapMatchInPacketFilter(pf, peercap.Taildrive),
+			"ro-client should NOT have cap/drive",
+		)
 	}, 10*time.Second, 500*time.Millisecond, "ro-client should not have cap/drive")
 
 	// ===== Phase 4: Create share on sharer =====
@@ -825,8 +951,12 @@ func TestGrantCapDrive(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		result, _, err := sharer.Execute([]string{"tailscale", "drive", "list"})
 		assert.NoError(c, err)
-		assert.Contains(c, result, "testshare",
-			"sharer should list 'testshare' in drive list")
+		assert.Contains(
+			c,
+			result,
+			"testshare",
+			"sharer should list 'testshare' in drive list",
+		)
 	}, 10*time.Second, 500*time.Millisecond, "sharer should have testshare listed")
 
 	// Build the drive URL components from the sharer's FQDN.
@@ -844,8 +974,12 @@ func TestGrantCapDrive(t *testing.T) {
 			driveURL(domain, sharerName, "testshare/testfile.txt"),
 		})
 		assert.NoError(c, err)
-		assert.Equal(c, "hello-taildrive", strings.TrimSpace(result),
-			"rw-client should read testfile.txt content")
+		assert.Equal(
+			c,
+			"hello-taildrive",
+			strings.TrimSpace(result),
+			"rw-client should read testfile.txt content",
+		)
 	}, 60*time.Second, 2*time.Second, "rw-client should read file from sharer")
 
 	// ===== Phase 6: RW client - write file (positive) =====
@@ -859,8 +993,7 @@ func TestGrantCapDrive(t *testing.T) {
 			driveURL(domain, sharerName, "testshare/rw-wrote.txt"),
 		})
 		assert.NoError(c, err)
-		assert.Contains(c, result, "20",
-			"rw-client PUT should return 2xx status")
+		assert.Contains(c, result, "20", "rw-client PUT should return 2xx status")
 	}, 30*time.Second, 2*time.Second, "rw-client should write file to sharer")
 
 	// Verify the file exists on sharer.
@@ -879,8 +1012,12 @@ func TestGrantCapDrive(t *testing.T) {
 			driveURL(domain, sharerName, "testshare/testfile.txt"),
 		})
 		assert.NoError(c, err)
-		assert.Equal(c, "hello-taildrive", strings.TrimSpace(result),
-			"ro-client should read testfile.txt content")
+		assert.Equal(
+			c,
+			"hello-taildrive",
+			strings.TrimSpace(result),
+			"ro-client should read testfile.txt content",
+		)
 	}, 60*time.Second, 2*time.Second, "ro-client should read file from sharer")
 
 	// ===== Phase 8: RO client - write file (NEGATIVE - expect 403) =====
@@ -894,8 +1031,12 @@ func TestGrantCapDrive(t *testing.T) {
 			driveURL(domain, sharerName, "testshare/ro-wrote.txt"),
 		})
 		assert.NoError(c, err)
-		assert.Equal(c, "403", strings.TrimSpace(result),
-			"ro-client PUT should return 403 Forbidden")
+		assert.Equal(
+			c,
+			"403",
+			strings.TrimSpace(result),
+			"ro-client PUT should return 403 Forbidden",
+		)
 	}, 30*time.Second, 2*time.Second, "ro-client write should be 403 Forbidden")
 
 	// Verify file was NOT created on sharer.
@@ -913,8 +1054,12 @@ func TestGrantCapDrive(t *testing.T) {
 		})
 		// Either error (connection refused) or non-200 status.
 		if err == nil {
-			assert.NotEqual(c, "200", strings.TrimSpace(result),
-				"no-access node should NOT get 200 from sharer's drive")
+			assert.NotEqual(
+				c,
+				"200",
+				strings.TrimSpace(result),
+				"no-access node should NOT get 200 from sharer's drive",
+			)
 		}
 	}, 30*time.Second, 2*time.Second, "no-access node should not read sharer's files")
 
@@ -929,10 +1074,18 @@ func TestGrantCapDrive(t *testing.T) {
 			driveURL(domain, sharerName, "testshare/no-access-wrote.txt"),
 		})
 		if err == nil {
-			assert.NotEqual(c, "200", strings.TrimSpace(result),
-				"no-access node should not get 200 on PUT")
-			assert.NotEqual(c, "201", strings.TrimSpace(result),
-				"no-access node should not get 201 on PUT")
+			assert.NotEqual(
+				c,
+				"200",
+				strings.TrimSpace(result),
+				"no-access node should not get 200 on PUT",
+			)
+			assert.NotEqual(
+				c,
+				"201",
+				strings.TrimSpace(result),
+				"no-access node should not get 201 on PUT",
+			)
 		}
 	}, 30*time.Second, 2*time.Second, "no-access node should not write sharer's files")
 
@@ -950,10 +1103,8 @@ func TestGrantCapDrive(t *testing.T) {
 			driveURL(domain, sharerName, "testshare/"),
 		})
 		assert.NoError(c, err)
-		assert.Contains(c, result, "testfile.txt",
-			"PROPFIND should list testfile.txt")
-		assert.Contains(c, result, "rw-wrote.txt",
-			"PROPFIND should list rw-wrote.txt")
+		assert.Contains(c, result, "testfile.txt", "PROPFIND should list testfile.txt")
+		assert.Contains(c, result, "rw-wrote.txt", "PROPFIND should list rw-wrote.txt")
 	}, 30*time.Second, 2*time.Second, "rw-client PROPFIND should list files")
 
 	// ===== Phase 12: RW client - delete file (positive) =====
@@ -967,8 +1118,7 @@ func TestGrantCapDrive(t *testing.T) {
 			driveURL(domain, sharerName, "testshare/rw-wrote.txt"),
 		})
 		assert.NoError(c, err)
-		assert.Contains(c, result, "20",
-			"rw-client DELETE should return 2xx status")
+		assert.Contains(c, result, "20", "rw-client DELETE should return 2xx status")
 	}, 30*time.Second, 2*time.Second, "rw-client should delete file from sharer")
 
 	// Verify deleted on sharer.
@@ -988,13 +1138,21 @@ func TestGrantCapDrive(t *testing.T) {
 			driveURL(domain, sharerName, "testshare/testfile.txt"),
 		})
 		assert.NoError(c, err)
-		assert.Equal(c, "403", strings.TrimSpace(result),
-			"ro-client DELETE should return 403 Forbidden")
+		assert.Equal(
+			c,
+			"403",
+			strings.TrimSpace(result),
+			"ro-client DELETE should return 403 Forbidden",
+		)
 	}, 30*time.Second, 2*time.Second, "ro-client delete should be 403 Forbidden")
 
 	// Verify file still exists on sharer.
 	content, err := sharer.ReadFile("/tmp/testshare/testfile.txt")
 	require.NoError(t, err)
-	assert.Equal(t, "hello-taildrive", strings.TrimSpace(string(content)),
-		"testfile.txt should still exist after RO delete attempt")
+	assert.Equal(
+		t,
+		"hello-taildrive",
+		strings.TrimSpace(string(content)),
+		"testfile.txt should still exist after RO delete attempt",
+	)
 }

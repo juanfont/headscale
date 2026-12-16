@@ -36,7 +36,10 @@ func retryDockerOp(ctx context.Context, op func() error) error {
 	return err
 }
 
-func GetFirstOrCreateNetwork(pool *dockertest.Pool, name string) (*dockertest.Network, error) {
+func GetFirstOrCreateNetwork(
+	pool *dockertest.Pool,
+	name string,
+) (*dockertest.Network, error) {
 	return GetFirstOrCreateNetworkWithSubnet(pool, name, "")
 }
 
@@ -45,7 +48,10 @@ func GetFirstOrCreateNetwork(pool *dockertest.Pool, name string) (*dockertest.Ne
 // pool. Use RFC 5737 TEST-NET ranges (e.g. "198.51.100.0/24") for networks
 // that need to be reachable through Tailscale exit nodes, since Tailscale's
 // shrinkDefaultRoute strips RFC1918 ranges from exit node forwarding filters.
-func GetFirstOrCreateNetworkWithSubnet(pool *dockertest.Pool, name, subnet string) (*dockertest.Network, error) {
+func GetFirstOrCreateNetworkWithSubnet(
+	pool *dockertest.Pool,
+	name, subnet string,
+) (*dockertest.Network, error) {
 	networks, err := pool.NetworksByName(name)
 	if err != nil {
 		return nil, fmt.Errorf("looking up network names: %w", err)
@@ -104,9 +110,12 @@ func AddContainerToNetwork(
 	// }
 
 	return retryDockerOp(context.Background(), func() error {
-		return pool.Client.ConnectNetwork(network.Network.ID, docker.NetworkConnectionOptions{
-			Container: containers[0].ID,
-		})
+		return pool.Client.ConnectNetwork(
+			network.Network.ID,
+			docker.NetworkConnectionOptions{
+				Container: containers[0].ID,
+			},
+		)
 	})
 }
 
@@ -125,9 +134,12 @@ func DisconnectContainerFromNetwork(
 	}
 
 	err = retryDockerOp(context.Background(), func() error {
-		return pool.Client.DisconnectNetwork(network.Network.ID, docker.NetworkConnectionOptions{
-			Container: containerID,
-		})
+		return pool.Client.DisconnectNetwork(
+			network.Network.ID,
+			docker.NetworkConnectionOptions{
+				Container: containerID,
+			},
+		)
 	})
 	if err != nil {
 		return err
@@ -158,9 +170,12 @@ func ReconnectContainerToNetwork(
 	}
 
 	err = retryDockerOp(context.Background(), func() error {
-		connectErr := pool.Client.ConnectNetwork(network.Network.ID, docker.NetworkConnectionOptions{
-			Container: containerID,
-		})
+		connectErr := pool.Client.ConnectNetwork(
+			network.Network.ID,
+			docker.NetworkConnectionOptions{
+				Container: containerID,
+			},
+		)
 		if connectErr != nil && isStaleRouteConflict(connectErr) {
 			// Defensive cleanup: a route survived the netns flush
 			// despite the wait above. Drop subnet routes that point
@@ -176,7 +191,12 @@ func ReconnectContainerToNetwork(
 		return err
 	}
 
-	return waitNetworkContainerPresent(pool, network, testContainer, DockerOpMaxElapsedTime)
+	return waitNetworkContainerPresent(
+		pool,
+		network,
+		testContainer,
+		DockerOpMaxElapsedTime,
+	)
 }
 
 // lookupContainerID resolves a container name to its docker ID.
@@ -205,12 +225,22 @@ func DisconnectAndReconnect(
 ) error {
 	err := DisconnectContainerFromNetwork(pool, network, testContainer)
 	if err != nil {
-		return fmt.Errorf("disconnecting %s from %s: %w", testContainer, network.Network.Name, err)
+		return fmt.Errorf(
+			"disconnecting %s from %s: %w",
+			testContainer,
+			network.Network.Name,
+			err,
+		)
 	}
 
 	err = ReconnectContainerToNetwork(pool, network, testContainer)
 	if err != nil {
-		return fmt.Errorf("reconnecting %s to %s: %w", testContainer, network.Network.Name, err)
+		return fmt.Errorf(
+			"reconnecting %s to %s: %w",
+			testContainer,
+			network.Network.Name,
+			err,
+		)
 	}
 
 	return nil
@@ -227,7 +257,11 @@ func waitNetworkContainer(
 	return pollUntil(timeout, func() (bool, error) {
 		net, err := pool.Client.NetworkInfo(network.Network.ID)
 		if err != nil {
-			return false, fmt.Errorf("inspecting network %s: %w", network.Network.Name, err)
+			return false, fmt.Errorf(
+				"inspecting network %s: %w",
+				network.Network.Name,
+				err,
+			)
 		}
 
 		found := false
@@ -249,7 +283,14 @@ func waitNetworkContainerAbsent(
 	testContainer string,
 	timeout time.Duration,
 ) error {
-	return waitNetworkContainer(pool, network, testContainer, timeout, false, func(docker.Endpoint) bool { return true })
+	return waitNetworkContainer(
+		pool,
+		network,
+		testContainer,
+		timeout,
+		false,
+		func(docker.Endpoint) bool { return true },
+	)
 }
 
 func waitNetworkContainerPresent(
@@ -258,7 +299,14 @@ func waitNetworkContainerPresent(
 	testContainer string,
 	timeout time.Duration,
 ) error {
-	return waitNetworkContainer(pool, network, testContainer, timeout, true, func(c docker.Endpoint) bool { return c.IPv4Address != "" })
+	return waitNetworkContainer(
+		pool,
+		network,
+		testContainer,
+		timeout,
+		true,
+		func(c docker.Endpoint) bool { return c.IPv4Address != "" },
+	)
 }
 
 // waitContainerRouteAbsent polls the container's routing table until no
@@ -266,20 +314,30 @@ func waitNetworkContainerPresent(
 // endpoint teardown is asynchronous from the kernel netns flush, and a
 // surviving route blocks a subsequent reconnect at sticky-IP assignment
 // with "conflicts with existing route".
-func waitContainerRouteAbsent(pool *dockertest.Pool, containerID string, network *dockertest.Network, timeout time.Duration) error {
+func waitContainerRouteAbsent(
+	pool *dockertest.Pool,
+	containerID string,
+	network *dockertest.Network,
+	timeout time.Duration,
+) error {
 	subnets := networkSubnets(network)
 	if len(subnets) == 0 {
 		return nil
 	}
 
 	return pollUntil(timeout, func() (bool, error) {
-		stdout, err := execStdout(pool, containerID, []string{"ip", "-4", "route", "show"})
+		stdout, err := execStdout(
+			pool,
+			containerID,
+			[]string{"ip", "-4", "route", "show"},
+		)
 		if err != nil {
 			return false, fmt.Errorf("inspecting routes in %s: %w", containerID, err)
 		}
 
 		for _, subnet := range subnets {
-			if strings.Contains(stdout, subnet+" ") || strings.HasSuffix(strings.TrimSpace(stdout), subnet) {
+			if strings.Contains(stdout, subnet+" ") ||
+				strings.HasSuffix(strings.TrimSpace(stdout), subnet) {
 				return false, nil
 			}
 		}
@@ -291,9 +349,17 @@ func waitContainerRouteAbsent(pool *dockertest.Pool, containerID string, network
 // removeContainerSubnetRoutes drops residue subnet routes in the
 // container's netns — the leftover that libnetwork's async endpoint
 // teardown can leave behind.
-func removeContainerSubnetRoutes(pool *dockertest.Pool, containerID string, network *dockertest.Network) {
+func removeContainerSubnetRoutes(
+	pool *dockertest.Pool,
+	containerID string,
+	network *dockertest.Network,
+) {
 	for _, subnet := range networkSubnets(network) {
-		_, err := execStdout(pool, containerID, []string{"ip", "-4", "route", "del", subnet})
+		_, err := execStdout(
+			pool,
+			containerID,
+			[]string{"ip", "-4", "route", "del", subnet},
+		)
 		if err != nil {
 			log.Printf("removing stale route %s in %s: %v", subnet, containerID, err)
 		}
@@ -431,7 +497,8 @@ func CleanImagesInCI(pool *dockertest.Pool) error {
 	for _, image := range images {
 		// Only remove dangling (untagged) images to avoid forcing rebuilds
 		// Dangling images have no RepoTags or only have "<none>:<none>"
-		if len(image.RepoTags) == 0 || (len(image.RepoTags) == 1 && image.RepoTags[0] == "<none>:<none>") {
+		if len(image.RepoTags) == 0 ||
+			(len(image.RepoTags) == 1 && image.RepoTags[0] == "<none>:<none>") {
 			log.Printf("Removing dangling image: %s", image.ID[:12])
 
 			err := pool.Client.RemoveImage(image.ID)

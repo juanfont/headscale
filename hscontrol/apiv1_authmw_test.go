@@ -45,16 +45,35 @@ func TestAPIV1AuthMiddleware(t *testing.T) {
 		authHeader string
 		wantStatus int
 	}{
-		{name: "missing bearer", authHeader: "", wantStatus: http.StatusUnauthorized},
-		{name: "no bearer prefix", authHeader: "tskey-invalid", wantStatus: http.StatusUnauthorized},
-		{name: "invalid bearer token", authHeader: "Bearer tskey-invalid", wantStatus: http.StatusUnauthorized},
-		{name: "valid api key", authHeader: "Bearer " + valid, wantStatus: http.StatusOK},
+		{
+			name:       "missing bearer",
+			authHeader: "",
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:       "no bearer prefix",
+			authHeader: "tskey-invalid",
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:       "invalid bearer token",
+			authHeader: "Bearer tskey-invalid",
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:       "valid api key",
+			authHeader: "Bearer " + valid,
+			wantStatus: http.StatusOK,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequestWithContext(
-				context.Background(), http.MethodGet, "/api/v1/node", nil,
+				context.Background(),
+				http.MethodGet,
+				"/api/v1/node",
+				nil,
 			)
 			if tt.authHeader != "" {
 				req.Header.Set("Authorization", tt.authHeader)
@@ -82,7 +101,12 @@ func TestAPIV1RevokedAPIKey(t *testing.T) {
 	require.NoError(t, err)
 
 	get := func(bearer string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/apikey", nil)
+		req := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/v1/apikey",
+			nil,
+		)
 		req.Header.Set("Authorization", "Bearer "+bearer)
 
 		rec := httptest.NewRecorder()
@@ -128,13 +152,23 @@ func TestAPIV1DocsArePublic(t *testing.T) {
 		t.Run(tt.path, func(t *testing.T) {
 			// No Authorization header: these must be public.
 			req := httptest.NewRequestWithContext(
-				context.Background(), http.MethodGet, tt.path, nil,
+				context.Background(),
+				http.MethodGet,
+				tt.path,
+				nil,
 			)
 
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 
-			require.Equalf(t, http.StatusOK, rec.Code, "%s should be public; body: %s", tt.path, rec.Body.String())
+			require.Equalf(
+				t,
+				http.StatusOK,
+				rec.Code,
+				"%s should be public; body: %s",
+				tt.path,
+				rec.Body.String(),
+			)
 			assert.Containsf(t, rec.Body.String(), tt.contains, "%s body", tt.path)
 		})
 	}
@@ -149,7 +183,10 @@ func TestAPIV1Unauthorized401(t *testing.T) {
 	handler := app.HTTPHandler()
 
 	req := httptest.NewRequestWithContext(
-		context.Background(), http.MethodGet, "/api/v1/node", nil,
+		context.Background(),
+		http.MethodGet,
+		"/api/v1/node",
+		nil,
 	)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -200,8 +237,22 @@ func TestAPIV1Deprecated(t *testing.T) {
 		t.Helper()
 
 		res := send(h, method, path)
-		assert.Equalf(t, "@1795564800", res.header.Get("Deprecation"), "%s %s", method, path)
-		assert.NotContainsf(t, res.header, "Sunset", "%s %s: no date for 0.33 yet", method, path)
+		assert.Equalf(
+			t,
+			"@1795564800",
+			res.header.Get("Deprecation"),
+			"%s %s",
+			method,
+			path,
+		)
+		assert.NotContainsf(
+			t,
+			res.header,
+			"Sunset",
+			"%s %s: no date for 0.33 yet",
+			method,
+			path,
+		)
 		assert.Equalf(t, wantLink, res.header.Get("Link"), "%s %s", method, path)
 
 		return res
@@ -233,8 +284,23 @@ func TestAPIV1Deprecated(t *testing.T) {
 
 	for path, item := range doc.Paths {
 		for method, op := range item {
-			assert.Truef(t, op.Deprecated, "%s %s (%s) is not marked deprecated", method, path, op.OperationID)
-			assert.Containsf(t, op.DeprecatedReason, apiv1.MigrationGuide, "%s %s (%s)", method, path, op.OperationID)
+			assert.Truef(
+				t,
+				op.Deprecated,
+				"%s %s (%s) is not marked deprecated",
+				method,
+				path,
+				op.OperationID,
+			)
+			assert.Containsf(
+				t,
+				op.DeprecatedReason,
+				apiv1.MigrationGuide,
+				"%s %s (%s)",
+				method,
+				path,
+				op.OperationID,
+			)
 			marked(router, strings.ToUpper(method), params.ReplaceAllString(path, "1"))
 		}
 	}
@@ -254,7 +320,11 @@ func TestAPIV1Deprecated(t *testing.T) {
 
 	marked(socket, http.MethodGet, "/api/v1")
 	// The socket's mux redirects an unclean path before any API sees it.
-	assert.Equal(t, http.StatusTemporaryRedirect, marked(socket, http.MethodGet, "/api/v1//user").status)
+	assert.Equal(
+		t,
+		http.StatusTemporaryRedirect,
+		marked(socket, http.MethodGet, "/api/v1//user").status,
+	)
 
 	msg := "a client uses /api/v1, which is deprecated and removed in Headscale 0.33; move it to /api/headscale/v0: " + apiv1.MigrationGuide
 	assert.Len(t, logs.entries(t, msg), 1)
@@ -285,35 +355,140 @@ func TestAPIV1QueryAsGateway(t *testing.T) {
 		path       string
 		wantStatus int
 	}{
-		{"pre-auth key id twice", http.MethodDelete, "/api/v1/preauthkey?id=" + id1 + "&id=" + id2, http.StatusBadRequest},
-		{"pre-auth key id empty", http.MethodDelete, "/api/v1/preauthkey?id=", http.StatusBadRequest},
-		{"api key id twice", http.MethodDelete, "/api/v1/apikey/" + apiKey.Prefix + "?id=" + apiKeyID + "&id=" + apiKeyID, http.StatusBadRequest},
-		{"api key id empty", http.MethodDelete, "/api/v1/apikey/" + apiKey.Prefix + "?id=", http.StatusBadRequest},
-		{"backfill confirmed twice", http.MethodPost, "/api/v1/node/backfillips?confirmed=true&confirmed=false", http.StatusBadRequest},
-		{"backfill confirmed empty", http.MethodPost, "/api/v1/node/backfillips?confirmed=", http.StatusBadRequest},
-		{"register user twice", http.MethodPost, "/api/v1/node/register?user=alice&user=bob&key=x", http.StatusBadRequest},
-		{"list nodes user twice", http.MethodGet, "/api/v1/node?user=alice&user=bob", http.StatusBadRequest},
-		{"pre-auth key id after semicolon", http.MethodDelete, "/api/v1/preauthkey?x;id=" + id1, http.StatusBadRequest},
+		{
+			"pre-auth key id twice",
+			http.MethodDelete,
+			"/api/v1/preauthkey?id=" + id1 + "&id=" + id2,
+			http.StatusBadRequest,
+		},
+		{
+			"pre-auth key id empty",
+			http.MethodDelete,
+			"/api/v1/preauthkey?id=",
+			http.StatusBadRequest,
+		},
+		{
+			"api key id twice",
+			http.MethodDelete,
+			"/api/v1/apikey/" + apiKey.Prefix + "?id=" + apiKeyID + "&id=" + apiKeyID,
+			http.StatusBadRequest,
+		},
+		{
+			"api key id empty",
+			http.MethodDelete,
+			"/api/v1/apikey/" + apiKey.Prefix + "?id=",
+			http.StatusBadRequest,
+		},
+		{
+			"backfill confirmed twice",
+			http.MethodPost,
+			"/api/v1/node/backfillips?confirmed=true&confirmed=false",
+			http.StatusBadRequest,
+		},
+		{
+			"backfill confirmed empty",
+			http.MethodPost,
+			"/api/v1/node/backfillips?confirmed=",
+			http.StatusBadRequest,
+		},
+		{
+			"register user twice",
+			http.MethodPost,
+			"/api/v1/node/register?user=alice&user=bob&key=x",
+			http.StatusBadRequest,
+		},
+		{
+			"list nodes user twice",
+			http.MethodGet,
+			"/api/v1/node?user=alice&user=bob",
+			http.StatusBadRequest,
+		},
+		{
+			"pre-auth key id after semicolon",
+			http.MethodDelete,
+			"/api/v1/preauthkey?x;id=" + id1,
+			http.StatusBadRequest,
+		},
 		// A dotted key into a scalar named no field (query.go:144-146); a
 		// bracketed one gave it a second value (query.go:50-53).
-		{"pre-auth key id dotted", http.MethodDelete, "/api/v1/preauthkey?id.x=" + id1, http.StatusBadRequest},
-		{"pre-auth key id bracketed", http.MethodDelete, "/api/v1/preauthkey?id[x]=" + id1, http.StatusBadRequest},
-		{"list users name dotted", http.MethodGet, "/api/v1/user?name.child=value", http.StatusBadRequest},
-		{"list users name bracketed", http.MethodGet, "/api/v1/user?name[alice]=", http.StatusBadRequest},
+		{
+			"pre-auth key id dotted",
+			http.MethodDelete,
+			"/api/v1/preauthkey?id.x=" + id1,
+			http.StatusBadRequest,
+		},
+		{
+			"pre-auth key id bracketed",
+			http.MethodDelete,
+			"/api/v1/preauthkey?id[x]=" + id1,
+			http.StatusBadRequest,
+		},
+		{
+			"list users name dotted",
+			http.MethodGet,
+			"/api/v1/user?name.child=value",
+			http.StatusBadRequest,
+		},
+		{
+			"list users name bracketed",
+			http.MethodGet,
+			"/api/v1/user?name[alice]=",
+			http.StatusBadRequest,
+		},
 		// Without its closing bracket the key is one unknown name, ignored.
-		{"list users name unclosed bracket", http.MethodGet, "/api/v1/user?name[alice=1", http.StatusOK},
+		{
+			"list users name unclosed bracket",
+			http.MethodGet,
+			"/api/v1/user?name[alice=1",
+			http.StatusOK,
+		},
 		// GetNode had no query parsed at all (no PopulateQueryParameters in
 		// its generated handler at v0.29.7): every key is ignored.
-		{"get node, path field dotted", http.MethodGet, "/api/v1/node/99999?nodeId.x=1", http.StatusNotFound},
-		{"get node, unclosed bracket", http.MethodGet, "/api/v1/node/99999?nodeId[x=1", http.StatusNotFound},
-		{"get node, semicolon", http.MethodGet, "/api/v1/node/99999?a;b", http.StatusNotFound},
-		{"get node, path field dotted, other name", http.MethodGet, "/api/v1/node/99999?nodeId.child=1", http.StatusNotFound},
+		{
+			"get node, path field dotted",
+			http.MethodGet,
+			"/api/v1/node/99999?nodeId.x=1",
+			http.StatusNotFound,
+		},
+		{
+			"get node, unclosed bracket",
+			http.MethodGet,
+			"/api/v1/node/99999?nodeId[x=1",
+			http.StatusNotFound,
+		},
+		{
+			"get node, semicolon",
+			http.MethodGet,
+			"/api/v1/node/99999?a;b",
+			http.StatusNotFound,
+		},
+		{
+			"get node, path field dotted, other name",
+			http.MethodGet,
+			"/api/v1/node/99999?nodeId.child=1",
+			http.StatusNotFound,
+		},
 		// Health parsed no query either; ListNodes did, so a bad escape is a
 		// 400 there and nothing on health.
-		{"health, bad escape", http.MethodGet, "/api/v1/health?unrelated=%ZZ", http.StatusOK},
-		{"list nodes, bad escape", http.MethodGet, "/api/v1/node?unrelated=%ZZ", http.StatusBadRequest},
+		{
+			"health, bad escape",
+			http.MethodGet,
+			"/api/v1/health?unrelated=%ZZ",
+			http.StatusOK,
+		},
+		{
+			"list nodes, bad escape",
+			http.MethodGet,
+			"/api/v1/node?unrelated=%ZZ",
+			http.StatusBadRequest,
+		},
 		// A string parses from "", so the gateway took it as given.
-		{"list users name empty", http.MethodGet, "/api/v1/user?name=", http.StatusOK},
+		{
+			"list users name empty",
+			http.MethodGet,
+			"/api/v1/user?name=",
+			http.StatusOK,
+		},
 	}
 
 	for _, tt := range tests {
@@ -401,31 +576,95 @@ func TestAPIV1RequestForms(t *testing.T) {
 
 			if op.RequestBody != nil {
 				if want, ok := optionalBody[op.OperationID]; ok {
-					forms = append(forms, form{op.OperationID + " no body", method, concrete, "application/json", "", want, ""})
+					forms = append(
+						forms,
+						form{
+							op.OperationID + " no body",
+							method,
+							concrete,
+							"application/json",
+							"",
+							want,
+							"",
+						},
+					)
 				} else {
-					forms = append(forms, form{op.OperationID + " no body", method, concrete, "application/json", "", http.StatusBadRequest, "request body is required"})
+					forms = append(
+						forms,
+						form{
+							op.OperationID + " no body",
+							method,
+							concrete,
+							"application/json",
+							"",
+							http.StatusBadRequest,
+							"request body is required",
+						},
+					)
 				}
 
 				// Refused on purpose: curl -d sends this type.
-				forms = append(forms, form{op.OperationID + " form type", method, concrete, "application/x-www-form-urlencoded", "{}", http.StatusUnsupportedMediaType, "unknown content type"})
+				forms = append(
+					forms,
+					form{
+						op.OperationID + " form type",
+						method,
+						concrete,
+						"application/x-www-form-urlencoded",
+						"{}",
+						http.StatusUnsupportedMediaType,
+						"unknown content type",
+					},
+				)
 			}
 
 			if method == http.MethodGet && item.Post == nil {
 				// Refused on purpose: 0.29 served it as the GET, a read.
-				forms = append(forms, form{op.OperationID + " form POST", http.MethodPost, concrete, "application/x-www-form-urlencoded", "", http.StatusNotImplemented, "Method Not Allowed"})
+				forms = append(
+					forms,
+					form{
+						op.OperationID + " form POST",
+						http.MethodPost,
+						concrete,
+						"application/x-www-form-urlencoded",
+						"",
+						http.StatusNotImplemented,
+						"Method Not Allowed",
+					},
+				)
 			}
 
 			for _, p := range op.Parameters {
 				// The gateway parsed a query only where the request had query
 				// fields.
-				parsesQuery := slices.ContainsFunc(op.Parameters, func(q *huma.Param) bool { return q.In == "query" })
+				parsesQuery := slices.ContainsFunc(
+					op.Parameters,
+					func(q *huma.Param) bool { return q.In == "query" },
+				)
 
 				if parsesQuery && p.In == "path" && snakeCase(p.Name) != p.Name {
 					// Filtered out as the path's by either name; only the
 					// JSON name with a dotted key reached the parser.
-					forms = append(forms,
-						form{op.OperationID + " " + p.Name + " path, dotted", method, concrete + "?" + p.Name + ".x=1", "", "", http.StatusBadRequest, "is not a message"},
-						form{op.OperationID + " " + p.Name + " path, proto name dotted", method, concrete + "?" + snakeCase(p.Name) + ".x=1", "", "", 0, ""},
+					forms = append(
+						forms,
+						form{
+							op.OperationID + " " + p.Name + " path, dotted",
+							method,
+							concrete + "?" + p.Name + ".x=1",
+							"",
+							"",
+							http.StatusBadRequest,
+							"is not a message",
+						},
+						form{
+							op.OperationID + " " + p.Name + " path, proto name dotted",
+							method,
+							concrete + "?" + snakeCase(p.Name) + ".x=1",
+							"",
+							"",
+							0,
+							"",
+						},
 					)
 				}
 
@@ -435,17 +674,72 @@ func TestAPIV1RequestForms(t *testing.T) {
 
 				if p.Schema.Format == "date-time" {
 					// A Timestamp is a message: its fields are keys.
-					forms = append(forms, form{op.OperationID + " " + p.Name + " dotted", method, concrete + "?" + p.Name + ".seconds=1", "", "", 0, ""})
+					forms = append(
+						forms,
+						form{
+							op.OperationID + " " + p.Name + " dotted",
+							method,
+							concrete + "?" + p.Name + ".seconds=1",
+							"",
+							"",
+							0,
+							"",
+						},
+					)
 				} else {
-					forms = append(forms, form{op.OperationID + " " + p.Name + " dotted", method, concrete + "?" + p.Name + ".x=1", "", "", http.StatusBadRequest, "is not a message"})
+					forms = append(
+						forms,
+						form{
+							op.OperationID + " " + p.Name + " dotted",
+							method,
+							concrete + "?" + p.Name + ".x=1",
+							"",
+							"",
+							http.StatusBadRequest,
+							"is not a message",
+						},
+					)
 				}
 
-				forms = append(forms, form{op.OperationID + " " + p.Name + " bracketed", method, concrete + "?" + p.Name + "[x]=1", "", "", http.StatusBadRequest, ""})
+				forms = append(
+					forms,
+					form{
+						op.OperationID + " " + p.Name + " bracketed",
+						method,
+						concrete + "?" + p.Name + "[x]=1",
+						"",
+						"",
+						http.StatusBadRequest,
+						"",
+					},
+				)
 
-				forms = append(forms, form{op.OperationID + " " + p.Name + " twice", method, concrete + "?" + p.Name + "=1&" + p.Name + "=2", "", "", http.StatusBadRequest, "too many values"})
+				forms = append(
+					forms,
+					form{
+						op.OperationID + " " + p.Name + " twice",
+						method,
+						concrete + "?" + p.Name + "=1&" + p.Name + "=2",
+						"",
+						"",
+						http.StatusBadRequest,
+						"too many values",
+					},
+				)
 
 				if p.Schema.Type != huma.TypeString || p.Schema.Format != "" {
-					forms = append(forms, form{op.OperationID + " " + p.Name + " empty", method, concrete + "?" + p.Name + "=", "", "", http.StatusBadRequest, "parsing field"})
+					forms = append(
+						forms,
+						form{
+							op.OperationID + " " + p.Name + " empty",
+							method,
+							concrete + "?" + p.Name + "=",
+							"",
+							"",
+							http.StatusBadRequest,
+							"parsing field",
+						},
+					)
 				}
 			}
 		}
@@ -455,7 +749,12 @@ func TestAPIV1RequestForms(t *testing.T) {
 
 	for _, f := range forms {
 		t.Run(f.name, func(t *testing.T) {
-			req := httptest.NewRequestWithContext(context.Background(), f.method, f.path, strings.NewReader(f.body))
+			req := httptest.NewRequestWithContext(
+				context.Background(),
+				f.method,
+				f.path,
+				strings.NewReader(f.body),
+			)
 			if f.contentType != "" {
 				req.Header.Set("Content-Type", f.contentType)
 			}
@@ -468,7 +767,15 @@ func TestAPIV1RequestForms(t *testing.T) {
 			if f.wantStatus == 0 {
 				base, _, _ := strings.Cut(f.path, "?")
 				want := httptest.NewRecorder()
-				h.huma.ServeHTTP(want, httptest.NewRequestWithContext(context.Background(), f.method, base, strings.NewReader(f.body)))
+				h.huma.ServeHTTP(
+					want,
+					httptest.NewRequestWithContext(
+						context.Background(),
+						f.method,
+						base,
+						strings.NewReader(f.body),
+					),
+				)
 
 				assert.Equal(t, want.Code, rec.Code, "body: %s", rec.Body.String())
 				assert.Equal(t, want.Body.String(), rec.Body.String())
@@ -538,7 +845,10 @@ func TestAPIV1BodyMembers(t *testing.T) {
 		h.app.state.CreateUserForTest("alice")
 
 		res := h.callHuma(method, path, []byte(body))
-		res.body = stamp.ReplaceAll(secret.ReplaceAll(res.body, []byte("<secret>")), []byte(`"<time>"`))
+		res.body = stamp.ReplaceAll(
+			secret.ReplaceAll(res.body, []byte("<secret>")),
+			[]byte(`"<time>"`),
+		)
 
 		return res
 	}
@@ -553,7 +863,9 @@ func TestAPIV1BodyMembers(t *testing.T) {
 				continue
 			}
 
-			schema := api.OpenAPI().Components.Schemas.SchemaFromRef(op.RequestBody.Content["application/json"].Schema.Ref)
+			schema := api.OpenAPI().Components.Schemas.SchemaFromRef(
+				op.RequestBody.Content["application/json"].Schema.Ref,
+			)
 			require.NotNil(t, schema, op.OperationID)
 
 			t.Run(op.OperationID+" undeclared member", func(t *testing.T) {
@@ -577,7 +889,11 @@ func TestAPIV1BodyMembers(t *testing.T) {
 					assert.Equal(t, want.status, got.status, "%s", got.body)
 					assert.JSONEq(t, string(want.body), string(got.body))
 
-					both := call(method, concrete, `{"`+name+`":`+value+`,"`+proto+`":`+value+`}`)
+					both := call(
+						method,
+						concrete,
+						`{"`+name+`":`+value+`,"`+proto+`":`+value+`}`,
+					)
 					assert.Equal(t, http.StatusBadRequest, both.status, "%s", both.body)
 					assert.Contains(t, string(both.body), "duplicate field")
 				})
@@ -627,7 +943,15 @@ func v1State(t *testing.T, app *Headscale) string {
 	var b strings.Builder
 
 	for _, u := range users {
-		fmt.Fprintf(&b, "user %d %q %q %q %q\n", u.ID, u.Name, u.DisplayName, u.Email, u.ProfilePicURL)
+		fmt.Fprintf(
+			&b,
+			"user %d %q %q %q %q\n",
+			u.ID,
+			u.Name,
+			u.DisplayName,
+			u.Email,
+			u.ProfilePicURL,
+		)
 	}
 
 	for _, k := range apiKeys {
@@ -635,13 +959,36 @@ func v1State(t *testing.T, app *Headscale) string {
 	}
 
 	for _, k := range paks {
-		fmt.Fprintf(&b, "pre-auth key %d %s %s %s %v %v %v %v\n", k.ID, ptrValue(k.UserID), ptrValue(k.Expiration), ptrValue(k.Revoked), k.Used, k.Reusable, k.Ephemeral, k.Tags)
+		fmt.Fprintf(
+			&b,
+			"pre-auth key %d %s %s %s %v %v %v %v\n",
+			k.ID,
+			ptrValue(k.UserID),
+			ptrValue(k.Expiration),
+			ptrValue(k.Revoked),
+			k.Used,
+			k.Reusable,
+			k.Ephemeral,
+			k.Tags,
+		)
 	}
 
 	for _, n := range app.state.ListNodes().All() {
-		fmt.Fprintf(&b, "node %d %s %q %s %s %s %v %v %v\n", n.ID(), optValue(n.UserID().GetOk()), n.GivenName(),
-			optValue(n.IPv4().GetOk()), optValue(n.IPv6().GetOk()), optValue(n.Expiry().GetOk()),
-			n.KeyExpiryDisabled(), n.ApprovedRoutes().AsSlice(), n.Tags().AsSlice())
+		fmt.Fprintf(
+			&b,
+			"node %d %s %q %s %s %s %v %v %v\n",
+			n.ID(),
+			optValue(n.UserID().GetOk()),
+			n.GivenName(),
+			optValue(
+				n.IPv4().GetOk(),
+			),
+			optValue(n.IPv6().GetOk()),
+			optValue(n.Expiry().GetOk()),
+			n.KeyExpiryDisabled(),
+			n.ApprovedRoutes().AsSlice(),
+			n.Tags().AsSlice(),
+		)
 	}
 
 	policy, err := app.state.GetPolicy()
@@ -710,7 +1057,9 @@ func TestAPIV1BodyDecoding(t *testing.T) {
 				continue
 			}
 
-			schema := api.OpenAPI().Components.Schemas.SchemaFromRef(op.RequestBody.Content["application/json"].Schema.Ref)
+			schema := api.OpenAPI().Components.Schemas.SchemaFromRef(
+				op.RequestBody.Content["application/json"].Schema.Ref,
+			)
 			member := slices.Sorted(maps.Keys(schema.Properties))[0]
 			whole := `{"` + member + `":"x"}`
 
@@ -730,22 +1079,49 @@ func TestAPIV1BodyDecoding(t *testing.T) {
 
 				t.Run(op.OperationID+" "+name, func(t *testing.T) {
 					res := h.callHuma(method, concrete, []byte(body))
-					assert.Equal(t, http.StatusBadRequest, res.status, "body: %s", res.body)
+					assert.Equal(
+						t,
+						http.StatusBadRequest,
+						res.status,
+						"body: %s",
+						res.body,
+					)
 				})
 			}
 
 			for _, together := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s read fails, error with the bytes %v", op.OperationID, together), func(t *testing.T) {
-					req := httptest.NewRequestWithContext(context.Background(), method, concrete,
-						&failingBody{data: []byte(whole), err: io.ErrUnexpectedEOF, together: together})
-					req.Header.Set("Content-Type", "application/json")
+				t.Run(
+					fmt.Sprintf(
+						"%s read fails, error with the bytes %v",
+						op.OperationID,
+						together,
+					),
+					func(t *testing.T) {
+						req := httptest.NewRequestWithContext(
+							context.Background(),
+							method,
+							concrete,
+							&failingBody{
+								data:     []byte(whole),
+								err:      io.ErrUnexpectedEOF,
+								together: together,
+							},
+						)
+						req.Header.Set("Content-Type", "application/json")
 
-					rec := httptest.NewRecorder()
-					h.huma.ServeHTTP(rec, req)
+						rec := httptest.NewRecorder()
+						h.huma.ServeHTTP(rec, req)
 
-					assert.Equal(t, http.StatusInternalServerError, rec.Code, "body: %s", rec.Body.String())
-					assert.Contains(t, rec.Body.String(), "cannot read request body")
-				})
+						assert.Equal(
+							t,
+							http.StatusInternalServerError,
+							rec.Code,
+							"body: %s",
+							rec.Body.String(),
+						)
+						assert.Contains(t, rec.Body.String(), "cannot read request body")
+					},
+				)
 			}
 		}
 	}
@@ -778,32 +1154,147 @@ func TestAPIV1BodyPathField(t *testing.T) {
 		body   string
 		status int
 	}{
-		{"routes, bool ID", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":true}`, http.StatusBadRequest},
-		{"routes, both spellings", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":"1","node_id":"1"}`, http.StatusBadRequest},
-		{"routes, other node", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":"2"}`, http.StatusBadRequest},
-		{"routes, not a number", "/api/v1/node/1/approve_routes", `{"routes":[],"node_id":"one"}`, http.StatusBadRequest},
-		{"routes, same ID as string", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":"1"}`, http.StatusOK},
-		{"routes, same ID as number", "/api/v1/node/1/approve_routes", `{"routes":[],"node_id":1}`, http.StatusOK},
+		{
+			"routes, bool ID",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":true}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, both spellings",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":"1","node_id":"1"}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, other node",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":"2"}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, not a number",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"node_id":"one"}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, same ID as string",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":"1"}`,
+			http.StatusOK,
+		},
+		{
+			"routes, same ID as number",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"node_id":1}`,
+			http.StatusOK,
+		},
 		// protojson's uint64 rules (wrapperspb.UInt64Value at the tag's
 		// google.golang.org/protobuf v1.36.12).
-		{"routes, ID 1.0", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":1.0}`, http.StatusOK},
-		{"routes, ID \"1e0\"", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":"1e0"}`, http.StatusOK},
-		{"routes, ID 0.1e1", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":0.1e1}`, http.StatusOK},
-		{"routes, ID null", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":null}`, http.StatusOK},
-		{"routes, ID \"01\"", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":"01"}`, http.StatusBadRequest},
-		{"routes, ID -1", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":-1}`, http.StatusBadRequest},
-		{"routes, ID 1.5", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":1.5}`, http.StatusBadRequest},
-		{"routes, ID overflow", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":18446744073709551616}`, http.StatusBadRequest},
+		{
+			"routes, ID 1.0",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":1.0}`,
+			http.StatusOK,
+		},
+		{
+			"routes, ID \"1e0\"",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":"1e0"}`,
+			http.StatusOK,
+		},
+		{
+			"routes, ID 0.1e1",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":0.1e1}`,
+			http.StatusOK,
+		},
+		{
+			"routes, ID null",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":null}`,
+			http.StatusOK,
+		},
+		{
+			"routes, ID \"01\"",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":"01"}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, ID -1",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":-1}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, ID 1.5",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":1.5}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, ID overflow",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":18446744073709551616}`,
+			http.StatusBadRequest,
+		},
 		// "" is no ID: v0.29.7 refused it before the RPC, main (422) too.
-		{"routes, ID empty string", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":""}`, http.StatusBadRequest},
-		{"routes, proto ID empty string", "/api/v1/node/1/approve_routes", `{"routes":[],"node_id":""}`, http.StatusBadRequest},
-		{"routes, proto ID null", "/api/v1/node/1/approve_routes", `{"routes":[],"node_id":null}`, http.StatusOK},
-		{"tags, ID empty string", "/api/v1/node/1/tags", `{"tags":["tag:x"],"nodeId":""}`, http.StatusBadRequest},
-		{"tags, proto ID empty string", "/api/v1/node/1/tags", `{"tags":["tag:x"],"node_id":""}`, http.StatusBadRequest},
-		{"routes, ID with space", "/api/v1/node/1/approve_routes", `{"routes":[],"nodeId":" 1"}`, http.StatusBadRequest},
-		{"routes, unrelated member", "/api/v1/node/1/approve_routes", `{"routes":[],"comment":"x"}`, http.StatusOK},
-		{"tags, bool ID", "/api/v1/node/1/tags", `{"tags":["tag:x"],"nodeId":true}`, http.StatusBadRequest},
-		{"tags, both spellings", "/api/v1/node/1/tags", `{"tags":["tag:x"],"nodeId":"1","node_id":"1"}`, http.StatusBadRequest},
+		{
+			"routes, ID empty string",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":""}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, proto ID empty string",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"node_id":""}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, proto ID null",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"node_id":null}`,
+			http.StatusOK,
+		},
+		{
+			"tags, ID empty string",
+			"/api/v1/node/1/tags",
+			`{"tags":["tag:x"],"nodeId":""}`,
+			http.StatusBadRequest,
+		},
+		{
+			"tags, proto ID empty string",
+			"/api/v1/node/1/tags",
+			`{"tags":["tag:x"],"node_id":""}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, ID with space",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"nodeId":" 1"}`,
+			http.StatusBadRequest,
+		},
+		{
+			"routes, unrelated member",
+			"/api/v1/node/1/approve_routes",
+			`{"routes":[],"comment":"x"}`,
+			http.StatusOK,
+		},
+		{
+			"tags, bool ID",
+			"/api/v1/node/1/tags",
+			`{"tags":["tag:x"],"nodeId":true}`,
+			http.StatusBadRequest,
+		},
+		{
+			"tags, both spellings",
+			"/api/v1/node/1/tags",
+			`{"tags":["tag:x"],"nodeId":"1","node_id":"1"}`,
+			http.StatusBadRequest,
+		},
 	}
 
 	// One server; each row starts from the same stored routes and tags.
@@ -824,7 +1315,12 @@ func TestAPIV1BodyPathField(t *testing.T) {
 			if tt.status == http.StatusOK {
 				assert.Empty(t, node.ApprovedRoutes().AsSlice())
 			} else {
-				assert.Equal(t, []netip.Prefix{route}, node.ApprovedRoutes().AsSlice(), "a refused request must not touch the routes")
+				assert.Equal(
+					t,
+					[]netip.Prefix{route},
+					node.ApprovedRoutes().AsSlice(),
+					"a refused request must not touch the routes",
+				)
 				assert.Empty(t, node.Tags().AsSlice())
 			}
 		})
@@ -852,7 +1348,12 @@ func TestAPIV1BodyReadDeadline(t *testing.T) {
 
 	go func() { _, _ = pw.Write([]byte(`{"name":`)) }()
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+"/api/v1/user", pr)
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		srv.URL+"/api/v1/user",
+		pr,
+	)
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 
@@ -900,23 +1401,45 @@ func TestAPIV1BodyIDForms(t *testing.T) {
 	t.Run("createPreAuthKey user", func(t *testing.T) {
 		// What the key is made for: no user, alice, or refused.
 		want := map[string]string{
-			"absent": "none", "null": "none", "empty": "none", "zero": "none", "zero string": "none",
-			"valid": "alice", "valid number": "alice", "leading zero": "refused", "not a number": "refused",
+			"absent":       "none",
+			"null":         "none",
+			"empty":        "none",
+			"zero":         "none",
+			"zero string":  "none",
+			"valid":        "alice",
+			"valid number": "alice",
+			"leading zero": "refused",
+			"not a number": "refused",
 		}
 
 		for _, f := range forms {
 			h := newFastAPIV1Harness(t)
 			h.app.state.CreateUserForTest("alice")
 
-			res := h.callHuma(http.MethodPost, "/api/v1/preauthkey",
-				[]byte(`{`+member("user", f.member)+`"aclTags":["tag:x"],"expiration":"2099-01-01T00:00:00Z"}`))
+			res := h.callHuma(
+				http.MethodPost,
+				"/api/v1/preauthkey",
+				[]byte(
+					`{`+member(
+						"user",
+						f.member,
+					)+`"aclTags":["tag:x"],"expiration":"2099-01-01T00:00:00Z"}`,
+				),
+			)
 
 			keys, err := h.app.state.ListPreAuthKeys()
 			require.NoError(t, err)
 
 			switch want[f.name] {
 			case "refused":
-				assert.Equal(t, http.StatusBadRequest, res.status, "%s: %s", f.name, res.body)
+				assert.Equal(
+					t,
+					http.StatusBadRequest,
+					res.status,
+					"%s: %s",
+					f.name,
+					res.body,
+				)
 				assert.Empty(t, keys, f.name)
 			case "none":
 				require.Equal(t, http.StatusOK, res.status, "%s: %s", f.name, res.body)
@@ -934,10 +1457,15 @@ func TestAPIV1BodyIDForms(t *testing.T) {
 	t.Run("expirePreAuthKey id", func(t *testing.T) {
 		// Expired, or left as it was: no ID is not found, a bad one refused.
 		want := map[string]int{
-			"absent": http.StatusNotFound, "null": http.StatusNotFound, "empty": http.StatusNotFound,
-			"zero": http.StatusNotFound, "zero string": http.StatusNotFound,
-			"valid": http.StatusOK, "valid number": http.StatusOK,
-			"leading zero": http.StatusBadRequest, "not a number": http.StatusBadRequest,
+			"absent":       http.StatusNotFound,
+			"null":         http.StatusNotFound,
+			"empty":        http.StatusNotFound,
+			"zero":         http.StatusNotFound,
+			"zero string":  http.StatusNotFound,
+			"valid":        http.StatusOK,
+			"valid number": http.StatusOK,
+			"leading zero": http.StatusBadRequest,
+			"not a number": http.StatusBadRequest,
 		}
 
 		for _, f := range forms {
@@ -945,10 +1473,20 @@ func TestAPIV1BodyIDForms(t *testing.T) {
 			user := h.app.state.CreateUserForTest("alice")
 			later := time.Now().Add(time.Hour).Truncate(time.Second).UTC()
 
-			_, err := h.app.state.CreatePreAuthKey(user.TypedID(), false, false, &later, nil)
+			_, err := h.app.state.CreatePreAuthKey(
+				user.TypedID(),
+				false,
+				false,
+				&later,
+				nil,
+			)
 			require.NoError(t, err)
 
-			res := h.callHuma(http.MethodPost, "/api/v1/preauthkey/expire", []byte(`{`+strings.TrimSuffix(member("id", f.member), ",")+`}`))
+			res := h.callHuma(
+				http.MethodPost,
+				"/api/v1/preauthkey/expire",
+				[]byte(`{`+strings.TrimSuffix(member("id", f.member), ",")+`}`),
+			)
 			assert.Equal(t, want[f.name], res.status, "%s: %s", f.name, res.body)
 
 			keys, err := h.app.state.ListPreAuthKeys()
@@ -959,9 +1497,20 @@ func TestAPIV1BodyIDForms(t *testing.T) {
 			// A refusal leaves the seeded instant exactly, not merely in
 			// the future.
 			if res.status == http.StatusOK {
-				assert.True(t, keys[0].Expiration.Before(time.Now()), "%s: expired", f.name)
+				assert.True(
+					t,
+					keys[0].Expiration.Before(time.Now()),
+					"%s: expired",
+					f.name,
+				)
 			} else {
-				assert.True(t, later.Equal(*keys[0].Expiration), "%s: stored %v", f.name, keys[0].Expiration)
+				assert.True(
+					t,
+					later.Equal(*keys[0].Expiration),
+					"%s: stored %v",
+					f.name,
+					keys[0].Expiration,
+				)
 			}
 		}
 	})
@@ -969,10 +1518,15 @@ func TestAPIV1BodyIDForms(t *testing.T) {
 	t.Run("expireApiKey id", func(t *testing.T) {
 		// No ID and no prefix is "must provide id or prefix".
 		want := map[string]int{
-			"absent": http.StatusBadRequest, "null": http.StatusBadRequest, "empty": http.StatusBadRequest,
-			"zero": http.StatusBadRequest, "zero string": http.StatusBadRequest,
-			"valid": http.StatusOK, "valid number": http.StatusOK,
-			"leading zero": http.StatusBadRequest, "not a number": http.StatusBadRequest,
+			"absent":       http.StatusBadRequest,
+			"null":         http.StatusBadRequest,
+			"empty":        http.StatusBadRequest,
+			"zero":         http.StatusBadRequest,
+			"zero string":  http.StatusBadRequest,
+			"valid":        http.StatusOK,
+			"valid number": http.StatusOK,
+			"leading zero": http.StatusBadRequest,
+			"not a number": http.StatusBadRequest,
 		}
 
 		for _, f := range forms {
@@ -982,7 +1536,11 @@ func TestAPIV1BodyIDForms(t *testing.T) {
 			_, _, err := h.app.state.CreateAPIKey(&later)
 			require.NoError(t, err)
 
-			res := h.callHuma(http.MethodPost, "/api/v1/apikey/expire", []byte(`{`+strings.TrimSuffix(member("id", f.member), ",")+`}`))
+			res := h.callHuma(
+				http.MethodPost,
+				"/api/v1/apikey/expire",
+				[]byte(`{`+strings.TrimSuffix(member("id", f.member), ",")+`}`),
+			)
 			assert.Equal(t, want[f.name], res.status, "%s: %s", f.name, res.body)
 
 			keys, err := h.app.state.ListAPIKeys()
@@ -991,9 +1549,20 @@ func TestAPIV1BodyIDForms(t *testing.T) {
 			require.NotNil(t, keys[0].Expiration)
 
 			if res.status == http.StatusOK {
-				assert.True(t, keys[0].Expiration.Before(time.Now()), "%s: expired", f.name)
+				assert.True(
+					t,
+					keys[0].Expiration.Before(time.Now()),
+					"%s: expired",
+					f.name,
+				)
 			} else {
-				assert.True(t, later.Equal(*keys[0].Expiration), "%s: stored %v", f.name, keys[0].Expiration)
+				assert.True(
+					t,
+					later.Equal(*keys[0].Expiration),
+					"%s: stored %v",
+					f.name,
+					keys[0].Expiration,
+				)
 			}
 		}
 	})
@@ -1004,10 +1573,15 @@ func TestAPIV1BodyIDForms(t *testing.T) {
 		// is refused and the routes stay.
 		route := netip.MustParsePrefix("10.0.0.0/24")
 		want := map[string]int{
-			"absent": http.StatusOK, "null": http.StatusOK, "empty": http.StatusBadRequest,
-			"zero": http.StatusBadRequest, "zero string": http.StatusBadRequest,
-			"valid": http.StatusOK, "valid number": http.StatusOK,
-			"leading zero": http.StatusBadRequest, "not a number": http.StatusBadRequest,
+			"absent":       http.StatusOK,
+			"null":         http.StatusOK,
+			"empty":        http.StatusBadRequest,
+			"zero":         http.StatusBadRequest,
+			"zero string":  http.StatusBadRequest,
+			"valid":        http.StatusOK,
+			"valid number": http.StatusOK,
+			"leading zero": http.StatusBadRequest,
+			"not a number": http.StatusBadRequest,
 		}
 
 		h := newFastAPIV1Harness(t)
@@ -1017,16 +1591,31 @@ func TestAPIV1BodyIDForms(t *testing.T) {
 			_, _, err := h.app.state.SetApprovedRoutes(1, []netip.Prefix{route})
 			require.NoError(t, err)
 
-			res := h.callHuma(http.MethodPost, "/api/v1/node/1/approve_routes", []byte(`{`+member("nodeId", f.member)+`"routes":[]}`))
+			res := h.callHuma(
+				http.MethodPost,
+				"/api/v1/node/1/approve_routes",
+				[]byte(`{`+member("nodeId", f.member)+`"routes":[]}`),
+			)
 			assert.Equal(t, want[f.name], res.status, "%s: %s", f.name, res.body)
 
 			node, ok := h.app.state.GetNodeByID(1)
 			require.True(t, ok)
 
 			if res.status == http.StatusOK {
-				assert.Empty(t, node.ApprovedRoutes().AsSlice(), "%s: routes replaced", f.name)
+				assert.Empty(
+					t,
+					node.ApprovedRoutes().AsSlice(),
+					"%s: routes replaced",
+					f.name,
+				)
 			} else {
-				assert.Equal(t, []netip.Prefix{route}, node.ApprovedRoutes().AsSlice(), "%s: routes kept", f.name)
+				assert.Equal(
+					t,
+					[]netip.Prefix{route},
+					node.ApprovedRoutes().AsSlice(),
+					"%s: routes kept",
+					f.name,
+				)
 			}
 		}
 	})
@@ -1042,20 +1631,60 @@ func TestAPIV1BodyMediaType(t *testing.T) {
 		status      int
 		display     string // stored display name of user ed; "" = no user
 	}{
-		{"application/json", `{"name":"ed","display_name":"Editor"}`, http.StatusOK, "Editor"},
-		{"application/json; charset=utf-8", `{"name":"ed","display_name":"Editor"}`, http.StatusOK, "Editor"},
-		{"application/vnd.example+json", `{"name":"ed","display_name":"Editor"}`, http.StatusOK, "Editor"},
-		{"", `{"name":"ed","display_name":"Editor"}`, http.StatusOK, "Editor"},
-		{"application/vnd.example+json", `{"name":"ed","displayName":"A","display_name":"B"}`, http.StatusBadRequest, ""},
-		{"application/vnd.example+json", `{"name":"ed"]`, http.StatusBadRequest, ""},
-		{"text/plain", `{"name":"ed","display_name":"Editor"}`, http.StatusUnsupportedMediaType, ""},
+		{
+			"application/json",
+			`{"name":"ed","display_name":"Editor"}`,
+			http.StatusOK,
+			"Editor",
+		},
+		{
+			"application/json; charset=utf-8",
+			`{"name":"ed","display_name":"Editor"}`,
+			http.StatusOK,
+			"Editor",
+		},
+		{
+			"application/vnd.example+json",
+			`{"name":"ed","display_name":"Editor"}`,
+			http.StatusOK,
+			"Editor",
+		},
+		{
+			"",
+			`{"name":"ed","display_name":"Editor"}`,
+			http.StatusOK,
+			"Editor",
+		},
+		{
+			"application/vnd.example+json",
+			`{"name":"ed","displayName":"A","display_name":"B"}`,
+			http.StatusBadRequest,
+			"",
+		},
+		{
+			"application/vnd.example+json",
+			`{"name":"ed"]`,
+			http.StatusBadRequest,
+			"",
+		},
+		{
+			"text/plain",
+			`{"name":"ed","display_name":"Editor"}`,
+			http.StatusUnsupportedMediaType,
+			"",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.contentType+" "+tt.body, func(t *testing.T) {
 			h := newFastAPIV1Harness(t)
 
-			req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/user", strings.NewReader(tt.body))
+			req := httptest.NewRequestWithContext(
+				context.Background(),
+				http.MethodPost,
+				"/api/v1/user",
+				strings.NewReader(tt.body),
+			)
 			if tt.contentType != "" {
 				req.Header.Set("Content-Type", tt.contentType)
 			}

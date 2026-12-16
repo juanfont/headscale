@@ -16,7 +16,9 @@ func Default() types.Config {
 		UnixSocket:           "/var/run/headscale/headscale.sock",
 		UnixSocketPermission: 0o770,
 		CheckUpdates:         true,
-		Noise:                types.NoiseConfig{PrivateKeyPath: "/var/lib/headscale/noise_private.key"},
+		Noise: types.NoiseConfig{
+			PrivateKeyPath: "/var/lib/headscale/noise_private.key",
+		},
 		Prefixes: types.PrefixesConfig{
 			V4:         new(netip.MustParsePrefix("100.64.0.0/10")),
 			V6:         new(netip.MustParsePrefix("fd7a:115c:a1e0::/48")),
@@ -38,7 +40,9 @@ func Default() types.Config {
 				VerifyClients:  true,
 				AddRegionToMap: true,
 			},
-			URLs:            []types.HTTPURL{"https://controlplane.tailscale.com/derpmap/default"},
+			URLs: []types.HTTPURL{
+				"https://controlplane.tailscale.com/derpmap/default",
+			},
 			RefreshInterval: 3 * time.Hour,
 		},
 		Database: types.DatabaseConfig{
@@ -59,8 +63,11 @@ func Default() types.Config {
 			MagicDNS:         true,
 			BaseDomain:       types.DefaultBaseDomain,
 			OverrideLocalDNS: true,
-			Nameservers:      types.Nameservers{Global: []string{}, Split: map[string][]string{}},
-			SearchDomains:    []string{},
+			Nameservers: types.Nameservers{
+				Global: []string{},
+				Split:  map[string][]string{},
+			},
+			SearchDomains: []string{},
 			Challenge: types.DNSChallengeConfig{
 				PropagationTimeout: 2 * time.Minute,
 				Resolvers:          types.DefaultChallengeResolvers(),

@@ -99,14 +99,23 @@ type nameReplay struct {
 	services map[string][]string
 }
 
-func (n *nameReplay) replay(t *testing.T, c *testcapture.Capture, evaluated map[string]bool) {
+func (n *nameReplay) replay(
+	t *testing.T,
+	c *testcapture.Capture,
+	evaluated map[string]bool,
+) {
 	t.Helper()
 
 	n.c = c
 
 	for _, step := range c.Steps {
-		require.Contains(t, []string{"observed", "expected-refusal"}, step.Result,
-			"%s: the replay follows every step", step.Name)
+		require.Contains(
+			t,
+			[]string{"observed", "expected-refusal"},
+			step.Result,
+			"%s: the replay follows every step",
+			step.Name,
+		)
 
 		answers := n.applyStep(t, step)
 
@@ -116,7 +125,13 @@ func (n *nameReplay) replay(t *testing.T, c *testcapture.Capture, evaluated map[
 		}
 
 		t.Run(c.TestID+"/"+step.Name, func(t *testing.T) {
-			holdChecks(t, nameSkipReasons, c.TestID+"/"+step.Name+"/", n.checks(t, step, devices, answers), evaluated)
+			holdChecks(
+				t,
+				nameSkipReasons,
+				c.TestID+"/"+step.Name+"/",
+				n.checks(t, step, devices, answers),
+				evaluated,
+			)
 		})
 	}
 }
@@ -188,7 +203,10 @@ func (n *nameReplay) service(t *testing.T, stepName string, a testcapture.Action
 
 	for _, name := range slices.Sorted(maps.Keys(n.services)) {
 		for _, addr := range n.services[name] {
-			records = append(records, tailcfg.DNSRecord{Name: name + "." + n.domain + ".", Value: addr})
+			records = append(
+				records,
+				tailcfg.DNSRecord{Name: name + "." + n.domain + ".", Value: addr},
+			)
 		}
 	}
 
@@ -201,7 +219,12 @@ func (n *nameReplay) service(t *testing.T, stepName string, a testcapture.Action
 // list, its label and hostname; per step, the viewer's peers, the v2 name's
 // domain and which devices exist; per node SaaS captured, its extra records;
 // and per rename or delete, its status and, for a refusal, its message.
-func (n *nameReplay) checks(t *testing.T, step testcapture.Step, devices []saasDevice, answers map[int]apiAnswer) []stepCheck {
+func (n *nameReplay) checks(
+	t *testing.T,
+	step testcapture.Step,
+	devices []saasDevice,
+	answers map[int]apiAnswer,
+) []stepCheck {
 	t.Helper()
 
 	saasViewer := step.Captures[nameViewer].Netmap
@@ -230,26 +253,43 @@ func (n *nameReplay) checks(t *testing.T, step testcapture.Step, devices []saasD
 
 		saasSelf, captured := step.Captures[x]
 
-		checks = append(checks,
-			stepCheck{x + "/label", agreed(label, peerName(saasSeen, saasMissing), selfLabel(saasSelf.Netmap, captured)), func() string {
-				dev, missing := n.hsDevice(t, x)
-				if missing != "" {
-					return missing
-				}
+		checks = append(
+			checks,
+			stepCheck{
+				x + "/label",
+				agreed(
+					label,
+					peerName(saasSeen, saasMissing),
+					selfLabel(saasSelf.Netmap, captured),
+				),
+				func() string {
+					dev, missing := n.hsDevice(t, x)
+					if missing != "" {
+						return missing
+					}
 
-				hsLabel, _, _ := strings.Cut(dev.Name, ".")
-				seen, seenMissing := n.hsSeen(x)
+					hsLabel, _, _ := strings.Cut(dev.Name, ".")
+					seen, seenMissing := n.hsSeen(x)
 
-				return agreed(hsLabel, peerName(seen, seenMissing), selfLabel(n.clients[x].Netmap(), captured))
-			}},
-			stepCheck{x + "/hostname", agreed(d.Hostname, peerHostname(saasSeen, saasMissing), ""), func() string {
-				dev, missing := n.hsDevice(t, x)
-				if missing != "" {
-					return missing
-				}
+					return agreed(
+						hsLabel,
+						peerName(seen, seenMissing),
+						selfLabel(n.clients[x].Netmap(), captured),
+					)
+				},
+			},
+			stepCheck{
+				x + "/hostname",
+				agreed(d.Hostname, peerHostname(saasSeen, saasMissing), ""),
+				func() string {
+					dev, missing := n.hsDevice(t, x)
+					if missing != "" {
+						return missing
+					}
 
-				return agreed(dev.Hostname, peerHostname(n.hsSeen(x)), "")
-			}},
+					return agreed(dev.Hostname, peerHostname(n.hsSeen(x)), "")
+				},
+			},
 		)
 	}
 
@@ -263,10 +303,15 @@ func (n *nameReplay) checks(t *testing.T, step testcapture.Step, devices []saasD
 		}
 	}
 
-	checks = append(checks,
-		stepCheck{nameViewer + "/peers", peerAliases(saasViewer, inTopology(n.saasAlias)), func() string {
-			return peerAliases(n.clients[nameViewer].Netmap(), inTopology(n.hsAlias))
-		}},
+	checks = append(
+		checks,
+		stepCheck{
+			nameViewer + "/peers",
+			peerAliases(saasViewer, inTopology(n.saasAlias)),
+			func() string {
+				return peerAliases(n.clients[nameViewer].Netmap(), inTopology(n.hsAlias))
+			},
+		},
 		stepCheck{"devices", sortedStrings(listed), func() string {
 			var live []string
 
@@ -298,13 +343,17 @@ func (n *nameReplay) checks(t *testing.T, step testcapture.Step, devices []saasD
 		saas := step.Captures[x].Netmap
 		require.NotNil(t, saas, "%s: no netmap of %s", step.Name, x)
 
-		checks = append(checks, stepCheck{x + "/records", renderRecords(saas), func() string {
-			return renderRecords(n.clients[x].Netmap())
-		}})
+		checks = append(
+			checks,
+			stepCheck{x + "/records", renderRecords(saas), func() string {
+				return renderRecords(n.clients[x].Netmap())
+			}},
+		)
 	}
 
 	for i, a := range step.Actions {
-		if a.Kind != "api" || a.Method == http.MethodGet || !strings.HasPrefix(a.Path, "/device/") {
+		if a.Kind != "api" || a.Method == http.MethodGet ||
+			!strings.HasPrefix(a.Path, "/device/") {
 			continue
 		}
 
@@ -312,7 +361,14 @@ func (n *nameReplay) checks(t *testing.T, step testcapture.Step, devices []saasD
 		require.True(t, ok, "%s: %s %s not replayed", step.Name, a.Method, a.Path)
 
 		idx := strconv.Itoa(i)
-		checks = append(checks, stepCheck{idx + "/status", strconv.Itoa(a.Status), func() string { return strconv.Itoa(got.status) }})
+		checks = append(
+			checks,
+			stepCheck{
+				idx + "/status",
+				strconv.Itoa(a.Status),
+				func() string { return strconv.Itoa(got.status) },
+			},
+		)
 
 		if a.Status >= http.StatusBadRequest {
 			want := errorMessage(a.Response)
@@ -448,5 +504,8 @@ func errorMessage(body []byte) string {
 		texts = append(texts, x.Message)
 	}
 
-	return strings.Join(slices.DeleteFunc(texts, func(s string) bool { return s == "" }), " | ")
+	return strings.Join(
+		slices.DeleteFunc(texts, func(s string) bool { return s == "" }),
+		" | ",
+	)
 }

@@ -84,7 +84,12 @@ func TestWholeCredential(t *testing.T) {
 			append([]string{"run"}, tt.args...),
 			Env{Stdout: io.Discard, Stderr: &stderr},
 		)
-		require.Equal(t, tt.stderr, stderr.String(), tt.args)
+		require.Equal(
+			t,
+			tt.stderr,
+			stderr.String(),
+			tt.args,
+		)
 		require.Equal(
 			t,
 			map[bool]int{true: 0, false: 1}[tt.stderr == ""],

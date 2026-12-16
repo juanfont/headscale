@@ -269,8 +269,12 @@ func registerOAuthClients(api huma.API, b Backend) {
 		{
 			code: CodeInvalidScope,
 		},
-		{code: CodeScopeRequiresTags},
-		{code: CodeTagsNotPermitted},
+		{
+			code: CodeScopeRequiresTags,
+		},
+		{
+			code: CodeTagsNotPermitted,
+		},
 	}, func(ctx context.Context, in *createOAuthClientInput) (*createdOAuthClientOutput, error) {
 		return b.createOAuthClient(ctx, in.Body)
 	})

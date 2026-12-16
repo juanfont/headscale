@@ -142,9 +142,19 @@ var reauthNotCompared = []string{
 
 // reauthCompatTests are the captures [runReauthCompat] replays.
 var reauthCompatTests = []string{
-	"reauth", "reauth-foreign", "reauth-owner", "identity", "reauth-user", "tag-owner-chain",
-	"tag-member", "tag-tagged",
-	"reauth-wake", "reauth-wake-tsnet", "reauth-wake-tags", "tag-gone", "tag-claim",
+	"reauth",
+	"reauth-foreign",
+	"reauth-owner",
+	"identity",
+	"reauth-user",
+	"tag-owner-chain",
+	"tag-member",
+	"tag-tagged",
+	"reauth-wake",
+	"reauth-wake-tsnet",
+	"reauth-wake-tags",
+	"tag-gone",
+	"tag-claim",
 }
 
 // reauthObservers stay up through a capture: their view of each cell and
@@ -198,8 +208,12 @@ func runReauthCompat(t *testing.T, id string, viaLogin bool) {
 	require.NotNil(t, days, "%s: no key duration", id)
 
 	run := &reauthRun{
-		c:         c,
-		r:         newStepReplay(t, c, servertest.WithNodeExpiry(time.Duration(*days)*24*time.Hour)),
+		c: c,
+		r: newStepReplay(
+			t,
+			c,
+			servertest.WithNodeExpiry(time.Duration(*days)*24*time.Hour),
+		),
 		viaLogin:  viaLogin,
 		loggedOut: map[string]bool{},
 		saasFirst: map[string]deviceView{},
@@ -223,15 +237,25 @@ func runReauthCompat(t *testing.T, id string, viaLogin bool) {
 		}
 
 		if step.Result == "setup-failed" {
-			require.False(t, slices.ContainsFunc(step.Actions, func(a testcapture.Action) bool {
-				return a.Kind != "api" || a.Status < http.StatusBadRequest
-			}), "%s: a failed setup is skipped only when SaaS refused all of it", step.Name)
+			require.False(
+				t,
+				slices.ContainsFunc(step.Actions, func(a testcapture.Action) bool {
+					return a.Kind != "api" || a.Status < http.StatusBadRequest
+				}),
+				"%s: a failed setup is skipped only when SaaS refused all of it",
+				step.Name,
+			)
 
 			continue
 		}
 
-		require.Contains(t, []string{"observed", "expected-refusal"}, step.Result,
-			"%s: the replay follows every step", step.Name)
+		require.Contains(
+			t,
+			[]string{"observed", "expected-refusal"},
+			step.Result,
+			"%s: the replay follows every step",
+			step.Name,
+		)
 
 		run.step(t, step)
 	}
@@ -280,7 +304,11 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 	r := run.r
 	cells, logins := stepCells(step)
 
-	prev := before{attempts: map[string]int{}, views: map[string]deviceView{}, disco: map[string]string{}}
+	prev := before{
+		attempts: map[string]int{},
+		views:    map[string]deviceView{},
+		disco:    map[string]string{},
+	}
 
 	for _, cell := range cells {
 		if cl, ok := r.clients[cell]; ok {
@@ -330,7 +358,16 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 		}
 
 		login, isLogin := logins[cell]
-		checks = append(checks, run.cellChecks(step, cell, saasDeviceViews(run.c, devices, cell, readAt), prev, login, isLogin)...)
+		checks = append(
+			checks,
+			run.cellChecks(
+				step,
+				cell,
+				saasDeviceViews(run.c, devices, cell, readAt),
+				prev,
+				login,
+				isLogin,
+			)...)
 	}
 
 	if !run.viaLogin {
@@ -416,8 +453,13 @@ func (run *reauthRun) cellChecks(
 	check("created-by", renderUsers(want), func() string { return renderUsers(got()) })
 
 	if run.viaLogin {
-		if len(want) > 0 && !slices.ContainsFunc(want, func(v deviceView) bool { return !v.tagged }) {
-			check("expiry", renderExpiry(want, run.saasPrev), func() string { return renderExpiry(got(), prev.views) })
+		if len(want) > 0 &&
+			!slices.ContainsFunc(want, func(v deviceView) bool { return !v.tagged }) {
+			check(
+				"expiry",
+				renderExpiry(want, run.saasPrev),
+				func() string { return renderExpiry(got(), prev.views) },
+			)
 		}
 
 		return checks
@@ -425,21 +467,46 @@ func (run *reauthRun) cellChecks(
 
 	if isLogin {
 		check("outcome", registerOutcome(step.Register[login.Node]), func() string {
-			return registerOutcome(r.clients[cell].RegisterAttempts()[prev.attempts[cell]:])
+			return registerOutcome(
+				r.clients[cell].RegisterAttempts()[prev.attempts[cell]:],
+			)
 		})
 		check("tag-refusal", tagRefusal(step.Register[login.Node]), func() string {
 			return tagRefusal(r.clients[cell].RegisterAttempts()[prev.attempts[cell]:])
 		})
 	}
 
-	if slices.ContainsFunc(want, func(v deviceView) bool { _, ok := run.saasPrev[v.id]; return ok }) {
-		check("node-key", renderNodeKeys(want, run.saasPrev), func() string { return renderNodeKeys(got(), prev.views) })
+	if slices.ContainsFunc(
+		want,
+		func(v deviceView) bool { _, ok := run.saasPrev[v.id]; return ok },
+	) {
+		check(
+			"node-key",
+			renderNodeKeys(want, run.saasPrev),
+			func() string { return renderNodeKeys(got(), prev.views) },
+		)
 	}
 
-	check("expiry", renderExpiry(want, run.saasPrev), func() string { return renderExpiry(got(), prev.views) })
-	check("expires", renderDeadlines(want), func() string { return renderDeadlines(got()) })
-	check("expiry-switch", renderSwitches(want), func() string { return renderSwitches(got()) })
-	check("ephemeral", renderEphemeral(want), func() string { return renderEphemeral(got()) })
+	check(
+		"expiry",
+		renderExpiry(want, run.saasPrev),
+		func() string { return renderExpiry(got(), prev.views) },
+	)
+	check(
+		"expires",
+		renderDeadlines(want),
+		func() string { return renderDeadlines(got()) },
+	)
+	check(
+		"expiry-switch",
+		renderSwitches(want),
+		func() string { return renderSwitches(got()) },
+	)
+	check(
+		"ephemeral",
+		renderEphemeral(want),
+		func() string { return renderEphemeral(got()) },
+	)
 
 	self := step.Captures[cell]
 	restarted := slices.ContainsFunc(step.Actions, func(a testcapture.Action) bool {
@@ -468,7 +535,10 @@ func (run *reauthRun) cellChecks(
 
 		if restarted {
 			selfID := self.Netmap.SelfNode.ID()
-			saas := discoChange(peerDisco(run.prevCaptures[obs].Netmap, selfID), peerDisco(view.Netmap, selfID))
+			saas := discoChange(
+				peerDisco(run.prevCaptures[obs].Netmap, selfID),
+				peerDisco(view.Netmap, selfID),
+			)
 
 			check("disco-"+obs, saas, func() string {
 				views := got()
@@ -478,7 +548,10 @@ func (run *reauthRun) cellChecks(
 
 				v := views[len(views)-1]
 
-				return discoChange(prev.disco[obs+"/"+v.id], peerDisco(r.clients[obs].Netmap(), v.nodeID))
+				return discoChange(
+					prev.disco[obs+"/"+v.id],
+					peerDisco(r.clients[obs].Netmap(), v.nodeID),
+				)
 			})
 		}
 	}
@@ -516,7 +589,10 @@ func stepCells(step testcapture.Step) ([]string, map[string]testcapture.Action) 
 			add(a.Node)
 		case "api":
 			if strings.HasPrefix(a.Path, "/device/") {
-				alias, _, _ := strings.Cut(strings.TrimPrefix(a.Path, "/device/{device:"), "}")
+				alias, _, _ := strings.Cut(
+					strings.TrimPrefix(a.Path, "/device/{device:"),
+					"}",
+				)
 				add(alias)
 			}
 		}
@@ -537,7 +613,12 @@ func stepCells(step testcapture.Step) ([]string, map[string]testcapture.Action) 
 // login: a join, a new profile, or a relogin that starts a new login (forced,
 // or after a logout), made with a user's untagged key and accepted by SaaS.
 // A key's refusal says nothing about who may approve a login.
-func loginReplayable(step testcapture.Step, a testcapture.Action, keyTags map[string][]string, loggedOut bool) bool {
+func loginReplayable(
+	step testcapture.Step,
+	a testcapture.Action,
+	keyTags map[string][]string,
+	loggedOut bool,
+) bool {
 	switch a.Kind {
 	case "join", "login":
 	case "relogin":
@@ -557,8 +638,11 @@ func loginReplayable(step testcapture.Step, a testcapture.Action, keyTags map[st
 // oauthBeyondReplay reports whether a is an admin call on an OAuth client, or
 // a write its token made other than a mint SaaS accepted.
 func oauthBeyondReplay(a testcapture.Action) bool {
-	mint := a.Method == http.MethodPost && a.Path == "/tailnet/-/keys" && a.Status == http.StatusOK
-	tokenWrite := strings.HasPrefix(a.Principal, "token:") && a.Method != http.MethodGet && !mint
+	mint := a.Method == http.MethodPost && a.Path == "/tailnet/-/keys" &&
+		a.Status == http.StatusOK
+	tokenWrite := strings.HasPrefix(a.Principal, "token:") &&
+		a.Method != http.MethodGet &&
+		!mint
 
 	return a.Kind == "api" && (strings.Contains(a.Path, "{client:") || tokenWrite)
 }
@@ -568,7 +652,8 @@ func oauthBeyondReplay(a testcapture.Action) bool {
 // compared.
 func tagRefusal(attempts []testcapture.RegisterAttempt) string {
 	for _, a := range attempts {
-		if strings.Contains(a.Err, "requested tags") || strings.Contains(a.Err, "non-existent tag") {
+		if strings.Contains(a.Err, "requested tags") ||
+			strings.Contains(a.Err, "non-existent tag") {
 			return a.Err
 		}
 	}
@@ -603,7 +688,8 @@ func registerOutcome(attempts []testcapture.RegisterAttempt) string {
 // stepDeviceRead returns the step's last device list and when SaaS read it.
 func stepDeviceRead(step testcapture.Step) ([]saasDevice, time.Time, bool) {
 	for _, a := range slices.Backward(step.Actions) {
-		if a.Kind != "api" || a.Method != http.MethodGet || !strings.HasPrefix(a.Path, "/tailnet/-/devices") {
+		if a.Kind != "api" || a.Method != http.MethodGet ||
+			!strings.HasPrefix(a.Path, "/tailnet/-/devices") {
 			continue
 		}
 
@@ -615,7 +701,9 @@ func stepDeviceRead(step testcapture.Step) ([]saasDevice, time.Time, bool) {
 			return nil, time.Time{}, false
 		}
 
-		return out.Devices, step.At.Add(time.Duration(a.OffsetMS) * time.Millisecond), true
+		return out.Devices, step.At.Add(
+			time.Duration(a.OffsetMS) * time.Millisecond,
+		), true
 	}
 
 	return nil, time.Time{}, false
@@ -641,7 +729,12 @@ type deviceView struct {
 
 // saasDeviceViews returns the devices on cell's machine in join order: the
 // first device, then "#2" onward.
-func saasDeviceViews(c *testcapture.Capture, devices []saasDevice, cell string, at time.Time) []deviceView {
+func saasDeviceViews(
+	c *testcapture.Capture,
+	devices []saasDevice,
+	cell string,
+	at time.Time,
+) []deviceView {
 	var out []deviceView
 
 	for _, d := range devices {
@@ -712,7 +805,10 @@ func deviceLabelAlias(label string) string {
 // hsViews returns the nodes on alias's machine in join order.
 func (r *stepReplay) hsViews(alias string) []deviceView {
 	nodes := r.machineNodes(alias)
-	slices.SortFunc(nodes, func(a, b types.NodeView) int { return cmp.Compare(a.ID(), b.ID()) })
+	slices.SortFunc(
+		nodes,
+		func(a, b types.NodeView) int { return cmp.Compare(a.ID(), b.ID()) },
+	)
 
 	out := make([]deviceView, 0, len(nodes))
 
@@ -835,7 +931,10 @@ func renderSwitches(views []deviceView) string {
 }
 
 func renderEphemeral(views []deviceView) string {
-	return renderEach(views, func(v deviceView) string { return strconv.FormatBool(v.ephemeral) })
+	return renderEach(
+		views,
+		func(v deviceView) string { return strconv.FormatBool(v.ephemeral) },
+	)
 }
 
 // renderPeers gives how an observer sees each device: absent, expired or
@@ -955,7 +1054,11 @@ func (r *stepReplay) keyChecks(step testcapture.Step) []stepCheck {
 // filterChecks compares each captured observer's packet filter, as source
 // devices and ports per rule. The observer is every rule's destination, so
 // destinations are left out.
-func (r *stepReplay) filterChecks(t *testing.T, step testcapture.Step, devices []saasDevice) []stepCheck {
+func (r *stepReplay) filterChecks(
+	t *testing.T,
+	step testcapture.Step,
+	devices []saasDevice,
+) []stepCheck {
 	t.Helper()
 
 	saasNames := map[netip.Addr]string{}
@@ -990,26 +1093,32 @@ func (r *stepReplay) filterChecks(t *testing.T, step testcapture.Step, devices [
 			}
 
 			for _, dp := range rule.DstPorts {
-				want = append(want, filterLine(srcs, saasNames, dp.Ports.First, dp.Ports.Last))
+				want = append(
+					want,
+					filterLine(srcs, saasNames, dp.Ports.First, dp.Ports.Last),
+				)
 			}
 		}
 
-		checks = append(checks, stepCheck{obs + "/filter", filterLines(want), func() string {
-			nm := r.clients[obs].Netmap()
-			if nm == nil {
-				return "no netmap"
-			}
+		checks = append(
+			checks,
+			stepCheck{obs + "/filter", filterLines(want), func() string {
+				nm := r.clients[obs].Netmap()
+				if nm == nil {
+					return "no netmap"
+				}
 
-			names := r.addrNames()
+				names := r.addrNames()
 
-			var got []string
+				var got []string
 
-			for _, m := range nm.PacketFilter {
-				got = append(got, matchLines(m, names)...)
-			}
+				for _, m := range nm.PacketFilter {
+					got = append(got, matchLines(m, names)...)
+				}
 
-			return filterLines(got)
-		}})
+				return filterLines(got)
+			}},
+		)
 	}
 
 	return checks
@@ -1025,7 +1134,11 @@ func matchLines(m filter.Match, names map[netip.Addr]string) []string {
 }
 
 // filterLine renders one rule as "sources => first-last".
-func filterLine(srcs []netip.Prefix, names map[netip.Addr]string, first, last uint16) string {
+func filterLine(
+	srcs []netip.Prefix,
+	names map[netip.Addr]string,
+	first, last uint16,
+) string {
 	set := map[string]bool{}
 
 	// Headscale merges adjacent addresses into prefixes, so a Tailscale
@@ -1048,7 +1161,12 @@ func filterLine(srcs []netip.Prefix, names map[netip.Addr]string, first, last ui
 		}
 	}
 
-	return fmt.Sprintf("%s => %d-%d", strings.Join(slices.Sorted(maps.Keys(set)), ","), first, last)
+	return fmt.Sprintf(
+		"%s => %d-%d",
+		strings.Join(slices.Sorted(maps.Keys(set)), ","),
+		first,
+		last,
+	)
 }
 
 func filterLines(lines []string) string {
@@ -1130,9 +1248,12 @@ func TestAuthKeyRefusalCompat(t *testing.T) {
 				continue
 			}
 
-			named := slices.ContainsFunc(authKeyRefusalRows, func(row struct{ id, step, node string }) bool {
-				return strings.HasPrefix(k, row.id+"/"+row.step+"/"+row.node+"/")
-			})
+			named := slices.ContainsFunc(
+				authKeyRefusalRows,
+				func(row struct{ id, step, node string }) bool {
+					return strings.HasPrefix(k, row.id+"/"+row.step+"/"+row.node+"/")
+				},
+			)
 			if !named {
 				t.Errorf("skip entry %q names no check", k)
 			}
@@ -1149,7 +1270,10 @@ func runAuthKeyRefusalCompat(t *testing.T, id, stepName, node string, legacy boo
 	// must not stop the replay.
 	r.readAPI = true
 
-	i := slices.IndexFunc(c.Steps, func(s testcapture.Step) bool { return s.Name == stepName })
+	i := slices.IndexFunc(
+		c.Steps,
+		func(s testcapture.Step) bool { return s.Name == stepName },
+	)
 	require.GreaterOrEqual(t, i, 0, "%s: no step %s", id, stepName)
 
 	for _, step := range c.Steps[:i] {
@@ -1158,7 +1282,10 @@ func runAuthKeyRefusalCompat(t *testing.T, id, stepName, node string, legacy boo
 
 	step := c.Steps[i]
 
-	j := slices.IndexFunc(step.Actions, func(a testcapture.Action) bool { return a.Kind == "join" && a.Node == node })
+	j := slices.IndexFunc(
+		step.Actions,
+		func(a testcapture.Action) bool { return a.Kind == "join" && a.Node == node },
+	)
 	require.GreaterOrEqual(t, j, 0, "%s: %s does not join", stepName, node)
 
 	// Keys minted in the step exist only once their action ran.
@@ -1175,8 +1302,14 @@ func runAuthKeyRefusalCompat(t *testing.T, id, stepName, node string, legacy boo
 		// Verifying a legacy hash upgrades it, so the login took that path.
 		var hash string
 		require.NoError(t, r.srv.State().DB().DB.Raw(
-			"SELECT hash FROM credentials WHERE id = ?", r.keyIDs[label]).Scan(&hash).Error)
-		require.True(t, strings.HasPrefix(hash, "$sha256$"), "the login verified the legacy hash")
+			"SELECT hash FROM credentials WHERE id = ?",
+			r.keyIDs[label],
+		).Scan(&hash).Error)
+		require.True(
+			t,
+			strings.HasPrefix(hash, "$sha256$"),
+			"the login verified the legacy hash",
+		)
 	} else {
 		refused = r.apply(t, step)
 	}
@@ -1201,28 +1334,40 @@ func runAuthKeyRefusalCompat(t *testing.T, id, stepName, node string, legacy boo
 	}
 
 	checks := make([]stepCheck, 0, 3)
-	checks = append(checks,
-		stepCheck{node + "/" + prefix + "refused", strconv.FormatBool(strings.HasSuffix(saas, "refused")), func() string {
-			return strconv.FormatBool(refused[node] != nil)
-		}},
-		stepCheck{node + "/" + prefix + "nodes", strconv.Itoa(len(saasDeviceViews(c, devices, node, step.At))), func() string {
-			return strconv.Itoa(len(r.machineNodes(node)))
-		}},
+	checks = append(
+		checks,
+		stepCheck{
+			node + "/" + prefix + "refused",
+			strconv.FormatBool(strings.HasSuffix(saas, "refused")),
+			func() string {
+				return strconv.FormatBool(refused[node] != nil)
+			},
+		},
+		stepCheck{
+			node + "/" + prefix + "nodes",
+			strconv.Itoa(len(saasDeviceViews(c, devices, node, step.At))),
+			func() string {
+				return strconv.Itoa(len(r.machineNodes(node)))
+			},
+		},
 	)
 
-	checks = append(checks, stepCheck{node + "/" + prefix + "text", saasErr, func() string {
-		if refused[node] == nil {
-			return ""
-		}
+	checks = append(
+		checks,
+		stepCheck{node + "/" + prefix + "text", saasErr, func() string {
+			if refused[node] == nil {
+				return ""
+			}
 
-		// The client wraps the server's message in its own context.
-		msg := refused[node].Error()
-		if i := strings.LastIndex(msg, ": "); i >= 0 {
-			msg = msg[i+2:]
-		}
+			// The client wraps the server's message in its own context.
+			msg := refused[node].Error()
+			if i := strings.LastIndex(msg, ": "); i >= 0 {
+				msg = msg[i+2:]
+			}
 
-		return msg
-	}})
+			return msg
+		}},
+	)
 
 	holdChecks(t, reauthSkipReasons, id+"/"+stepName+"/", checks, map[string]bool{})
 }
@@ -1241,6 +1386,8 @@ func (r *stepReplay) storeLegacyHash(t *testing.T, label string) {
 	require.NoError(t, err)
 
 	require.NoError(t, r.srv.State().DB().DB.Exec(
-		"UPDATE credentials SET hash = ? WHERE id = ?", hash, r.keyIDs[label],
+		"UPDATE credentials SET hash = ? WHERE id = ?",
+		hash,
+		r.keyIDs[label],
 	).Error)
 }

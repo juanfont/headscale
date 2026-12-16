@@ -230,17 +230,11 @@ func checkPrimariesProperties(
 		want := expectedByNode[id]
 
 		if !samePrefixSet(got, want) {
-			rt.Fatalf(
-				"PrimaryRoutesForNode(%d) = %v, model expected %v",
-				id, got, want,
-			)
+			rt.Fatalf("PrimaryRoutesForNode(%d) = %v, model expected %v", id, got, want)
 		}
 
 		if want := !m.unhealthy[id]; ns.IsNodeHealthy(id) != want {
-			rt.Fatalf(
-				"IsNodeHealthy(%d) = %v, want %v",
-				id, ns.IsNodeHealthy(id), want,
-			)
+			rt.Fatalf("IsNodeHealthy(%d) = %v, want %v", id, ns.IsNodeHealthy(id), want)
 		}
 	}
 
@@ -262,10 +256,7 @@ func checkPrimariesProperties(
 		}
 
 		if want != got {
-			rt.Fatalf(
-				"prefix %s: snapshot primary = %d, model expected %d",
-				p, got, want,
-			)
+			rt.Fatalf("prefix %s: snapshot primary = %d, model expected %d", p, got, want)
 		}
 	}
 
@@ -302,10 +293,7 @@ func checkPrimariesProperties(
 	for prefix, owner := range snapshotPrimaries {
 		nv, ok := ns.GetNode(owner)
 		if !ok || !nv.Valid() {
-			rt.Fatalf(
-				"prefix %s primary %d not present in NodeStore",
-				prefix, owner,
-			)
+			rt.Fatalf("prefix %s primary %d not present in NodeStore", prefix, owner)
 		}
 
 		// An offline primary is only allowed while no approver could
@@ -315,7 +303,9 @@ func checkPrimariesProperties(
 			slices.ContainsFunc(approversByPrefix[prefix], m.available) {
 			rt.Fatalf(
 				"prefix %s primary %d is not online but %v had an available router",
-				prefix, owner, approversByPrefix[prefix],
+				prefix,
+				owner,
+				approversByPrefix[prefix],
 			)
 		}
 
@@ -326,7 +316,9 @@ func checkPrimariesProperties(
 		if !slices.Contains(approved, prefix) {
 			rt.Fatalf(
 				"prefix %s primary %d does not advertise it (approved=%v)",
-				prefix, owner, approved,
+				prefix,
+				owner,
+				approved,
 			)
 		}
 
@@ -336,14 +328,19 @@ func checkPrimariesProperties(
 		// Leaving the prefix unmapped is fine; moving it to an
 		// unhealthy router while a healthy one was there is not.
 		candidates := advertisersByPrefix[prefix]
-		anyHealthy := slices.ContainsFunc(approversByPrefix[prefix], func(n types.NodeID) bool {
-			return !m.unhealthy[n]
-		})
+		anyHealthy := slices.ContainsFunc(
+			approversByPrefix[prefix],
+			func(n types.NodeID) bool {
+				return !m.unhealthy[n]
+			},
+		)
 
 		if anyHealthy && m.unhealthy[owner] && owner != prevSnapshotPrimaries[prefix] {
 			rt.Fatalf(
 				"prefix %s primary %d is unhealthy but %v had a healthy candidate",
-				prefix, owner, candidates,
+				prefix,
+				owner,
+				candidates,
 			)
 		}
 
@@ -355,7 +352,9 @@ func checkPrimariesProperties(
 			if m.available(c) && cv.SessionStart().Before(nv.SessionStart()) {
 				rt.Fatalf(
 					"prefix %s primary %d holds it over %d, whose session is older",
-					prefix, owner, c,
+					prefix,
+					owner,
+					c,
 				)
 			}
 		}
@@ -545,7 +544,8 @@ func TestRapidPrimaryRoutes(t *testing.T) {
 
 				results := make(map[types.NodeID]bool, len(ids))
 				for i, id := range ids {
-					unhealthy := rapid.Bool().Draw(rt, fmt.Sprintf("batch_h_%d_%d", step, i))
+					unhealthy := rapid.Bool().
+						Draw(rt, fmt.Sprintf("batch_h_%d_%d", step, i))
 					results[id] = unhealthy
 				}
 

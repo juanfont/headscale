@@ -57,10 +57,12 @@ func sshScenario(
 			tsic.WithExtraCommands("adduser ssh-it-user"),
 			tsic.WithDockerWorkdir("/"),
 		},
-		append([]hsic.Option{
-			hsic.WithACLPolicy(policy),
-			hsic.WithTestName(testName),
-		}, hsOpts...)...,
+		append(
+			[]hsic.Option{
+				hsic.WithACLPolicy(policy),
+				hsic.WithTestName(testName),
+			},
+			hsOpts...)...,
 	)
 	require.NoError(t, err)
 
@@ -79,7 +81,9 @@ func TestSSHOneUserToAll(t *testing.T) {
 	scenario := sshScenario(t,
 		&policyv2.Policy{
 			Groups: policyv2.Groups{
-				policyv2.Group("group:integration-test"): []policyv2.Username{policyv2.Username("user1@")},
+				policyv2.Group("group:integration-test"): []policyv2.Username{
+					policyv2.Username("user1@"),
+				},
 			},
 			ACLs: []policyv2.ACL{
 				{
@@ -161,7 +165,10 @@ func TestSSHMultipleUsersAllToAll(t *testing.T) {
 	scenario := sshScenario(t,
 		&policyv2.Policy{
 			Groups: policyv2.Groups{
-				policyv2.Group("group:integration-test"): []policyv2.Username{policyv2.Username("user1@"), policyv2.Username("user2@")},
+				policyv2.Group("group:integration-test"): []policyv2.Username{
+					policyv2.Username("user1@"),
+					policyv2.Username("user2@"),
+				},
 			},
 			ACLs: []policyv2.ACL{
 				{
@@ -244,10 +251,13 @@ func TestSSHMultipleUsersAllToAll(t *testing.T) {
 func TestSSHNoSSHConfigured(t *testing.T) {
 	IntegrationSkip(t)
 
-	scenario := sshScenario(t,
+	scenario := sshScenario(
+		t,
 		&policyv2.Policy{
 			Groups: policyv2.Groups{
-				policyv2.Group("group:integration-test"): []policyv2.Username{policyv2.Username("user1@")},
+				policyv2.Group("group:integration-test"): []policyv2.Username{
+					policyv2.Username("user1@"),
+				},
 			},
 			ACLs: []policyv2.ACL{
 				{
@@ -295,7 +305,9 @@ func TestSSHRulesRemovedDeniesAccess(t *testing.T) {
 
 	pol := &policyv2.Policy{
 		Groups: policyv2.Groups{
-			policyv2.Group("group:integration-test"): []policyv2.Username{policyv2.Username("user1@")},
+			policyv2.Group("group:integration-test"): []policyv2.Username{
+				policyv2.Username("user1@"),
+			},
 		},
 		ACLs: []policyv2.ACL{
 			{
@@ -320,7 +332,11 @@ func TestSSHRulesRemovedDeniesAccess(t *testing.T) {
 		},
 	}
 
-	scenario := sshScenario(t, pol, "ssh-rmrules", len(MustTestVersions),
+	scenario := sshScenario(
+		t,
+		pol,
+		"ssh-rmrules",
+		len(MustTestVersions),
 		hsic.WithPolicyMode(types.PolicyModeDB),
 	)
 	defer scenario.ShutdownAssertNoPanics(t)
@@ -357,9 +373,14 @@ func TestSSHRulesRemovedDeniesAccess(t *testing.T) {
 				result, stderr, err := doSSHWithoutRetry(t, client, peer)
 				assert.Error(ct, err, "%s -> %s", client.Hostname(), peer.Hostname())
 				assert.Empty(ct, result, "%s -> %s", client.Hostname(), peer.Hostname())
-				assert.True(ct, isSSHNoAccessStdError(stderr),
+				assert.True(
+					ct,
+					isSSHNoAccessStdError(stderr),
 					"%s -> %s: want SSH policy deny, stderr: %s",
-					client.Hostname(), peer.Hostname(), stderr)
+					client.Hostname(),
+					peer.Hostname(),
+					stderr,
+				)
 			}
 		}
 	}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll,
@@ -369,10 +390,13 @@ func TestSSHRulesRemovedDeniesAccess(t *testing.T) {
 func TestSSHIsBlockedInACL(t *testing.T) {
 	IntegrationSkip(t)
 
-	scenario := sshScenario(t,
+	scenario := sshScenario(
+		t,
 		&policyv2.Policy{
 			Groups: policyv2.Groups{
-				policyv2.Group("group:integration-test"): []policyv2.Username{policyv2.Username("user1@")},
+				policyv2.Group("group:integration-test"): []policyv2.Username{
+					policyv2.Username("user1@"),
+				},
 			},
 			ACLs: []policyv2.ACL{
 				{
@@ -380,14 +404,19 @@ func TestSSHIsBlockedInACL(t *testing.T) {
 					Protocol: "tcp",
 					Sources:  []policyv2.Alias{wildcard()},
 					Destinations: []policyv2.AliasWithPorts{
-						aliasWithPorts(wildcard(), tailcfg.PortRange{First: 80, Last: 80}),
+						aliasWithPorts(
+							wildcard(),
+							tailcfg.PortRange{First: 80, Last: 80},
+						),
 					},
 				},
 			},
 			SSHs: []policyv2.SSH{
 				{
-					Action:       "accept",
-					Sources:      policyv2.SSHSrcAliases{groupp("group:integration-test")},
+					Action: "accept",
+					Sources: policyv2.SSHSrcAliases{
+						groupp("group:integration-test"),
+					},
 					Destinations: policyv2.SSHDstAliases{new(policyv2.AutoGroupSelf)},
 					Users:        []policyv2.SSHUser{policyv2.SSHUser("ssh-it-user")},
 				},
@@ -424,8 +453,12 @@ func TestSSHUserOnlyIsolation(t *testing.T) {
 	scenario := sshScenario(t,
 		&policyv2.Policy{
 			Groups: policyv2.Groups{
-				policyv2.Group("group:ssh1"): []policyv2.Username{policyv2.Username("user1@")},
-				policyv2.Group("group:ssh2"): []policyv2.Username{policyv2.Username("user2@")},
+				policyv2.Group("group:ssh1"): []policyv2.Username{
+					policyv2.Username("user1@"),
+				},
+				policyv2.Group("group:ssh2"): []policyv2.Username{
+					policyv2.Username("user2@"),
+				},
 			},
 			ACLs: []policyv2.ACL{
 				{
@@ -513,17 +546,30 @@ func TestSSHUserOnlyIsolation(t *testing.T) {
 	}
 }
 
-func doSSH(t *testing.T, client TailscaleClient, peer TailscaleClient) (string, string, error) {
+func doSSH(
+	t *testing.T,
+	client TailscaleClient,
+	peer TailscaleClient,
+) (string, string, error) {
 	t.Helper()
 	return doSSHWithRetry(t, client, peer, true)
 }
 
-func doSSHWithoutRetry(t *testing.T, client TailscaleClient, peer TailscaleClient) (string, string, error) {
+func doSSHWithoutRetry(
+	t *testing.T,
+	client TailscaleClient,
+	peer TailscaleClient,
+) (string, string, error) {
 	t.Helper()
 	return doSSHWithRetry(t, client, peer, false)
 }
 
-func doSSHWithRetry(t *testing.T, client TailscaleClient, peer TailscaleClient, retry bool) (string, string, error) {
+func doSSHWithRetry(
+	t *testing.T,
+	client TailscaleClient,
+	peer TailscaleClient,
+	retry bool,
+) (string, string, error) {
 	t.Helper()
 
 	return doSSHWithRetryAsUser(t, client, peer, "ssh-it-user", retry)
@@ -612,7 +658,11 @@ func assertSSHAcceptEnv(t *testing.T, client TailscaleClient, peer TailscaleClie
 		client.Hostname(), peer.Hostname())
 }
 
-func assertSSHPermissionDenied(t *testing.T, client TailscaleClient, peer TailscaleClient) {
+func assertSSHPermissionDenied(
+	t *testing.T,
+	client TailscaleClient,
+	peer TailscaleClient,
+) {
 	t.Helper()
 
 	result, stderr, err := doSSHWithoutRetry(t, client, peer)
@@ -644,13 +694,23 @@ func assertSSHNoAccessStdError(t *testing.T, err error, stderr string) {
 	}
 }
 
-func doSSHAsUser(t *testing.T, client TailscaleClient, peer TailscaleClient, sshUser string) (string, string, error) {
+func doSSHAsUser(
+	t *testing.T,
+	client TailscaleClient,
+	peer TailscaleClient,
+	sshUser string,
+) (string, string, error) {
 	t.Helper()
 
 	return doSSHWithRetryAsUser(t, client, peer, sshUser, true)
 }
 
-func assertSSHHostnameAsUser(t *testing.T, client TailscaleClient, peer TailscaleClient, sshUser string) {
+func assertSSHHostnameAsUser(
+	t *testing.T,
+	client TailscaleClient,
+	peer TailscaleClient,
+	sshUser string,
+) {
 	t.Helper()
 
 	result, _, err := doSSHAsUser(t, client, peer, sshUser)
@@ -659,7 +719,12 @@ func assertSSHHostnameAsUser(t *testing.T, client TailscaleClient, peer Tailscal
 	require.Contains(t, peer.ContainerID(), strings.ReplaceAll(result, "\n", ""))
 }
 
-func assertSSHPermissionDeniedAsUser(t *testing.T, client TailscaleClient, peer TailscaleClient, sshUser string) {
+func assertSSHPermissionDeniedAsUser(
+	t *testing.T,
+	client TailscaleClient,
+	peer TailscaleClient,
+	sshUser string,
+) {
 	t.Helper()
 
 	result, stderr, err := doSSHWithRetryAsUser(t, client, peer, sshUser, false)
@@ -786,9 +851,14 @@ func doSSHCheckWithTimeout(
 	// stderr also goes to a file while ssh runs: the check's banner names
 	// the auth URL, which findSSHCheckAuthID reads from there.
 	command := []string{
-		"sh", "-c", fmt.Sprintf(
+		"sh",
+		"-c",
+		fmt.Sprintf(
 			"/usr/bin/ssh -o StrictHostKeyChecking=no -o ConnectTimeout=30 %s@%s hostname 2>%s; rc=$?; cat %s >&2; exit $rc",
-			"ssh-it-user", peerFQDN, sshCheckStderr, sshCheckStderr,
+			"ssh-it-user",
+			peerFQDN,
+			sshCheckStderr,
+			sshCheckStderr,
 		),
 	}
 
@@ -1216,7 +1286,12 @@ func TestSSHCheckModeCheckPeriodCLI(t *testing.T) {
 	IntegrationSkip(t)
 
 	// 1 minute is the documented minimum checkPeriod
-	scenario := sshScenario(t, sshCheckPolicyWithPeriod(time.Minute), "ssh-checkperiod", 2)
+	scenario := sshScenario(
+		t,
+		sshCheckPolicyWithPeriod(time.Minute),
+		"ssh-checkperiod",
+		2,
+	)
 	defer scenario.ShutdownAssertNoPanics(t)
 
 	user1Clients, err := scenario.ListTailscaleClients("user1")
@@ -1299,7 +1374,12 @@ func TestSSHCheckModeAutoApprove(t *testing.T) {
 	IntegrationSkip(t)
 
 	// 5 minute checkPeriod — long enough not to expire during test
-	scenario := sshScenario(t, sshCheckPolicyWithPeriod(5*time.Minute), "ssh-autoapprove", 2)
+	scenario := sshScenario(
+		t,
+		sshCheckPolicyWithPeriod(5*time.Minute),
+		"ssh-autoapprove",
+		2,
+	)
 	defer scenario.ShutdownAssertNoPanics(t)
 
 	user1Clients, err := scenario.ListTailscaleClients("user1")
@@ -1414,8 +1494,11 @@ func TestSSHCheckModeSessionLossReDelegates(t *testing.T) {
 
 	select {
 	case result := <-sshResult:
-		require.NoError(t, result.err,
-			"SSH should succeed after re-delegation recovers the lost session")
+		require.NoError(
+			t,
+			result.err,
+			"SSH should succeed after re-delegation recovers the lost session",
+		)
 		require.Contains(
 			t,
 			peer.ContainerID(),
@@ -1584,8 +1667,10 @@ func TestSSHLocalpart(t *testing.T) {
 				ACLs: baseACLs,
 				SSHs: []policyv2.SSH{
 					{
-						Action:       "accept",
-						Sources:      policyv2.SSHSrcAliases{new(policyv2.AutoGroupMember)},
+						Action: "accept",
+						Sources: policyv2.SSHSrcAliases{
+							new(policyv2.AutoGroupMember),
+						},
 						Destinations: policyv2.SSHDstAliases{new(policyv2.AutoGroupSelf)},
 						Users:        []policyv2.SSHUser{"localpart:*@headscale.net"},
 					},
@@ -1705,7 +1790,10 @@ func TestSSHLocalpart(t *testing.T) {
 				hsic.WithTestName("sshlocalpart"),
 				hsic.WithACLPolicy(tt.policy),
 				hsic.WithConfigEnv(oidcMap),
-				hsic.WithFileInContainer("/tmp/hs_client_oidc_secret", []byte(scenario.mockOIDC.ClientSecret())),
+				hsic.WithFileInContainer(
+					"/tmp/hs_client_oidc_secret",
+					[]byte(scenario.mockOIDC.ClientSecret()),
+				),
 			)
 			requireNoErrHeadscaleEnv(t, err)
 

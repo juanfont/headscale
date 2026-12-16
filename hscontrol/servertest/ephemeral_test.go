@@ -31,14 +31,22 @@ func TestEphemeralNodes(t *testing.T) {
 	t.Run("ephemeral_connects_and_sees_peers", func(t *testing.T) {
 		t.Parallel()
 
-		srv := servertest.NewServer(t,
-			servertest.WithEphemeralTimeout(5*time.Second))
+		srv := servertest.NewServer(t, servertest.WithEphemeralTimeout(5*time.Second))
 		user := srv.CreateUser(t, "eph-user")
 
-		regular := servertest.NewClient(t, srv, "eph-regular",
-			servertest.WithUser(user))
-		ephemeral := servertest.NewClient(t, srv, "eph-ephemeral",
-			servertest.WithUser(user), servertest.WithEphemeral())
+		regular := servertest.NewClient(
+			t,
+			srv,
+			"eph-regular",
+			servertest.WithUser(user),
+		)
+		ephemeral := servertest.NewClient(
+			t,
+			srv,
+			"eph-ephemeral",
+			servertest.WithUser(user),
+			servertest.WithEphemeral(),
+		)
 
 		// Both should see each other.
 		regular.WaitForPeers(t, 1, 10*time.Second)
@@ -55,14 +63,22 @@ func TestEphemeralNodes(t *testing.T) {
 		t.Parallel()
 
 		// Use a short ephemeral timeout so the test doesn't take long.
-		srv := servertest.NewServer(t,
-			servertest.WithEphemeralTimeout(3*time.Second))
+		srv := servertest.NewServer(t, servertest.WithEphemeralTimeout(3*time.Second))
 		user := srv.CreateUser(t, "eph-cleanup-user")
 
-		regular := servertest.NewClient(t, srv, "eph-cleanup-regular",
-			servertest.WithUser(user))
-		ephemeral := servertest.NewClient(t, srv, "eph-cleanup-ephemeral",
-			servertest.WithUser(user), servertest.WithEphemeral())
+		regular := servertest.NewClient(
+			t,
+			srv,
+			"eph-cleanup-regular",
+			servertest.WithUser(user),
+		)
+		ephemeral := servertest.NewClient(
+			t,
+			srv,
+			"eph-cleanup-ephemeral",
+			servertest.WithUser(user),
+			servertest.WithEphemeral(),
+		)
 
 		regular.WaitForPeers(t, 1, 10*time.Second)
 
@@ -102,37 +118,56 @@ func TestEphemeralNodes(t *testing.T) {
 	t.Run("ephemeral_and_regular_mixed", func(t *testing.T) {
 		t.Parallel()
 
-		srv := servertest.NewServer(t,
-			servertest.WithEphemeralTimeout(5*time.Second))
+		srv := servertest.NewServer(t, servertest.WithEphemeralTimeout(5*time.Second))
 		user := srv.CreateUser(t, "mix-user")
 
-		r1 := servertest.NewClient(t, srv, "mix-regular-1",
-			servertest.WithUser(user))
-		r2 := servertest.NewClient(t, srv, "mix-regular-2",
-			servertest.WithUser(user))
-		e1 := servertest.NewClient(t, srv, "mix-eph-1",
-			servertest.WithUser(user), servertest.WithEphemeral())
+		r1 := servertest.NewClient(
+			t,
+			srv,
+			"mix-regular-1",
+			servertest.WithUser(user),
+		)
+		r2 := servertest.NewClient(
+			t,
+			srv,
+			"mix-regular-2",
+			servertest.WithUser(user),
+		)
+		e1 := servertest.NewClient(
+			t,
+			srv,
+			"mix-eph-1",
+			servertest.WithUser(user),
+			servertest.WithEphemeral(),
+		)
 
 		// All three should see each other.
 		r1.WaitForPeers(t, 2, 15*time.Second)
 		r2.WaitForPeers(t, 2, 15*time.Second)
 		e1.WaitForPeers(t, 2, 15*time.Second)
 
-		servertest.AssertMeshComplete(t,
-			[]*servertest.TestClient{r1, r2, e1})
+		servertest.AssertMeshComplete(t, []*servertest.TestClient{r1, r2, e1})
 	})
 
 	t.Run("ephemeral_outlives_timeout_while_polling", func(t *testing.T) {
 		t.Parallel()
 
-		srv := servertest.NewServer(t,
-			servertest.WithEphemeralTimeout(3*time.Second))
+		srv := servertest.NewServer(t, servertest.WithEphemeralTimeout(3*time.Second))
 		user := srv.CreateUser(t, "eph-polling-user")
 
-		regular := servertest.NewClient(t, srv, "eph-polling-regular",
-			servertest.WithUser(user))
-		ephemeral := servertest.NewClient(t, srv, "eph-polling-ephemeral",
-			servertest.WithUser(user), servertest.WithEphemeral())
+		regular := servertest.NewClient(
+			t,
+			srv,
+			"eph-polling-regular",
+			servertest.WithUser(user),
+		)
+		ephemeral := servertest.NewClient(
+			t,
+			srv,
+			"eph-polling-ephemeral",
+			servertest.WithUser(user),
+			servertest.WithEphemeral(),
+		)
 
 		regular.WaitForPeers(t, 1, 10*time.Second)
 		ephemeral.WaitForPeers(t, 1, 10*time.Second)
@@ -149,14 +184,22 @@ func TestEphemeralNodes(t *testing.T) {
 	t.Run("ephemeral_reconnect_prevents_cleanup", func(t *testing.T) {
 		t.Parallel()
 
-		srv := servertest.NewServer(t,
-			servertest.WithEphemeralTimeout(5*time.Second))
+		srv := servertest.NewServer(t, servertest.WithEphemeralTimeout(5*time.Second))
 		user := srv.CreateUser(t, "eph-recon-user")
 
-		regular := servertest.NewClient(t, srv, "eph-recon-regular",
-			servertest.WithUser(user))
-		ephemeral := servertest.NewClient(t, srv, "eph-recon-ephemeral",
-			servertest.WithUser(user), servertest.WithEphemeral())
+		regular := servertest.NewClient(
+			t,
+			srv,
+			"eph-recon-regular",
+			servertest.WithUser(user),
+		)
+		ephemeral := servertest.NewClient(
+			t,
+			srv,
+			"eph-recon-ephemeral",
+			servertest.WithUser(user),
+			servertest.WithEphemeral(),
+		)
 
 		regular.WaitForPeers(t, 1, 10*time.Second)
 
@@ -171,7 +214,10 @@ func TestEphemeralNodes(t *testing.T) {
 		regular.WaitForPeers(t, 1, 15*time.Second)
 
 		_, found := regular.PeerByName("eph-recon-ephemeral")
-		assert.True(t, found,
-			"ephemeral node should still be visible after quick reconnect")
+		assert.True(
+			t,
+			found,
+			"ephemeral node should still be visible after quick reconnect",
+		)
 	})
 }

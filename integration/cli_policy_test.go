@@ -109,8 +109,12 @@ func TestSSHTestsRejectFailingPolicy(t *testing.T) {
 		"headscale", "policy", "get",
 	})
 	require.NoError(t, err)
-	require.JSONEq(t, string(goodBytes), stdoutBefore,
-		"server should report the good policy after the initial set")
+	require.JSONEq(
+		t,
+		string(goodBytes),
+		stdoutBefore,
+		"server should report the good policy after the initial set",
+	)
 
 	// Attempt to overwrite with a policy whose sshTests fail. The CLI
 	// must name the failed test and exit non-zero.
@@ -118,17 +122,29 @@ func TestSSHTestsRejectFailingPolicy(t *testing.T) {
 		"headscale", "policy", "set", badPath,
 	})
 	require.Error(t, err, "setting a policy with failing sshTests must fail")
-	require.ErrorContains(t, err, "the policy is not valid.")
-	require.ErrorContains(t, err, "SSH test user2@ -> user1@ as root: expected accept, got deny",
-		"CLI error must name the failed test")
+	require.ErrorContains(
+		t,
+		err,
+		"the policy is not valid.",
+	)
+	require.ErrorContains(
+		t,
+		err,
+		"SSH test user2@ -> user1@ as root: expected accept, got deny",
+		"CLI error must name the failed test",
+	)
 
 	// The rejected write must not have mutated the stored policy.
 	stdoutAfter, err := headscale.Execute([]string{
 		"headscale", "policy", "get",
 	})
 	require.NoError(t, err)
-	require.JSONEq(t, string(goodBytes), stdoutAfter,
-		"stored policy must be unchanged after a rejected set")
+	require.JSONEq(
+		t,
+		string(goodBytes),
+		stdoutAfter,
+		"stored policy must be unchanged after a rejected set",
+	)
 }
 
 func TestPolicyCommand(t *testing.T) {
@@ -283,13 +299,21 @@ func TestPolicyBrokenConfigCommand(t *testing.T) {
 			policyFilePath,
 		},
 	)
-	require.ErrorContains(t, err, `action="unknown-action" is not supported: invalid ACL action`)
+	require.ErrorContains(
+		t,
+		err,
+		`action="unknown-action" is not supported: invalid ACL action`,
+	)
 
 	// The new policy was invalid, the old one should still be in place, which
 	// is none: an empty policy with no time.
 	var output clientv0.Policy
 
-	err = executeAndUnmarshal(headscale, []string{"headscale", "policy", "get", "--output", "json"}, &output)
+	err = executeAndUnmarshal(
+		headscale,
+		[]string{"headscale", "policy", "get", "--output", "json"},
+		&output,
+	)
 	require.NoError(t, err)
 	assert.Empty(t, output.Policy)
 	assert.True(t, output.Updated.IsNull())
@@ -324,13 +348,19 @@ func TestPolicyFileModeCommand(t *testing.T) {
 	_, err = headscale.Execute([]string{"headscale", "policy", "set", path})
 	require.ErrorContains(t, err, "the policy is read from "+path+". Edit that file.")
 
-	out, err := headscale.Execute([]string{"headscale", "policy", "set", path, "--dry-run"})
+	out, err := headscale.Execute(
+		[]string{"headscale", "policy", "set", path, "--dry-run"},
+	)
 	require.NoError(t, err)
 	assert.Contains(t, out, "Nothing was changed.")
 
 	var got clientv0.Policy
 
-	err = executeAndUnmarshal(headscale, []string{"headscale", "policy", "get", "--output", "json"}, &got)
+	err = executeAndUnmarshal(
+		headscale,
+		[]string{"headscale", "policy", "get", "--output", "json"},
+		&got,
+	)
 	require.NoError(t, err)
 	assert.Equal(t, clientv0.PolicyModeFile, got.Mode)
 	assert.Equal(t, path, got.Path)
@@ -340,7 +370,9 @@ func TestPolicyFileModeCommand(t *testing.T) {
 	assert.Contains(t, stored.TagOwners, policyv2.Tag("tag:file"))
 
 	// reload reads the file again: a change to it is in force after.
-	changed, err := json.Marshal(allowAllWithTagOwners("user1", "tag:file", "tag:reloaded"))
+	changed, err := json.Marshal(
+		allowAllWithTagOwners("user1", "tag:file", "tag:reloaded"),
+	)
 	require.NoError(t, err)
 	require.NoError(t, headscale.WriteFile(path, changed))
 
@@ -352,7 +384,9 @@ func TestPolicyFileModeCommand(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, string(changed), out, "the server holds the file as it is now")
 
-	_, err = headscale.Execute([]string{"headscale", "auth", "keys", "create", "tag:reloaded"})
+	_, err = headscale.Execute(
+		[]string{"headscale", "auth", "keys", "create", "tag:reloaded"},
+	)
 	require.NoError(t, err, "a tag only the reloaded file names is in force")
 }
 
@@ -400,22 +434,32 @@ func TestPolicyBypassCommand(t *testing.T) {
 		assert.ErrorIs(c, err, os.ErrNotExist)
 	}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "waiting for serve to stop")
 
-	before, err := headscale.Execute([]string{"headscale", "policy", "get", bypass, "--force"})
+	before, err := headscale.Execute(
+		[]string{"headscale", "policy", "get", bypass, "--force"},
+	)
 	require.NoError(t, err)
 
-	out, err := headscale.Execute([]string{"headscale", "policy", "set", path, bypass, "--dry-run", "--force"})
+	out, err := headscale.Execute(
+		[]string{"headscale", "policy", "set", path, bypass, "--dry-run", "--force"},
+	)
 	require.NoError(t, err)
 	assert.Contains(t, out, "Nothing was changed.")
 
-	after, err := headscale.Execute([]string{"headscale", "policy", "get", bypass, "--force"})
+	after, err := headscale.Execute(
+		[]string{"headscale", "policy", "get", bypass, "--force"},
+	)
 	require.NoError(t, err)
 	require.Equal(t, before, after, "a dry run stores nothing")
 	require.NotContains(t, after, "tag:bypass")
 
-	_, err = headscale.Execute([]string{"headscale", "policy", "set", path, bypass, "--force"})
+	_, err = headscale.Execute(
+		[]string{"headscale", "policy", "set", path, bypass, "--force"},
+	)
 	require.NoError(t, err)
 
-	out, err = headscale.Execute([]string{"headscale", "policy", "get", bypass, "--force"})
+	out, err = headscale.Execute(
+		[]string{"headscale", "policy", "get", bypass, "--force"},
+	)
 	require.NoError(t, err)
 	require.JSONEq(t, string(pBytes), out)
 

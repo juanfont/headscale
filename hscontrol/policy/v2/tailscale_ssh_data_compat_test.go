@@ -55,7 +55,9 @@ func setupSSHDataCompatUsers() types.Users {
 func TestSSHForwardingDataCompat(t *testing.T) {
 	t.Parallel()
 
-	files, err := filepath.Glob(filepath.Join("testdata", "ssh_results", "forwarding", "ssh-*.hujson"))
+	files, err := filepath.Glob(
+		filepath.Join("testdata", "ssh_results", "forwarding", "ssh-*.hujson"),
+	)
 	require.NoError(t, err)
 	require.NotEmpty(t, files)
 
@@ -74,10 +76,17 @@ func TestSSHForwardingDataCompat(t *testing.T) {
 			if tf.Input.APIResponseCode != 200 {
 				require.Equal(t, 400, tf.Input.APIResponseCode)
 				require.NotNil(t, tf.Input.APIResponseBody)
-				field, ok := strings.CutPrefix(tf.Input.APIResponseBody.Message, "json: unknown field ")
+				field, ok := strings.CutPrefix(
+					tf.Input.APIResponseBody.Message,
+					"json: unknown field ",
+				)
 				require.True(t, ok, "expected an upstream unknown-field rejection")
 				require.ErrorIs(t, err, ErrUnknownField)
-				require.ErrorContains(t, err, fmt.Sprintf("%s: %s", ErrUnknownField, field))
+				require.ErrorContains(
+					t,
+					err,
+					fmt.Sprintf("%s: %s", ErrUnknownField, field),
+				)
 
 				return
 			}
@@ -91,7 +100,12 @@ func TestSSHForwardingDataCompat(t *testing.T) {
 					node := findNodeByGivenName(nodes, nodeName)
 					require.NotNil(t, node)
 
-					got, err := pol.compileSSHPolicy("https://unused", users, node.View(), nodes.ViewSlice())
+					got, err := pol.compileSSHPolicy(
+						"https://unused",
+						users,
+						node.View(),
+						nodes.ViewSlice(),
+					)
 					require.NoError(t, err)
 
 					var rules []*tailcfg.SSHRule
@@ -166,10 +180,14 @@ func TestSSHDataCompat(t *testing.T) {
 		filepath.Join("testdata", "ssh_results", "*.hujson"),
 	)
 	require.NoError(t, err, "failed to glob all hujson files")
-	require.Lenf(t, files, len(allHujson),
+	require.Lenf(
+		t,
+		files,
+		len(allHujson),
 		"ssh_results/ contains hujson files not picked up by the ssh-*.hujson loader; "+
 			"loader sees %d, directory has %d. Stale fixtures should be deleted.",
-		len(files), len(allHujson),
+		len(files),
+		len(allHujson),
 	)
 
 	t.Logf("Loaded %d SSH test files", len(files))
@@ -221,18 +239,35 @@ func TestSSHDataCompat(t *testing.T) {
 
 			// Nodes get their SSH policy through the manager's cache.
 			pm, err := NewPolicyManager(policyJSON, users, nodes.ViewSlice())
-			require.NoError(t, err, "%s: policy manager should load the policy", tf.TestID)
+			require.NoError(
+				t,
+				err,
+				"%s: policy manager should load the policy",
+				tf.TestID,
+			)
 
 			for nodeName, capture := range tf.Captures {
 				t.Run(nodeName, func(t *testing.T) {
 					node := findNodeByGivenName(nodes, nodeName)
-					require.NotNilf(t, node,
-						"golden node %s not found in test setup", nodeName)
+					require.NotNilf(
+						t,
+						node,
+						"golden node %s not found in test setup",
+						nodeName,
+					)
 
 					key := tf.TestID + "/" + nodeName + "/"
 
 					compatCheck(t, sshSkipReasons, key+"ssh-rules", func() string {
-						return sshRulesMismatch(pol, pm, users, nodes, node, capture, withoutUIDZero)
+						return sshRulesMismatch(
+							pol,
+							pm,
+							users,
+							nodes,
+							node,
+							capture,
+							withoutUIDZero,
+						)
 					})
 
 					compatCheck(t, sshSkipReasons, key+"uid-zero", func() string {
@@ -246,15 +281,29 @@ func TestSSHDataCompat(t *testing.T) {
 
 // testSSHRefusedUnlikeSaaS checks an [sshRefusedUnlikeSaaS] entry: SaaS
 // still accepts the policy and sends no SSH rules, and headscale refuses it.
-func testSSHRefusedUnlikeSaaS(t *testing.T, tf *testcapture.Capture, users types.Users, nodes types.Nodes, want string) {
+func testSSHRefusedUnlikeSaaS(
+	t *testing.T,
+	tf *testcapture.Capture,
+	users types.Users,
+	nodes types.Nodes,
+	want string,
+) {
 	t.Helper()
 
-	require.Equal(t, 200, tf.Input.APIResponseCode,
-		"SaaS now refuses this policy; drop it from sshRefusedUnlikeSaaS")
+	require.Equal(
+		t,
+		200,
+		tf.Input.APIResponseCode,
+		"SaaS now refuses this policy; drop it from sshRefusedUnlikeSaaS",
+	)
 
 	for name, capture := range tf.Captures {
-		assert.Emptyf(t, capture.SSHRules,
-			"SaaS now sends SSH rules to %s; revisit validateSSHSrcDstCombination", name)
+		assert.Emptyf(
+			t,
+			capture.SSHRules,
+			"SaaS now sends SSH rules to %s; revisit validateSSHSrcDstCombination",
+			name,
+		)
 	}
 
 	_, err := NewPolicyManager([]byte(tf.Input.FullPolicy), users, nodes.ViewSlice())
@@ -263,7 +312,12 @@ func testSSHRefusedUnlikeSaaS(t *testing.T, tf *testcapture.Capture, users types
 
 // testSSHRefusal replays a policy SaaS refused: headscale must refuse it
 // too, with the captured message in its error.
-func testSSHRefusal(t *testing.T, tf *testcapture.Capture, users types.Users, nodes types.Nodes) {
+func testSSHRefusal(
+	t *testing.T,
+	tf *testcapture.Capture,
+	users types.Users,
+	nodes types.Nodes,
+) {
 	t.Helper()
 
 	policyJSON := []byte(tf.Input.FullPolicy)
@@ -315,7 +369,12 @@ func sshRulesMismatch(
 	capture testcapture.Node,
 	normalize ...func(testcapture.Node) testcapture.Node,
 ) string {
-	gotSSH, err := pol.compileSSHPolicy("https://unused", users, node.View(), nodes.ViewSlice())
+	gotSSH, err := pol.compileSSHPolicy(
+		"https://unused",
+		users,
+		node.View(),
+		nodes.ViewSlice(),
+	)
 	if err != nil {
 		return fmt.Sprintf("failed to compile SSH policy: %v", err)
 	}
@@ -361,7 +420,14 @@ func sshRulesMismatch(
 		}
 
 		if diff := cmp.Diff(wantSSH, compared, opts...); diff != "" {
-			diffs = append(diffs, fmt.Sprintf("%s SSH policy mismatch (-tailscale +headscale):\n%s", name, diff))
+			diffs = append(
+				diffs,
+				fmt.Sprintf(
+					"%s SSH policy mismatch (-tailscale +headscale):\n%s",
+					name,
+					diff,
+				),
+			)
 		}
 
 		// EquateEmpty hides "rules":null vs "rules":[]; pin the captured
@@ -386,7 +452,10 @@ func sshRulesMismatch(
 			}
 
 			if (wantRule.Action.HoldAndDelegate != "") != (gotRule.Action.HoldAndDelegate != "") {
-				diffs = append(diffs, fmt.Sprintf("rule %d: HoldAndDelegate presence mismatch", i))
+				diffs = append(
+					diffs,
+					fmt.Sprintf("rule %d: HoldAndDelegate presence mismatch", i),
+				)
 			}
 		}
 	}
@@ -427,7 +496,11 @@ func mapsUIDZero(r *tailcfg.SSHRule) bool {
 
 // uidZeroMismatch compares, rule by rule, which rules map login "0" to no
 // local user; "" is a match.
-func uidZeroMismatch(pm *PolicyManager, node *types.Node, capture testcapture.Node) string {
+func uidZeroMismatch(
+	pm *PolicyManager,
+	node *types.Node,
+	capture testcapture.Node,
+) string {
 	got, err := pm.SSHPolicy("https://unused", node.View())
 	if err != nil {
 		return fmt.Sprintf("policy manager SSH policy: %v", err)
@@ -524,8 +597,15 @@ func assertSSHCheckParamsMatchRules(
 		for _, src := range nodes {
 			for _, user := range candidates {
 				_, got := pm.SSHCheckParams(src.ID, dst.ID, user)
-				assert.Equalf(t, want[src.ID][user], got,
-					"SSHCheckParams(%s -> %s as %s)", src.Hostname, dst.Hostname, user)
+				assert.Equalf(
+					t,
+					want[src.ID][user],
+					got,
+					"SSHCheckParams(%s -> %s as %s)",
+					src.Hostname,
+					dst.Hostname,
+					user,
+				)
 			}
 		}
 	}
@@ -564,7 +644,9 @@ func TestSSHCheckParamsMatchesCaptures(t *testing.T) {
 			nodes := buildGrantsNodesFromCapture(users, tf)
 
 			pm, err := NewPolicyManager(
-				[]byte(tf.Input.FullPolicy), users, nodes.ViewSlice(),
+				[]byte(tf.Input.FullPolicy),
+				users,
+				nodes.ViewSlice(),
 			)
 			require.NoError(t, err)
 
@@ -608,8 +690,11 @@ func TestSSHCheckParamsMatchesCompiledRules(t *testing.T) {
 		usersJSON, err := json.Marshal(users)
 		require.NoError(t, err)
 
-		return fmt.Sprintf(`{"action": "check", "src": ["autogroup:member"], "dst": [%q], "users": %s}`,
-			dst, usersJSON)
+		return fmt.Sprintf(
+			`{"action": "check", "src": ["autogroup:member"], "dst": [%q], "users": %s}`,
+			dst,
+			usersJSON,
+		)
 	}
 
 	for name, rules := range map[string][]string{
@@ -622,8 +707,10 @@ func TestSSHCheckParamsMatchesCompiledRules(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			pol := fmt.Sprintf(`{"tagOwners": {"tag:server": ["alice@"]}, "ssh": [%s]}`,
-				strings.Join(rules, ","))
+			pol := fmt.Sprintf(
+				`{"tagOwners": {"tag:server": ["alice@"]}, "ssh": [%s]}`,
+				strings.Join(rules, ","),
+			)
 
 			pm, err := NewPolicyManager([]byte(pol), users, nodes.ViewSlice())
 			require.NoError(t, err)

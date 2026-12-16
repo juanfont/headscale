@@ -17,7 +17,10 @@ func (hsdb *HSDatabase) SetPolicy(policy string) (*types.Policy, error) {
 }
 
 // SetPolicyContext is [HSDatabase.SetPolicy] that ends with ctx.
-func (hsdb *HSDatabase) SetPolicyContext(ctx context.Context, policy string) (*types.Policy, error) {
+func (hsdb *HSDatabase) SetPolicyContext(
+	ctx context.Context,
+	policy string,
+) (*types.Policy, error) {
 	return Write(hsdb.DB.WithContext(ctx), func(tx *gorm.DB) (*types.Policy, error) {
 		p := types.Policy{
 			Data: policy,

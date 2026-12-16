@@ -50,7 +50,13 @@ func TestDeviceApproved(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				if tt.unapprove {
-					require.NoError(t, db.DB.Exec("UPDATE nodes SET approved = false WHERE id = ?", node.ID).Error)
+					require.NoError(
+						t,
+						db.DB.Exec(
+							"UPDATE nodes SET approved = false WHERE id = ?",
+							node.ID,
+						).Error,
+					)
 				}
 
 				var approved, known bool
@@ -98,7 +104,9 @@ func TestSetDeviceApproved(t *testing.T) {
 			b: a.MachineKey, legacy1: empty, legacy2: empty,
 		} {
 			require.NoError(t, db.DB.Exec(
-				"UPDATE nodes SET machine_key = ? WHERE id = ?", machine.String(), n.ID,
+				"UPDATE nodes SET machine_key = ? WHERE id = ?",
+				machine.String(),
+				n.ID,
 			).Error)
 		}
 
@@ -107,16 +115,33 @@ func TestSetDeviceApproved(t *testing.T) {
 		require.Empty(t, set(a.MachineKey, a.ID, true), "same value changes nothing")
 
 		// The id is not what selects the rows of a keyed device.
-		require.ElementsMatch(t, []types.NodeID{a.ID, b.ID}, set(a.MachineKey, b.ID, false))
-		require.Empty(t, cmp.Diff([]bool{false, false, true, true, true}, approvalOf(t, db, all...)))
+		require.ElementsMatch(
+			t,
+			[]types.NodeID{a.ID, b.ID},
+			set(a.MachineKey, b.ID, false),
+		)
+		require.Empty(
+			t,
+			cmp.Diff([]bool{false, false, true, true, true}, approvalOf(t, db, all...)),
+		)
 
 		// Only rows that differ are written and returned.
-		require.NoError(t, db.DB.Exec("UPDATE nodes SET approved = true WHERE id = ?", a.ID).Error)
+		require.NoError(
+			t,
+			db.DB.Exec("UPDATE nodes SET approved = true WHERE id = ?", a.ID).Error,
+		)
 		require.Equal(t, []types.NodeID{b.ID}, set(a.MachineKey, a.ID, true))
 
-		require.Equal(t, []types.NodeID{legacy1.ID}, set(empty, legacy1.ID, false),
-			"an empty key falls back to the node id")
-		require.Empty(t, cmp.Diff([]bool{true, true, true, false, true}, approvalOf(t, db, all...)))
+		require.Equal(
+			t,
+			[]types.NodeID{legacy1.ID},
+			set(empty, legacy1.ID, false),
+			"an empty key falls back to the node id",
+		)
+		require.Empty(
+			t,
+			cmp.Diff([]bool{true, true, true, false, true}, approvalOf(t, db, all...)),
+		)
 	})
 }
 

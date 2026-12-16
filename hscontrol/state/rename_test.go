@@ -29,11 +29,14 @@ func TestNodeNameCannotShadowExtraRecord(t *testing.T) {
 	register := func(hostname string) types.NodeView {
 		t.Helper()
 
-		node, _, err := s.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
-			NodeKey:  key.NewNode().Public(),
-			Hostinfo: &tailcfg.Hostinfo{Hostname: hostname},
-		}, key.NewMachine().Public())
+		node, _, err := s.HandleNodeFromPreAuthKey(
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+				NodeKey:  key.NewNode().Public(),
+				Hostinfo: &tailcfg.Hostinfo{Hostname: hostname},
+			},
+			key.NewMachine().Public(),
+		)
 		require.NoError(t, err)
 
 		return node
@@ -44,9 +47,21 @@ func TestNodeNameCannotShadowExtraRecord(t *testing.T) {
 	existing := register("existing")
 
 	cfg.SetExtraRecords([]tailcfg.DNSRecord{
-		{Name: "SVC." + cfg.DNSConfig.BaseDomain + ".", Type: "A", Value: "100.64.0.101"},
-		{Name: "existing." + cfg.DNSConfig.BaseDomain, Type: "A", Value: "100.64.0.102"},
-		{Name: "child.parent." + cfg.DNSConfig.BaseDomain, Type: "A", Value: "100.64.0.103"},
+		{
+			Name:  "SVC." + cfg.DNSConfig.BaseDomain + ".",
+			Type:  "A",
+			Value: "100.64.0.101",
+		},
+		{
+			Name:  "existing." + cfg.DNSConfig.BaseDomain,
+			Type:  "A",
+			Value: "100.64.0.102",
+		},
+		{
+			Name:  "child.parent." + cfg.DNSConfig.BaseDomain,
+			Type:  "A",
+			Value: "100.64.0.103",
+		},
 	})
 
 	fresh, _ := s.GetNodeByID(existing.ID())
@@ -56,7 +71,11 @@ func TestNodeNameCannotShadowExtraRecord(t *testing.T) {
 		fresh.GivenName(),
 		"a records reload keeps existing holders",
 	)
-	assert.Equal(t, []types.NodeID{existing.ID()}, s.WarnNodesHoldingExtraRecords())
+	assert.Equal(
+		t,
+		[]types.NodeID{existing.ID()},
+		s.WarnNodesHoldingExtraRecords(),
+	)
 
 	dynamic := register("svc")
 	assert.Equal(t, "svc-1", dynamic.GivenName())
@@ -110,7 +129,11 @@ func TestRenameNodeRejectsNameExceedingFQDNLimit(t *testing.T) {
 
 	// Valid 63-char DNS label, but the resulting FQDN exceeds 255 chars.
 	_, _, err = s.RenameNode(node.ID, strings.Repeat("a", 63))
-	require.Error(t, err, "rename to a name whose FQDN exceeds the limit must be rejected")
+	require.Error(
+		t,
+		err,
+		"rename to a name whose FQDN exceeds the limit must be rejected",
+	)
 
 	// A short, valid name is still accepted.
 	_, _, err = s.RenameNode(node.ID, "short")

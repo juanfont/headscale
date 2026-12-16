@@ -110,10 +110,14 @@ type RegisterAttempt struct {
 
 // The leading [^"]* rejects tailscaled's JSON echoes of the same lines.
 var (
-	registerReqRE  = regexp.MustCompile(`^[^"]*RegisterReq: onode=(\S*) node=(\S*) fup=(true|false) nks=(?:true|false)$`)
-	registerRespRE = regexp.MustCompile(`^[^"]*RegisterReq: got response; nodeKeyExpired=(true|false), machineAuthorized=(true|false); authURL=(?:true|false)$`)
-	authURLRE      = regexp.MustCompile(`^[^"]*AuthURL is (\S+)$`)
-	loginErrRE     = regexp.MustCompile(`^[^"]*(?:TryLogin|WaitLoginURL): (.+)$`)
+	registerReqRE = regexp.MustCompile(
+		`^[^"]*RegisterReq: onode=(\S*) node=(\S*) fup=(true|false) nks=(?:true|false)$`,
+	)
+	registerRespRE = regexp.MustCompile(
+		`^[^"]*RegisterReq: got response; nodeKeyExpired=(true|false), machineAuthorized=(true|false); authURL=(?:true|false)$`,
+	)
+	authURLRE  = regexp.MustCompile(`^[^"]*AuthURL is (\S+)$`)
+	loginErrRE = regexp.MustCompile(`^[^"]*(?:TryLogin|WaitLoginURL): (.+)$`)
 )
 
 // AppendRegisterLine folds one tailscaled log line into attempts and reports
@@ -121,7 +125,10 @@ var (
 // answer and the "AuthURL is" line complete the last one. A login error is
 // its own entry, because it can come before any request is sent. Node keys
 // and the URL come back raw; callers label them before writing.
-func AppendRegisterLine(attempts []RegisterAttempt, line string) ([]RegisterAttempt, bool) {
+func AppendRegisterLine(
+	attempts []RegisterAttempt,
+	line string,
+) ([]RegisterAttempt, bool) {
 	line = strings.TrimRight(line, "\r\n")
 
 	if m := registerReqRE.FindStringSubmatch(line); m != nil {
@@ -133,7 +140,10 @@ func AppendRegisterLine(attempts []RegisterAttempt, line string) ([]RegisterAtte
 	}
 
 	if m := registerRespRE.FindStringSubmatch(line); m != nil {
-		if n := len(attempts); n == 0 || attempts[n-1].MachineAuthorized != nil || attempts[n-1].Err != "" {
+		if n := len(
+			attempts,
+		); n == 0 || attempts[n-1].MachineAuthorized != nil ||
+			attempts[n-1].Err != "" {
 			attempts = append(attempts, RegisterAttempt{})
 		}
 

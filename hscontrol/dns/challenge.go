@@ -106,7 +106,11 @@ func NewChallenges(
 // returns once the zone's nameservers serve it. Values are added next to
 // existing ones, never replacing them, and publishing a value again is a
 // no-op.
-func (c *Challenges) Present(ctx context.Context, owner uint64, name, value string) error {
+func (c *Challenges) Present(
+	ctx context.Context,
+	owner uint64,
+	name, value string,
+) error {
 	if value == "" {
 		return ErrEmptyChallenge
 	}

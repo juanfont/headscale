@@ -154,7 +154,11 @@ func TestLockDiff(t *testing.T) {
 		t.Errorf("names mismatch (-want +got):\n%s", diff)
 	}
 
-	want := []string{"go 1.27.4 -> 1.27.5", "kranix ccccccc -> eeeeeee", "nixpkgs aaaaaaa -> ddddddd"}
+	want := []string{
+		"go 1.27.4 -> 1.27.5",
+		"kranix ccccccc -> eeeeeee",
+		"nixpkgs aaaaaaa -> ddddddd",
+	}
 	if diff := cmp.Diff(want, detail); diff != "" {
 		t.Errorf("detail mismatch (-want +got):\n%s", diff)
 	}
@@ -187,10 +191,24 @@ func TestGolangTagSuffix(t *testing.T) {
 		content string
 		want    string
 	}{
-		{name: "alpine", content: "FROM golang:1.27.1-alpine AS build-env\n", want: "-alpine"},
-		{name: "trixie", content: "FROM docker.io/golang:1.27.0-trixie AS builder\n", want: "-trixie"},
-		{name: "none", content: "FROM golang:1.27.0\n"},
-		{name: "no golang image", content: "FROM alpine:3.23\n"},
+		{
+			name:    "alpine",
+			content: "FROM golang:1.27.1-alpine AS build-env\n",
+			want:    "-alpine",
+		},
+		{
+			name:    "trixie",
+			content: "FROM docker.io/golang:1.27.0-trixie AS builder\n",
+			want:    "-trixie",
+		},
+		{
+			name:    "none",
+			content: "FROM golang:1.27.0\n",
+		},
+		{
+			name:    "no golang image",
+			content: "FROM alpine:3.23\n",
+		},
 	}
 
 	for _, test := range tests {

@@ -538,7 +538,11 @@ func TestCheck(t *testing.T) { //nolint:paralleltest // it changes the working d
 func TestWarningOfManyLines(t *testing.T) {
 	t.Parallel()
 
-	require.Equal(t, "warning: one line", warning("one line"))
+	require.Equal(
+		t,
+		"warning: one line",
+		warning("one line"),
+	)
 	require.Equal(
 		t,
 		"warning: ####\n         # a #\n\n         ####",

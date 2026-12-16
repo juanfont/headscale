@@ -77,8 +77,13 @@ func TestConfigError_Render(t *testing.T) {
 		{
 			name: "non-string values",
 			in: ConfigError{
-				Reason:  "test",
-				Current: []KV{{"a_string", "x"}, {"a_bool", true}, {"a_int", 42}, {"empty", ""}},
+				Reason: "test",
+				Current: []KV{
+					{"a_string", "x"},
+					{"a_bool", true},
+					{"a_int", 42},
+					{"empty", ""},
+				},
 			},
 			want: "Fatal config error: test\n" +
 				`  current: a_string: "x", a_bool: true, a_int: 42, empty: ""` + "\n",

@@ -30,21 +30,45 @@ func TestGenerateRegionInsecureTLS(t *testing.T) {
 		wantInsecure bool
 		wantErr      bool
 	}{
-		{name: "unset keeps server_url port", knob: "", wantPort: 80},
-		{name: "set advertises TLS port", knob: "[::]:443", wantPort: 443, wantInsecure: true},
-		{name: "named port", knob: ":https", wantPort: 443, wantInsecure: true},
-		{name: "random port is refused", knob: ":0", wantErr: true},
+		{
+			name:     "unset keeps server_url port",
+			knob:     "",
+			wantPort: 80,
+		},
+		{
+			name:         "set advertises TLS port",
+			knob:         "[::]:443",
+			wantPort:     443,
+			wantInsecure: true,
+		},
+		{
+			name:         "named port",
+			knob:         ":https",
+			wantPort:     443,
+			wantInsecure: true,
+		},
+		{
+			name:    "random port is refused",
+			knob:    ":0",
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			envknob.Setenv("HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR", tt.knob)
-			t.Cleanup(func() { envknob.Setenv("HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR", "") })
+			t.Cleanup(
+				func() { envknob.Setenv("HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR", "") },
+			)
 
 			d := &DERPServer{
 				serverURL: "http://headscale",
 				cfg: &types.DERPConfig{
-					Server: types.DERPServerConfig{RegionID: 999, RegionCode: "headscale", STUNAddr: "[::]:3478"},
+					Server: types.DERPServerConfig{
+						RegionID:   999,
+						RegionCode: "headscale",
+						STUNAddr:   "[::]:3478",
+					},
 				},
 			}
 
@@ -79,8 +103,16 @@ func TestGenerateRegionPublishesServerURLHost(t *testing.T) {
 		ipv6     string
 		wantPort int
 	}{
-		{name: "no addresses leaves clients to DNS", wantPort: 8443},
-		{name: "addresses are published beside the hostname", ipv4: "198.51.100.1", ipv6: "2001:db8::1", wantPort: 8443},
+		{
+			name:     "no addresses leaves clients to DNS",
+			wantPort: 8443,
+		},
+		{
+			name:     "addresses are published beside the hostname",
+			ipv4:     "198.51.100.1",
+			ipv6:     "2001:db8::1",
+			wantPort: 8443,
+		},
 	}
 
 	for _, tt := range tests {
@@ -88,7 +120,12 @@ func TestGenerateRegionPublishesServerURLHost(t *testing.T) {
 			d := &DERPServer{
 				serverURL: "https://derp.example.com:8443",
 				cfg: &types.DERPConfig{
-					Server: types.DERPServerConfig{RegionID: 999, STUNAddr: "[::]:3478", IPv4: tt.ipv4, IPv6: tt.ipv6},
+					Server: types.DERPServerConfig{
+						RegionID: 999,
+						STUNAddr: "[::]:3478",
+						IPv4:     tt.ipv4,
+						IPv6:     tt.ipv6,
+					},
 				},
 			}
 
@@ -117,11 +154,24 @@ func TestDERPBootstrapDNSHandlerFollowsDERPMapUpdates(t *testing.T) {
 	})
 
 	current.Store(&tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-		1: {RegionID: 1, Nodes: []*tailcfg.DERPNode{{Name: "1a", RegionID: 1, HostName: "localhost"}}},
+		1: {
+			RegionID: 1,
+			Nodes: []*tailcfg.DERPNode{
+				{Name: "1a", RegionID: 1, HostName: "localhost"},
+			},
+		},
 	}})
 
 	rec := httptest.NewRecorder()
-	handler(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/bootstrap-dns", nil))
+	handler(
+		rec,
+		httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			"/bootstrap-dns",
+			nil,
+		),
+	)
 
 	var got map[string][]net.IP
 	require.NoError(t, json.NewDecoder(rec.Body).Decode(&got))
@@ -146,7 +196,13 @@ func TestSTUNServerUnmapsIPv4(t *testing.T) {
 		t.Skipf("listener is not dual-stack: %s", local)
 	}
 
-	d := &DERPServer{cfg: &types.DERPConfig{Server: types.DERPServerConfig{STUNAddr: types.ListenAddr(fmt.Sprintf("0.0.0.0:%d", local.Port))}}}
+	d := &DERPServer{
+		cfg: &types.DERPConfig{
+			Server: types.DERPServerConfig{
+				STUNAddr: types.ListenAddr(fmt.Sprintf("0.0.0.0:%d", local.Port)),
+			},
+		},
+	}
 	srv, err := d.ListenSTUN(t.Context())
 	require.NoError(t, err)
 
@@ -163,7 +219,13 @@ func TestSTUNServerUnmapsIPv4(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.network, func(t *testing.T) {
 			//nolint:gosec // port is always <=65535
-			conn, err := net.DialUDP(tt.network, nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(tt.client, uint16(local.Port))))
+			conn, err := net.DialUDP(
+				tt.network,
+				nil,
+				net.UDPAddrFromAddrPort(
+					netip.AddrPortFrom(tt.client, uint16(local.Port)),
+				),
+			)
 			if err != nil {
 				t.Skipf("no %s loopback: %v", tt.network, err)
 			}
@@ -177,8 +239,14 @@ func TestSTUNServerUnmapsIPv4(t *testing.T) {
 			// Retry until Serve answers.
 			require.EventuallyWithT(t, func(c *assert.CollectT) {
 				_, err := conn.Write(stun.Request(txid))
-				require.NoError(c, err)
-				require.NoError(c, conn.SetReadDeadline(time.Now().Add(100*time.Millisecond)))
+				require.NoError(
+					c,
+					err,
+				)
+				require.NoError(
+					c,
+					conn.SetReadDeadline(time.Now().Add(100*time.Millisecond)),
+				)
 
 				n, err = conn.Read(buf)
 				require.NoError(c, err)

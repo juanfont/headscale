@@ -146,10 +146,12 @@ func newFixtureAt(
 	now = now.UTC().Truncate(time.Second)
 
 	// The node store waits for a batch to fill; a test does not.
-	opts := append([]servertest.ServerOption{
-		servertest.WithNodeStoreBatchTimeout(time.Millisecond),
-		servertest.WithConnectedSeen(func() time.Time { return now }),
-	}, server...)
+	opts := append(
+		[]servertest.ServerOption{
+			servertest.WithNodeStoreBatchTimeout(time.Millisecond),
+			servertest.WithConnectedSeen(func() time.Time { return now }),
+		},
+		server...)
 	if !clients {
 		opts = append(opts, servertest.WithRealListener())
 	}
@@ -176,10 +178,22 @@ func newFixtureAt(
 			"socket": srv.SocketPath,
 			"url":    srv.URL,
 			// A done message or an error shows a time as When does.
-			"when1h":  table.When(now.Add(time.Hour), now),
-			"when1d":  table.When(now.Add(24*time.Hour), now),
-			"when30d": table.When(now.Add(30*24*time.Hour), now),
-			"when90d": table.When(now.Add(90*24*time.Hour), now),
+			"when1h": table.When(
+				now.Add(time.Hour),
+				now,
+			),
+			"when1d": table.When(
+				now.Add(24*time.Hour),
+				now,
+			),
+			"when30d": table.When(
+				now.Add(30*24*time.Hour),
+				now,
+			),
+			"when90d": table.When(
+				now.Add(90*24*time.Hour),
+				now,
+			),
 			"when2024": table.When(
 				time.Date(2024, 1, 1, 0, 0, 0, 0, now.Location()),
 				now,
@@ -1105,7 +1119,11 @@ func TestRootHelp(t *testing.T) {
 	for _, args := range [][]string{nil, {"--help"}} {
 		var b bytes.Buffer
 
-		require.Equal(t, 0, command.Run(Tree(), args, command.Env{Stdout: &b}))
+		require.Equal(
+			t,
+			0,
+			command.Run(Tree(), args, command.Env{Stdout: &b}),
+		)
 		require.Equal(
 			t,
 			rootHelp,
@@ -1219,10 +1237,14 @@ func TestUntestedCredit(t *testing.T) {
 			{words: []string{"widgets", "list", "ls"}},
 		},
 	)
-	require.Equal(t, []string{
-		`alias "ls" of "widgets list" has no case that passes`,
-		`example "headscale widgets list" has no case that passes`,
-	}, got)
+	require.Equal(
+		t,
+		[]string{
+			`alias "ls" of "widgets list" has no case that passes`,
+			`example "headscale widgets list" has no case that passes`,
+		},
+		got,
+	)
 
 	// second's example is copied from list, so nothing can credit it.
 	require.Equal(
@@ -1903,13 +1925,18 @@ func TestCommandLines(t *testing.T) {
 		"tailscale up --login-server http://headscale --auth-key KEY\n"+
 		"# the headscale server, and `headscale serve`\n"+
 		"Description=headscale coordination\n")
-	require.Equal(t, [][]string{
-		{"auth", "keys", "create", "$user", "--reusable"},
-		{"nodes", "list"},
-		{"users", "create", "dave", "--display-name", "Dave D"},
-		{"debug", "health"},
-		{"serve"},
-	}, got, "a code span of a shell line is read twice, as the line and as the span")
+	require.Equal(
+		t,
+		[][]string{
+			{"auth", "keys", "create", "$user", "--reusable"},
+			{"nodes", "list"},
+			{"users", "create", "dave", "--display-name", "Dave D"},
+			{"debug", "health"},
+			{"serve"},
+		},
+		got,
+		"a code span of a shell line is read twice, as the line and as the span",
+	)
 
 	require.Equal(
 		t,

@@ -15,8 +15,11 @@ import (
 // holds the lock indefinitely when no consumer is draining the channel.
 func TestUpdateRecordsDoesNotBlockShutdown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "extra.json")
-	require.NoError(t, os.WriteFile(path,
-		[]byte(`[{"name":"a.example.com","type":"A","value":"100.64.0.1"}]`), 0o600))
+	require.NoError(t, os.WriteFile(
+		path,
+		[]byte(`[{"name":"a.example.com","type":"A","value":"100.64.0.1"}]`),
+		0o600,
+	))
 
 	er, err := NewExtraRecordsManager(path)
 	require.NoError(t, err)
@@ -25,8 +28,11 @@ func TestUpdateRecordsDoesNotBlockShutdown(t *testing.T) {
 
 	// Change the file so updateRecords passes the unchanged-hash guard and
 	// reaches the send with no consumer draining UpdateCh.
-	require.NoError(t, os.WriteFile(path,
-		[]byte(`[{"name":"b.example.com","type":"A","value":"100.64.0.2"}]`), 0o600))
+	require.NoError(t, os.WriteFile(
+		path,
+		[]byte(`[{"name":"b.example.com","type":"A","value":"100.64.0.2"}]`),
+		0o600,
+	))
 
 	done := make(chan struct{})
 
@@ -49,8 +55,11 @@ func TestUpdateRecordsDoesNotBlockShutdown(t *testing.T) {
 // for the 15-minute backoff budget after shutdown.
 func TestWaitUntilPathExistsReturnsOnClose(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "extra.json")
-	require.NoError(t, os.WriteFile(path,
-		[]byte(`[{"name":"a.example.com","type":"A","value":"100.64.0.1"}]`), 0o600))
+	require.NoError(t, os.WriteFile(
+		path,
+		[]byte(`[{"name":"a.example.com","type":"A","value":"100.64.0.1"}]`),
+		0o600,
+	))
 
 	er, err := NewExtraRecordsManager(path)
 	require.NoError(t, err)
@@ -69,6 +78,8 @@ func TestWaitUntilPathExistsReturnsOnClose(t *testing.T) {
 	case err := <-done:
 		require.Error(t, err)
 	case <-time.After(2 * time.Second):
-		t.Fatal("waitUntilPathExists did not return after Close while the extra-records file was missing")
+		t.Fatal(
+			"waitUntilPathExists did not return after Close while the extra-records file was missing",
+		)
 	}
 }

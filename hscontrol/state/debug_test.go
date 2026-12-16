@@ -17,7 +17,12 @@ func TestNodeStoreDebugString(t *testing.T) {
 		{
 			name: "empty nodestore",
 			setupFn: func() *NodeStore {
-				return NewNodeStore(nil, allowAllPeersFunc, TestBatchSize, TestBatchTimeout)
+				return NewNodeStore(
+					nil,
+					allowAllPeersFunc,
+					TestBatchSize,
+					TestBatchTimeout,
+				)
 			},
 			contains: []string{
 				"=== NodeStore Debug Information ===",
@@ -32,7 +37,12 @@ func TestNodeStoreDebugString(t *testing.T) {
 				node1 := createTestNode(1, 1, "user1", "node1")
 				node2 := createTestNode(2, 2, "user2", "node2")
 
-				store := NewNodeStore(nil, allowAllPeersFunc, TestBatchSize, TestBatchTimeout)
+				store := NewNodeStore(
+					nil,
+					allowAllPeersFunc,
+					TestBatchSize,
+					TestBatchTimeout,
+				)
 				store.Start()
 
 				_ = store.PutNode(node1)
@@ -59,8 +69,14 @@ func TestNodeStoreDebugString(t *testing.T) {
 			debugStr := store.DebugString()
 
 			for _, expected := range tt.contains {
-				assert.Contains(t, debugStr, expected,
-					"Debug string should contain: %s\nActual debug:\n%s", expected, debugStr)
+				assert.Contains(
+					t,
+					debugStr,
+					expected,
+					"Debug string should contain: %s\nActual debug:\n%s",
+					expected,
+					debugStr,
+				)
 			}
 		})
 	}

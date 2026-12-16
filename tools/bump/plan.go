@@ -95,7 +95,10 @@ func planBuilders(ctx context.Context, r *repo) []string {
 		return []string{err.Error()}
 	}
 
-	lines = append(lines, fmt.Sprintf("go: go.mod %s, devShell %s, tailscale main %s", ourGo, nixGo, tsGo))
+	lines = append(
+		lines,
+		fmt.Sprintf("go: go.mod %s, devShell %s, tailscale main %s", ourGo, nixGo, tsGo),
+	)
 
 	for _, set := range []struct {
 		pins []goPin
@@ -163,7 +166,11 @@ func planLockstep(ctx context.Context, r *repo) []string {
 			continue
 		}
 
-		lines = append(lines, gap(pair.owner, have, want), gap(pair.dep+" (pinned by "+pair.owner+")", haveDep, partner))
+		lines = append(
+			lines,
+			gap(pair.owner, have, want),
+			gap(pair.dep+" (pinned by "+pair.owner+")", haveDep, partner),
+		)
 	}
 
 	return lines

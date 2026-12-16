@@ -65,27 +65,111 @@ func TestGrantsHandPicked(t *testing.T) {
 		want    Scope
 		ok      bool
 	}{
-		{granted: []Scope{AuthKeys}, want: AuthKeys, ok: true},
-		{granted: []Scope{AuthKeys}, want: AuthKeysRead, ok: true},
-		{granted: []Scope{AuthKeysRead}, want: AuthKeys, ok: false},
-		{granted: []Scope{AuthKeysRead}, want: AuthKeysRead, ok: true},
-		{granted: []Scope{DevicesCore}, want: AuthKeys, ok: false},
-		{granted: []Scope{DevicesCoreRead}, want: AuthKeysRead, ok: false},
-		{granted: []Scope{DevicesPostureAttributesRead}, want: DevicesPostureAttributesRead, ok: true},
-		{granted: []Scope{DevicesPostureAttributes}, want: DevicesPostureAttributesRead, ok: true},
-		{granted: []Scope{DevicesPostureAttributesRead}, want: DevicesPostureAttributes, ok: false},
-		{granted: []Scope{DevicesCoreRead}, want: DevicesPostureAttributesRead, ok: false},
-		{granted: []Scope{All}, want: AuthKeys, ok: true},
-		{granted: []Scope{All}, want: DevicesPostureAttributesRead, ok: true},
-		{granted: []Scope{AllRead}, want: DevicesPostureAttributesRead, ok: true},
-		{granted: []Scope{All}, want: FeatureSettingsRead, ok: true},
-		{granted: []Scope{AllRead}, want: PolicyFileRead, ok: true},
-		{granted: []Scope{AllRead}, want: PolicyFile, ok: false},
-		{granted: []Scope{AllRead}, want: All, ok: false},
-		{granted: []Scope{DevicesCore, OAuthKeys}, want: OAuthKeys, ok: true},
-		{granted: nil, want: AuthKeysRead, ok: false},
-		{granted: []Scope{"garbage"}, want: AuthKeys, ok: false},
-		{granted: []Scope{"garbage"}, want: "garbage", ok: true},
+		{
+			granted: []Scope{AuthKeys},
+			want:    AuthKeys,
+			ok:      true,
+		},
+		{
+			granted: []Scope{AuthKeys},
+			want:    AuthKeysRead,
+			ok:      true,
+		},
+		{
+			granted: []Scope{AuthKeysRead},
+			want:    AuthKeys,
+			ok:      false,
+		},
+		{
+			granted: []Scope{AuthKeysRead},
+			want:    AuthKeysRead,
+			ok:      true,
+		},
+		{
+			granted: []Scope{DevicesCore},
+			want:    AuthKeys,
+			ok:      false,
+		},
+		{
+			granted: []Scope{DevicesCoreRead},
+			want:    AuthKeysRead,
+			ok:      false,
+		},
+		{
+			granted: []Scope{DevicesPostureAttributesRead},
+			want:    DevicesPostureAttributesRead,
+			ok:      true,
+		},
+		{
+			granted: []Scope{DevicesPostureAttributes},
+			want:    DevicesPostureAttributesRead,
+			ok:      true,
+		},
+		{
+			granted: []Scope{DevicesPostureAttributesRead},
+			want:    DevicesPostureAttributes,
+			ok:      false,
+		},
+		{
+			granted: []Scope{DevicesCoreRead},
+			want:    DevicesPostureAttributesRead,
+			ok:      false,
+		},
+		{
+			granted: []Scope{All},
+			want:    AuthKeys,
+			ok:      true,
+		},
+		{
+			granted: []Scope{All},
+			want:    DevicesPostureAttributesRead,
+			ok:      true,
+		},
+		{
+			granted: []Scope{AllRead},
+			want:    DevicesPostureAttributesRead,
+			ok:      true,
+		},
+		{
+			granted: []Scope{All},
+			want:    FeatureSettingsRead,
+			ok:      true,
+		},
+		{
+			granted: []Scope{AllRead},
+			want:    PolicyFileRead,
+			ok:      true,
+		},
+		{
+			granted: []Scope{AllRead},
+			want:    PolicyFile,
+			ok:      false,
+		},
+		{
+			granted: []Scope{AllRead},
+			want:    All,
+			ok:      false,
+		},
+		{
+			granted: []Scope{DevicesCore, OAuthKeys},
+			want:    OAuthKeys,
+			ok:      true,
+		},
+		{
+			granted: nil,
+			want:    AuthKeysRead,
+			ok:      false,
+		},
+		{
+			granted: []Scope{"garbage"},
+			want:    AuthKeys,
+			ok:      false,
+		},
+		{
+			granted: []Scope{"garbage"},
+			want:    "garbage",
+			ok:      true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -192,8 +276,13 @@ func TestResourceIsolation(t *testing.T) {
 			}
 
 			if Grants([]Scope{a}, b) {
-				t.Errorf("scope %q (resource %q) must not grant %q (resource %q)",
-					a, classify(a).resource, b, classify(b).resource)
+				t.Errorf(
+					"scope %q (resource %q) must not grant %q (resource %q)",
+					a,
+					classify(a).resource,
+					b,
+					classify(b).resource,
+				)
 			}
 		}
 	}

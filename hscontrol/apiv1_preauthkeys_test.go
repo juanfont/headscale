@@ -37,8 +37,11 @@ func TestAPIV1CreatePreAuthKey(t *testing.T) {
 		h := newAPIV1Harness(t)
 		h.app.state.CreateUserForTest("alice")
 
-		res := h.callHuma(http.MethodPost, "/api/v1/preauthkey",
-			[]byte(`{"user":"1","reusable":true}`))
+		res := h.callHuma(
+			http.MethodPost,
+			"/api/v1/preauthkey",
+			[]byte(`{"user":"1","reusable":true}`),
+		)
 		require.Equal(t, http.StatusOK, res.status)
 
 		var got struct {
@@ -65,8 +68,11 @@ func TestAPIV1CreatePreAuthKey(t *testing.T) {
 	t.Run("tagged key has null user", func(t *testing.T) {
 		h := newAPIV1Harness(t)
 
-		res := h.callHuma(http.MethodPost, "/api/v1/preauthkey",
-			[]byte(`{"aclTags":["tag:test"]}`))
+		res := h.callHuma(
+			http.MethodPost,
+			"/api/v1/preauthkey",
+			[]byte(`{"aclTags":["tag:test"]}`),
+		)
 		require.Equal(t, http.StatusOK, res.status)
 
 		var got struct {
@@ -86,8 +92,16 @@ func TestAPIV1CreatePreAuthKey(t *testing.T) {
 			body string
 			want *time.Time
 		}{
-			{"omitted", `{"aclTags":["tag:test"]}`, nil},
-			{"null", `{"aclTags":["tag:test"],"expiration":null}`, nil},
+			{
+				"omitted",
+				`{"aclTags":["tag:test"]}`,
+				nil,
+			},
+			{
+				"null",
+				`{"aclTags":["tag:test"],"expiration":null}`,
+				nil,
+			},
 			{
 				"future",
 				`{"aclTags":["tag:test"],"expiration":"` + future.Format(time.RFC3339) + `"}`,
@@ -132,8 +146,16 @@ func TestAPIV1CreatePreAuthKey(t *testing.T) {
 
 				require.NotNil(t, keys[0].Expiration)
 				assert.True(t, tc.want.Equal(*keys[0].Expiration))
-				assert.Equal(t, future.Format(time.RFC3339), created.PreAuthKey["expiration"])
-				assert.Equal(t, future.Format(time.RFC3339), listed.PreAuthKeys[0]["expiration"])
+				assert.Equal(
+					t,
+					future.Format(time.RFC3339),
+					created.PreAuthKey["expiration"],
+				)
+				assert.Equal(
+					t,
+					future.Format(time.RFC3339),
+					listed.PreAuthKeys[0]["expiration"],
+				)
 			})
 		}
 	})
@@ -141,58 +163,102 @@ func TestAPIV1CreatePreAuthKey(t *testing.T) {
 	t.Run("invalid tag parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
 		h.app.state.CreateUserForTest("alice")
-		res := h.assertParity(t, http.MethodPost, "/api/v1/preauthkey",
-			[]byte(`{"user":"1","aclTags":["badtag"]}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/preauthkey",
+			[]byte(`{"user":"1","aclTags":["badtag"]}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
 	t.Run("nonexistent user parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/preauthkey", []byte(`{"user":"999"}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/preauthkey",
+			[]byte(`{"user":"999"}`),
+		)
 		assertStatus(t, res, http.StatusNotFound)
 	})
 
 	t.Run("invalid user id parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/preauthkey", []byte(`{"user":"abc"}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/preauthkey",
+			[]byte(`{"user":"abc"}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
 	t.Run("neither tagged nor owned parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/preauthkey", []byte(`{"reusable":true}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/preauthkey",
+			[]byte(`{"reusable":true}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 }
 
 func TestAPIV1ExpirePreAuthKey(t *testing.T) {
 	t.Run("parity", func(t *testing.T) {
-		assertParityIsolated(t, seedPreAuthKeys(), http.MethodPost,
-			"/api/v1/preauthkey/expire", []byte(`{"id":"1"}`))
+		assertParityIsolated(
+			t,
+			seedPreAuthKeys(),
+			http.MethodPost,
+			"/api/v1/preauthkey/expire",
+			[]byte(`{"id":"1"}`),
+		)
 	})
 
 	t.Run("nonexistent parity", func(t *testing.T) {
-		res := assertParityIsolated(t, seedPreAuthKeys(), http.MethodPost,
-			"/api/v1/preauthkey/expire", []byte(`{"id":"99999"}`))
+		res := assertParityIsolated(
+			t,
+			seedPreAuthKeys(),
+			http.MethodPost,
+			"/api/v1/preauthkey/expire",
+			[]byte(`{"id":"99999"}`),
+		)
 		assertStatus(t, res, http.StatusNotFound)
 	})
 
 	t.Run("invalid id parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/preauthkey/expire", []byte(`{"id":"abc"}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/preauthkey/expire",
+			[]byte(`{"id":"abc"}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 }
 
 func TestAPIV1DeletePreAuthKey(t *testing.T) {
 	t.Run("parity", func(t *testing.T) {
-		assertParityIsolated(t, seedPreAuthKeys(), http.MethodDelete,
-			"/api/v1/preauthkey?id=1", nil)
+		assertParityIsolated(
+			t,
+			seedPreAuthKeys(),
+			http.MethodDelete,
+			"/api/v1/preauthkey?id=1",
+			nil,
+		)
 	})
 
 	t.Run("nonexistent parity", func(t *testing.T) {
-		res := assertParityIsolated(t, seedPreAuthKeys(), http.MethodDelete,
-			"/api/v1/preauthkey?id=99999", nil)
+		res := assertParityIsolated(
+			t,
+			seedPreAuthKeys(),
+			http.MethodDelete,
+			"/api/v1/preauthkey?id=99999",
+			nil,
+		)
 		assertStatus(t, res, http.StatusNotFound)
 	})
 

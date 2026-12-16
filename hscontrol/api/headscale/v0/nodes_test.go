@@ -208,10 +208,26 @@ func TestGetNode(t *testing.T) {
 	n := decodeNode(t, rec)
 
 	stored, _ := b.State.GetNodeByID(nodes[0].ID())
-	require.Equal(t, `"`+stored.Revision()+`"`, rec.Header().Get("ETag"))
-	require.Equal(t, stored.Revision(), n.Revision)
-	require.Equal(t, "alice", n.Owner.User.LoginName)
-	require.Equal(t, []string{}, n.Owner.Tags)
+	require.Equal(
+		t,
+		`"`+stored.Revision()+`"`,
+		rec.Header().Get("ETag"),
+	)
+	require.Equal(
+		t,
+		stored.Revision(),
+		n.Revision,
+	)
+	require.Equal(
+		t,
+		"alice",
+		n.Owner.User.LoginName,
+	)
+	require.Equal(
+		t,
+		[]string{},
+		n.Owner.Tags,
+	)
 	require.Equal(
 		t,
 		&UserReference{ID: n.Owner.User.ID, LoginName: "alice"},
@@ -223,8 +239,16 @@ func TestGetNode(t *testing.T) {
 		n.RegisterMethod,
 		"the stored authkey in the API's word",
 	)
-	require.Equal(t, []string{}, n.Problems)
-	require.Equal(t, n.Name+"."+b.Cfg.DNSConfig.BaseDomain, n.FQDN)
+	require.Equal(
+		t,
+		[]string{},
+		n.Problems,
+	)
+	require.Equal(
+		t,
+		n.Name+"."+b.Cfg.DNSConfig.BaseDomain,
+		n.FQDN,
+	)
 
 	t.Run("fqdn is a DNS name or empty", func(t *testing.T) {
 		now := time.Now()
@@ -297,11 +321,14 @@ func TestNodeLastSeenFromRegistration(t *testing.T) {
 	require.NoError(t, err)
 
 	before := time.Now().UTC().Truncate(time.Microsecond)
-	nv, _, err := b.State.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
-		NodeKey:  key.NewNode().Public(),
-		Hostinfo: &tailcfg.Hostinfo{Hostname: "registered"},
-	}, key.NewMachine().Public())
+	nv, _, err := b.State.HandleNodeFromPreAuthKey(
+		tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+			NodeKey:  key.NewNode().Public(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "registered"},
+		},
+		key.NewMachine().Public(),
+	)
 	require.NoError(t, err)
 
 	after := time.Now()
@@ -420,13 +447,21 @@ func TestNodeServingRoutes(t *testing.T) {
 	require.NoError(t, err)
 
 	got := decodeNode(t, api.Get(nodePath(nodes[0]), auth))
-	require.Equal(t, []string{"0.0.0.0/0", "10.0.0.0/8", "::/0"}, got.EnabledRoutes)
+	require.Equal(
+		t,
+		[]string{"0.0.0.0/0", "10.0.0.0/8", "::/0"},
+		got.EnabledRoutes,
+	)
 	require.Equal(
 		t,
 		[]string{"0.0.0.0/0", "10.0.0.0/8", "192.168.0.0/24", "::/0"},
 		got.AdvertisedRoutes,
 	)
-	require.Equal(t, []string{"0.0.0.0/0", "10.0.0.0/8", "::/0"}, got.ServingRoutes)
+	require.Equal(
+		t,
+		[]string{"0.0.0.0/0", "10.0.0.0/8", "::/0"},
+		got.ServingRoutes,
+	)
 	require.True(t, got.ConnectedToControl)
 	require.NotNil(t, got.LastSeen)
 	require.Equal(t, "1.80.0", got.ClientVersion)
@@ -544,8 +579,18 @@ func TestUpdateNode(t *testing.T) {
 			},
 			p.Object,
 		)
-		require.Equal(t, nodes[1].GivenName(), p.Details["name"], "the name as sent")
-		require.Equal(t, before, current().Revision(), "neither field changed")
+		require.Equal(
+			t,
+			nodes[1].GivenName(),
+			p.Details["name"],
+			"the name as sent",
+		)
+		require.Equal(
+			t,
+			before,
+			current().Revision(),
+			"neither field changed",
+		)
 	})
 
 	for name, tt := range map[string]struct {
@@ -661,7 +706,11 @@ func TestExpireNode(t *testing.T) {
 		api.Post(nodePath(nodes[0], "/expire"), auth, ifMatch(old)),
 		CodePreconditionFailed,
 	)
-	decodeProblem(t, api.Post(Prefix+"/nodes/999/expire", auth), CodeNotFound)
+	decodeProblem(
+		t,
+		api.Post(Prefix+"/nodes/999/expire", auth),
+		CodeNotFound,
+	)
 }
 
 func TestDeleteNode(t *testing.T) {
@@ -712,7 +761,11 @@ func TestSetNodeTags(t *testing.T) {
 			put(nodes[0], `{"tags": ["tag:ci"]}`, auth, ifMatch(nodes[0].Revision())),
 		)
 		require.Nil(t, got.Owner.User)
-		require.Equal(t, []string{"tag:ci"}, got.Owner.Tags)
+		require.Equal(
+			t,
+			[]string{"tag:ci"},
+			got.Owner.Tags,
+		)
 		require.Equal(
 			t,
 			&UserReference{
@@ -909,8 +962,12 @@ func TestSetNodeTagsPolicyChange(t *testing.T) {
 
 	p := decodeProblem(
 		t,
-		api.Put(nodePath(nodes[0], "/tags"), auth, "Content-Type: application/json",
-			strings.NewReader(`{"tags": ["tag:build"]}`)),
+		api.Put(
+			nodePath(nodes[0], "/tags"),
+			auth,
+			"Content-Type: application/json",
+			strings.NewReader(`{"tags": ["tag:build"]}`),
+		),
 		CodeTagsNotPermitted,
 	)
 	require.Equal(t, []any{"tag:build"}, p.Details["tags"])
