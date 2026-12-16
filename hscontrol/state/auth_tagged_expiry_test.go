@@ -4542,3 +4542,90 @@ func TestTaggedPAKWakesPresentedTaggedNode(t *testing.T) {
 
 	assert.Equal(t, 2, s.ListNodes().Len())
 }
+
+// TestPAKRestartWakesTaggedNodeBesideKeyUsersNode: a machine holds a user's
+// node and a node an admin tagged after it joined with that user's key. The
+// tagged node's client restarts with that key, spent if single-use, under its
+// own node key: as on SaaS it is that node restarting, which only wakes, not
+// a re-auth of the user's node the key names.
+func TestPAKRestartWakesTaggedNodeBesideKeyUsersNode(t *testing.T) {
+	for _, reusable := range []bool{false, true} {
+		t.Run(fmt.Sprintf("reusable=%t", reusable), func(t *testing.T) {
+			s := newRetagTestState(t)
+
+			_, err := s.SetPolicy([]byte(`{"tagOwners":{"tag:foo":[]}}`))
+			require.NoError(t, err)
+
+			user := s.CreateUserForTest("owner").TypedID()
+			mk := key.NewMachine().Public()
+
+			join := func(user *types.UserID, reusable bool, tags []string) (types.NodeView, *types.PreAuthKeyNew) {
+				pak, err := s.CreatePreAuthKey(user, reusable, false, nil, tags)
+				require.NoError(t, err)
+
+				n, _, err := s.HandleNodeFromPreAuthKey(
+					tailcfg.RegisterRequest{
+						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+						NodeKey:  key.NewNode().Public(),
+						Hostinfo: &tailcfg.Hostinfo{Hostname: "multi"},
+						Expiry:   time.Now().Add(24 * time.Hour),
+					},
+					mk,
+				)
+				require.NoError(t, err)
+
+				return n, pak
+			}
+
+			// A second tagged node keeps the user's next key from claiming n6, so
+			// the user gets a node of their own beside it; it then leaves.
+			other, _ := join(nil, false, []string{"tag:foo"})
+
+			n6, pak := join(user, reusable, nil)
+			_, _, err = s.SetNodeTags(n6.ID(), []string{"tag:foo"})
+			require.NoError(t, err)
+
+			n5, _ := join(user, false, nil)
+			require.NotEqual(
+				t,
+				n6.ID(),
+				n5.ID(),
+				"precondition: two nodes share the machine",
+			)
+
+			_, err = s.DeleteNode(other)
+			require.NoError(t, err)
+
+			n6, ok := s.GetNodeByID(n6.ID())
+			require.True(t, ok)
+			require.True(t, n6.IsTagged(), "precondition: n6 is tagged")
+
+			got, _, err := s.HandleNodeFromPreAuthKey(
+				tailcfg.RegisterRequest{
+					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+					NodeKey:  n6.NodeKey(),
+					Hostinfo: &tailcfg.Hostinfo{Hostname: "multi"},
+					Expiry:   time.Now().Add(24 * time.Hour),
+				},
+				mk,
+			)
+			require.NoError(
+				t,
+				err,
+				"a restart under the node's own node key only wakes it",
+			)
+			require.Equal(t, n6.ID(), got.ID())
+			require.True(t, got.IsTagged())
+
+			n5After, ok := s.GetNodeByID(n5.ID())
+			require.True(t, ok)
+			require.Equal(
+				t,
+				n5.NodeKey(),
+				n5After.NodeKey(),
+				"the user's node is untouched",
+			)
+			assert.Equal(t, 2, s.ListNodes().Len())
+		})
+	}
+}
