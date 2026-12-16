@@ -174,7 +174,8 @@ func TestAPIKeyWithPrefix(t *testing.T) {
 					"hskey-api-short",
 					"hskey-api-ABCDEFGHIJKL-tooshort",
 					"hskey-api-ABC$EFGHIJKL-" + strings.Repeat("a", 64),
-					"hskey-api-ABCDEFGHIJKL" + strings.Repeat("a", 64), // missing separator
+					// missing separator
+					"hskey-api-ABCDEFGHIJKL" + strings.Repeat("a", 64),
 				}
 
 				for _, invalidKey := range invalidKeys {

@@ -1093,7 +1093,8 @@ func TestReduceRoutes(t *testing.T) {
 			},
 			want: []netip.Prefix{
 				netip.MustParsePrefix("10.10.10.0/24"),
-				netip.MustParsePrefix("10.10.10.0/16"), // With current implementation, this is included because it overlaps with the allowed subnet
+				// With current implementation, this is included because it overlaps with the allowed subnet
+				netip.MustParsePrefix("10.10.10.0/16"),
 			},
 		},
 		{
@@ -1113,7 +1114,8 @@ func TestReduceRoutes(t *testing.T) {
 					{
 						SrcIPs: []string{"100.64.0.2"},
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "10.10.0.0/16"}, // Broader subnet that includes all three
+							// Broader subnet that includes all three
+							{IP: "10.10.0.0/16"},
 						},
 					},
 				},
@@ -1187,7 +1189,8 @@ func TestReduceRoutes(t *testing.T) {
 						// This represents the rule: action: accept, src: ["node"], dst: ["10.10.10.0/24:*"]
 						SrcIPs: []string{"100.64.0.2"}, // Node IP
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "10.10.10.0/24", Ports: tailcfg.PortRangeAny}, // All ports on this subnet
+							// All ports on this subnet
+							{IP: "10.10.10.0/24", Ports: tailcfg.PortRangeAny},
 						},
 					},
 				},
@@ -1291,7 +1294,8 @@ func TestReduceRoutes(t *testing.T) {
 					{
 						SrcIPs: []string{"*"}, // Any source
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "*", Ports: tailcfg.PortRangeAny}, // Any destination and any port
+							// Any destination and any port
+							{IP: "*", Ports: tailcfg.PortRangeAny},
 						},
 					},
 					// Second rule is more specific but should be overridden by the first rule
@@ -1329,7 +1333,8 @@ func TestReduceRoutes(t *testing.T) {
 							"100.123.45.67",  // Node A (router, part of group:routers)
 						},
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "*", Ports: tailcfg.PortRangeAny}, // Access to everything
+							// Access to everything
+							{IP: "*", Ports: tailcfg.PortRangeAny},
 						},
 					},
 				},
@@ -1349,7 +1354,8 @@ func TestReduceRoutes(t *testing.T) {
 					User: &types.User{Name: "router"},
 				},
 				routes: []netip.Prefix{
-					netip.MustParsePrefix("192.168.1.0/24"), // Subnet connected to this router
+					// Subnet connected to this router
+					netip.MustParsePrefix("192.168.1.0/24"),
 				},
 				rules: []tailcfg.FilterRule{
 					{
@@ -1359,7 +1365,8 @@ func TestReduceRoutes(t *testing.T) {
 							"100.123.45.67",  // Node A (router, part of group:routers)
 						},
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "*", Ports: tailcfg.PortRangeAny}, // Access to everything
+							// Access to everything
+							{IP: "*", Ports: tailcfg.PortRangeAny},
 						},
 					},
 				},
@@ -1373,8 +1380,9 @@ func TestReduceRoutes(t *testing.T) {
 			name: "subnet-behind-router-bidirectional-connectivity-issue-2608",
 			args: args{
 				node: &types.Node{
-					ID:   2,
-					IPv4: ap("100.123.45.89"), // Node B - regular node that should be reachable
+					ID: 2,
+					// Node B - regular node that should be reachable
+					IPv4: ap("100.123.45.89"),
 					User: &types.User{Name: "node-b"},
 				},
 				routes: []netip.Prefix{
@@ -1428,14 +1436,16 @@ func TestReduceRoutes(t *testing.T) {
 							"100.123.45.67",  // Router node can access everything
 						},
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "100.123.45.89", Ports: tailcfg.PortRangeAny}, // Only to Node B
+							// Only to Node B
+							{IP: "100.123.45.89", Ports: tailcfg.PortRangeAny},
 						},
 					},
 					{
 						// 10.0.0.0/24 can only access router
 						SrcIPs: []string{"10.0.0.0/24"},
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "100.123.45.67", Ports: tailcfg.PortRangeAny}, // Only to router
+							// Only to router
+							{IP: "100.123.45.67", Ports: tailcfg.PortRangeAny},
 						},
 					},
 					{
@@ -1459,7 +1469,8 @@ func TestReduceRoutes(t *testing.T) {
 					User: &types.User{Name: "node-b"},
 				},
 				routes: []netip.Prefix{
-					netip.MustParsePrefix("192.168.1.0/14"), // Network 192.168.1.0/14 as mentioned in original issue
+					// Network 192.168.1.0/14 as mentioned in original issue
+					netip.MustParsePrefix("192.168.1.0/14"),
 				},
 				rules: []tailcfg.FilterRule{
 					{
@@ -1469,7 +1480,8 @@ func TestReduceRoutes(t *testing.T) {
 							"100.123.45.67",  // Node A (router, part of group:routers)
 						},
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "*", Ports: tailcfg.PortRangeAny}, // Access to everything
+							// Access to everything
+							{IP: "*", Ports: tailcfg.PortRangeAny},
 						},
 					},
 				},

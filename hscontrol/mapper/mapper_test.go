@@ -767,9 +767,10 @@ func TestFullMapResponseSurvivesPeerWithInvalidData(t *testing.T) {
 			require.NoError(t, err)
 
 			user := database.CreateUserForTest("u1")
-			n1 := database.CreateRegisteredNodeForTest(user, "n1")     // viewer, valid
-			bad := database.CreateRegisteredNodeForTest(user, "bad")   // peer, bad data
-			good := database.CreateRegisteredNodeForTest(user, "good") // peer, valid control
+			n1 := database.CreateRegisteredNodeForTest(user, "n1")   // viewer, valid
+			bad := database.CreateRegisteredNodeForTest(user, "bad") // peer, bad data
+			// peer, valid control
+			good := database.CreateRegisteredNodeForTest(user, "good")
 
 			// Simulate a legacy/corrupt row that v29 loads verbatim.
 			require.NoError(t, database.DB.

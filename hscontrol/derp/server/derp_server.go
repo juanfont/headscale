@@ -65,7 +65,8 @@ func NewDERPServer(
 	cfg *types.DERPConfig,
 ) (*DERPServer, error) {
 	log.Trace().Caller().Msg("creating new embedded DERP server")
-	server := derpserver.New(derpKey, util.TSLogfWrapper()) // nolint // zerolinter complains
+	// nolint // zerolinter complains
+	server := derpserver.New(derpKey, util.TSLogfWrapper())
 
 	if cfg.Server.VerifyClients {
 		server.SetVerifyClientURL(DerpVerifyScheme + "://verify")

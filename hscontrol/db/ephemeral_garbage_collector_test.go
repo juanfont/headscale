@@ -474,7 +474,8 @@ func TestEphemeralGarbageCollectorConcurrentScheduleAndClose(t *testing.T) {
 				default:
 					//nolint:gosec // safe conversion in test
 					nodeID := types.NodeID(baseNodeID + j + 1)
-					gc.Schedule(nodeID, 1*time.Hour) // Long expiry to ensure it doesn't trigger during test
+					// Long expiry to ensure it doesn't trigger during test
+					gc.Schedule(nodeID, 1*time.Hour)
 					scheduledCount.Add(1)
 
 					// Yield to other goroutines to introduce variability

@@ -1066,7 +1066,8 @@ func TestPreAuthKeyReauthRevertsNodeStoreOnDBFailure(t *testing.T) {
 		}))
 
 	reReg := regReq
-	reReg.NodeKey = key.NewNode().Public() // rotate -> NodeStore mutation, then DB write fails
+	// rotate -> NodeStore mutation, then DB write fails
+	reReg.NodeKey = key.NewNode().Public()
 	_, _, err = s.HandleNodeFromPreAuthKey(reReg, machineKey.Public())
 	require.NoError(t, s.db.DB.Callback().Update().Remove("fail_node_update"))
 	require.Error(t, err, "re-registration must fail when the database write fails")

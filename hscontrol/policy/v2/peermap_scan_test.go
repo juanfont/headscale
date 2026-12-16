@@ -443,7 +443,8 @@ func TestBuildPeerMapIdentities(t *testing.T) {
 			nodes: types.Nodes{
 				route(tagged(1, "100.64.0.1", "", "tag:a"), true, "10.1.0.0/24"),
 				route(tagged(2, "100.64.0.2", "", "tag:b"), true, "10.2.0.0/16"),
-				route(tagged(3, "100.64.0.3", "", "tag:c"), false, "10.2.0.0/16"), // not approved
+				// not approved
+				route(tagged(3, "100.64.0.3", "", "tag:c"), false, "10.2.0.0/16"),
 				tagged(4, "100.64.0.4", "", "tag:c"),
 			},
 			want: map[types.NodeID][]types.NodeID{1: {2}, 2: {1}},

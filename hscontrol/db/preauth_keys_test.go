@@ -302,7 +302,8 @@ func TestPreAuthKeyAuthentication(t *testing.T) {
 				// Extract prefix and hash using fixed-length parsing like the real code does
 				_, prefixAndHash, found := strings.Cut(keyStr.Key, "hskey-auth-")
 				assert.True(t, found)
-				assert.GreaterOrEqual(t, len(prefixAndHash), 12+1+64) // prefix + '-' + hash minimum
+				// prefix + '-' + hash minimum
+				assert.GreaterOrEqual(t, len(prefixAndHash), 12+1+64)
 
 				prefix := prefixAndHash[:12]
 				assert.Len(t, prefix, 12)                     // Prefix is 12 chars

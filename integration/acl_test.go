@@ -3009,7 +3009,8 @@ func TestACLGroupAfterUserDeletion(t *testing.T) {
 		},
 		hsic.WithACLPolicy(policy),
 		hsic.WithTestName("acl-deleted-user"),
-		hsic.WithPolicyMode(types.PolicyModeDB), // Use DB mode so policy persists after user deletion
+		// Use DB mode so policy persists after user deletion
+		hsic.WithPolicyMode(types.PolicyModeDB),
 	)
 	require.NoError(t, err)
 
