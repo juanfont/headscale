@@ -921,6 +921,9 @@ or, negated, passes for every node: change the field, not only the command.
 the ACME DNS-01 challenge through a built-in DNS provider: `acmedns`,
 `cloudflare`, `digitalocean`, `gigahost`, `googleclouddns`, `hetzner`, `ovh`, `porkbun`, `powerdns` or `rfc2136`. `dns.base_domain` must be a public domain you control. [#3554](https://github.com/juanfont/headscale/pull/3554)
 
+`dns.certificates.url` points nodes at the ACME directory of a private CA, such
+as step-ca, instead of Let's Encrypt; `dns.base_domain` need not be public then. [#3772](https://github.com/juanfont/headscale/pull/3772)
+
 ### Update clients remotely
 
 `headscale nodes update-client` and `POST /api/v2/device/{id}/update-client` ask a

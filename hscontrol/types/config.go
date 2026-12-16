@@ -346,7 +346,8 @@ type DNSConfig struct {
 	// trailing dot, e.g. `example.com`. The host of `server_url` must not
 	// be this domain or a name below it: clients take the domain over.
 	// The default is a private-use name, so `dns.certificates` needs a
-	// public domain you control.
+	// domain you control: a public one, unless `dns.certificates.url`
+	// names a CA that resolves it.
 	BaseDomain string `example:"\"tailnet.example.com\"" koanf:"base_domain"`
 
 	// OverrideLocalDNS makes clients use `dns.nameservers.global` instead
@@ -395,10 +396,16 @@ type CertificatesConfig struct {
 	// `dns.challenge.provider`.
 	Enabled bool `koanf:"enabled"`
 
-	// Zone is the public DNS zone challenge records are written to, when
+	// Zone is the DNS zone challenge records are written to, when
 	// `dns.base_domain` sits below the zone apex. It must contain
 	// `dns.base_domain`. Empty uses `dns.base_domain`.
 	Zone string `example:"\"example.com\"" koanf:"zone"`
+
+	// URL is the ACME directory of the CA nodes get their certificate
+	// from, for a private CA such as step-ca. It must be an `https://`
+	// URL without credentials, and every node must trust the CA. Empty
+	// uses Let's Encrypt, as do clients too old to know the setting.
+	URL HTTPURL `example:"\"https://ca.example.com/acme/acme/directory\"" koanf:"url"`
 }
 
 // CertificateZone is the zone challenge records are written to:
@@ -1071,7 +1078,8 @@ func (c *Config) AbsPath(p string) string {
 // values.
 var URLKeys = []string{
 	"server_url", "cli.address", "dns.nameservers.global", "dns.nameservers.split",
-	"tls.acme.url", "oidc.issuer", "derp.urls", "api.cors.allowed_origins",
+	"dns.certificates.url", "tls.acme.url", "oidc.issuer", "derp.urls",
+	"api.cors.allowed_origins",
 }
 
 // RedactedURLs returns c with the userinfo of the URLs that URLKeys hold
