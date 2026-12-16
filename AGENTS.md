@@ -79,7 +79,8 @@ zizmor, `golangci-lint --new-from-rev=HEAD~1`, vendor hash). Never skip them
   `Result`/`Err`, decoding held to `client/shape`), and `client.New` builds
   it with the transport (version check, timeout, unix socket).
 
-- **zerolog**: prefer single-line chains. When building an event
+- **zerolog**: prefer single-line chains; fields several calls share go on
+  a sub-logger (`log.With()...Logger()`). When building an event
   incrementally, reassign it (`e = e.Str("k", v)`); otherwise the field is
   silently dropped.
 
