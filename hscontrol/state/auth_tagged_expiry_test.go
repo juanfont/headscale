@@ -1901,7 +1901,7 @@ func (c pakReregCase) lookup(t *testing.T, keyStr string) (types.NodeView, *type
 	pak, err := c.s.GetPreAuthKey(keyStr)
 	require.NoError(t, err)
 
-	view, ok, err := c.s.findExistingNodeForPAK(c.machineKey, pak, c.regReq.NodeKey)
+	view, ok, err := c.s.findExistingNodeForPAK(c.machineKey, pak, c.regReq.NodeKey, c.regReq.OldNodeKey)
 	require.NoError(t, err)
 	require.True(t, ok)
 
@@ -3558,4 +3558,95 @@ func TestTaggedNodeClaimByKeyMaker(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestAuthPathRenewsPresentedTaggedNode: with two tagged nodes on one
+// machine, a login renews the one whose node key its client presents, every
+// time, not whichever the machine index happens to hold.
+func TestAuthPathRenewsPresentedTaggedNode(t *testing.T) {
+	s, mk, n1 := registerTwoUsersOnOneMachine(t)
+
+	_, err := s.SetPolicy([]byte(`{"tagOwners":{"tag:foo":["u1@"],"tag:bar":["u2@"]}}`))
+	require.NoError(t, err)
+
+	var n2 types.NodeID
+
+	for _, nv := range s.ListNodes().All() {
+		if nv.ID() != n1 {
+			n2 = nv.ID()
+		}
+	}
+
+	u1, err := s.GetUserByName("u1")
+	require.NoError(t, err)
+	u2, err := s.GetUserByName("u2")
+	require.NoError(t, err)
+
+	nodes := []struct {
+		id   types.NodeID
+		user *types.User
+		tag  string
+	}{{n1, u1, "tag:foo"}, {n2, u2, "tag:bar"}}
+
+	for _, n := range nodes {
+		_, _, err := s.SetNodeTags(n.id, []string{n.tag})
+		require.NoError(t, err)
+	}
+
+	for i := range 16 {
+		n := nodes[i%2]
+
+		before, ok := s.GetNodeByID(n.id)
+		require.True(t, ok)
+
+		authID := types.MustAuthID()
+		require.NoError(t, s.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
+			MachineKey: mk,
+			NodeKey:    key.NewNode().Public(),
+			OldNodeKey: before.NodeKey(),
+			Hostname:   "multi",
+			Hostinfo:   &tailcfg.Hostinfo{Hostname: "multi", RequestTags: []string{n.tag}},
+		})))
+
+		renewed, _, err := s.HandleNodeFromAuthPath(authID, types.UserID(n.user.ID), nil, util.RegisterMethodOIDC)
+		require.NoError(t, err)
+		require.Equal(t, n.id, renewed.ID(), "login %d renews the node its client presents", i)
+		require.True(t, renewed.IsTagged())
+	}
+
+	assert.Equal(t, 2, s.ListNodes().Len())
+}
+
+// TestTaggedPAKWakesPresentedTaggedNode: a tagged key on a machine with two
+// tagged nodes re-registers the one whose node key the client presents.
+func TestTaggedPAKWakesPresentedTaggedNode(t *testing.T) {
+	s, mk, _ := registerTwoUsersOnOneMachine(t)
+
+	_, err := s.SetPolicy([]byte(`{"tagOwners":{"tag:foo":[]}}`))
+	require.NoError(t, err)
+
+	pak, err := s.CreatePreAuthKey(nil, true, false, nil, []string{"tag:foo"})
+	require.NoError(t, err)
+
+	nodes := s.ListNodes().AsSlice()
+	for _, nv := range nodes {
+		_, _, err := s.SetNodeTags(nv.ID(), []string{"tag:foo"})
+		require.NoError(t, err)
+	}
+
+	for i := range 16 {
+		want, ok := s.GetNodeByID(nodes[i%2].ID())
+		require.True(t, ok)
+
+		got, _, err := s.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+			NodeKey:  want.NodeKey(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "multi"},
+			Expiry:   time.Now().Add(24 * time.Hour),
+		}, mk)
+		require.NoError(t, err)
+		require.Equal(t, want.ID(), got.ID(), "registration %d wakes the node its client presents", i)
+	}
+
+	assert.Equal(t, 2, s.ListNodes().Len())
 }
