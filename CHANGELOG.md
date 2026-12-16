@@ -34,11 +34,11 @@ It also has many breaking changes: the command line is new, the configuration is
 - Do not parse the table. It is cut and formatted for people.
 - Load the shell completion again (`headscale completion <shell>`): a script saved from 0.29 does not complete the new commands.
 - Move every client of `/api/v1` and of gRPC to the new API. gRPC is removed now, and `/api/v1` in 0.33.
-- Use every API key and auth key that you still need one time before 0.32, or make it again. See [Credentials](#credentials-stored-in-one-table-hashed-with-sha-256).
+- Use every API key and auth key that you still need one time before 0.32, or make it again. See [Credentials](#api-key-and-auth-key-changes).
 
-### CLI redesigned
+### New command line
 
-The `headscale` command line has a new structure. The target of a command is now a positional argument, and a node or a user can be named instead of given by ID. Every list has `--columns`, `--filter` and `--sort`, and every entity has `get`. The CLI now talks to the new Headscale API, and `--output json` prints the objects of that API.
+The `headscale` command line is new. A command now takes its target as an argument, and you can use the name of a node or a user in place of its ID. Every list can be filtered, sorted and cut to the columns you want, and every object has a `get` command. `--output json` prints the objects of the new Headscale API.
 
 The old command names and flags are removed. There is no deprecation period. Update your scripts before you upgrade.
 
@@ -95,7 +95,7 @@ New commands: `headscale policy reload`, `headscale api whoami`, `headscale chec
 </details>
 
 <details>
-<summary>Targets are positional, and names work</summary>
+<summary>Positional targets</summary>
 
 `--identifier`, `--id`, `--name`, `--prefix` and `--auth-id` are gone. The target comes after the command.
 
@@ -122,7 +122,7 @@ A name that matches more than one entity is an error that lists the candidates.
 </details>
 
 <details>
-<summary>Files are positional</summary>
+<summary>Positional files</summary>
 
 `--file` / `-f` is gone. `-` reads from stdin.
 
@@ -140,7 +140,7 @@ $ generate-policy.sh | headscale policy set -
 </details>
 
 <details>
-<summary>Flags: short letters, `--expiry`, `--force`</summary>
+<summary>Flags</summary>
 
 Short flags keep one meaning each. Only these exist: `-o`, `-c`, `-h`, `-e` (expiry), `-d` (description), `-u` (user). All others are long only, also on the `debug` test tools.
 
@@ -163,7 +163,7 @@ $ headscale nodes list --force                      # Error
 </details>
 
 <details>
-<summary>How flags are written</summary>
+<summary>Flag syntax</summary>
 
 A flag may be given once. Only `--filter` may be repeated. A list is one value, separated by commas.
 
@@ -193,7 +193,7 @@ $ headscale -c /etc/headscale/config.yaml nodes list
 </details>
 
 <details>
-<summary>Help, `--version`, Tab and the man page</summary>
+<summary>Help and completion</summary>
 
 There is no `help` command. Use `--help` or `-h`.
 
@@ -225,7 +225,7 @@ $ man headscale
 </details>
 
 <details>
-<summary>Aliases removed</summary>
+<summary>Removed aliases</summary>
 
 Only `ls` (list), `rm` (delete) and `nodes routes approve` (routes set) remain.
 
@@ -319,7 +319,7 @@ $ headscale generate private-key
 </details>
 
 <details>
-<summary>Filtering, sorting and choosing columns</summary>
+<summary>Filters, sorting and columns</summary>
 
 The filter flags of single commands are replaced by `--filter` on every list. `=` is exact, `:` is contains, `<` and `>` compare times, numbers and versions. The filter also applies to `-o json`.
 
@@ -407,7 +407,7 @@ Run again with --force to delete Node 12 (mynode).
 </details>
 
 <details>
-<summary>The CLI and the server must match</summary>
+<summary>Version check</summary>
 
 The CLI compares its version with the server's. When the major or minor version differs, the command stops.
 
@@ -422,7 +422,7 @@ If you just upgraded, restart the server.
 </details>
 
 <details>
-<summary>More commands ask for confirmation</summary>
+<summary>Confirmation prompts</summary>
 
 New prompts: `auth keys delete`, `api keys delete`, `auth reject`, and `nodes tags set` on a node that a user owns.
 
@@ -438,7 +438,7 @@ $ headscale auth keys delete 7 --force         # does not ask
 </details>
 
 <details>
-<summary>Wrong arguments are errors</summary>
+<summary>Argument errors</summary>
 
 Extra arguments were silently ignored. Now every command checks its arguments. An empty list value is an error too.
 
@@ -570,7 +570,7 @@ Error: this is a registration request. It needs a user:
 </details>
 
 <details>
-<summary>Policy, checks and the configuration</summary>
+<summary>Policy and configuration</summary>
 
 `check config` and `check policy` need no server and no database, and they write nothing. `check policy` runs the tests in the policy.
 
@@ -614,7 +614,7 @@ $ headscale generate config --running
 </details>
 
 <details>
-<summary>Health, update check and config warning</summary>
+<summary>Health and warnings</summary>
 
 `headscale health` is now `headscale debug health`. It prints `healthy`; before it printed an empty line.
 
@@ -768,7 +768,7 @@ curl -H "Authorization: Bearer <API_KEY>" \
 
 </details>
 
-### Tailscale API (v2) and OAuth clients
+### Tailscale API and OAuth clients
 
 Headscale now serves a subset of the Tailscale API at `/api/v2`. Tools made for Tailscale, such as the Terraform provider and the Kubernetes operator, work with Headscale unchanged. [#3329](https://github.com/juanfont/headscale/pull/3329) [#3333](https://github.com/juanfont/headscale/pull/3333)
 
@@ -779,7 +779,7 @@ An OAuth client secret also joins nodes, as `tskey-client-…?baseURL=<headscale
 See [the API docs](https://headscale.net/stable/ref/api/).
 
 <details>
-<summary>What the v2 API does</summary>
+<summary>Supported endpoints</summary>
 
 - A device `name` is the MagicDNS FQDN without its trailing dot. The `user` of a tagged device is the creator of its join key, when known. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Devices report `connectedToControl`, `lastSeen` and `blocksIncomingConnections`. `fields=all` adds `sshEnabled`, `distro` and `clientConnectivity`. [#3649](https://github.com/juanfont/headscale/pull/3649)
@@ -798,9 +798,9 @@ See [the API docs](https://headscale.net/stable/ref/api/).
 
 </details>
 
-### Credentials stored in one table, hashed with SHA-256
+### API key and auth key changes
 
-API keys, auth keys, OAuth clients and OAuth access tokens are now stored in one `credentials` table. Each secret is 256 random bits that the server makes. Headscale stores only its SHA-256 digest.
+API keys and auth keys made by older releases keep working on 0.30, but support for them ends in 0.32. Use each key you still need one time on 0.30 or 0.31, or make it again. New keys are longer, and Headscale stores only a SHA-256 hash of them.
 
 A credential is accepted only when it starts with its prefix (`hskey-api-`,
 `hskey-auth-`, `hskey-oauthtok-`). Text before the prefix, such as a second
@@ -823,13 +823,13 @@ removed on this schedule:
 
 [#3352](https://github.com/juanfont/headscale/pull/3352)
 
-### Configuration: strict, typed and generated
+### Strict configuration
 
 Headscale used to ignore a key it did not know and read a bad value as a default. With a typo, the server quietly did not do what you expected.
 
-**Strict.** Headscale now stops on an unknown or removed key, or on a value that does not fit its key. The error names the key, where it was set and, for a removed key, what replaces it. [#3674](https://github.com/juanfont/headscale/pull/3674) [#3677](https://github.com/juanfont/headscale/pull/3677)
+Headscale now stops on an unknown or removed key, or on a value that does not fit its key. The error names the key, where it was set and, for a removed key, what replaces it. [#3674](https://github.com/juanfont/headscale/pull/3674) [#3677](https://github.com/juanfont/headscale/pull/3677)
 
-**Checks.** `headscale check` checks a file before you deploy it and says what to fix. It needs no server and no database.
+`headscale check` checks a file before you deploy it and says what to fix. It needs no server and no database.
 
 ```console
 $ headscale check config new.yaml
@@ -839,22 +839,22 @@ $ headscale check all
 
 `check all` checks the configuration and then every file it names: the policy, DERP maps, extra records, the TLS certificate and key, and private keys. `check policy` also runs the `tests` and `sshTests` of the policy. [#3668](https://github.com/juanfont/headscale/pull/3668) [#3669](https://github.com/juanfont/headscale/pull/3669)
 
-**Defaults.** Every option now has a default, so a configuration needs only `server_url`. An option you did not set before now has a value: read the [new and changed defaults](#new-and-changed-configuration-defaults). [#3683](https://github.com/juanfont/headscale/pull/3683)
+Every option now has a default, so a configuration needs only `server_url`. An option you did not set before now has a value: read the [new and changed defaults](#new-and-changed-configuration-defaults). [#3683](https://github.com/juanfont/headscale/pull/3683)
 
 ```yaml
 server_url: https://headscale.example.com
 ```
 
-**Secrets.** A secret can have a `file:` prefix. Headscale then reads it from that file. [#3674](https://github.com/juanfont/headscale/pull/3674)
+A secret can have a `file:` prefix. Headscale then reads it from that file. [#3674](https://github.com/juanfont/headscale/pull/3674)
 
 ```yaml
 oidc:
   client_secret: "file:${CREDENTIALS_DIRECTORY}/oidc_client_secret"
 ```
 
-**Formats.** The configuration file can also be JSON or HuJSON. [#3674](https://github.com/juanfont/headscale/pull/3674)
+The configuration file can also be JSON or HuJSON. [#3674](https://github.com/juanfont/headscale/pull/3674)
 
-**Generated.** `headscale generate config` prints a complete configuration: every option, its default and its documentation. `headscale generate config --running` prints the configuration of the running server in the same format, with secrets redacted. The old `config-example.yaml` is removed. [#3680](https://github.com/juanfont/headscale/pull/3680)
+`headscale generate config` prints a complete configuration: every option, its default and its documentation. `headscale generate config --running` prints the configuration of the running server in the same format, with secrets redacted. The old `config-example.yaml` is removed. [#3680](https://github.com/juanfont/headscale/pull/3680)
 
 The docs come from the same source, so they are correct for their version:
 
@@ -932,7 +932,7 @@ $ hs-authkey tag:ci
 $ hs-authkey alice --expiry 48h
 ```
 
-`hs-authkey` adds `--reusable` and `--expiry 24h` unless the caller sets them. A test script that calls the CLI itself must use the [new command line](#cli-redesigned): a field that is gone from `-o json`, such as `.online`, now reads `null`.
+`hs-authkey` adds `--reusable` and `--expiry 24h` unless the caller sets them. A test script that calls the CLI itself must use the [new command line](#new-command-line): a field that is gone from `-o json`, such as `.online`, now reads `null`.
 
 ### TLS certificates for nodes
 
@@ -971,14 +971,9 @@ off by default. Every device registered before the upgrade is approved.
 
 See [Device approval](https://headscale.net/stable/ref/registration/#device-approval). [#3814](https://github.com/juanfont/headscale/pull/3814)
 
-### TailSQL on your own tailnet
+### TailSQL
 
-`tailsql.enabled` runs [TailSQL](https://github.com/tailscale/tailsql), a
-read-only SQL web UI over the Headscale SQLite database, as the node `tailsql`
-with `tag:tailsql` on Headscale's own tailnet. Headscale mints its credential
-and joins it in memory, keeps its identity in `tailsql.state_dir`, and re-joins
-it if the node is deleted. Only a grant giving `tag:tailsql` network access and
-the `tailscale.com/cap/tailsql` app capability lets a user query it; see
+`tailsql.enabled` runs [TailSQL](https://github.com/tailscale/tailsql), a read-only SQL web UI for the Headscale SQLite database. It joins your own tailnet as the node `tailsql` with `tag:tailsql`, and needs no auth key. A user can query it only with a grant that gives network access to `tag:tailsql` and the `tailscale.com/cap/tailsql` capability; see
 [`tailsql`](https://headscale.net/stable/ref/configuration-options/#tailsql). With
 `dns.certificates` it serves HTTPS.
 
@@ -1161,7 +1156,7 @@ The [removed keys](https://headscale.net/stable/ref/configuration-options/#remov
 
 #### CLI
 
-The CLI is redesigned. [CLI redesigned](#cli-redesigned) lists every command and flag that changed. [#3324](https://github.com/juanfont/headscale/pull/3324) [#3668](https://github.com/juanfont/headscale/pull/3668) [#3669](https://github.com/juanfont/headscale/pull/3669) [#3680](https://github.com/juanfont/headscale/pull/3680) [#3743](https://github.com/juanfont/headscale/pull/3743) [#3879](https://github.com/juanfont/headscale/pull/3879)
+The CLI is redesigned. [CLI redesigned](#new-command-line) lists every command and flag that changed. [#3324](https://github.com/juanfont/headscale/pull/3324) [#3668](https://github.com/juanfont/headscale/pull/3668) [#3669](https://github.com/juanfont/headscale/pull/3669) [#3680](https://github.com/juanfont/headscale/pull/3680) [#3743](https://github.com/juanfont/headscale/pull/3743) [#3879](https://github.com/juanfont/headscale/pull/3879)
 
 #### NixOS module
 
