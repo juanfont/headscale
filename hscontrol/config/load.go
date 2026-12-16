@@ -25,10 +25,10 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/knadh/koanf/parsers/json"
-	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/confmap"
 	"github.com/knadh/koanf/v2"
 	"github.com/tailscale/hujson"
+	"go.yaml.in/yaml/v4"
 )
 
 const (
@@ -143,13 +143,30 @@ func findConfigFile(path string, isFile bool, environ []string) string {
 	return ""
 }
 
+// yamlParser reads and writes YAML with yaml v4. koanf's own parser is on
+// v3, which writes a tab-led multi-line string it cannot read back
+// (yaml/go-yaml#383).
+type yamlParser struct{}
+
+func (yamlParser) Unmarshal(b []byte) (map[string]any, error) {
+	var out map[string]any
+
+	err := yaml.Unmarshal(b, &out)
+
+	return out, err
+}
+
+func (yamlParser) Marshal(o map[string]any) ([]byte, error) {
+	return yaml.Marshal(o)
+}
+
 func configParser(file string) (koanf.Parser, error) {
 	switch strings.ToLower(filepath.Ext(file)) {
 	case ".json", ".hujson":
 		// loadFile turns HuJSON into JSON.
 		return json.Parser(), nil
 	case ".yaml", ".yml":
-		return yaml.Parser(), nil
+		return yamlParser{}, nil
 	}
 
 	return nil, fmt.Errorf("unsupported config file format %q: use .json, .yaml, .yml or .hujson", filepath.Ext(file)) //nolint:err113
