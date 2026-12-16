@@ -71,6 +71,15 @@ repos:
         files: ^(\.github/|\.pre-commit-config\.yaml$)
         pass_filenames: false
 
+      # The changelog rules a pattern can find; the rest is in
+      # .agents/skills/changelog/SKILL.md.
+      - id: changelog
+        name: changelog
+        entry: bash tools/changelog-check.sh
+        language: system
+        files: ^CHANGELOG\.md$
+        pass_filenames: false
+
       # vendor-hash keeps flakehashes.json in sync with go.mod/go.sum.
       - id: vendor-hash
         name: vendor-hash

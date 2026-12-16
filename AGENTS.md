@@ -126,6 +126,10 @@ region, `HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR`, the CLI commands
 `hs-authkey` calls). Breaking it needs a "NixOS test kit" BREAKING entry in
 `CHANGELOG.md`.
 
+## Changelog
+
+Read `.agents/skills/changelog/SKILL.md` before any edit to `CHANGELOG.md`.
+
 ## Commits
 
 Go style: `package: imperative description`, e.g.
