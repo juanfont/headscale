@@ -352,8 +352,8 @@ type State struct {
 	// delete queued between the two would hold the second for ever.
 	ownersMu sync.RWMutex
 
-	// nodeInserted, when set, runs after a new node's row commits and
-	// before the node enters the NodeStore; see
+	// nodeInserted, when set, runs after the NodeStore writer committed a
+	// new node's row and published it, before the registration goes on; see
 	// [State.SetNodeInsertedHookForTesting].
 	nodeInserted func()
 
@@ -4039,6 +4039,10 @@ func keyUser(k *types.PreAuthKey) *uint {
 
 // createAndSaveNewNode creates a new node, allocates IPs, saves to DB, and adds to [NodeStore].
 // It preserves netinfo from an existing node if one is provided (for faster DERP connectivity).
+//
+// Name resolution, database creation and publication are serialized in the
+// NodeStore writer. The final name and single-use key consumption commit in
+// one transaction before readers can observe the new node.
 func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, error) {
 	// Preserve NetInfo from existing node if available
 	if params.Hostinfo != nil {
@@ -4160,43 +4164,53 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 	nodeToRegister.IPv4 = ipv4
 	nodeToRegister.IPv6 = ipv6
 
-	// Seed GivenName from the sanitised raw hostname. [NodeStore.PutNode]
-	// bumps on collision and falls back to "node" if the sanitised
-	// result is empty (pure non-ASCII / punctuation input).
+	// Seed GivenName from the sanitised raw hostname. The NodeStore writer
+	// resolves collisions and empty labels before the creation transaction.
 	if nodeToRegister.GivenName == "" {
 		nodeToRegister.GivenName = dnsname.SanitizeHostname(nodeToRegister.Hostname)
 	}
 
-	// New node - database first to get ID, then [NodeStore]
-	siblings, err := hsdb.Write(s.db.DB, func(tx *gorm.DB) ([]types.NodeID, error) {
-		approve := params.Approve ||
-			(params.PreAuthKey != nil && params.PreAuthKey.Preapproved)
+	// Run persistence in the writer, which reserves the final name until
+	// publication. Do not take persistMu here: DeleteNode holds it while
+	// waiting for the writer. A new row cannot need deletion serialization
+	// before it has been published.
+	var siblings []types.NodeID
 
-		siblings, err := s.admit(tx, &nodeToRegister, approve)
-		if err != nil {
-			return nil, fmt.Errorf("deciding device approval: %w", err)
-		}
+	view, err := s.nodeStore.CreateNode(nodeToRegister, func(node *types.Node) error {
+		var err error
 
-		// Omit the AuthKey association: only auth_key_id is persisted here, the
-		// credential row is owned by the credential CRUD and must not be
-		// upserted from this node's (possibly stale) in-memory copy (#2862).
-		err = tx.Omit("AuthKey").Save(&nodeToRegister).Error
-		if err != nil {
-			return nil, fmt.Errorf("saving node: %w", err)
-		}
+		siblings, err = hsdb.Write(s.db.DB, func(tx *gorm.DB) ([]types.NodeID, error) {
+			approve := params.Approve ||
+				(params.PreAuthKey != nil && params.PreAuthKey.Preapproved)
 
-		if params.PreAuthKey != nil {
-			err := hsdb.ClaimPreAuthKey(tx, params.PreAuthKey, !params.PreAuthKey.Reusable)
+			siblings, err := s.admit(tx, node, approve)
 			if err != nil {
-				return nil, fmt.Errorf("using pre auth key: %w", err)
+				return nil, fmt.Errorf("deciding device approval: %w", err)
 			}
 
-			// A claim may mark the key used; refresh the node's in-memory
-			// AuthKey so the NodeStore copy matches the database.
-			nodeToRegister.AuthKey = params.PreAuthKey.AsCredential()
-		}
+			// Omit the AuthKey association: only auth_key_id is persisted here, the
+			// credential row is owned by the credential CRUD and must not be
+			// upserted from this node's (possibly stale) in-memory copy (#2862).
+			err = tx.Omit("AuthKey").Save(node).Error
+			if err != nil {
+				return nil, fmt.Errorf("saving node: %w", err)
+			}
 
-		return siblings, nil
+			if params.PreAuthKey != nil {
+				err := hsdb.ClaimPreAuthKey(tx, params.PreAuthKey, !params.PreAuthKey.Reusable)
+				if err != nil {
+					return nil, fmt.Errorf("using pre auth key: %w", err)
+				}
+
+				// A claim may mark the key used; refresh the node's in-memory
+				// AuthKey so the NodeStore copy matches the database.
+				node.AuthKey = params.PreAuthKey.AsCredential()
+			}
+
+			return siblings, nil
+		})
+
+		return err
 	})
 	if err != nil {
 		// The row rolled back and the NodeStore never had the node.
@@ -4209,21 +4223,9 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		s.nodeInserted()
 	}
 
-	// Add to [NodeStore] after database creates the ID
-	node := s.nodeStore.PutNode(nodeToRegister)
 	s.publishApproval(siblings, true)
 
-	if node.Valid() && node.GivenName() != nodeToRegister.GivenName {
-		fresh, err := s.persistNode(node)
-		if err != nil {
-			// The node is already committed; callers still need to schedule cleanup.
-			return node, err
-		}
-
-		return fresh, nil
-	}
-
-	return node, nil
+	return view, nil
 }
 
 // validateRequestTags validates that the requested tags are permitted for the node.
@@ -5520,8 +5522,9 @@ func (s *State) SetAuthRequestClaimedHookForTesting(fn func()) {
 	s.authRequestClaimed = fn
 }
 
-// SetNodeInsertedHookForTesting runs fn after each new node's row commits
-// and before the node enters the NodeStore; nil removes it.
+// SetNodeInsertedHookForTesting runs fn after the NodeStore writer committed
+// each new node's row and published it, before the registration goes on; nil
+// removes it.
 func (s *State) SetNodeInsertedHookForTesting(fn func()) {
 	s.nodeInserted = fn
 }

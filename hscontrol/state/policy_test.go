@@ -1857,11 +1857,12 @@ func TestPolicyWriteWaitsForLogins(t *testing.T) {
 				t.Logf("login %d took %v under the shared lock", i+1, login("node-"+strconv.Itoa(i)))
 			}
 
-			inserted := make(chan struct{})
+			inserted, release := make(chan struct{}), make(chan struct{})
 
 			var once sync.Once
 
-			s.SetNodeInsertedHookForTesting(func() { once.Do(func() { close(inserted) }) })
+			// Hold the login under the shared lock until the write waits for it.
+			s.SetNodeInsertedHookForTesting(func() { once.Do(func() { close(inserted); <-release }) })
 
 			go login("held")
 
@@ -1888,6 +1889,8 @@ func TestPolicyWriteWaitsForLogins(t *testing.T) {
 
 				return true
 			}, 10*time.Second, time.Millisecond)
+
+			close(release)
 
 			asked := time.Now()
 

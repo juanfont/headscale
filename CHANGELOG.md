@@ -1362,6 +1362,7 @@ Every option below is under `services.headscale`.
 - A STUN listen address that cannot be bound stops headscale after a graceful shutdown, with the same error and hint as the other listeners. A server component that fails while running shuts headscale down instead of leaving it half running. [#3499](https://github.com/juanfont/headscale/issues/3499)
 - Nodes with `disable-ipv4` get their peers over IPv6 only. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A node name follows a new hostname at login, unless an administrator set the name. [#3649](https://github.com/juanfont/headscale/pull/3649)
+- A new node keeps its deduplicated or fallback name when headscale restarts before the node first connects. The name is stored with the node, before other nodes can see it. [#3521](https://github.com/juanfont/headscale/pull/3521)
 - `AllowedIPs` list the node's own addresses first. `tailscale whois` reads them in this order. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A logout from a deleted device does not register the device again. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A logout that arrives after the device logged in again under a new node key no longer logs out or deletes the new login.
