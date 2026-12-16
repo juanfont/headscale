@@ -224,6 +224,10 @@ type Snapshot struct {
 	// calculated from nodesByID
 	nodesByNodeKey    map[key.NodePublic]types.NodeView
 	nodesByMachineKey map[key.MachinePublic]map[types.UserID]types.NodeView
+	// taggedByMachineKey holds every tagged node, by ID, of a machine that
+	// carries several, which nodesByMachineKey's single tagged slot cannot
+	// tell apart.
+	taggedByMachineKey map[key.MachinePublic][]types.NodeView
 	// peersByNode stores immutable adjacency as IDs; ListPeers resolves the
 	// corresponding views through nodeViewsByID.
 	peersByNode map[types.NodeID][]types.NodeID
@@ -1128,7 +1132,28 @@ func snapshotFromNodes(
 			newSnap.nodesByMachineKey[n.MachineKey] = make(map[types.UserID]types.NodeView)
 		}
 
+		// A second tagged node on a machine starts its list; most machines
+		// hold one at most and allocate nothing here.
+		if prev, ok := newSnap.nodesByMachineKey[n.MachineKey][userID]; ok && n.IsTagged() && prev.IsTagged() {
+			if newSnap.taggedByMachineKey == nil {
+				newSnap.taggedByMachineKey = make(map[key.MachinePublic][]types.NodeView)
+			}
+
+			if newSnap.taggedByMachineKey[n.MachineKey] == nil {
+				newSnap.taggedByMachineKey[n.MachineKey] = []types.NodeView{prev}
+			}
+
+			newSnap.taggedByMachineKey[n.MachineKey] = append(newSnap.taggedByMachineKey[n.MachineKey], nodeView)
+		}
+
 		newSnap.nodesByMachineKey[n.MachineKey][userID] = nodeView
+	}
+
+	// The tagged slot holds the lowest ID, not whichever node the map
+	// iteration met last.
+	for mk, tagged := range newSnap.taggedByMachineKey {
+		slices.SortFunc(tagged, func(a, b types.NodeView) int { return cmp.Compare(a.ID(), b.ID()) })
+		newSnap.nodesByMachineKey[mk][0] = tagged[0]
 	}
 
 	return newSnap
@@ -1266,6 +1291,20 @@ func (s *NodeStore) GetNodeByNodeKey(nodeKey key.NodePublic) (types.NodeView, bo
 	nodeView, exists := s.data.Load().nodesByNodeKey[nodeKey]
 
 	return nodeView, exists
+}
+
+// GetTaggedNodesByMachineKey returns every tagged node of machineKey, by ID.
+func (s *NodeStore) GetTaggedNodesByMachineKey(machineKey key.MachinePublic) []types.NodeView {
+	snap := s.data.Load()
+	if tagged, ok := snap.taggedByMachineKey[machineKey]; ok {
+		return slices.Clone(tagged)
+	}
+
+	if n, ok := snap.nodesByMachineKey[machineKey][0]; ok && n.IsTagged() {
+		return []types.NodeView{n}
+	}
+
+	return nil
 }
 
 // GetNodesByMachineKeyAllUsers returns every node sharing machineKey, keyed by

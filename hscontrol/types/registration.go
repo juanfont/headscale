@@ -36,6 +36,11 @@ type RegistrationData struct {
 	// Required.
 	NodeKey key.NodePublic
 
+	// OldNodeKey is the node key the client held before this registration,
+	// zero for a new client. It names which of a machine's nodes the
+	// client is.
+	OldNodeKey key.NodePublic
+
 	// DiscoKey is the disco public key for peer-to-peer connections.
 	DiscoKey key.DiscoPublic
 
