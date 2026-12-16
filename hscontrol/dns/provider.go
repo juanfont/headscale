@@ -118,6 +118,11 @@ var providers = map[string]struct {
 		build:    func() Provider { return new(powerdns.Provider) },
 		required: []string{"server_url", "api_token"},
 	},
+	// Credentials may come from the AWS SDK's default chain, so none is
+	// required here.
+	"route53": {
+		build: func() Provider { return new(route53Provider) },
+	},
 	// Every request is TSIG-signed.
 	"rfc2136": {
 		build:    func() Provider { return new(rfc2136.Provider) },

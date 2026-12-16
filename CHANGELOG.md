@@ -957,7 +957,7 @@ $ hs-authkey alice --expiry 48h
 
 `tailscale cert` and HTTPS with `tailscale serve` now work. Headscale publishes
 the ACME DNS-01 challenge through a built-in DNS provider: `acmedns`,
-`cloudflare`, `digitalocean`, `gigahost`, `googleclouddns`, `hetzner`, `ovh`, `porkbun`, `powerdns` or `rfc2136`. `dns.base_domain` must be a public domain you control. [#3554](https://github.com/juanfont/headscale/pull/3554) [#3711](https://github.com/juanfont/headscale/pull/3711) [#3784](https://github.com/juanfont/headscale/pull/3784) [#3807](https://github.com/juanfont/headscale/pull/3807) [#3811](https://github.com/juanfont/headscale/pull/3811)
+`cloudflare`, `digitalocean`, `gigahost`, `googleclouddns`, `hetzner`, `ovh`, `porkbun`, `powerdns`, `rfc2136` or `route53`. `dns.base_domain` must be a public domain you control. [#3554](https://github.com/juanfont/headscale/pull/3554) [#3711](https://github.com/juanfont/headscale/pull/3711) [#3784](https://github.com/juanfont/headscale/pull/3784) [#3807](https://github.com/juanfont/headscale/pull/3807) [#3811](https://github.com/juanfont/headscale/pull/3811)
 
 ### Remote client updates
 
