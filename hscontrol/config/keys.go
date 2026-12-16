@@ -109,7 +109,7 @@ func parseDetail(ext string, b []byte, err error) string {
 	var (
 		jsonSyntax *json.SyntaxError
 		jsonType   *json.UnmarshalTypeError
-		yamlType   *yaml.TypeError
+		yamlType   *yaml.LoadErrors
 		yamlLoad   *yaml.LoadError
 		line, col  int
 	)
