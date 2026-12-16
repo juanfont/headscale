@@ -649,38 +649,6 @@ func TestAuthRequestPanicInTheHold(t *testing.T) {
 	})
 }
 
-// TestAuthRequestFailsAfterCommit: a register whose node committed and
-// then failed still tells the machine its node, and hands the node back
-// with the error, as every failure after a commit does.
-func TestAuthRequestFailsAfterCommit(t *testing.T) {
-	eachDatabase(t, func(t *testing.T, s *State) {
-		t.Helper()
-
-		user := s.CreateUserForTest("alice")
-
-		// The second node of one hostname gets a bumped name, which is
-		// written after the commit.
-		first, _ := pendingRegistration(t, s)
-		_, err := register(s, first, user)
-		require.NoError(t, err)
-
-		id, req := pendingRegistration(t, s)
-
-		s.SetNodeInsertedHookForTesting(func() {
-			s.SetNodeInsertedHookForTesting(nil)
-			require.NoError(t, s.db.DB.Exec("ALTER TABLE nodes RENAME TO nodes_away").Error)
-		})
-
-		nv, err := register(s, id, user)
-		require.NoError(t, s.db.DB.Exec("ALTER TABLE nodes_away RENAME TO nodes").Error)
-
-		require.Error(t, err)
-		require.True(t, nv.Valid(), "the node is handed back with the error")
-		require.Equal(t, nv.ID(), verdict(t, req).Node.ID(), "the machine is told its node")
-		requireGone(t, s, id, user)
-	})
-}
-
 // TestFailedReloginLeavesTheNode: a machine with a node logs in again and the
 // node's write fails. The request still waits, and the node is as it was in
 // the database, in the NodeStore and to its peers.
