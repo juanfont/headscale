@@ -88,7 +88,8 @@ func runPolicySequenceCompat(t *testing.T, id string) {
 
 		for _, a := range step.Actions {
 			if _, ok := ids[a.Node]; a.Kind == "join" && !ok {
-				ids[a.Node] = types.NodeID(len(ids) + 1) //nolint:gosec // a handful of nodes
+				//nolint:gosec // a handful of nodes
+				ids[a.Node] = types.NodeID(len(ids) + 1)
 			}
 		}
 

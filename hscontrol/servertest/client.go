@@ -61,7 +61,8 @@ type TestClient struct {
 	c2nHandler http.Handler
 
 	// Connection lifecycle.
-	pollCtx    context.Context //nolint:containedctx // test-only; context stored for cancel control
+	//nolint:containedctx // test-only; context stored for cancel control
+	pollCtx    context.Context
 	pollCancel context.CancelFunc
 	pollDone   chan struct{}
 
@@ -390,7 +391,8 @@ func (c *TestClient) tryLogin(ctx context.Context, flags controlclient.LoginFlag
 	case url != "" && approve != nil:
 		err = c.waitLogin(ctx, url, approve)
 	case url != "":
-		err = fmt.Errorf("unexpected auth URL %q (expected auto-auth with preauth key)", url) //nolint:err113
+		//nolint:err113
+		err = fmt.Errorf("unexpected auth URL %q (expected auto-auth with preauth key)", url)
 	}
 
 	if err != nil {
@@ -679,7 +681,8 @@ func (c *TestClient) ReloginAndPoll(ctx context.Context) error {
 	}
 
 	if url != "" {
-		return fmt.Errorf("servertest: TryLogin(%s): unexpected auth URL %q (expected auto-auth with preauth key)", c.Name, url) //nolint:err113
+		//nolint:err113
+		return fmt.Errorf("servertest: TryLogin(%s): unexpected auth URL %q (expected auto-auth with preauth key)", c.Name, url)
 	}
 
 	c.resetNetmapState()

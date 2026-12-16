@@ -173,7 +173,8 @@ func (h *Headscale) handleVerifyRequest(
 	}
 
 	var derpAdmitClientRequest tailcfg.DERPAdmitClientRequest
-	if err := json.Unmarshal(body, &derpAdmitClientRequest); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if err := json.Unmarshal(body, &derpAdmitClientRequest); err != nil {
 		return NewHTTPError(http.StatusBadRequest, "Bad Request: invalid JSON", fmt.Errorf("parsing DERP client request: %w", err))
 	}
 
@@ -389,7 +390,8 @@ func (a *AuthProviderWeb) AuthHandler(
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 
-	_, err = writer.Write([]byte(templates.AuthWeb( //nolint:gosec // the ID is validated hex, and the template escapes
+	//nolint:gosec // the ID is validated hex, and the template escapes
+	_, err = writer.Write([]byte(templates.AuthWeb(
 		"Authentication check",
 		"Run the command below in the headscale server to approve this authentication request:",
 		"headscale auth approve "+authID.Raw(),
@@ -431,7 +433,8 @@ func (a *AuthProviderWeb) RegisterHandler(
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 
-	_, err = writer.Write([]byte(templates.AuthWeb( //nolint:gosec // the ID is validated hex, and the template escapes
+	//nolint:gosec // the ID is validated hex, and the template escapes
+	_, err = writer.Write([]byte(templates.AuthWeb(
 		"Node registration",
 		"Run the command below in the headscale server to add this node to your network:",
 		"headscale auth register "+authId.Raw()+" USERNAME",

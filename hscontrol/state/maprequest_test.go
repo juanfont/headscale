@@ -1177,7 +1177,8 @@ func benchMapRequestSetup(b *testing.B, n int) (*State, types.NodeID) {
 		node.Tags = []string{"tag:srv"}
 
 		if i%20 == 0 {
-			subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte((i / 20) % 256), 0, 0}), 24) //nolint:gosec
+			//nolint:gosec
+			subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte((i / 20) % 256), 0, 0}), 24)
 			node.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{subnet}}
 			node.ApprovedRoutes = []netip.Prefix{subnet}
 		}

@@ -555,7 +555,8 @@ func (h *Headscale) handleRegisterWithAuthKey(
 	// If node is not valid, it means an ephemeral node was deleted during logout
 	if !node.Valid() {
 		h.Change(changed)
-		return nil, nil //nolint:nilnil // intentional: no node to return when ephemeral deleted
+		//nolint:nilnil // intentional: no node to return when ephemeral deleted
+		return nil, nil
 	}
 
 	h.Change(changed)

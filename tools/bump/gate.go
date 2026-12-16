@@ -104,7 +104,8 @@ func enforceFinalGate(ctx context.Context, r *repo, results []result, level stri
 
 		log.Printf("gate failed, dropping area %s", results[newest].Area)
 
-		if _, err := r.run(ctx, "git", "reset", "--hard", "HEAD~1"); err != nil { //nolint:noinlineerr
+		//nolint:noinlineerr
+		if _, err := r.run(ctx, "git", "reset", "--hard", "HEAD~1"); err != nil {
 			return results, err
 		}
 

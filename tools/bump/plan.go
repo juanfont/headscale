@@ -143,7 +143,8 @@ func planLockstep(ctx context.Context, r *repo) []string {
 		want := have
 
 		if pair.target == "" {
-			if latest, err := latestVersion(ctx, pair.owner, have); err == nil { //nolint:noinlineerr
+			//nolint:noinlineerr
+			if latest, err := latestVersion(ctx, pair.owner, have); err == nil {
 				want = latest
 			}
 		}

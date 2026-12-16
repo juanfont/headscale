@@ -248,7 +248,8 @@ func NewScenario(spec ScenarioSpec) (*Scenario, error) {
 
 			for _, user := range netSpec.Users {
 				if n2, ok := userToNetwork[user]; ok {
-					return nil, fmt.Errorf("users can only have nodes placed in one network: %s into %s but already in %s", user, network.Network.Name, n2.Network.Name) //nolint:err113
+					//nolint:err113
+					return nil, fmt.Errorf("users can only have nodes placed in one network: %s into %s but already in %s", user, network.Network.Name, n2.Network.Name)
 				}
 
 				mak.Set(&userToNetwork, user, network)
@@ -342,7 +343,8 @@ func (s *Scenario) SubnetOfNetwork(name string) (*netip.Prefix, error) {
 	}
 
 	if len(net.Network.IPAM.Config) == 0 {
-		return nil, fmt.Errorf("no IPAM config found in network: %s", name) //nolint:err113
+		//nolint:err113
+		return nil, fmt.Errorf("no IPAM config found in network: %s", name)
 	}
 
 	pref, err := netip.ParsePrefix(net.Network.IPAM.Config[0].Subnet)
@@ -1220,13 +1222,15 @@ func doLoginURLWithClient(hostname string, loginURL *url.URL, hc *http.Client, f
 	if followRedirects && resp.StatusCode != http.StatusOK {
 		log.Printf("body: %s", dockertestutil.Redact(body))
 
-		return body, redirectURL, fmt.Errorf("%s unexpected status code %d", hostname, resp.StatusCode) //nolint:err113
+		//nolint:err113
+		return body, redirectURL, fmt.Errorf("%s unexpected status code %d", hostname, resp.StatusCode)
 	}
 
 	if resp.StatusCode >= http.StatusBadRequest {
 		log.Printf("body: %s", dockertestutil.Redact(body))
 
-		return body, redirectURL, fmt.Errorf("%s unexpected status code %d", hostname, resp.StatusCode) //nolint:err113
+		//nolint:err113
+		return body, redirectURL, fmt.Errorf("%s unexpected status code %d", hostname, resp.StatusCode)
 	}
 
 	if hc.Jar != nil {
@@ -1266,14 +1270,16 @@ func submitConfirmForm(
 	// Extract form action URL.
 	actionIdx := strings.Index(htmlBody, `action="`)
 	if actionIdx == -1 {
-		return "", nil, fmt.Errorf("%s confirm form: no action attribute", hostname) //nolint:err113
+		//nolint:err113
+		return "", nil, fmt.Errorf("%s confirm form: no action attribute", hostname)
 	}
 
 	actionStart := actionIdx + len(`action="`)
 
 	actionEnd := strings.Index(htmlBody[actionStart:], `"`)
 	if actionEnd == -1 {
-		return "", nil, fmt.Errorf("%s confirm form: unterminated action attribute", hostname) //nolint:err113
+		//nolint:err113
+		return "", nil, fmt.Errorf("%s confirm form: unterminated action attribute", hostname)
 	}
 
 	formAction := htmlBody[actionStart : actionStart+actionEnd]
@@ -1282,24 +1288,28 @@ func submitConfirmForm(
 	// attributes in name-type-value order so we grab the whole tag.
 	before, _, ok := strings.Cut(htmlBody, `name="`+registerConfirmCSRFField+`"`)
 	if !ok {
-		return "", nil, fmt.Errorf("%s confirm form: no CSRF input", hostname) //nolint:err113
+		//nolint:err113
+		return "", nil, fmt.Errorf("%s confirm form: no CSRF input", hostname)
 	}
 
 	tagStart := strings.LastIndex(before, "<input")
 	if tagStart == -1 {
-		return "", nil, fmt.Errorf("%s confirm form: no input tag for CSRF", hostname) //nolint:err113
+		//nolint:err113
+		return "", nil, fmt.Errorf("%s confirm form: no input tag for CSRF", hostname)
 	}
 
 	tagEnd := strings.Index(htmlBody[tagStart:], ">")
 	if tagEnd == -1 {
-		return "", nil, fmt.Errorf("%s confirm form: unterminated input tag", hostname) //nolint:err113
+		//nolint:err113
+		return "", nil, fmt.Errorf("%s confirm form: unterminated input tag", hostname)
 	}
 
 	inputTag := htmlBody[tagStart : tagStart+tagEnd+1]
 
 	valIdx := strings.Index(inputTag, `value="`)
 	if valIdx == -1 {
-		return "", nil, fmt.Errorf("%s confirm form: no value in CSRF input", hostname) //nolint:err113
+		//nolint:err113
+		return "", nil, fmt.Errorf("%s confirm form: no value in CSRF input", hostname)
 	}
 
 	valStart := valIdx + len(`value="`)

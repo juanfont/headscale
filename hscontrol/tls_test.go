@@ -266,7 +266,8 @@ func TestACMETLSSettings(t *testing.T) {
 					go func() {
 						defer conn.Close()
 
-						_ = conn.(*tls.Conn).HandshakeContext(t.Context()) //nolint:forcetypeassert // tls listener
+						//nolint:forcetypeassert // tls listener
+						_ = conn.(*tls.Conn).HandshakeContext(t.Context())
 					}()
 				}
 			}()
@@ -402,7 +403,8 @@ func servedCertificate(t *testing.T, cfg *tls.Config, serverName string) []byte 
 
 	go func() { _ = tls.Server(serverEnd, cfg).HandshakeContext(t.Context()) }()
 
-	client := tls.Client(clientEnd, &tls.Config{ServerName: serverName, InsecureSkipVerify: true}) //nolint:gosec // reads the served certificate, trusts nothing
+	//nolint:gosec // reads the served certificate, trusts nothing
+	client := tls.Client(clientEnd, &tls.Config{ServerName: serverName, InsecureSkipVerify: true})
 	require.NoError(t, client.HandshakeContext(t.Context()))
 
 	return client.ConnectionState().PeerCertificates[0].Raw

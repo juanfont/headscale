@@ -194,7 +194,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v) //nolint:errchkjson // best-effort response write of a known-safe value
+	//nolint:errchkjson // best-effort response write of a known-safe value
+	_ = json.NewEncoder(w).Encode(v)
 }
 
 // writeOAuthError emits an RFC 6749 §5.2 error body, which the x/oauth2 client

@@ -946,7 +946,8 @@ func TestOIDCFollowUpUrl(t *testing.T) {
 		assert.NoError(c, err)
 
 		// NotEqual would print the URLs, which hold the auth ID.
-		assert.True(c, u.String() != st.AuthURL, "AuthURL should change") //nolint:testifylint // see above
+		//nolint:testifylint // see above
+		assert.True(c, u.String() != st.AuthURL, "AuthURL should change")
 	}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "Waiting for registration cache to expire and status to reflect NeedsLogin")
 
 	_, err = doLoginURL(ts.Hostname(), newUrl)
@@ -1045,7 +1046,8 @@ func TestOIDCMultipleOpenedLoginUrls(t *testing.T) {
 
 	// make sure login URLs are different
 	// NotEqual would print the URLs, which hold the auth ID.
-	require.True(t, u1.String() != u2.String(), "login URLs should differ") //nolint:testifylint // see above
+	//nolint:testifylint // see above
+	require.True(t, u1.String() != u2.String(), "login URLs should differ")
 
 	loginClient, err := newLoginHTTPClient(ts.Hostname())
 	require.NoError(t, err)
@@ -1059,7 +1061,8 @@ func TestOIDCMultipleOpenedLoginUrls(t *testing.T) {
 
 	// two valid redirects with different state/nonce params
 	// NotEqual would print the URLs, which carry the auth request.
-	require.True(t, redirect1.String() != redirect2.String(), "redirects should differ") //nolint:testifylint // see above
+	//nolint:testifylint // see above
+	require.True(t, redirect1.String() != redirect2.String(), "redirects should differ")
 
 	// complete auth with the first opened "browser tab"
 	_, _, err = doLoginURLWithClient(ts.Hostname(), redirect1, loginClient, true)

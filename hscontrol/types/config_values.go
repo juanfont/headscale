@@ -88,7 +88,9 @@ func (m FileMode) MarshalText() ([]byte, error) {
 // HTTPURL is "" or an absolute http:// or https:// URL with a hostname, kept
 // as written. JSON shows it without userinfo; it has no MarshalText, so the
 // text form stays as written.
-type HTTPURL string //nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+//
+//nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+type HTTPURL string
 
 // MarshalJSON writes u [HTTPURL.Redacted], for debug output and logs.
 func (u HTTPURL) MarshalJSON() ([]byte, error) {
@@ -181,7 +183,9 @@ func setEnum[T ~string](dst *T, s string, allowed []string, e ConfigError) error
 
 // LogLevel is a zerolog level name, case-insensitive and stored lowercase.
 // "" decodes without error to the zero value (unset).
-type LogLevel string //nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+//
+//nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+type LogLevel string
 
 func (LogLevel) Allowed() []string {
 	return []string{"trace", "debug", "info", "warn", "error", "fatal", "panic", "disabled"}
@@ -208,7 +212,9 @@ func (l LogLevel) Zerolog() zerolog.Level {
 
 // LogFormat is the log output format. "" decodes without error to the zero
 // value (unset).
-type LogFormat string //nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+//
+//nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+type LogFormat string
 
 func (LogFormat) Allowed() []string { return []string{string(TextLogFormat), string(JSONLogFormat)} }
 
@@ -218,7 +224,9 @@ func (f *LogFormat) UnmarshalText(text []byte) error {
 
 // DatabaseType is the database backend. "" decodes without error to the
 // zero value (unset).
-type DatabaseType string //nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+//
+//nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+type DatabaseType string
 
 func (DatabaseType) Allowed() []string {
 	return []string{string(DatabaseSqliteShort), string(DatabaseSqlite), string(DatabasePostgres)}
@@ -233,7 +241,9 @@ func (d *DatabaseType) UnmarshalText(text []byte) error {
 
 // ACMEChallenge is the ACME challenge type. "" decodes without error to the
 // zero value (unset).
-type ACMEChallenge string //nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+//
+//nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+type ACMEChallenge string
 
 func (ACMEChallenge) Allowed() []string {
 	return []string{string(HTTP01ChallengeType), string(TLSALPN01ChallengeType), string(DNS01ChallengeType)}
@@ -247,7 +257,9 @@ func (c *ACMEChallenge) UnmarshalText(text []byte) error {
 
 // PKCEMethod is the OIDC PKCE challenge method. "" decodes without error to
 // the zero value (unset).
-type PKCEMethod string //nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+//
+//nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+type PKCEMethod string
 
 func (PKCEMethod) Allowed() []string {
 	return []string{string(PKCEMethodPlain), string(PKCEMethodS256)}

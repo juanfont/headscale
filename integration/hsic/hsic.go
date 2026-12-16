@@ -513,7 +513,8 @@ func New(
 	prebuiltImage := os.Getenv("HEADSCALE_INTEGRATION_HEADSCALE_IMAGE")
 
 	if prebuiltImage != "" {
-		log.Printf("Using pre-built headscale image: %s", prebuiltImage) //nolint:gosec // G706: integration-only log of trusted env value
+		//nolint:gosec // G706: integration-only log of trusted env value
+		log.Printf("Using pre-built headscale image: %s", prebuiltImage)
 		// Parse image into repository and tag
 		repo, tag, ok := strings.Cut(prebuiltImage, ":")
 		if !ok {
@@ -842,7 +843,8 @@ func extractTarToDirectory(tarData []byte, targetDir string) error {
 				return fmt.Errorf("creating file %s: %w", targetPath, err)
 			}
 
-			if _, err := io.Copy(outFile, tarReader); err != nil { //nolint:gosec,noinlineerr // trusted tar from test container
+			//nolint:gosec,noinlineerr // trusted tar from test container
+			if _, err := io.Copy(outFile, tarReader); err != nil {
 				outFile.Close()
 				return fmt.Errorf("copying file contents: %w", err)
 			}
@@ -850,7 +852,8 @@ func extractTarToDirectory(tarData []byte, targetDir string) error {
 			outFile.Close()
 
 			// Set file permissions
-			if err := os.Chmod(targetPath, os.FileMode(header.Mode)); err != nil { //nolint:gosec,noinlineerr // safe mode from tar header
+			//nolint:gosec,noinlineerr // safe mode from tar header
+			if err := os.Chmod(targetPath, os.FileMode(header.Mode)); err != nil {
 				return fmt.Errorf("setting file permissions: %w", err)
 			}
 		}
@@ -912,7 +915,8 @@ func (t *HeadscaleInContainer) SaveDatabase(savePath string) error {
 	}
 
 	if strings.TrimSpace(schemaCheck) == "" {
-		return errors.New("database file exists but has no schema (empty database)") //nolint:err113
+		//nolint:err113
+		return errors.New("database file exists but has no schema (empty database)")
 	}
 
 	tarFile, err := t.FetchPath("/tmp/integration_test_db.sqlite3")
@@ -948,7 +952,8 @@ func (t *HeadscaleInContainer) SaveDatabase(savePath string) error {
 				return fmt.Errorf("creating database file: %w", err)
 			}
 
-			written, err := io.Copy(outFile, tarReader) //nolint:gosec // trusted tar from test container
+			//nolint:gosec // trusted tar from test container
+			written, err := io.Copy(outFile, tarReader)
 			outFile.Close()
 
 			if err != nil {

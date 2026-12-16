@@ -519,8 +519,10 @@ func TestNoChangePolicyWrite(t *testing.T) {
 	desk.WaitForPeers(t, 1, 20*time.Second)
 	server.WaitForPeers(t, 1, 20*time.Second)
 
-	src := types.NodeID(desk.Netmap().SelfNode.ID())   //nolint:gosec // test node IDs are small
-	dst := types.NodeID(server.Netmap().SelfNode.ID()) //nolint:gosec // test node IDs are small
+	//nolint:gosec // test node IDs are small
+	src := types.NodeID(desk.Netmap().SelfNode.ID())
+	//nolint:gosec // test node IDs are small
+	dst := types.NodeID(server.Netmap().SelfNode.ID())
 	srv.State().SetLastSSHAuth(src, dst)
 
 	// Late frames from the joins settle first.

@@ -586,7 +586,8 @@ regions:
 // TestGetDERPMapURLParseError: url.Parse errors quote the URL or parts of
 // it, credentials included, so the error names only the setting.
 func TestGetDERPMapURLParseError(t *testing.T) {
-	const marker = "derp-parse-password-marker" //nolint:gosec // test marker, not a real credential
+	//nolint:gosec // test marker, not a real credential
+	const marker = "derp-parse-password-marker"
 
 	for _, u := range []string{
 		"https://alice:" + marker + "@derp.example/%zz",

@@ -349,7 +349,8 @@ func shuffleDERPMap(dm *tailcfg.DERPMap, seed string) {
 	// A new generator per call gives the same input the same order. Clients
 	// close their home relay when its node order changes, so a refresh that
 	// finds no change must not reorder anything.
-	rng := rand.New(rand.NewSource(derpShuffleSeed(seed))) //nolint:gosec // weak random is fine for DERP scrambling
+	//nolint:gosec // weak random is fine for DERP scrambling
+	rng := rand.New(rand.NewSource(derpShuffleSeed(seed)))
 
 	for _, id := range ids {
 		region := dm.Regions[id]
@@ -375,7 +376,8 @@ func derpShuffleSeed(seed string) int64 {
 
 	if !derpSeedSet {
 		seed = cmp.Or(seed, time.Now().String())
-		derpSeed = int64(crc64.Checksum([]byte(seed), crc64Table)) //nolint:gosec // only a seed, overflow is harmless
+		//nolint:gosec // only a seed, overflow is harmless
+		derpSeed = int64(crc64.Checksum([]byte(seed), crc64Table))
 		derpSeedSet = true
 	}
 

@@ -485,7 +485,8 @@ func (s *TestServer) ApproveAuth(ctx context.Context, authID, user string) error
 	if resp.StatusCode != http.StatusOK {
 		msg, _ := io.ReadAll(resp.Body)
 
-		return fmt.Errorf("servertest: ApproveAuth: %d: %s", resp.StatusCode, bytes.TrimSpace(msg)) //nolint:err113
+		//nolint:err113
+		return fmt.Errorf("servertest: ApproveAuth: %d: %s", resp.StatusCode, bytes.TrimSpace(msg))
 	}
 
 	return nil

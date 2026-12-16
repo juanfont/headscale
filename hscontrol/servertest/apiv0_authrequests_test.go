@@ -86,7 +86,8 @@ func sshPoll(ctx context.Context, srv *servertest.TestServer, node *servertest.T
 // put the logger back.
 func TestAPIv0AuthRequests(t *testing.T) {
 	if os.Getenv("HEADSCALE_TEST_OWN_LOGGER") == "" {
-		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestAPIv0AuthRequests$", "-test.count=1", "-test.v") //nolint:gosec // this test binary
+		//nolint:gosec // this test binary
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestAPIv0AuthRequests$", "-test.count=1", "-test.v")
 
 		cmd.Env = append(os.Environ(), "HEADSCALE_TEST_OWN_LOGGER=1")
 

@@ -43,7 +43,8 @@ func TestSnapshotFromNodes(t *testing.T) {
 
 				return nodes, peersFunc
 			},
-			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) { //nolint:thelper
+			//nolint:thelper
+			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) {
 				assert.Empty(t, snapshot.nodesByID)
 				assert.Empty(t, snapshot.allNodes)
 				assert.Empty(t, snapshot.peersByNode)
@@ -59,7 +60,8 @@ func TestSnapshotFromNodes(t *testing.T) {
 
 				return nodes, allowAllPeersFunc
 			},
-			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) { //nolint:thelper
+			//nolint:thelper
+			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) {
 				assert.Len(t, snapshot.nodesByID, 1)
 				assert.Len(t, snapshot.allNodes, 1)
 				assert.Len(t, snapshot.peersByNode, 1)
@@ -82,7 +84,8 @@ func TestSnapshotFromNodes(t *testing.T) {
 
 				return nodes, allowAllPeersFunc
 			},
-			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) { //nolint:thelper
+			//nolint:thelper
+			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) {
 				assert.Len(t, snapshot.nodesByID, 2)
 				assert.Len(t, snapshot.allNodes, 2)
 				assert.Len(t, snapshot.peersByNode, 2)
@@ -107,7 +110,8 @@ func TestSnapshotFromNodes(t *testing.T) {
 
 				return nodes, allowAllPeersFunc
 			},
-			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) { //nolint:thelper
+			//nolint:thelper
+			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) {
 				assert.Len(t, snapshot.nodesByID, 3)
 				assert.Len(t, snapshot.allNodes, 3)
 				assert.Len(t, snapshot.peersByNode, 3)
@@ -136,7 +140,8 @@ func TestSnapshotFromNodes(t *testing.T) {
 
 				return nodes, peersFunc
 			},
-			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) { //nolint:thelper
+			//nolint:thelper
+			validate: func(t *testing.T, nodes map[types.NodeID]types.Node, snapshot *Snapshot) {
 				assert.Len(t, snapshot.nodesByID, 4)
 				assert.Len(t, snapshot.allNodes, 4)
 				assert.Len(t, snapshot.peersByNode, 4)
@@ -916,7 +921,8 @@ func TestNodeStoreConcurrentPutNode(t *testing.T) {
 	results := make(chan bool, concurrentOps)
 	for nodeID := 1; nodeID <= concurrentOps; nodeID++ {
 		wg.Go(func() {
-			node := createConcurrentTestNode(types.NodeID(nodeID), "concurrent-node") //nolint:gosec // safe conversion in test
+			//nolint:gosec // safe conversion in test
+			node := createConcurrentTestNode(types.NodeID(nodeID), "concurrent-node")
 
 			resultNode := store.PutNode(node)
 			results <- resultNode.Valid()
@@ -951,7 +957,8 @@ func TestNodeStoreBatchingEfficiency(t *testing.T) {
 	results := make(chan bool, ops)
 	for nodeID := 1; nodeID <= ops; nodeID++ {
 		wg.Go(func() {
-			node := createConcurrentTestNode(types.NodeID(nodeID), "batch-node") //nolint:gosec // test code with small integers
+			//nolint:gosec // test code with small integers
+			node := createConcurrentTestNode(types.NodeID(nodeID), "batch-node")
 
 			resultNode := store.PutNode(node)
 			results <- resultNode.Valid()
@@ -1002,19 +1009,22 @@ func TestNodeStoreRaceConditions(t *testing.T) {
 						n.Hostname = "race-updated"
 					})
 					if !resultNode.Valid() {
-						errors <- fmt.Errorf("UpdateNode failed in goroutine %d, op %d", gid, j) //nolint:err113
+						//nolint:err113
+						errors <- fmt.Errorf("UpdateNode failed in goroutine %d, op %d", gid, j)
 					}
 				case 1:
 					retrieved, found := store.GetNode(nodeID)
 					if !found || !retrieved.Valid() {
-						errors <- fmt.Errorf("GetNode failed in goroutine %d, op %d", gid, j) //nolint:err113
+						//nolint:err113
+						errors <- fmt.Errorf("GetNode failed in goroutine %d, op %d", gid, j)
 					}
 				case 2:
 					newNode := createConcurrentTestNode(nodeID, "race-put")
 
 					resultNode := store.PutNode(newNode)
 					if !resultNode.Valid() {
-						errors <- fmt.Errorf("PutNode failed in goroutine %d, op %d", gid, j) //nolint:err113
+						//nolint:err113
+						errors <- fmt.Errorf("PutNode failed in goroutine %d, op %d", gid, j)
 					}
 				}
 			}
@@ -1110,7 +1120,8 @@ func TestNodeStoreOperationTimeout(t *testing.T) {
 			fmt.Printf("[TestNodeStoreOperationTimeout] %s: PutNode(%d) finished, valid=%v, duration=%v\n", endPut.Format("15:04:05.000"), id, resultNode.Valid(), endPut.Sub(startPut))
 
 			if !resultNode.Valid() {
-				putResults[idx-1] = fmt.Errorf("PutNode failed for node %d", id) //nolint:err113
+				//nolint:err113
+				putResults[idx-1] = fmt.Errorf("PutNode failed for node %d", id)
 			}
 		})
 	}
@@ -1133,7 +1144,8 @@ func TestNodeStoreOperationTimeout(t *testing.T) {
 			fmt.Printf("[TestNodeStoreOperationTimeout] %s: UpdateNode(%d) finished, valid=%v, ok=%v, duration=%v\n", endUpdate.Format("15:04:05.000"), id, resultNode.Valid(), ok, endUpdate.Sub(startUpdate))
 
 			if !ok || !resultNode.Valid() {
-				updateResults[idx-1] = fmt.Errorf("UpdateNode failed for node %d", id) //nolint:err113
+				//nolint:err113
+				updateResults[idx-1] = fmt.Errorf("UpdateNode failed for node %d", id)
 			}
 		})
 	}
@@ -1182,7 +1194,8 @@ func TestNodeStoreUpdateNonExistentNode(t *testing.T) {
 		store := NewNodeStore(nil, allowAllPeersFunc, TestBatchSize, TestBatchTimeout)
 		store.Start()
 
-		nonExistentID := types.NodeID(999 + i) //nolint:gosec // test code with small integers
+		//nolint:gosec // test code with small integers
+		nonExistentID := types.NodeID(999 + i)
 		updateCallCount := 0
 
 		fmt.Printf("[TestNodeStoreUpdateNonExistentNode] UpdateNode(%d) starting\n", nonExistentID)
@@ -1527,8 +1540,10 @@ func BenchmarkSnapshotPayloadDense(b *testing.B) {
 
 	nodes := make(map[types.NodeID]types.Node, nodeCount)
 	for i := 1; i <= nodeCount; i++ {
-		id := types.NodeID(i)                                   //nolint:gosec // bounded benchmark node count
-		nodes[id] = createTestNode(id, uint(i), "user", "node") //nolint:gosec // bounded benchmark node count
+		//nolint:gosec // bounded benchmark node count
+		id := types.NodeID(i)
+		//nolint:gosec // bounded benchmark node count
+		nodes[id] = createTestNode(id, uint(i), "user", "node")
 	}
 
 	initial := snapshotFromNodes(nodes, allowAllPeersFunc, nil, false, false)
@@ -1907,7 +1922,8 @@ func TestRapidNodeStoreAdjacencyMatchesFullBuild(t *testing.T) {
 
 				steps := rapid.IntRange(1, 20).Draw(rt, "steps")
 				for range steps {
-					id := types.NodeID(rapid.IntRange(1, 6).Draw(rt, "id")) //nolint:gosec // safe conversion in test
+					//nolint:gosec // safe conversion in test
+					id := types.NodeID(rapid.IntRange(1, 6).Draw(rt, "id"))
 					switch rapid.IntRange(0, 6).Draw(rt, "op") {
 					case 0: // payload only
 						store.UpdateNode(id, func(n *types.Node) { n.LastSeen = new(time.Now()) })
@@ -2062,7 +2078,8 @@ func benchNodes(n int) ([]types.User, types.Nodes) {
 		u := users[i%len(users)]
 		nd := createTestNode(types.NodeID(i+1), u.ID, u.Name, fmt.Sprintf("n%d", i+1))
 
-		ip := netip.AddrFrom4([4]byte{100, 64, byte(i / 256), byte(i % 256)}) //nolint:gosec
+		//nolint:gosec
+		ip := netip.AddrFrom4([4]byte{100, 64, byte(i / 256), byte(i % 256)})
 		nd.IPv4, nd.IPv6 = &ip, nil
 
 		if i%10 == 0 {
@@ -2072,7 +2089,8 @@ func benchNodes(n int) ([]types.User, types.Nodes) {
 		}
 
 		if i%20 == 0 {
-			subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte((i / 20) % 256), 0, 0}), 24) //nolint:gosec
+			//nolint:gosec
+			subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte((i / 20) % 256), 0, 0}), 24)
 			nd.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{subnet}}
 			nd.ApprovedRoutes = []netip.Prefix{subnet}
 		}
@@ -2106,7 +2124,8 @@ func BenchmarkNodeStoreWrite(b *testing.B) {
 			},
 		},
 		{name: "route", mutate: func(i int, n *types.Node) {
-			subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte(200 + i%50), 0, 0}), 24) //nolint:gosec
+			//nolint:gosec
+			subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte(200 + i%50), 0, 0}), 24)
 			n.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{subnet}}
 			n.ApprovedRoutes = []netip.Prefix{subnet}
 		}},
@@ -2545,8 +2564,10 @@ func TestPolicyCachesSurviveOldViewDuringBuild(t *testing.T) {
 
 			for i, o := range owners {
 				id := i + 1
-				n := createTestNode(types.NodeID(id), users[o].ID, users[o].Name, fmt.Sprintf("n%d", id)) //nolint:gosec
-				ip4 := netip.AddrFrom4([4]byte{100, 64, 0, byte(id)})                                     //nolint:gosec
+				//nolint:gosec
+				n := createTestNode(types.NodeID(id), users[o].ID, users[o].Name, fmt.Sprintf("n%d", id))
+				//nolint:gosec
+				ip4 := netip.AddrFrom4([4]byte{100, 64, 0, byte(id)})
 				n.IPv4, n.IPv6 = &ip4, nil
 				n.User = &users[o]
 				nodes = append(nodes, &n)

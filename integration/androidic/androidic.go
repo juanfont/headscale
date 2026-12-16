@@ -152,7 +152,8 @@ func New(
 
 		repo, tag, ok := strings.Cut(prebuiltImage, ":")
 		if !ok {
-			return nil, fmt.Errorf("androidic: invalid image format %q, expected repository:tag", prebuiltImage) //nolint:err113
+			//nolint:err113
+			return nil, fmt.Errorf("androidic: invalid image format %q, expected repository:tag", prebuiltImage)
 		}
 
 		runOptions.Repository = repo
@@ -402,7 +403,8 @@ func (a *AndroidInContainer) installHelper() error {
 
 	out, stderr, err := a.Execute([]string{"adb", "install", "-r", helperAPKPath})
 	if err != nil || !strings.Contains(out, "Success") {
-		return fmt.Errorf("installing helper: %w: %s %s", err, out, stderr) //nolint:err113
+		//nolint:err113
+		return fmt.Errorf("installing helper: %w: %s %s", err, out, stderr)
 	}
 
 	a.helperInstalled = true
@@ -1031,7 +1033,8 @@ func (a *AndroidInContainer) Shutdown() (string, string, error) {
 
 		logcat, _, err := a.Execute([]string{"adb", "logcat", "-d", "-b", "all"})
 		if err == nil {
-			_ = os.WriteFile(path.Join(logBasePath, a.hostname+".logcat.log"), []byte(logcat), 0o644) //nolint:gosec
+			//nolint:gosec
+			_ = os.WriteFile(path.Join(logBasePath, a.hostname+".logcat.log"), []byte(logcat), 0o644)
 		}
 	}
 

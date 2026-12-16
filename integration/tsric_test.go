@@ -33,7 +33,8 @@ func TestTailscaleRustAxum(t *testing.T) {
 	// is reachable on the tailnet.
 	spec := ScenarioSpec{
 		NodesPerUser: 1,
-		Users:        []string{"user1"}, //nolint:goconst // consistent with other integration tests
+		//nolint:goconst // consistent with other integration tests
+		Users: []string{"user1"},
 	}
 
 	scenario, err := NewScenario(spec)

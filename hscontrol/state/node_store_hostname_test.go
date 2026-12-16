@@ -184,7 +184,8 @@ func TestConcurrentPutNodeSameGivenNameAllUnique(t *testing.T) {
 	results := make(chan string, N)
 	for id := range N {
 		wg.Go(func() {
-			n := createTestNode(types.NodeID(id+1), 1, "alice", "laptop") //nolint:gosec // test ids
+			//nolint:gosec // test ids
+			n := createTestNode(types.NodeID(id+1), 1, "alice", "laptop")
 
 			view := store.PutNode(n)
 			results <- view.GivenName()
@@ -334,10 +335,12 @@ func TestPutNodeGivenNameBumpFitsDNSLabel(t *testing.T) {
 			defer store.Stop()
 
 			for id := range tt.holders {
-				store.PutNode(createTestNode(types.NodeID(id+1), 1, "alice", tt.hostname)) //nolint:gosec // test ids
+				//nolint:gosec // test ids
+				store.PutNode(createTestNode(types.NodeID(id+1), 1, "alice", tt.hostname))
 			}
 
-			got := store.PutNode(createTestNode(types.NodeID(tt.holders+1), 1, "alice", tt.hostname)).GivenName() //nolint:gosec // test ids
+			//nolint:gosec // test ids
+			got := store.PutNode(createTestNode(types.NodeID(tt.holders+1), 1, "alice", tt.hostname)).GivenName()
 
 			require.Equal(t, tt.want, got)
 			require.NoError(t, dnsname.ValidLabel(got))

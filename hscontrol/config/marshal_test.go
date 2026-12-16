@@ -305,7 +305,8 @@ var redactTests = []struct {
 	},
 	{
 		name:     "file reference",
-		provider: map[string]any{"name": "cloudflare", "api_token": "file:/run/credentials/cloudflare"}, //nolint:gosec // a file reference, not a credential
+		//nolint:gosec // a file reference, not a credential
+		provider: map[string]any{"name": "cloudflare", "api_token": "file:/run/credentials/cloudflare"},
 		shown:    []string{"cloudflare", "file:/run/credentials/cloudflare"},
 	},
 }
@@ -330,7 +331,8 @@ var redactShown = []string{
 // one, provider as dns.challenge.provider, and some set only from Go.
 func redactConfig(provider map[string]any) types.Config {
 	cfg := Default()
-	cfg.ServerURL = "https://marker-server-user:marker-server-pass@headscale.example.com" //nolint:gosec // test markers, not credentials
+	//nolint:gosec // test markers, not credentials
+	cfg.ServerURL = "https://marker-server-user:marker-server-pass@headscale.example.com"
 	cfg.CLI.Address = "https://marker-cli-user@cli.example.com"
 	cfg.DNSConfig.Nameservers.Global = []string{"1.1.1.1", "https://marker-dns-user:marker-dns-pass@dns.example.com/dns-query"}
 	cfg.DNSConfig.Nameservers.Split = map[string][]string{"corp.example.com": {"https://marker-split-user@dns.example.com/q"}}
@@ -344,7 +346,8 @@ func redactConfig(provider map[string]any) types.Config {
 		900: {RegionID: 900, RegionName: "marker-derpmap"},
 	}}
 	cfg.DNSConfig.Challenge.ProviderSettings = maps.Clone(provider)
-	cfg.DNSConfig.Challenge.Provider = fakeProvider{Token: "marker-go-provider"} //nolint:gosec // a test marker, not a credential
+	//nolint:gosec // a test marker, not a credential
+	cfg.DNSConfig.Challenge.Provider = fakeProvider{Token: "marker-go-provider"}
 
 	return cfg
 }
@@ -386,9 +389,11 @@ var serverURLRedactTests = []struct {
 	shown     string
 }{
 	{serverURL: "https://headscale.example.com", shown: "https://headscale.example.com"},
-	{serverURL: "https://marker-user:marker-pass@headscale.example.com", shown: "https://headscale.example.com"}, //nolint:gosec // test markers, not credentials
+	//nolint:gosec // test markers, not credentials
+	{serverURL: "https://marker-user:marker-pass@headscale.example.com", shown: "https://headscale.example.com"},
 	{serverURL: "https://marker-user@headscale.example.com", shown: "https://headscale.example.com"},
-	{serverURL: "https://marker-user:marker-pass@headscale.example.com/%zz"}, //nolint:gosec // test markers, not credentials
+	//nolint:gosec // test markers, not credentials
+	{serverURL: "https://marker-user:marker-pass@headscale.example.com/%zz"},
 	{serverURL: "https://alice:marker-pass?@headscale.example.com"},
 	{serverURL: "https://alice:marker-pass#@headscale.example.com"},
 	{serverURL: "https://alice:marker-pass@headscale.example.com:port"},

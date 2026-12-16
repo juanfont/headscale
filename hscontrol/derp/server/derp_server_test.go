@@ -162,7 +162,8 @@ func TestSTUNServerUnmapsIPv4(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.network, func(t *testing.T) {
-			conn, err := net.DialUDP(tt.network, nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(tt.client, uint16(local.Port)))) //nolint:gosec // port is always <=65535
+			//nolint:gosec // port is always <=65535
+			conn, err := net.DialUDP(tt.network, nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(tt.client, uint16(local.Port))))
 			if err != nil {
 				t.Skipf("no %s loopback: %v", tt.network, err)
 			}
@@ -183,8 +184,10 @@ func TestSTUNServerUnmapsIPv4(t *testing.T) {
 				require.NoError(c, err)
 			}, 5*time.Second, 10*time.Millisecond)
 
-			clientPort := conn.LocalAddr().(*net.UDPAddr).Port                             //nolint:forcetypeassert // DialUDP always yields *net.UDPAddr
-			want := stun.Response(txid, netip.AddrPortFrom(tt.client, uint16(clientPort))) //nolint:gosec // port is always <=65535
+			//nolint:forcetypeassert // DialUDP always yields *net.UDPAddr
+			clientPort := conn.LocalAddr().(*net.UDPAddr).Port
+			//nolint:gosec // port is always <=65535
+			want := stun.Response(txid, netip.AddrPortFrom(tt.client, uint16(clientPort)))
 			assert.Equal(t, want, buf[:n])
 		})
 	}

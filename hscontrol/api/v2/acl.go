@@ -135,7 +135,8 @@ func registerACL(api huma.API, b Backend) {
 		)
 
 		if in.IfMatch != "" {
-			match = func(state.PolicyDocument) bool { //nolint:contextcheck // the read has a deadline of its own, under the policy lock
+			//nolint:contextcheck // the read has a deadline of its own, under the policy lock
+			match = func(state.PolicyDocument) bool {
 				stored, err := b.State.StoredPolicy()
 				if err != nil && !errors.Is(err, types.ErrPolicyNotFound) {
 					loadErr = err

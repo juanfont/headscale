@@ -75,7 +75,8 @@ var providers = map[string]struct {
 	"hetzner": {
 		build:    func() Provider { return new(hetzner.Provider) },
 		required: []string{"api_token"},
-		env:      map[string]string{"api_token": "LIBDNS_HETZNER_TOKEN"}, //nolint:gosec // a variable's name, not a credential
+		//nolint:gosec // a variable's name, not a credential
+		env: map[string]string{"api_token": "LIBDNS_HETZNER_TOKEN"},
 	},
 	// The keys are account-wide; Porkbun enables API access per domain.
 	"porkbun": {build: func() Provider { return new(porkbun.Provider) }, required: []string{"api_key", "api_secret_key"}},

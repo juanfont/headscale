@@ -325,7 +325,8 @@ func (k *K3sInContainer) WaitForRunning() error {
 		}
 
 		if !strings.Contains(out, "ok") {
-			return fmt.Errorf("k3s apiserver readyz returned %q", strings.TrimSpace(out)) //nolint:err113
+			//nolint:err113
+			return fmt.Errorf("k3s apiserver readyz returned %q", strings.TrimSpace(out))
 		}
 
 		// Wait for the node object to exist and be Ready before returning so
@@ -338,7 +339,8 @@ func (k *K3sInContainer) WaitForRunning() error {
 		}
 
 		if !strings.Contains(nodeOut, " Ready") {
-			return fmt.Errorf("k3s node not Ready yet: %q", strings.TrimSpace(nodeOut)) //nolint:err113
+			//nolint:err113
+			return fmt.Errorf("k3s node not Ready yet: %q", strings.TrimSpace(nodeOut))
 		}
 
 		return nil

@@ -237,7 +237,8 @@ func TestFirstWriteClosesTheProbe(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	c := a.ClientInterface.(*clientv0.Client).Client //nolint:forcetypeassert // the generated client
+	//nolint:forcetypeassert // the generated client
+	c := a.ClientInterface.(*clientv0.Client).Client
 
 	req, err := http.NewRequestWithContext(
 		t.Context(),
@@ -624,7 +625,8 @@ func TestFirstWrite(t *testing.T) {
 		t.Cleanup(s.Close)
 
 		a := apiOf(t, s.URL, &types.VersionInfo{Version: "0.30.1"}, io.Discard)
-		c := a.ClientInterface.(*clientv0.Client).Client //nolint:forcetypeassert // the generated client
+		//nolint:forcetypeassert // the generated client
+		c := a.ClientInterface.(*clientv0.Client).Client
 
 		var err error
 
@@ -749,7 +751,8 @@ func TestProbeCredential(t *testing.T) {
 	t.Cleanup(s.Close)
 
 	a := apiOf(t, s.URL, &types.VersionInfo{Version: "dev"}, io.Discard)
-	c := a.ClientInterface.(*clientv0.Client).Client //nolint:forcetypeassert // the generated client
+	//nolint:forcetypeassert // the generated client
+	c := a.ClientInterface.(*clientv0.Client).Client
 
 	req, err := http.NewRequestWithContext(
 		t.Context(),

@@ -646,7 +646,8 @@ func TestServeSignals(t *testing.T) {
 	start := func(t *testing.T, mode string) (*exec.Cmd, *bufio.Reader, *bytes.Buffer) {
 		t.Helper()
 
-		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestServeSignalsProcess$") //nolint:gosec // this test binary
+		//nolint:gosec // this test binary
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestServeSignalsProcess$")
 
 		cmd.Env = append(os.Environ(), "HEADSCALE_TEST_SIGNALS="+mode)
 

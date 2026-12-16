@@ -178,7 +178,8 @@ func (h *Headscale) Serve(ctx context.Context) (err error) {
 	defer releaseDrain()
 
 	// Before anything can call Change.
-	stopMapSessions := h.startMapSessions(drain) //nolint:contextcheck // its stop runs after ctx ended; drain carries the deadline
+	//nolint:contextcheck // its stop runs after ctx ended; drain carries the deadline
+	stopMapSessions := h.startMapSessions(drain)
 	defer stopMapSessions()
 
 	stopDERP, err := h.startDERP(ctx, errorGroup)
@@ -204,7 +205,8 @@ func (h *Headscale) Serve(ctx context.Context) (err error) {
 
 	// One instance of each API serves both the unix socket and the remote
 	// router.
-	legacyAPI, tailscaleAPI, headscaleAPI := h.apiHandlers() //nolint:contextcheck // builds handlers; each request brings its context
+	//nolint:contextcheck // builds handlers; each request brings its context
+	legacyAPI, tailscaleAPI, headscaleAPI := h.apiHandlers()
 
 	// Servers: each stop shuts down within drain, then closes what is left.
 	socket, err := h.listenSocket(ctx, legacyAPI, tailscaleAPI, headscaleAPI)
@@ -212,7 +214,8 @@ func (h *Headscale) Serve(ctx context.Context) (err error) {
 		return err
 	}
 
-	stopSocket := socket.start(errorGroup, drain) //nolint:contextcheck // its stop runs after ctx ended; drain carries the deadline
+	//nolint:contextcheck // its stop runs after ctx ended; drain carries the deadline
+	stopSocket := socket.start(errorGroup, drain)
 	defer stopSocket()
 
 	tlsBundle, stopTLS, err := h.startTLS(ctx)
@@ -236,10 +239,12 @@ func (h *Headscale) Serve(ctx context.Context) (err error) {
 		return err
 	}
 
-	stopInsecureTLS := insecureTLS.start(errorGroup, drain) //nolint:contextcheck // as stopSocket
+	//nolint:contextcheck // as stopSocket
+	stopInsecureTLS := insecureTLS.start(errorGroup, drain)
 	defer stopInsecureTLS()
 
-	stopACME := tlsBundle.acmeListener().start(errorGroup, drain) //nolint:contextcheck // as stopSocket
+	//nolint:contextcheck // as stopSocket
+	stopACME := tlsBundle.acmeListener().start(errorGroup, drain)
 	defer stopACME()
 
 	// After the challenge listeners bind, or certmagic binds the port
@@ -280,7 +285,8 @@ func (h *Headscale) Serve(ctx context.Context) (err error) {
 	stopTasks := h.startTasks(ctx)
 	defer stopTasks()
 
-	stopReload := h.startReload(tlsBundle) //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+	//nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+	stopReload := h.startReload(tlsBundle)
 	defer stopReload()
 
 	// Dependents start once every listener is bound.
@@ -377,7 +383,8 @@ func (h *Headscale) listenSocket(ctx context.Context, legacyAPI, tailscaleAPI, h
 	}
 
 	// Change socket permissions
-	if err := os.Chmod(h.cfg.UnixSocket, fs.FileMode(h.cfg.UnixSocketPermission)); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if err := os.Chmod(h.cfg.UnixSocket, fs.FileMode(h.cfg.UnixSocketPermission)); err != nil {
 		_ = socketListener.Close()
 
 		return nil, fmt.Errorf("changing socket permission: %w", err)
@@ -555,7 +562,8 @@ func (h *Headscale) reload(tlsBundle *tlsBundle) {
 
 	log.Info().Msg("Reloading ACL policy")
 
-	changes, err := h.state.ReloadPolicy() //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+	//nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+	changes, err := h.state.ReloadPolicy()
 	h.Change(changes...)
 
 	if err != nil {
@@ -642,7 +650,8 @@ func serveSignals(parent context.Context) (context.Context, context.CancelFunc) 
 			// Default handling first, so the stop a caller sees can
 			// already be forced.
 			signal.Stop(sigs)
-			cancel(fmt.Errorf("received %s", sig)) //nolint:err113 // a cause for logs, never matched
+			//nolint:err113 // a cause for logs, never matched
+			cancel(fmt.Errorf("received %s", sig))
 		case <-ctx.Done():
 			signal.Stop(sigs)
 		}
@@ -777,7 +786,8 @@ func (h *Headscale) startReload(tlsBundle *tlsBundle) func() {
 			case sig := <-sighup:
 				log.Info().Str("signal", sig.String()).Msg("Received SIGHUP")
 
-				h.reload(tlsBundle) //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+				//nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+				h.reload(tlsBundle)
 			}
 		}
 	})

@@ -125,7 +125,8 @@ func runTailSQLService(
 		}
 
 		serve(ln80, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, url+r.RequestURI, http.StatusPermanentRedirect) //nolint:gosec // G710: url is a trusted cert domain
+			//nolint:gosec // G710: url is a trusted cert domain
+			http.Redirect(w, r, url+r.RequestURI, http.StatusPermanentRedirect)
 		}))
 	}
 

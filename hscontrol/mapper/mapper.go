@@ -346,7 +346,8 @@ func (m *mapper) buildFromChange(
 	resp *change.Change,
 ) (*tailcfg.MapResponse, error) {
 	if resp.IsEmpty() {
-		return nil, nil //nolint:nilnil // Empty response means nothing to send, not an error
+		//nolint:nilnil // Empty response means nothing to send, not an error
+		return nil, nil
 	}
 
 	// If this is a self-update (the changed node is the receiving node),
@@ -478,7 +479,8 @@ func splitRepeatedMagicsockPatches(
 
 	for id, n := range count {
 		if n > 1 {
-			resend = append(resend, types.NodeID(id)) //nolint:gosec // NodeID types are equivalent
+			//nolint:gosec // NodeID types are equivalent
+			resend = append(resend, types.NodeID(id))
 		}
 	}
 

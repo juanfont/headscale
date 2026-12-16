@@ -373,7 +373,8 @@ func TestHASubnetRouterFailover(t *testing.T) {
 	)
 
 	// Helper function to check test failure and print route map if needed
-	checkFailureAndPrintRoutes := func(t *testing.T, client TailscaleClient) { //nolint:thelper
+	//nolint:thelper
+	checkFailureAndPrintRoutes := func(t *testing.T, client TailscaleClient) {
 		if t.Failed() {
 			t.Logf("[%s] Test failed at this checkpoint", time.Now().Format(TimestampFormat))
 
@@ -1598,7 +1599,8 @@ func TestSubnetRouteACL(t *testing.T) {
 func TestEnablingExitRoutes(t *testing.T) {
 	IntegrationSkip(t)
 
-	user := "user2" //nolint:goconst // test-specific value, not related to userToDelete constant
+	//nolint:goconst // test-specific value, not related to userToDelete constant
+	user := "user2"
 
 	spec := ScenarioSpec{
 		NodesPerUser: 2,
@@ -2514,7 +2516,8 @@ func TestAutoApproveMultiNetwork(t *testing.T) {
 						preAuthKeyTags = []string{tt.approver}
 						if tt.withURL {
 							// For webauth, only user1 can request tags (per tagOwners policy)
-							webauthTagUser = "user1" //nolint:goconst // test value, not a constant
+							//nolint:goconst // test value, not a constant
+							webauthTagUser = "user1"
 						}
 					}
 

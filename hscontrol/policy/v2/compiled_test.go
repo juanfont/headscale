@@ -174,9 +174,10 @@ func compileOtherDestsFixture(
 	nodes := make(types.Nodes, nodeCount)
 	for i := range nodes {
 		u := users[i%len(users)]
+		//nolint:gosec
 		ip4 := netip.AddrFrom4(
 			[4]byte{100, 64, byte(i / 256), byte(i % 256)},
-		) //nolint:gosec
+		)
 		ip6 := netip.MustParseAddr(fmt.Sprintf("fd7a:115c:a1e0::%x", i+1))
 
 		n := &types.Node{

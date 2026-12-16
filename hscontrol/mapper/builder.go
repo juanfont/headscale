@@ -238,7 +238,8 @@ func (b *MapResponseBuilder) WithUserProfiles(peers views.Slice[types.NodeView])
 // a device of the same owner, so with the shared tagged-devices ID every tagged
 // peer looked like one: a file target, and a reader of its debug endpoints.
 func taggedSelfUserID(id types.NodeID) tailcfg.UserID {
-	return tailcfg.UserID(types.TaggedDevicesUserID) + 1 + tailcfg.UserID(id) //nolint:gosec // node IDs fit in int64
+	//nolint:gosec // node IDs fit in int64
+	return tailcfg.UserID(types.TaggedDevicesUserID) + 1 + tailcfg.UserID(id)
 }
 
 // WithPacketFilters adds packet filter rules based on policy.

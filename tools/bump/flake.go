@@ -189,7 +189,8 @@ func toolVersions(ctx context.Context, r *repo) ([]string, error) {
 
 	versions := []string{"go " + goVer}
 
-	if out, err := r.nixRun(ctx, "golangci-lint", "version"); err == nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if out, err := r.nixRun(ctx, "golangci-lint", "version"); err == nil {
 		versions = append(versions, strings.TrimSpace(strings.SplitN(out, "\n", 2)[0]))
 	}
 

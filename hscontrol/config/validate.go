@@ -384,7 +384,8 @@ func validateValue(v *configValidator, key string, val reflect.Value) {
 	}
 
 	if err == nil {
-		err = reflect.New(val.Type()).Interface().(encoding.TextUnmarshaler).UnmarshalText(text) //nolint:forcetypeassert // checked above
+		//nolint:forcetypeassert // checked above
+		err = reflect.New(val.Type()).Interface().(encoding.TextUnmarshaler).UnmarshalText(text)
 	}
 
 	if err == nil {

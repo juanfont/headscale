@@ -212,7 +212,8 @@ func New(
 
 		repo, tag, ok := strings.Cut(prebuiltImage, ":")
 		if !ok {
-			return nil, fmt.Errorf("tsric: invalid image format %q, expected repository:tag", prebuiltImage) //nolint:err113
+			//nolint:err113
+			return nil, fmt.Errorf("tsric: invalid image format %q, expected repository:tag", prebuiltImage)
 		}
 
 		runOptions.Repository = repo

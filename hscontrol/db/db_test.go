@@ -1603,7 +1603,8 @@ func crashed(t *testing.T, cfg *types.Config) *types.Config {
 
 		b, err := os.ReadFile(src + suffix)
 		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(dst+suffix, b, 0o600)) //nolint:gosec // a directory of the test
+		//nolint:gosec // a directory of the test
+		require.NoError(t, os.WriteFile(dst+suffix, b, 0o600))
 	}
 
 	if cfg.Database.Sqlite.WriteAheadLog {
@@ -1671,7 +1672,8 @@ func crashedCopy(t *testing.T, cfg *types.Config) *types.Config {
 		}
 
 		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(dst+suffix, b, 0o600)) //nolint:gosec // a directory of the test
+		//nolint:gosec // a directory of the test
+		require.NoError(t, os.WriteFile(dst+suffix, b, 0o600))
 	}
 
 	c := *cfg
@@ -2033,7 +2035,8 @@ func hold(path string) int {
 func holdOpen(t *testing.T, path string) func() string {
 	t.Helper()
 
-	cmd := exec.CommandContext(t.Context(), os.Args[0]) //nolint:gosec // the test binary itself
+	//nolint:gosec // the test binary itself
+	cmd := exec.CommandContext(t.Context(), os.Args[0])
 
 	cmd.Env = append(os.Environ(), holdDB+"="+path)
 

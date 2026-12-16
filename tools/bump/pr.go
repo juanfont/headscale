@@ -174,7 +174,8 @@ func publish(ctx context.Context, r *repo, opt publishOptions, body string) erro
 		body = fmt.Sprintf("Previously closed unmerged: #%d\n\n%s", pr.Number, body)
 	}
 
-	if err := forcePush(ctx, r, opt.Remote, opt.Branch, ""); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if err := forcePush(ctx, r, opt.Remote, opt.Branch, ""); err != nil {
 		return err
 	}
 
@@ -190,7 +191,8 @@ func updateOpen(ctx context.Context, r *repo, opt publishOptions, pr *prState, b
 		return err
 	}
 
-	if _, err := r.run(ctx, "gh", "pr", "edit", strconv.Itoa(pr.Number), "--repo", opt.Slug, "--body", body); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if _, err := r.run(ctx, "gh", "pr", "edit", strconv.Itoa(pr.Number), "--repo", opt.Slug, "--body", body); err != nil {
 		return err
 	}
 

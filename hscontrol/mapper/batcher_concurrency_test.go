@@ -54,7 +54,8 @@ func setupLightweightBatcher(t *testing.T, nodeCount, bufferSize int) *lightweig
 
 	channels := make(map[types.NodeID]chan *tailcfg.MapResponse, nodeCount)
 	for i := 1; i <= nodeCount; i++ {
-		id := types.NodeID(i)                  //nolint:gosec // test with small controlled values
+		//nolint:gosec // test with small controlled values
+		id := types.NodeID(i)
 		mc := newMultiChannelNodeConn(id, nil) // nil mapper is fine for channel tests
 		ch := make(chan *tailcfg.MapResponse, bufferSize)
 		entry := &connectionEntry{
@@ -390,7 +391,8 @@ func TestAddToBatch_FullUpdateOverrides(t *testing.T) {
 			Reason:     "pre-existing",
 			TargetNode: types.NodeID(i), //nolint:gosec // test with small values
 			PeerPatches: []*tailcfg.PeerChange{
-				{NodeID: tailcfg.NodeID(100 + i)}, //nolint:gosec // test with small values
+				//nolint:gosec // test with small values
+				{NodeID: tailcfg.NodeID(100 + i)},
 			},
 		})
 	}
@@ -1253,7 +1255,8 @@ func TestBug8_SerialTimeoutUnderWriteLock(t *testing.T) {
 
 	go func() {
 		// Give send() a moment to start (it will be in the unlocked send window)
-		time.Sleep(20 * time.Millisecond) //nolint:forbidigo // concurrency test coordination
+		//nolint:forbidigo // concurrency test coordination
+		time.Sleep(20 * time.Millisecond)
 
 		// Try to acquire the write lock. It should succeed quickly because
 		// the lock is only held briefly for the snapshot and cleanup.
@@ -1391,7 +1394,8 @@ func TestScale1000_ProcessBatchedWithConcurrentAdd(t *testing.T) {
 	wg.Go(func() {
 		for range 50 {
 			lb.b.processBatchedChanges()
-			time.Sleep(1 * time.Millisecond) //nolint:forbidigo // concurrency test coordination
+			//nolint:forbidigo // concurrency test coordination
+			time.Sleep(1 * time.Millisecond)
 		}
 	})
 
@@ -1951,7 +1955,8 @@ func TestScale1000_AllToAll_FullPipeline(t *testing.T) {
 		}
 		// Yield periodically to avoid overwhelming the work queue
 		if i%50 == 49 {
-			time.Sleep(10 * time.Millisecond) //nolint:forbidigo // concurrency test coordination
+			//nolint:forbidigo // concurrency test coordination
+			time.Sleep(10 * time.Millisecond)
 		}
 	}
 

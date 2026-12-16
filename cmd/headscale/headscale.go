@@ -46,7 +46,8 @@ func releases(url string) func(context.Context) ([]string, error) {
 		defer resp.Body.Close()
 
 		if resp.StatusCode != http.StatusOK {
-			return nil, errors.Join(errReleases, errors.New(resp.Status)) //nolint:err113 // GitHub's status
+			//nolint:err113 // GitHub's status
+			return nil, errors.Join(errReleases, errors.New(resp.Status))
 		}
 
 		var tags []struct{ Name string }

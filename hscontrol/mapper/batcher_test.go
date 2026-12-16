@@ -378,7 +378,8 @@ func stopEach(t *testing.T, setup func(tb testing.TB, before func(part string)))
 		}
 
 		if len(tb.failure) > 0 {
-			return fmt.Errorf("the setup failed: %s", strings.Join(tb.failure, "; ")) //nolint:err113
+			//nolint:err113
+			return fmt.Errorf("the setup failed: %s", strings.Join(tb.failure, "; "))
 		}
 
 		left := func() []string {
@@ -419,7 +420,8 @@ func TestSetupBatcherStoppedHalfWay(t *testing.T) {
 	require.NoError(t, stopEach(t, func(tb testing.TB, before func(string)) {
 		tb.Helper()
 
-		setupBatcherWithTestData(tb, NewBatcherAndMapper, 1, 2, 4, func(part string) { //nolint:testifylint
+		//nolint:testifylint
+		setupBatcherWithTestData(tb, NewBatcherAndMapper, 1, 2, 4, func(part string) {
 			made[part] = true
 
 			before(part)

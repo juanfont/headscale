@@ -225,7 +225,8 @@ func newHeadscaleDatabase(ctx context.Context, cfg *types.Config, exclusive bool
 			},
 		}
 
-		if err := squibble.Validate(ctx, conn, dbSchema, &opts); err != nil { //nolint:noinlineerr
+		//nolint:noinlineerr
+		if err := squibble.Validate(ctx, conn, dbSchema, &opts); err != nil {
 			return nil, fmt.Errorf("validating schema: %w", err)
 		}
 	}

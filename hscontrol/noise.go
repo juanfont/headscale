@@ -265,7 +265,8 @@ func (ns *noiseServer) earlyNoise(protocolVersion int, writer io.Writer) error {
 	copy(notH2Frame[:], earlyPayloadMagic)
 
 	var lenBuf [4]byte
-	binary.BigEndian.PutUint32(lenBuf[:], uint32(len(earlyJSON))) //nolint:gosec // JSON length is bounded
+	//nolint:gosec // JSON length is bounded
+	binary.BigEndian.PutUint32(lenBuf[:], uint32(len(earlyJSON)))
 	// These writes are all buffered by caller, so fine to do them
 	// separately:
 	if _, err := writer.Write(notH2Frame[:]); err != nil { //nolint:noinlineerr
