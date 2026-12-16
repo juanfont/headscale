@@ -87,6 +87,54 @@ expect_failure 'missing binary' 'no such file or directory' bash "$check" dist/m
 git commit --allow-empty -qm 'Advance fixture HEAD'
 expect_failure 'binary from another commit' 'was not built from HEAD' bash "$check" "${binaries[0]}"
 
+# Tag guards: a fixture release at HEAD, with its remote branches as refs.
+release_fixture() {
+    local docs=$1 changelog=$2
+    printf 'extra:\n  headscale:\n    version: %s\n' "$docs" > mkdocs.yml
+    printf '# CHANGELOG\n\n%b\n' "$changelog" > CHANGELOG.md
+    git add mkdocs.yml CHANGELOG.md
+    git commit -qm 'Prepare fixture release'
+    git update-ref refs/remotes/origin/main HEAD
+    git update-ref refs/remotes/origin/release-branch/1.2 HEAD
+}
+
+release_fixture 1.2.0-alpha.1 '## 1.2.0 (202x-xx-xx)'
+bash "$check" tag v1.2.0-alpha.1
+printf 'PASS: pre-release tag on the tip of its release branch\n'
+bash "$check" tag not-a-tag true
+printf 'PASS: snapshot build skips the tag guards\n'
+expect_failure 'malformed tag' 'is not vX.Y.Z' bash "$check" tag 1.2.0
+expect_failure 'missing release branch' 'does not exist' bash "$check" tag v1.3.0-alpha.1
+expect_failure 'docs version of another release' 'mkdocs.yml has extra.headscale.version 1.2.0-alpha.1, not 1.2.0-beta.1' \
+    bash "$check" tag v1.2.0-beta.1
+
+git update-ref refs/remotes/origin/release-branch/1.2 HEAD~1
+expect_failure 'release branch behind HEAD' 'is not the tip of' bash "$check" tag v1.2.0-alpha.1
+git update-ref refs/remotes/origin/release-branch/1.2 HEAD
+git update-ref refs/remotes/origin/main HEAD~1
+expect_failure 'pre-release off main' 'is not on origin/main' bash "$check" tag v1.2.0-alpha.1
+
+release_fixture 1.2.0 '## 1.1.0 (2001-01-01)'
+expect_failure 'no changelog section' 'has no section for 1.2.0' bash "$check" tag v1.2.0
+release_fixture 1.2.0 '## 1.2.0 (202x-xx-xx)'
+expect_failure 'undated final release' 'has no date for 1.2.0' bash "$check" tag v1.2.0
+release_fixture 1.2.0 '## 1.2.0 (2001-01-01)\n\n### Changes since 1.2.0-beta.1\n\n## 1.1.0 (2000-01-01)'
+expect_failure 'pre-release block in a final release' 'still has the pre-release block' bash "$check" tag v1.2.0
+release_fixture 1.2.0 '## 1.2.0 (2001-01-01)\n\n## 1.1.0 (2000-01-01)\n\n### Changes since 1.1.0-beta.1'
+bash "$check" tag v1.2.0
+printf 'PASS: final tag, dated and without the pre-release block\n'
+git tag v1.2.0
+bash "$check" tag v1.2.0
+printf 'PASS: final tag that already exists, as in the release workflow\n'
+git tag v9.0.0
+expect_failure 'patch of an old line' 'v9.0.0 is already released' bash "$check" tag v1.2.0
+git tag -d v9.0.0 v1.2.0 > /dev/null
+
+release_fixture 1.2.1 '## 1.2.1 (2001-02-01)'
+git update-ref refs/remotes/origin/main HEAD~1
+bash "$check" tag v1.2.1
+printf 'PASS: patch tag on a release branch that left main\n'
+
 # Reintroducing a mutating preparation hook must abort the actual build pipeline.
 sed -i '/    - go mod vendor/a\    - go mod tidy' .goreleaser.yml
 git add .goreleaser.yml

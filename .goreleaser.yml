@@ -2,6 +2,7 @@
 version: 2
 before:
   hooks:
+    - bash tools/release-check.sh tag "{{ .Tag }}" "{{ .IsSnapshot }}"
     - go mod vendor
     - bash tools/release-generate.sh
 
