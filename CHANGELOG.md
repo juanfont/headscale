@@ -1347,6 +1347,7 @@ Every option below is under `services.headscale`.
 
 ### Changes
 
+- A login on a device with several tagged nodes renews the node its client is, by its node key. One of them was picked at random, so a login could renew another node or add a device. [#3880](https://github.com/juanfont/headscale/pull/3880)
 - A rejected registration answers the waiting node with the rejection, and `tailscale up` shows it and stops. It used to wait on a new auth URL with no reason shown. [#3840](https://github.com/juanfont/headscale/pull/3840)
 - A login refused over requested tags shows the reason on the browser's error page. It used to be a generic 500 page. [#3840](https://github.com/juanfont/headscale/pull/3840)
 - A user name may start with a digit 0-9. Other rules stay. An OIDC user whose `preferred_username` starts with one gets it as its stored name at the next login, and a policy reference by that name can newly match it. [#3839](https://github.com/juanfont/headscale/pull/3839)
