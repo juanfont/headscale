@@ -404,8 +404,10 @@ func TestNodeStoreOperations(t *testing.T) {
 						assert.Equal(t, types.NodeID(1), snapshot.peersByNode[3][0])
 
 						// User groupings updated
-						assert.Len(t, snapshot.nodesByUser[1], 1) // user1 now has only node 1
-						assert.Len(t, snapshot.nodesByUser[2], 1) // user2 still has node 3
+						// user1 now has only node 1
+						assert.Len(t, snapshot.nodesByUser[1], 1)
+						// user2 still has node 3
+						assert.Len(t, snapshot.nodesByUser[2], 1)
 					},
 				},
 				{
@@ -456,7 +458,8 @@ func TestNodeStoreOperations(t *testing.T) {
 						snapshot := store.data.Load()
 						assert.Equal(t, "updated-node1", snapshot.nodesByID[1].Hostname)
 						assert.Equal(t, "updated-node1", snapshot.nodesByID[1].GivenName)
-						assert.Equal(t, "node2", snapshot.nodesByID[2].Hostname) // unchanged
+						// unchanged
+						assert.Equal(t, "node2", snapshot.nodesByID[2].Hostname)
 
 						// Peers should still work correctly
 						assert.Len(t, snapshot.peersByNode[1], 1)

@@ -612,7 +612,8 @@ func TestAuthenticationFlows(t *testing.T) {
 				return tailcfg.RegisterRequest{
 					Auth:    nil,
 					NodeKey: nodeKey1.Public(),
-					Expiry:  time.Now().Add(48 * time.Hour), // Future time = extend attempt
+					// Future time = extend attempt
+					Expiry: time.Now().Add(48 * time.Hour),
 				}
 			},
 			machineKey: machineKey1.Public,
@@ -1223,8 +1224,9 @@ func TestAuthenticationFlows(t *testing.T) {
 					},
 					NodeKey: nodeKey1.Public(),
 					Hostinfo: &tailcfg.Hostinfo{
-						Hostname:    "tagged-pak-clienttags-node",
-						RequestTags: []string{"tag:client-wants-this"}, // Should be rejected
+						Hostname: "tagged-pak-clienttags-node",
+						// Should be rejected
+						RequestTags: []string{"tag:client-wants-this"},
 					},
 					Expiry: time.Now().Add(24 * time.Hour),
 				}
@@ -1791,7 +1793,8 @@ func TestAuthenticationFlows(t *testing.T) {
 
 				// Simulate registration that returns empty NodeView (cache expired during auth)
 				go func() {
-					nodeToRegister.FinishAuth(types.AuthVerdict{Node: types.NodeView{}}) // Empty view indicates cache expiry
+					// Empty view indicates cache expiry
+					nodeToRegister.FinishAuth(types.AuthVerdict{Node: types.NodeView{}})
 				}()
 
 				return "http://localhost:8080/register/" + regID.Raw(), nil
@@ -3968,7 +3971,8 @@ func TestGitHubIssue2830_NodeRestartWithUsedPreAuthKey(t *testing.T) {
 
 	// Create user and single-use pre-auth key
 	user := app.state.CreateUserForTest("test-user")
-	pakNew, err := app.state.CreatePreAuthKey(user.TypedID(), false, false, nil, nil) // reusable=false
+	// reusable=false
+	pakNew, err := app.state.CreatePreAuthKey(user.TypedID(), false, false, nil, nil)
 	require.NoError(t, err)
 
 	// Fetch the full pre-auth key to check Reusable field
@@ -4064,7 +4068,8 @@ func TestNodeReregistrationWithReusablePreAuthKey(t *testing.T) {
 	app := createTestApp(t)
 
 	user := app.state.CreateUserForTest("test-user")
-	pakNew, err := app.state.CreatePreAuthKey(user.TypedID(), true, false, nil, nil) // reusable=true
+	// reusable=true
+	pakNew, err := app.state.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
 	require.NoError(t, err)
 
 	// Fetch the full pre-auth key to check Reusable field

@@ -184,7 +184,8 @@ func TestInvalidateAutogroupSelfCache(t *testing.T) {
 			newNodes: types.Nodes{
 				node("user1-node1", "100.64.0.1", "fd7a:115c:a1e0::1", users[0]),
 				node("user1-node2", "100.64.0.2", "fd7a:115c:a1e0::2", users[0]),
-				node("user1-node3", "100.64.0.5", "fd7a:115c:a1e0::5", users[0]), // New node
+				// New node
+				node("user1-node3", "100.64.0.5", "fd7a:115c:a1e0::5", users[0]),
 				node("user2-node1", "100.64.0.3", "fd7a:115c:a1e0::3", users[1]),
 				node("user3-node1", "100.64.0.4", "fd7a:115c:a1e0::4", users[2]),
 			},
@@ -206,7 +207,8 @@ func TestInvalidateAutogroupSelfCache(t *testing.T) {
 			name: "user_changed",
 			newNodes: types.Nodes{
 				node("user1-node1", "100.64.0.1", "fd7a:115c:a1e0::1", users[0]),
-				node("user1-node2", "100.64.0.2", "fd7a:115c:a1e0::2", users[2]), // Changed to user3
+				// Changed to user3
+				node("user1-node2", "100.64.0.2", "fd7a:115c:a1e0::2", users[2]),
 				node("user2-node1", "100.64.0.3", "fd7a:115c:a1e0::3", users[1]),
 				node("user3-node1", "100.64.0.4", "fd7a:115c:a1e0::4", users[2]),
 			},
@@ -216,7 +218,8 @@ func TestInvalidateAutogroupSelfCache(t *testing.T) {
 		{
 			name: "ip_changed",
 			newNodes: types.Nodes{
-				node("user1-node1", "100.64.0.10", "fd7a:115c:a1e0::10", users[0]), // IP changed
+				// IP changed
+				node("user1-node1", "100.64.0.10", "fd7a:115c:a1e0::10", users[0]),
 				node("user1-node2", "100.64.0.2", "fd7a:115c:a1e0::2", users[0]),
 				node("user2-node1", "100.64.0.3", "fd7a:115c:a1e0::3", users[1]),
 				node("user3-node1", "100.64.0.4", "fd7a:115c:a1e0::4", users[2]),

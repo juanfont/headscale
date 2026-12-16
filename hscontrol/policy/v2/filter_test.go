@@ -615,9 +615,10 @@ func TestCompileSSHPolicy_UserMapping(t *testing.T) {
 				},
 				SSHs: []SSH{
 					{
-						Action:       "accept",
-						Sources:      SSHSrcAliases{gp("group:admins")},
-						Destinations: SSHDstAliases{tp("tag:server")}, // Only tag:server, not tag:database
+						Action:  "accept",
+						Sources: SSHSrcAliases{gp("group:admins")},
+						// Only tag:server, not tag:database
+						Destinations: SSHDstAliases{tp("tag:server")},
 						Users:        []SSHUser{"ssh-it-user"},
 					},
 				},
@@ -1187,10 +1188,12 @@ func TestSSHIntegrationReproduction(t *testing.T) {
 		},
 		SSHs: []SSH{
 			{
-				Action:       "accept",
-				Sources:      SSHSrcAliases{gp("group:integration-test")},
-				Destinations: SSHDstAliases{agp("autogroup:self")}, // Users can SSH to their own devices
-				Users:        []SSHUser{SSHUser("ssh-it-user")},    // This is the key - specific user
+				Action:  "accept",
+				Sources: SSHSrcAliases{gp("group:integration-test")},
+				// Users can SSH to their own devices
+				Destinations: SSHDstAliases{agp("autogroup:self")},
+				// This is the key - specific user
+				Users: []SSHUser{SSHUser("ssh-it-user")},
 			},
 		},
 	}

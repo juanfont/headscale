@@ -110,10 +110,12 @@ func TestApproveRoutesWithPolicy_NeverRemovesApprovedRoutes(t *testing.T) {
 				netip.MustParsePrefix("10.5.0.0/24"), // This was manually approved
 			},
 			announcedRoutes: []netip.Prefix{
-				netip.MustParsePrefix("10.1.0.0/24"), // New route that should be auto-approved
+				// New route that should be auto-approved
+				netip.MustParsePrefix("10.1.0.0/24"),
 			},
 			wantApproved: []netip.Prefix{
-				netip.MustParsePrefix("10.1.0.0/24"), // New auto-approved route (subset of 10.0.0.0/8)
+				// New auto-approved route (subset of 10.0.0.0/8)
+				netip.MustParsePrefix("10.1.0.0/24"),
 				netip.MustParsePrefix("10.5.0.0/24"), // Old approved route kept
 			},
 			wantChanged: true,
@@ -158,8 +160,10 @@ func TestApproveRoutesWithPolicy_NeverRemovesApprovedRoutes(t *testing.T) {
 				netip.MustParsePrefix("172.16.0.0/24"), // This was manually approved
 			},
 			announcedRoutes: []netip.Prefix{
-				netip.MustParsePrefix("10.2.0.0/24"),    // Should be auto-approved (subset of 10.0.0.0/8)
-				netip.MustParsePrefix("192.168.0.0/24"), // Should be auto-approved for tag:test
+				// Should be auto-approved (subset of 10.0.0.0/8)
+				netip.MustParsePrefix("10.2.0.0/24"),
+				// Should be auto-approved for tag:test
+				netip.MustParsePrefix("192.168.0.0/24"),
 			},
 			wantApproved: []netip.Prefix{
 				netip.MustParsePrefix("10.2.0.0/24"),    // New auto-approved

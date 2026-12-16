@@ -1307,9 +1307,12 @@ func TestHASubnetRouterFailover(t *testing.T) {
 		require.GreaterOrEqual(t, len(nodes), 3, "need at least 3 nodes to avoid panic")
 		// After router 3 re-approval: Router 3 is PRIMARY, Routers 1&2 are STANDBY
 		// SubnetRoutes should only show routes for PRIMARY node (actively serving)
-		requireNodeRouteCountWithCollect(c, nodes[0], 1, 1, 0) // Router 1: STANDBY (available, approved, but not serving)
-		requireNodeRouteCountWithCollect(c, nodes[1], 1, 1, 0) // Router 2: STANDBY (available, approved, but not serving)
-		requireNodeRouteCountWithCollect(c, nodes[2], 1, 1, 1) // Router 3: PRIMARY (available, approved, and serving)
+		// Router 1: STANDBY (available, approved, but not serving)
+		requireNodeRouteCountWithCollect(c, nodes[0], 1, 1, 0)
+		// Router 2: STANDBY (available, approved, but not serving)
+		requireNodeRouteCountWithCollect(c, nodes[1], 1, 1, 0)
+		// Router 3: PRIMARY (available, approved, and serving)
+		requireNodeRouteCountWithCollect(c, nodes[2], 1, 1, 1)
 	}, propagationTime, 200*time.Millisecond, "Waiting for route state after router 3 re-approval")
 
 	// Validate primary routes table state after router 3 re-approval
@@ -2495,7 +2498,8 @@ func TestAutoApproveMultiNetwork(t *testing.T) {
 					opts := []hsic.Option{
 						hsic.WithTestName("autoapprovemulti"),
 						hsic.WithACLPolicy(pol),
-						hsic.WithPolicyMode(polMode), // test iterates over file and DB policy modes
+						// test iterates over file and DB policy modes
+						hsic.WithPolicyMode(polMode),
 					}
 
 					tsOpts := []tsic.Option{
