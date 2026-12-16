@@ -56,6 +56,11 @@ fmt: fmt-go fmt-mdformat fmt-tree
 fmt-go: check-deps $(GO_SOURCES)
 	@echo "Formatting Go code..."
 	gofumpt -l -w .
+	@# A fix can expose another, such as a call split next to one that was
+	@# not, and a run that fixes all it found still exits 0; so run twice
+	@# before the run that reports.
+	-golangci-lint run --fix >/dev/null 2>&1
+	-golangci-lint run --fix >/dev/null 2>&1
 	golangci-lint run --fix
 
 .PHONY: fmt-mdformat

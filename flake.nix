@@ -67,6 +67,9 @@
         pkgs = nixpkgs.legacyPackages.${system};
         headscale = callApp pkgs;
         devTools = kn.goDevTools common;
+        golangci-lint = pkgs.callPackage ./nix/golangci-lint.nix {
+          inherit (devTools) golangci-lint;
+        };
         buildDeps = with pkgs; [
           git
           devTools.go
@@ -76,7 +79,7 @@
           with pkgs;
           buildDeps
           ++ [
-            devTools.golangci-lint
+            golangci-lint
             devTools.gofumpt
             devTools.gopls
             devTools.gotools
@@ -218,9 +221,9 @@
             }
           );
 
-          # Full-tree golangci-lint (gofumpt, gci, etc.), built with the
-          # pinned Go.
-          golangci-lint = kn.goLint common;
+          # Full-tree golangci-lint (gofumpt, gci, wrapform, etc.), built
+          # with the pinned Go.
+          golangci-lint = kn.goLint (common // { golangciLint = golangci-lint; });
 
           # nixfmt + prettier, excluding generated output. goFmt = "off":
           # Go formatting (gofumpt, gci) is enforced by the golangci-lint

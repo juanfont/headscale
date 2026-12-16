@@ -36,6 +36,14 @@ linters:
     - wrapcheck
     - wsl
   settings:
+    custom:
+      # Wraps golines leaves uneven: tools/wrapform, built into the
+      # golangci-lint of `nix develop` by nix/golangci-lint.nix.
+      wrapform:
+        type: module
+        description: lists, neighbour calls and call arguments wrap consistently
+        settings:
+          max-len: &width 90
     goconst:
       # Test fixtures repeat strings (IPs, tags, hostnames) by their
       # nature; extracting them obscures the test rather than helping.
@@ -125,7 +133,7 @@ linters:
 formatters:
   settings:
     golines:
-      max-len: 90
+      max-len: *width
       # tagalign owns struct tags; golines' tag reformatting fights it.
       reformat-tags: false
   enable:
