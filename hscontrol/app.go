@@ -24,6 +24,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/juanfont/headscale/hscontrol/util/zlog/zf"
 	"github.com/rs/zerolog/log"
 	"github.com/sasha-s/go-deadlock"
 	"tailscale.com/envknob"
@@ -205,13 +206,17 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 
 	// Initialize ephemeral garbage collector
 	ephemeralGC := db.NewEphemeralGarbageCollector(func(ni types.NodeID) {
+		glog := log.With().Caller().Str(zf.Component, "ephemeral-gc").Logger()
+
 		node, ok := app.state.GetNodeByID(ni)
 		if !ok {
 			// A delete that raced this timer already did its job.
-			log.Debug().Caller().Uint64("node.id", ni.Uint64()).Msg("ephemeral node already deleted, skipping garbage collection")
+			glog.Debug().Uint64(zf.NodeID, ni.Uint64()).Msg("node already deleted, skipping")
 
 			return
 		}
+
+		glog = glog.With().EmbedObject(node).Logger()
 
 		// Schedule and Cancel run outside the session transition, so a
 		// disconnecting session can arm a timer after a reconnect already
@@ -222,7 +227,7 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		// the node; only reachable after a full inactivity timeout. Needs a
 		// delete-if-idle in State if that edge matters.
 		if node.ActiveSessions() > 0 {
-			log.Debug().Caller().EmbedObject(node).Msg("ephemeral node has a live session, skipping garbage collection")
+			glog.Debug().Msg("node has a live session, skipping")
 
 			return
 		}
@@ -230,8 +235,7 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		// A user claiming a tagged node can clear its ephemeral flag after
 		// the timer is armed.
 		if !node.IsEphemeral() {
-			log.Debug().Caller().EmbedObject(node).
-				Msg("node is no longer ephemeral, skipping garbage collection")
+			glog.Debug().Msg("node is no longer ephemeral, skipping")
 
 			return
 		}
@@ -240,17 +244,17 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		app.Change(changes...)
 
 		if errors.Is(err, state.ErrNodeNotInNodeStore) {
-			log.Debug().Caller().EmbedObject(node).Msg("ephemeral node already deleted")
+			glog.Debug().Msg("node already deleted")
 
 			return
 		}
 
 		if err != nil {
-			log.Error().Err(err).EmbedObject(node).Msg("ephemeral node deletion failed")
+			glog.Error().Err(err).Msg("node deletion failed")
 			return
 		}
 
-		log.Debug().Caller().EmbedObject(node).Msg("ephemeral node deleted because garbage collection timeout reached")
+		glog.Debug().Msg("node deleted after inactivity timeout")
 	})
 	app.ephemeralGC = ephemeralGC
 
