@@ -12,6 +12,8 @@ import (
 	"github.com/cenkalti/backoff/v5"
 	"github.com/fsnotify/fsnotify"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/juanfont/headscale/hscontrol/util/zlog/zf"
+	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"tailscale.com/tailcfg"
 	"tailscale.com/util/set"
@@ -29,6 +31,7 @@ type ExtraRecordsMan struct {
 	updateCh chan []tailcfg.DNSRecord
 	closeCh  chan struct{}
 	hash     [32]byte
+	log      zerolog.Logger
 }
 
 // NewExtraRecordsManager creates a new [ExtraRecordsMan] and starts watching the file at the given path.
@@ -66,6 +69,10 @@ func NewExtraRecordsManager(path string) (*ExtraRecordsMan, error) {
 		hash:     hash,
 		closeCh:  make(chan struct{}),
 		updateCh: make(chan []tailcfg.DNSRecord),
+		log: log.With().
+			Caller().
+			Str(zf.Component, "extrarecords").
+			Logger(),
 	}
 
 	err = watcher.Add(path)
@@ -75,7 +82,7 @@ func NewExtraRecordsManager(path string) (*ExtraRecordsMan, error) {
 		return nil, fmt.Errorf("adding path to watcher: %w", err)
 	}
 
-	log.Trace().Caller().Strs("watching", watcher.WatchList()).Msg("started filewatcher")
+	er.log.Trace().Strs(zf.Watching, watcher.WatchList()).Msg("started filewatcher")
 
 	return er, nil
 }
@@ -94,13 +101,13 @@ func (e *ExtraRecordsMan) Run() {
 			return
 		case event, ok := <-e.watcher.Events:
 			if !ok {
-				log.Error().Caller().Msgf("file watcher event channel closing")
+				e.log.Error().Msg("file watcher event channel closing")
 				return
 			}
 
 			switch event.Op {
 			case fsnotify.Create, fsnotify.Write, fsnotify.Chmod:
-				log.Trace().Caller().Str("path", event.Name).Str("op", event.Op.String()).Msg("extra records received filewatch event")
+				e.log.Trace().Str(zf.Path, event.Name).Str(zf.Op, event.Op.String()).Msg("received filewatch event")
 
 				if event.Name != e.path {
 					continue
@@ -119,11 +126,11 @@ func (e *ExtraRecordsMan) Run() {
 					default:
 					}
 
-					log.Error().Caller().Err(err).Msgf("extra records filewatcher retrying to find file after delete")
+					e.log.Error().Err(err).Msg("retrying to find file after delete")
 
 					addErr := e.watcher.Add(filepath.Dir(e.path))
 					if addErr != nil {
-						log.Error().Caller().Err(addErr).Msgf("extra records filewatcher watching parent after delete failed")
+						e.log.Error().Err(addErr).Msg("watching parent after delete failed")
 					}
 
 					continue
@@ -131,21 +138,21 @@ func (e *ExtraRecordsMan) Run() {
 
 				err = e.watcher.Add(e.path)
 				if err != nil {
-					log.Error().Caller().Err(err).Msgf("extra records filewatcher re-adding file after delete failed, giving up.")
+					e.log.Error().Err(err).Msg("re-adding file after delete failed, giving up")
 					return
 				} else {
-					log.Trace().Caller().Str("path", e.path).Msg("extra records file re-added after delete")
+					e.log.Trace().Str(zf.Path, e.path).Msg("file re-added after delete")
 					e.updateRecords()
 				}
 			}
 
 		case err, ok := <-e.watcher.Errors:
 			if !ok {
-				log.Error().Caller().Msgf("file watcher error channel closing")
+				e.log.Error().Msg("file watcher error channel closing")
 				return
 			}
 
-			log.Error().Caller().Err(err).Msgf("extra records filewatcher returned error: %q", err)
+			e.log.Error().Err(err).Msg("filewatcher returned error")
 		}
 	}
 }
@@ -185,7 +192,7 @@ func (e *ExtraRecordsMan) UpdateCh() <-chan []tailcfg.DNSRecord {
 func (e *ExtraRecordsMan) updateRecords() {
 	records, newHash, err := ReadExtraRecordsFromPath(e.path)
 	if err != nil {
-		log.Error().Caller().Err(err).Msgf("reading extra records from path: %s", e.path)
+		e.log.Error().Err(err).Str(zf.Path, e.path).Msg("reading extra records")
 		return
 	}
 
@@ -209,7 +216,9 @@ func (e *ExtraRecordsMan) updateRecords() {
 	e.hash = newHash
 	toSend := e.records.Slice()
 
-	log.Trace().Caller().Interface("records", e.records).Msgf("extra records updated from path, count old: %d, new: %d", oldCount, e.records.Len())
+	e.log.Trace().
+		Interface(zf.Records, e.records).
+		Msgf("extra records updated, count old: %d, new: %d", oldCount, e.records.Len())
 
 	// Release the lock before the (potentially blocking) send so a slow or
 	// absent consumer cannot stall Records() readers, and abort the send on
