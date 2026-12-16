@@ -130,6 +130,11 @@ region, `HEADSCALE_DEBUG_INSECURE_TLS_LISTEN_ADDR`, the CLI commands
 
 Read `.agents/skills/changelog/SKILL.md` before any edit to `CHANGELOG.md`.
 
+## Releases
+
+Read `.agents/skills/release/SKILL.md` before any release step: a release
+branch, a tag, the text of a GitHub release.
+
 ## Commits
 
 Go style: `package: imperative description`, e.g.
