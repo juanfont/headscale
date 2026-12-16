@@ -25,7 +25,10 @@ var (
 	ErrAPIKeyGenerationFailed = errors.New("failed to generate API key")
 	ErrAPIKeyExpired          = errors.New("API key expired")
 	ErrAPIKeyRevoked          = errors.New("API key revoked")
-	ErrAPIKeyNotFound         = fmt.Errorf("API key not found: %w", gorm.ErrRecordNotFound)
+	ErrAPIKeyNotFound         = fmt.Errorf(
+		"API key not found: %w",
+		gorm.ErrRecordNotFound,
+	)
 )
 
 // CreateAPIKey creates a new [types.APIKey] in a user, and returns it.
@@ -111,14 +114,25 @@ func CreateAPIKeyFrom(tx *gorm.DB, k NewAPIKey) (*types.Credential, string, erro
 
 // ListAPIKeysPage is up to limit API keys with an ID above after, in ID
 // order, expired and revoked ones too; with owner set, only the keys it owns.
-func (hsdb *HSDatabase) ListAPIKeysPage(ctx context.Context, after uint64, limit int, owner types.UserID) ([]types.Credential, error) {
-	return hsdb.listCredentialsPage(ctx, types.CredentialAPIKey, after, limit, func(q *gorm.DB) *gorm.DB {
-		if owner != 0 {
-			return q.Where("user_id = ?", owner)
-		}
+func (hsdb *HSDatabase) ListAPIKeysPage(
+	ctx context.Context,
+	after uint64,
+	limit int,
+	owner types.UserID,
+) ([]types.Credential, error) {
+	return hsdb.listCredentialsPage(
+		ctx,
+		types.CredentialAPIKey,
+		after,
+		limit,
+		func(q *gorm.DB) *gorm.DB {
+			if owner != 0 {
+				return q.Where("user_id = ?", owner)
+			}
 
-		return q
-	})
+			return q
+		},
+	)
 }
 
 // GetAPIKeyCredential is the API key with id, revoked or not, with its owner.
@@ -139,7 +153,10 @@ func GetAPIKeyCredential(rx *gorm.DB, id uint64) (*types.Credential, error) {
 func (hsdb *HSDatabase) ListAPIKeys() ([]types.APIKey, error) {
 	var creds []types.Credential
 
-	err := hsdb.DB.Where("kind = ? AND revoked IS NULL", types.CredentialAPIKey).Order("id").Find(&creds).Error
+	err := hsdb.DB.Where("kind = ? AND revoked IS NULL", types.CredentialAPIKey).
+		Order("id").
+		Find(&creds).
+		Error
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +174,12 @@ func (hsdb *HSDatabase) ListAPIKeys() ([]types.APIKey, error) {
 // TODO(0.33): remove with /api/v1, the only caller of State.GetAPIKey.
 func (hsdb *HSDatabase) GetAPIKey(prefix string) (*types.APIKey, error) {
 	var cred types.Credential
-	if result := hsdb.DB.First(&cred, "kind = ? AND identifier = ?", types.CredentialAPIKey, prefix); result.Error != nil {
+	if result := hsdb.DB.First(
+		&cred,
+		"kind = ? AND identifier = ?",
+		types.CredentialAPIKey,
+		prefix,
+	); result.Error != nil {
 		return nil, result.Error
 	}
 
@@ -172,7 +194,12 @@ func (hsdb *HSDatabase) GetAPIKeyByID(id uint64) (*types.APIKey, error) {
 	// Query on an explicit primary-key clause: a struct condition would drop a
 	// zero-valued ID, making the lookup unconditional and returning the first
 	// row instead of not-found.
-	if result := hsdb.DB.First(&cred, "kind = ? AND id = ?", types.CredentialAPIKey, id); result.Error != nil {
+	if result := hsdb.DB.First(
+		&cred,
+		"kind = ? AND id = ?",
+		types.CredentialAPIKey,
+		id,
+	); result.Error != nil {
 		return nil, result.Error
 	}
 
@@ -205,7 +232,13 @@ func (hsdb *HSDatabase) ExpireAPIKey(key *types.APIKey) error {
 // its record stays, revoked, until the removal. See [revokeCredential]; an
 // unknown id returns [ErrAPIKeyNotFound].
 func (hsdb *HSDatabase) RevokeAPIKey(id uint64) error {
-	return revokeCredential(hsdb.DB, types.CredentialAPIKey, "id = ?", id, ErrAPIKeyNotFound)
+	return revokeCredential(
+		hsdb.DB,
+		types.CredentialAPIKey,
+		"id = ?",
+		id,
+		ErrAPIKeyNotFound,
+	)
 }
 
 // apiKeyAffected maps a write that matched no API key row to [ErrAPIKeyNotFound].
@@ -301,7 +334,9 @@ func recordAPIKeyUse(db *gorm.DB, cred *types.Credential, now time.Time) error {
 
 		var c types.Credential
 
-		err := tx.Select("last_seen", "revoked", "expiration").Take(&c, "id = ?", cred.ID).Error
+		err := tx.Select("last_seen", "revoked", "expiration").
+			Take(&c, "id = ?", cred.ID).
+			Error
 
 		switch {
 		case errors.Is(err, gorm.ErrRecordNotFound):
@@ -318,14 +353,21 @@ func recordAPIKeyUse(db *gorm.DB, cred *types.Credential, now time.Time) error {
 			return nil
 		}
 
-		return tx.Model(&types.Credential{}).Where("id = ?", cred.ID).Update("last_seen", seen).Error
+		return tx.Model(&types.Credential{}).
+			Where("id = ?", cred.ID).
+			Update("last_seen", seen).
+			Error
 	})
-	if errors.Is(err, ErrAPIKeyNotFound) || errors.Is(err, ErrAPIKeyRevoked) || errors.Is(err, ErrAPIKeyExpired) {
+	if errors.Is(err, ErrAPIKeyNotFound) || errors.Is(err, ErrAPIKeyRevoked) ||
+		errors.Is(err, ErrAPIKeyExpired) {
 		return err
 	}
 
 	if err != nil {
-		log.Warn().Err(err).Uint64("credential", cred.ID).Msg("recording the use of an API key")
+		log.Warn().
+			Err(err).
+			Uint64("credential", cred.ID).
+			Msg("recording the use of an API key")
 
 		return nil
 	}
@@ -361,7 +403,10 @@ func ParseAPIKeyPrefix(displayPrefix string) (string, error) {
 		// Remove the "hskey-api-" prefix
 		_, remainder, found := strings.Cut(displayPrefix, apiKeyPrefix)
 		if !found {
-			return "", fmt.Errorf("%w: invalid display prefix format", ErrAPIKeyFailedToParse)
+			return "", fmt.Errorf(
+				"%w: invalid display prefix format",
+				ErrAPIKeyFailedToParse,
+			)
 		}
 
 		// Extract just the first 12 characters (the actual prefix)
@@ -373,7 +418,10 @@ func ParseAPIKeyPrefix(displayPrefix string) (string, error) {
 
 		// Validate it's base64 URL-safe
 		if !isValidBase64URLSafe(prefix) {
-			return "", fmt.Errorf("%w: prefix contains invalid characters", ErrAPIKeyFailedToParse)
+			return "", fmt.Errorf(
+				"%w: prefix contains invalid characters",
+				ErrAPIKeyFailedToParse,
+			)
 		}
 
 		return prefix, nil
@@ -407,7 +455,13 @@ func validateAPIKey(db *gorm.DB, keyStr string) (*types.Credential, error) {
 		return nil, err
 	}
 
-	return authenticateCredential(db, types.CredentialAPIKey, prefix, secret, ErrAPIKeyNotFound)
+	return authenticateCredential(
+		db,
+		types.CredentialAPIKey,
+		prefix,
+		secret,
+		ErrAPIKeyNotFound,
+	)
 }
 
 // validateLegacyAPIKey validates a legacy format API key (prefix.secret).
@@ -422,8 +476,17 @@ func validateLegacyAPIKey(db *gorm.DB, keyStr string) (*types.Credential, error)
 
 	// Legacy prefix is 7 chars
 	if len(prefix) != legacyAPIPrefixLength {
-		return nil, fmt.Errorf("%w: legacy prefix length mismatch", ErrAPIKeyFailedToParse)
+		return nil, fmt.Errorf(
+			"%w: legacy prefix length mismatch",
+			ErrAPIKeyFailedToParse,
+		)
 	}
 
-	return authenticateCredential(db, types.CredentialAPIKey, prefix, secret, ErrAPIKeyNotFound)
+	return authenticateCredential(
+		db,
+		types.CredentialAPIKey,
+		prefix,
+		secret,
+		ErrAPIKeyNotFound,
+	)
 }

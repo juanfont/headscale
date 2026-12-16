@@ -45,12 +45,22 @@ func (p *prState) hasLabel(name string) bool {
 
 // lookupPR finds the most recent pull request for branch, in any state.
 func lookupPR(ctx context.Context, r *repo, slug, branch string) (*prState, error) {
-	out, err := r.run(ctx, "gh", "pr", "list",
-		"--repo", slug,
-		"--head", branch,
-		"--state", "all",
-		"--limit", "5",
-		"--json", "number,state,body,headRefOid,labels,closedAt,updatedAt")
+	out, err := r.run(
+		ctx,
+		"gh",
+		"pr",
+		"list",
+		"--repo",
+		slug,
+		"--head",
+		branch,
+		"--state",
+		"all",
+		"--limit",
+		"5",
+		"--json",
+		"number,state,body,headRefOid,labels,closedAt,updatedAt",
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +163,11 @@ func publish(ctx context.Context, r *repo, opt publishOptions, body string) erro
 	}
 
 	if pr != nil && pr.hasLabel(skipLabel) {
-		log.Printf("pull request #%d is labelled %s; leaving it alone", pr.Number, skipLabel)
+		log.Printf(
+			"pull request #%d is labelled %s; leaving it alone",
+			pr.Number,
+			skipLabel,
+		)
 
 		return nil
 	}
@@ -164,9 +178,13 @@ func publish(ctx context.Context, r *repo, opt publishOptions, body string) erro
 
 	if pr != nil && pr.State == "CLOSED" {
 		prev, ok := parseMarker(pr.Body)
-		if ok && prev.Tree == tree && !opt.Force && time.Since(pr.ClosedAt) < closedCooldown {
-			log.Printf("identical tree was closed unmerged in #%d on %s; skipping",
-				pr.Number, pr.ClosedAt.Format(time.DateOnly))
+		if ok && prev.Tree == tree && !opt.Force &&
+			time.Since(pr.ClosedAt) < closedCooldown {
+			log.Printf(
+				"identical tree was closed unmerged in #%d on %s; skipping",
+				pr.Number,
+				pr.ClosedAt.Format(time.DateOnly),
+			)
 
 			return nil
 		}
@@ -185,14 +203,30 @@ func publish(ctx context.Context, r *repo, opt publishOptions, body string) erro
 // updateOpen refreshes an existing pull request in place. Hand-pushed commits
 // were carried when the branch was built; the lease keeps the push from
 // overwriting any that landed during the run.
-func updateOpen(ctx context.Context, r *repo, opt publishOptions, pr *prState, body string) error {
+func updateOpen(
+	ctx context.Context,
+	r *repo,
+	opt publishOptions,
+	pr *prState,
+	body string,
+) error {
 	err := forcePush(ctx, r, opt.Remote, opt.Branch, opt.Lease)
 	if err != nil {
 		return err
 	}
 
 	//nolint:noinlineerr
-	if _, err := r.run(ctx, "gh", "pr", "edit", strconv.Itoa(pr.Number), "--repo", opt.Slug, "--body", body); err != nil {
+	if _, err := r.run(
+		ctx,
+		"gh",
+		"pr",
+		"edit",
+		strconv.Itoa(pr.Number),
+		"--repo",
+		opt.Slug,
+		"--body",
+		body,
+	); err != nil {
 		return err
 	}
 
@@ -202,19 +236,32 @@ func updateOpen(ctx context.Context, r *repo, opt publishOptions, pr *prState, b
 }
 
 func createPR(ctx context.Context, r *repo, opt publishOptions, body string) error {
-	out, err := r.run(ctx, "gh", "pr", "create",
-		"--repo", opt.Slug,
-		"--base", opt.Base,
-		"--head", opt.Branch,
-		"--title", opt.Title,
-		"--body", body)
+	out, err := r.run(
+		ctx,
+		"gh",
+		"pr",
+		"create",
+		"--repo",
+		opt.Slug,
+		"--base",
+		opt.Base,
+		"--head",
+		opt.Branch,
+		"--title",
+		opt.Title,
+		"--body",
+		body,
+	)
 	if err != nil {
 		// The branch is already pushed at this point, so a failure here costs
 		// the pull request, not the work. Say so: the usual cause is a token
 		// without pull request write, and the fix is a token change plus a
 		// re-run, not redoing the bump by hand.
-		return fmt.Errorf("%w (branch %s is pushed; open the pull request by hand or fix the token and re-run)",
-			err, opt.Branch)
+		return fmt.Errorf(
+			"%w (branch %s is pushed; open the pull request by hand or fix the token and re-run)",
+			err,
+			opt.Branch,
+		)
 	}
 
 	log.Printf("opened pull request %s", strings.TrimSpace(out))
@@ -224,9 +271,26 @@ func createPR(ctx context.Context, r *repo, opt publishOptions, body string) err
 
 // commentOnce posts body unless the pull request already has it, so a
 // condition that persists across daily runs is reported once.
-func commentOnce(ctx context.Context, r *repo, slug string, number int, body string) error {
-	out, err := r.run(ctx, "gh", "pr", "view", strconv.Itoa(number), "--repo", slug,
-		"--json", "comments", "--jq", ".comments[].body")
+func commentOnce(
+	ctx context.Context,
+	r *repo,
+	slug string,
+	number int,
+	body string,
+) error {
+	out, err := r.run(
+		ctx,
+		"gh",
+		"pr",
+		"view",
+		strconv.Itoa(number),
+		"--repo",
+		slug,
+		"--json",
+		"comments",
+		"--jq",
+		".comments[].body",
+	)
 	if err != nil {
 		return err
 	}
@@ -235,7 +299,17 @@ func commentOnce(ctx context.Context, r *repo, slug string, number int, body str
 		return nil
 	}
 
-	_, err = r.run(ctx, "gh", "pr", "comment", strconv.Itoa(number), "--repo", slug, "--body", body)
+	_, err = r.run(
+		ctx,
+		"gh",
+		"pr",
+		"comment",
+		strconv.Itoa(number),
+		"--repo",
+		slug,
+		"--body",
+		body,
+	)
 
 	return err
 }

@@ -373,7 +373,11 @@ func TestGenerateExampleMinimal(t *testing.T) {
 		wantText   string
 		wantKeys   []string // top-level keys and leaves, when set
 	}{
-		{name: "minimal", opts: ExampleOptions{Minimal: true}, wantExact: "server_url: \"\"\n"},
+		{
+			name:      "minimal",
+			opts:      ExampleOptions{Minimal: true},
+			wantExact: "server_url: \"\"\n",
+		},
 		{
 			name:       "minimal docs",
 			opts:       ExampleOptions{Docs: true, Minimal: true},
@@ -381,7 +385,11 @@ func TestGenerateExampleMinimal(t *testing.T) {
 			wantText:   "Required. Example: https://headscale.example.com",
 			wantKeys:   []string{"server_url"},
 		},
-		{name: "full docs", opts: ExampleOptions{Docs: true}, wantPrefix: exampleHeader + "\n"},
+		{
+			name:       "full docs",
+			opts:       ExampleOptions{Docs: true},
+			wantPrefix: exampleHeader + "\n",
+		},
 	}
 
 	for _, tt := range tests {

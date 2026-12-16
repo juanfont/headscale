@@ -332,7 +332,10 @@ func TestRapidReaderMatch(t *testing.T) {
 				flags,
 				reader.Given{Name: "label", Value: val, At: len(argv)},
 			)
-			values = append(values, val)
+			values = append(
+				values,
+				val,
+			)
 
 			argv = append(argv, argtest.Option(rt, spell, val)...)
 			if strings.ContainsAny(val, "=- ") || val == "" {

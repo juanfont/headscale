@@ -72,10 +72,12 @@ func TestTailNode(t *testing.T) {
 				Hostinfo: hiview(tailcfg.Hostinfo{}),
 
 				CapMap: tailcfg.NodeCapMap{
-					nodecap.Admin:                   []tailcfg.RawMessage{},
-					nodecap.SSH:                     []tailcfg.RawMessage{},
-					nodecap.FileSharing:             []tailcfg.RawMessage{},
-					nodecap.DefaultAutoUpdate:       []tailcfg.RawMessage{tailcfg.RawMessage("false")},
+					nodecap.Admin:       []tailcfg.RawMessage{},
+					nodecap.SSH:         []tailcfg.RawMessage{},
+					nodecap.FileSharing: []tailcfg.RawMessage{},
+					nodecap.DefaultAutoUpdate: []tailcfg.RawMessage{
+						tailcfg.RawMessage("false"),
+					},
 					nodecap.SSHEnvironmentVariables: []tailcfg.RawMessage{},
 				},
 			},
@@ -113,8 +115,12 @@ func TestTailNode(t *testing.T) {
 						netip.MustParsePrefix("172.0.0.0/10"),
 					},
 				},
-				ApprovedRoutes: []netip.Prefix{tsaddr.AllIPv4(), tsaddr.AllIPv6(), netip.MustParsePrefix("192.168.0.0/24")},
-				CreatedAt:      created,
+				ApprovedRoutes: []netip.Prefix{
+					tsaddr.AllIPv4(),
+					tsaddr.AllIPv6(),
+					netip.MustParsePrefix("192.168.0.0/24"),
+				},
+				CreatedAt: created,
 			},
 			baseDomain: "",
 			want: &tailcfg.Node{
@@ -156,10 +162,12 @@ func TestTailNode(t *testing.T) {
 				Tags: []string{},
 
 				CapMap: tailcfg.NodeCapMap{
-					nodecap.Admin:                   []tailcfg.RawMessage{},
-					nodecap.SSH:                     []tailcfg.RawMessage{},
-					nodecap.FileSharing:             []tailcfg.RawMessage{},
-					nodecap.DefaultAutoUpdate:       []tailcfg.RawMessage{tailcfg.RawMessage("false")},
+					nodecap.Admin:       []tailcfg.RawMessage{},
+					nodecap.SSH:         []tailcfg.RawMessage{},
+					nodecap.FileSharing: []tailcfg.RawMessage{},
+					nodecap.DefaultAutoUpdate: []tailcfg.RawMessage{
+						tailcfg.RawMessage("false"),
+					},
 					nodecap.SSHEnvironmentVariables: []tailcfg.RawMessage{},
 				},
 			},
@@ -180,10 +188,12 @@ func TestTailNode(t *testing.T) {
 				Hostinfo: hiview(tailcfg.Hostinfo{}),
 
 				CapMap: tailcfg.NodeCapMap{
-					nodecap.Admin:                   []tailcfg.RawMessage{},
-					nodecap.SSH:                     []tailcfg.RawMessage{},
-					nodecap.FileSharing:             []tailcfg.RawMessage{},
-					nodecap.DefaultAutoUpdate:       []tailcfg.RawMessage{tailcfg.RawMessage("false")},
+					nodecap.Admin:       []tailcfg.RawMessage{},
+					nodecap.SSH:         []tailcfg.RawMessage{},
+					nodecap.FileSharing: []tailcfg.RawMessage{},
+					nodecap.DefaultAutoUpdate: []tailcfg.RawMessage{
+						tailcfg.RawMessage("false"),
+					},
 					nodecap.SSHEnvironmentVariables: []tailcfg.RawMessage{},
 				},
 			},
@@ -335,7 +345,11 @@ func TestTailNodeBaselineGates(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			node := &types.Node{Approved: true, GivenName: "baseline-node", Hostinfo: &tailcfg.Hostinfo{}}
+			node := &types.Node{
+				Approved:  true,
+				GivenName: "baseline-node",
+				Hostinfo:  &tailcfg.Hostinfo{},
+			}
 
 			got, err := node.View().TailNode(
 				0,
@@ -379,10 +393,16 @@ func TestTailNodeDisableIPv4(t *testing.T) {
 		wantAddrs   []netip.Prefix
 	}{
 		{
-			name:        "no-cap_emits_both_families",
-			hasCap:      false,
-			wantAllowed: []netip.Prefix{netip.MustParsePrefix("100.64.0.1/32"), netip.MustParsePrefix("fd7a:115c:a1e0::1/128")},
-			wantAddrs:   []netip.Prefix{netip.MustParsePrefix("100.64.0.1/32"), netip.MustParsePrefix("fd7a:115c:a1e0::1/128")},
+			name:   "no-cap_emits_both_families",
+			hasCap: false,
+			wantAllowed: []netip.Prefix{
+				netip.MustParsePrefix("100.64.0.1/32"),
+				netip.MustParsePrefix("fd7a:115c:a1e0::1/128"),
+			},
+			wantAddrs: []netip.Prefix{
+				netip.MustParsePrefix("100.64.0.1/32"),
+				netip.MustParsePrefix("fd7a:115c:a1e0::1/128"),
+			},
 		},
 		{
 			name:        "cap_strips_own_ipv4",
@@ -443,15 +463,27 @@ func TestTailNodeDisableIPv4(t *testing.T) {
 				return out
 			}
 
-			if diff := cmp.Diff(prefStrings(tt.wantAddrs), prefStrings(got.Addresses), cmpopts.EquateEmpty()); diff != "" {
+			if diff := cmp.Diff(
+				prefStrings(tt.wantAddrs),
+				prefStrings(got.Addresses),
+				cmpopts.EquateEmpty(),
+			); diff != "" {
 				t.Errorf("Addresses (-want +got):\n%s", diff)
 			}
 
-			if diff := cmp.Diff(prefStrings(tt.wantAllowed), prefStrings(got.AllowedIPs), cmpopts.EquateEmpty()); diff != "" {
+			if diff := cmp.Diff(
+				prefStrings(tt.wantAllowed),
+				prefStrings(got.AllowedIPs),
+				cmpopts.EquateEmpty(),
+			); diff != "" {
 				t.Errorf("AllowedIPs (-want +got):\n%s", diff)
 			}
 
-			if diff := cmp.Diff(prefStrings(tt.wantPrimary), prefStrings(got.PrimaryRoutes), cmpopts.EquateEmpty()); diff != "" {
+			if diff := cmp.Diff(
+				prefStrings(tt.wantPrimary),
+				prefStrings(got.PrimaryRoutes),
+				cmpopts.EquateEmpty(),
+			); diff != "" {
 				t.Errorf("PrimaryRoutes (-want +got):\n%s", diff)
 			}
 		})

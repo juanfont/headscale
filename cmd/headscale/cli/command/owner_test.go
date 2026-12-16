@@ -41,7 +41,11 @@ func TestOwned(t *testing.T) {
 		`tagged tag:ci, tag:b\x0ax`,
 		Owned(nullable.NewNullableWithValue(tags)),
 	)
-	require.Equal(t, "with no owner", Owned(nullable.NewNullNullable[clientv0.Owner]()))
+	require.Equal(
+		t,
+		"with no owner",
+		Owned(nullable.NewNullNullable[clientv0.Owner]()),
+	)
 
 	name, tagged := OwnerName(nullable.NewNullableWithValue(user))
 	require.Equal(t, "User 3 (alice)", name)

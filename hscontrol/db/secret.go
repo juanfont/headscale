@@ -115,7 +115,12 @@ func authenticateCredential(
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf("looking up %s credential: %w: %w", kind, ErrCredentialStore, err)
+		return nil, fmt.Errorf(
+			"looking up %s credential: %w: %w",
+			kind,
+			ErrCredentialStore,
+			err,
+		)
 	}
 
 	needsRehash, err := verifySecret(cred.Hash, secret)
@@ -147,7 +152,13 @@ func authenticateCredential(
 		}
 
 		if err != nil {
-			return nil, fmt.Errorf("reloading %s credential %d: %w: %w", kind, cred.ID, ErrCredentialStore, err)
+			return nil, fmt.Errorf(
+				"reloading %s credential %d: %w: %w",
+				kind,
+				cred.ID,
+				ErrCredentialStore,
+				err,
+			)
 		}
 
 		return &current, nil

@@ -139,8 +139,12 @@ func TestNodeExpiryPreservesControlConnection(t *testing.T) {
 	for _, scheduled := range []bool{false, true} {
 		t.Run(fmt.Sprintf("scheduled=%v", scheduled), func(t *testing.T) {
 			t.Parallel()
-			h := servertest.NewHarness(t, 2,
-				servertest.WithServerOptions(servertest.WithBatchDelay(10*time.Millisecond)),
+			h := servertest.NewHarness(
+				t,
+				2,
+				servertest.WithServerOptions(
+					servertest.WithBatchDelay(10*time.Millisecond),
+				),
 			)
 			client, observer := h.Client(0), h.Client(1)
 			id := findNodeID(t, h.Server, client.Name)
@@ -206,7 +210,11 @@ func TestNodeExpiryPreservesControlConnection(t *testing.T) {
 				assert.Greater(c, current.SessionEpoch(), epoch)
 				assert.Equal(c, 1, current.ActiveSessions())
 				assert.Equal(c, nodeKey, current.NodeKey())
-				assert.False(c, current.IsOnline().Get(), "an expired-key repoll cannot bring a node online")
+				assert.False(
+					c,
+					current.IsOnline().Get(),
+					"an expired-key repoll cannot bring a node online",
+				)
 				assert.True(c, h.Server.App.MapBatcher().IsConnected(id))
 			}, 5*time.Second, 10*time.Millisecond, "expired-key repoll must preserve offline status")
 
@@ -244,8 +252,12 @@ func TestRestoredExpirySurvivesQueuedChanges(t *testing.T) {
 	for _, full := range []bool{false, true} {
 		t.Run(fmt.Sprintf("full=%v", full), func(t *testing.T) {
 			t.Parallel()
-			h := servertest.NewHarness(t, 1,
-				servertest.WithServerOptions(servertest.WithBatchDelay(10*time.Millisecond)),
+			h := servertest.NewHarness(
+				t,
+				1,
+				servertest.WithServerOptions(
+					servertest.WithBatchDelay(10*time.Millisecond),
+				),
 			)
 			client := h.Client(0)
 			node := h.Server.State().ListNodes().At(0)
@@ -263,12 +275,21 @@ func TestRestoredExpirySurvivesQueuedChanges(t *testing.T) {
 			}
 
 			h.Server.App.Change(changes...)
-			client.WaitForCondition(t, "restored expiry delivered", 5*time.Second,
-				func(nm *netmap.NetworkMap) bool { return nm.SelfKeyExpiry().Equal(future) })
+			client.WaitForCondition(
+				t,
+				"restored expiry delivered",
+				5*time.Second,
+				func(nm *netmap.NetworkMap) bool { return nm.SelfKeyExpiry().Equal(future) },
+			)
 			// Observe beyond delivery: the old worker cancelled the stream only
 			// after sending its map, even when that map had the restored expiry.
-			require.Never(t, func() bool { return len(h.ConnectedClients()) == 0 },
-				200*time.Millisecond, 10*time.Millisecond, "a queued expiry must not close the restored stream")
+			require.Never(
+				t,
+				func() bool { return len(h.ConnectedClients()) == 0 },
+				200*time.Millisecond,
+				10*time.Millisecond,
+				"a queued expiry must not close the restored stream",
+			)
 
 			current, found := h.Server.State().GetNodeByID(node.ID())
 			require.True(t, found)
@@ -285,7 +306,9 @@ func TestRestoredExpirySurvivesQueuedChanges(t *testing.T) {
 func TestReloginOfExpiredNodeClearsPeerExpiry(t *testing.T) {
 	t.Parallel()
 
-	h := servertest.NewHarness(t, 2,
+	h := servertest.NewHarness(
+		t,
+		2,
 		servertest.WithServerOptions(servertest.WithBatchDelay(10*time.Millisecond)),
 	)
 	client, observer := h.Client(0), h.Client(1)
@@ -309,9 +332,15 @@ func TestReloginOfExpiredNodeClearsPeerExpiry(t *testing.T) {
 
 	// The client regenerates its key only once it has seen its own expiry;
 	// before that it re-registers the old key, which the auth key renews.
-	client.WaitForCondition(t, "own key expired", 5*time.Second, func(nm *netmap.NetworkMap) bool {
-		return nm.SelfNode.Valid() && nm.SelfKeyExpiry().Before(time.Now()) && !nm.SelfKeyExpiry().IsZero()
-	})
+	client.WaitForCondition(
+		t,
+		"own key expired",
+		5*time.Second,
+		func(nm *netmap.NetworkMap) bool {
+			return nm.SelfNode.Valid() && nm.SelfKeyExpiry().Before(time.Now()) &&
+				!nm.SelfKeyExpiry().IsZero()
+		},
+	)
 
 	// The server answers the expired key with NodeKeyExpired, so the client
 	// generates a new key, the way tailscaled re-authenticates.
@@ -340,7 +369,9 @@ func TestReloginOfExpiredNodeClearsPeerExpiry(t *testing.T) {
 func TestReloginPeerVisibleHostinfoReachesPeers(t *testing.T) {
 	t.Parallel()
 
-	h := servertest.NewHarness(t, 2,
+	h := servertest.NewHarness(
+		t,
+		2,
 		servertest.WithServerOptions(servertest.WithBatchDelay(10*time.Millisecond)),
 	)
 	client, observer := h.Client(0), h.Client(1)
@@ -366,8 +397,12 @@ func TestReloginPeerVisibleHostinfoReachesPeers(t *testing.T) {
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		peer, found := observer.PeerByName(client.Name)
 		if assert.True(c, found) {
-			assert.Equal(c, []tailcfg.Service{svc}, peer.Hostinfo().Services().AsSlice(),
-				"peer must see the Hostinfo the node relogged in with")
+			assert.Equal(
+				c,
+				[]tailcfg.Service{svc},
+				peer.Hostinfo().Services().AsSlice(),
+				"peer must see the Hostinfo the node relogged in with",
+			)
 		}
 	}, 5*time.Second, 10*time.Millisecond, "observer must see the relogin's peer-visible Hostinfo")
 }
@@ -382,8 +417,13 @@ func TestReloginKeepsNodeKeyUnlessForced(t *testing.T) {
 	srv := servertest.NewServer(t)
 	user := srv.CreateUser(t, "relogin")
 	key := srv.CreatePreAuthKey(t, types.UserID(user.ID))
-	client := servertest.NewClient(t, srv, "relogin",
-		servertest.WithUser(user), servertest.WithAuthKey(key))
+	client := servertest.NewClient(
+		t,
+		srv,
+		"relogin",
+		servertest.WithUser(user),
+		servertest.WithAuthKey(key),
+	)
 
 	id := findNodeID(t, srv, client.Name)
 	nodeKey := func() string {
@@ -405,8 +445,12 @@ func TestReloginKeepsNodeKeyUnlessForced(t *testing.T) {
 	require.NoError(t, client.Relogin(ctx, key, true, hi))
 	assert.NotEqual(t, first, nodeKey(), "a forced login rotates the node key")
 
-	assert.Len(t, srv.State().GetNodesByMachineKeyAllUsers(client.MachineKey()), 1,
-		"relogin keeps one node per machine")
+	assert.Len(
+		t,
+		srv.State().GetNodesByMachineKeyAllUsers(client.MachineKey()),
+		1,
+		"relogin keeps one node per machine",
+	)
 	client.WaitForCondition(t, "netmap after relogin", 10*time.Second,
 		func(nm *netmap.NetworkMap) bool { return nm.SelfNode.ID() == id.NodeID() })
 }
@@ -429,7 +473,12 @@ func TestLoginProfilesAndRestart(t *testing.T) {
 		return func(authID string) error { return srv.ApproveAuth(ctx, authID, user.Name) }
 	}
 
-	client := servertest.NewClient(t, srv, "machine", servertest.WithInteractiveLogin(approve(owner)))
+	client := servertest.NewClient(
+		t,
+		srv,
+		"machine",
+		servertest.WithInteractiveLogin(approve(owner)),
+	)
 
 	first := findNodeID(t, srv, client.Name)
 	node, ok := srv.State().GetNodeByID(first)
@@ -445,17 +494,43 @@ func TestLoginProfilesAndRestart(t *testing.T) {
 
 	attempts := refused.RegisterAttempts()
 	require.NotEmpty(t, attempts)
-	assert.Equal(t, err.Error(), attempts[len(attempts)-1].Err, "the refusal is the last attempt")
-	assert.Empty(t, srv.State().GetNodesByMachineKeyAllUsers(refused.MachineKey()), "a refused login leaves no node")
+	assert.Equal(
+		t,
+		err.Error(),
+		attempts[len(attempts)-1].Err,
+		"the refusal is the last attempt",
+	)
+	assert.Empty(
+		t,
+		srv.State().GetNodesByMachineKeyAllUsers(refused.MachineKey()),
+		"a refused login leaves no node",
+	)
 
 	hi := &tailcfg.Hostinfo{BackendLogID: "servertest-machine", Hostname: "machine"}
 	ownerLogin := client.Persist()
 
-	require.NoError(t, client.Login(ctx, persist.Persist{}, "", controlclient.LoginInteractive, hi, approve(other)))
-	assert.Len(t, srv.State().GetNodesByMachineKeyAllUsers(client.MachineKey()), 2,
-		"another user's profile adds a node on the machine")
+	require.NoError(
+		t,
+		client.Login(
+			ctx,
+			persist.Persist{},
+			"",
+			controlclient.LoginInteractive,
+			hi,
+			approve(other),
+		),
+	)
+	assert.Len(
+		t,
+		srv.State().GetNodesByMachineKeyAllUsers(client.MachineKey()),
+		2,
+		"another user's profile adds a node on the machine",
+	)
 
-	require.NoError(t, client.Login(ctx, ownerLogin, "", controlclient.LoginDefault, hi, nil))
+	require.NoError(
+		t,
+		client.Login(ctx, ownerLogin, "", controlclient.LoginDefault, hi, nil),
+	)
 	client.WaitForCondition(t, "back on the first profile", 10*time.Second,
 		func(nm *netmap.NetworkMap) bool { return nm.SelfNode.ID() == first.NodeID() })
 
@@ -467,8 +542,18 @@ func TestLoginProfilesAndRestart(t *testing.T) {
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		after, ok := srv.State().GetNodeByID(first)
 		if assert.True(c, ok) {
-			assert.Equal(c, before.NodeKey(), after.NodeKey(), "a restart keeps the node key")
-			assert.NotEqual(c, before.DiscoKey(), after.DiscoKey(), "a restart brings a new disco key")
+			assert.Equal(
+				c,
+				before.NodeKey(),
+				after.NodeKey(),
+				"a restart keeps the node key",
+			)
+			assert.NotEqual(
+				c,
+				before.DiscoKey(),
+				after.DiscoKey(),
+				"a restart brings a new disco key",
+			)
 		}
 	}, 10*time.Second, 50*time.Millisecond)
 }
@@ -487,16 +572,32 @@ func TestPathsDiscoAndExpiryHelpers(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	ep := tailcfg.Endpoint{Addr: netip.MustParseAddrPort("192.0.2.1:41641"), Type: tailcfg.EndpointExplicitConf}
+	ep := tailcfg.Endpoint{
+		Addr: netip.MustParseAddrPort("192.0.2.1:41641"),
+		Type: tailcfg.EndpointExplicitConf,
+	}
 	hi := &tailcfg.Hostinfo{
 		BackendLogID: "servertest-subject",
 		Hostname:     "subject",
 		NetInfo:      &tailcfg.NetInfo{PreferredDERP: 1},
 	}
 
-	subject := servertest.NewClient(t, srv, "subject",
-		servertest.WithUser(user), servertest.WithHostinfo(hi), servertest.WithEndpoints(ep))
-	viewer := servertest.NewClient(t, srv, "viewer", servertest.WithUser(user))
+	subject := servertest.NewClient(
+		t,
+		srv,
+		"subject",
+		servertest.WithUser(
+			user,
+		),
+		servertest.WithHostinfo(hi),
+		servertest.WithEndpoints(ep),
+	)
+	viewer := servertest.NewClient(
+		t,
+		srv,
+		"viewer",
+		servertest.WithUser(user),
+	)
 
 	id := findNodeID(t, srv, "subject")
 	peerOf := func(nm *netmap.NetworkMap) (tailcfg.NodeView, bool) {
@@ -509,10 +610,15 @@ func TestPathsDiscoAndExpiryHelpers(t *testing.T) {
 		return tailcfg.NodeView{}, false
 	}
 
-	viewer.WaitForCondition(t, "subject's paths", 10*time.Second, func(nm *netmap.NetworkMap) bool {
-		p, ok := peerOf(nm)
-		return ok && p.HomeDERP() == 1 && p.Endpoints().Len() == 1
-	})
+	viewer.WaitForCondition(
+		t,
+		"subject's paths",
+		10*time.Second,
+		func(nm *netmap.NetworkMap) bool {
+			p, ok := peerOf(nm)
+			return ok && p.HomeDERP() == 1 && p.Endpoints().Len() == 1
+		},
+	)
 
 	// A restarted tailscaled no longer holds the key it joined with, so
 	// later logins carry none.
@@ -521,30 +627,51 @@ func TestPathsDiscoAndExpiryHelpers(t *testing.T) {
 	before, _ := peerOf(viewer.Netmap())
 
 	require.NoError(t, subject.RotateDisco(ctx))
-	viewer.WaitForCondition(t, "subject's new disco key", 10*time.Second, func(nm *netmap.NetworkMap) bool {
-		p, ok := peerOf(nm)
-		return ok && p.DiscoKey() != before.DiscoKey()
-	})
+	viewer.WaitForCondition(
+		t,
+		"subject's new disco key",
+		10*time.Second,
+		func(nm *netmap.NetworkMap) bool {
+			p, ok := peerOf(nm)
+			return ok && p.DiscoKey() != before.DiscoKey()
+		},
+	)
 
 	soon := time.Now().Add(time.Hour)
 
 	err := subject.SetExpirySooner(ctx, soon)
 	if err != nil {
 		attempts := subject.RegisterAttempts()
-		assert.Equal(t, err.Error(), attempts[len(attempts)-1].Err, "a refusal is the last attempt")
+		assert.Equal(
+			t,
+			err.Error(),
+			attempts[len(attempts)-1].Err,
+			"a refusal is the last attempt",
+		)
 	} else {
 		node, ok := srv.State().GetNodeByID(id)
 		require.True(t, ok)
-		assert.WithinDuration(t, soon, node.Expiry().Get(), time.Second, "the requested expiry is stored")
+		assert.WithinDuration(
+			t,
+			soon,
+			node.Expiry().Get(),
+			time.Second,
+			"the requested expiry is stored",
+		)
 	}
 
 	now := time.Now()
 	_, c, err := srv.State().SetNodeExpiry(id, &now)
 	require.NoError(t, err)
 	srv.App.Change(c)
-	subject.WaitForCondition(t, "own key expired", 10*time.Second, func(nm *netmap.NetworkMap) bool {
-		return nm.SelfKeyExpiry().Before(time.Now())
-	})
+	subject.WaitForCondition(
+		t,
+		"own key expired",
+		10*time.Second,
+		func(nm *netmap.NetworkMap) bool {
+			return nm.SelfKeyExpiry().Before(time.Now())
+		},
+	)
 
 	attempts := len(subject.RegisterAttempts())
 	updates := subject.UpdateCount()
@@ -556,8 +683,13 @@ func TestPathsDiscoAndExpiryHelpers(t *testing.T) {
 	assert.NotEmpty(t, got[0].AuthURL, "an expired node is asked to log in")
 	assert.NotEmpty(t, got[0].OldNodeKey, "with a new node key")
 
-	require.Eventually(t, func() bool { return subject.UpdateCount() > updates }, 10*time.Second, 50*time.Millisecond,
-		"the poll goes on while the login waits")
+	require.Eventually(
+		t,
+		func() bool { return subject.UpdateCount() > updates },
+		10*time.Second,
+		50*time.Millisecond,
+		"the poll goes on while the login waits",
+	)
 }
 
 // TestFramesCountResponsesWithoutControlTime checks that Frames counts the
@@ -581,8 +713,18 @@ func TestFramesCountResponsesWithoutControlTime(t *testing.T) {
 		srv := servertest.NewServer(t)
 		user1 := srv.CreateUser(t, "frames-user1")
 		user2 := srv.CreateUser(t, "frames-user2")
-		viewer := servertest.NewClient(t, srv, "frames-viewer", servertest.WithUser(user1))
-		servertest.NewClient(t, srv, "frames-peer", servertest.WithUser(user2))
+		viewer := servertest.NewClient(
+			t,
+			srv,
+			"frames-viewer",
+			servertest.WithUser(user1),
+		)
+		servertest.NewClient(
+			t,
+			srv,
+			"frames-peer",
+			servertest.WithUser(user2),
+		)
 		viewer.WaitForPeers(t, 1, 15*time.Second)
 
 		changed, err := srv.State().SetPolicy([]byte(`{
@@ -609,8 +751,12 @@ func TestNodeExpiryRouteFailover(t *testing.T) {
 	for _, scheduled := range []bool{false, true} {
 		t.Run(fmt.Sprintf("scheduled=%v", scheduled), func(t *testing.T) {
 			t.Parallel()
-			h := servertest.NewHarness(t, 3,
-				servertest.WithServerOptions(servertest.WithBatchDelay(10*time.Millisecond)),
+			h := servertest.NewHarness(
+				t,
+				3,
+				servertest.WithServerOptions(
+					servertest.WithBatchDelay(10*time.Millisecond),
+				),
 			)
 			route := netip.MustParsePrefix("10.70.0.0/24")
 			primary := advertiseAndApproveRoute(t, h.Server, h.Client(0), route)
@@ -690,7 +836,10 @@ func TestReloginWithoutExpiryClearsPeerExpiry(t *testing.T) {
 	require.True(t, ok)
 
 	key := h.Server.CreatePreAuthKey(t, nv.TypedUserID())
-	hostinfo := &tailcfg.Hostinfo{BackendLogID: "servertest-" + client.Name, Hostname: client.Name}
+	hostinfo := &tailcfg.Hostinfo{
+		BackendLogID: "servertest-" + client.Name,
+		Hostname:     client.Name,
+	}
 	require.NoError(t, client.Relogin(t.Context(), key, true, hostinfo))
 
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
@@ -727,7 +876,8 @@ func TestClearedDiscoKeyReachesPeers(t *testing.T) {
 		node, ok := srv.State().GetNodeByID(id)
 		require.True(t, ok)
 
-		c, err := srv.State().UpdateNodeFromMapRequest(id, tailcfg.MapRequest{NodeKey: node.NodeKey(), DiscoKey: disco})
+		c, err := srv.State().
+			UpdateNodeFromMapRequest(id, tailcfg.MapRequest{NodeKey: node.NodeKey(), DiscoKey: disco})
 		require.NoError(t, err)
 		srv.App.Change(c)
 	}
@@ -752,8 +902,16 @@ func TestClearedDiscoKeyReachesPeers(t *testing.T) {
 	require.True(t, ok)
 	require.True(t, node.DiscoKey().IsZero(), "the server stores the cleared key")
 
-	holds(viewer, key.DiscoPublic{}, "viewer drops the old disco key")
-	holds(servertest.NewClient(t, srv, "fresh", servertest.WithUser(user)), key.DiscoPublic{}, "a fresh session holds no disco key")
+	holds(
+		viewer,
+		key.DiscoPublic{},
+		"viewer drops the old disco key",
+	)
+	holds(
+		servertest.NewClient(t, srv, "fresh", servertest.WithUser(user)),
+		key.DiscoPublic{},
+		"a fresh session holds no disco key",
+	)
 }
 
 // TestReloginFollowsNewHostname: a node's name follows a new hostname at a login
@@ -771,9 +929,14 @@ func TestReloginFollowsNewHostname(t *testing.T) {
 	id := types.UserID(owner.ID)
 	client := servertest.NewClient(t, srv, "first", servertest.WithUser(owner))
 
-	client.WaitForCondition(t, "a first map", 20*time.Second, func(nm *netmap.NetworkMap) bool {
-		return nm != nil && nm.SelfNode.Valid()
-	})
+	client.WaitForCondition(
+		t,
+		"a first map",
+		20*time.Second,
+		func(nm *netmap.NetworkMap) bool {
+			return nm != nil && nm.SelfNode.Valid()
+		},
+	)
 
 	givenName := func() string {
 		nodes := srv.State().ListNodes()
@@ -782,8 +945,19 @@ func TestReloginFollowsNewHostname(t *testing.T) {
 		return nodes.At(0).GivenName()
 	}
 
-	require.NoError(t, client.LogoutAndDisconnect(t.Context()))
-	require.NoError(t, client.Relogin(t.Context(), srv.CreatePreAuthKey(t, id), false, hostinfo("second")))
+	require.NoError(
+		t,
+		client.LogoutAndDisconnect(t.Context()),
+	)
+	require.NoError(
+		t,
+		client.Relogin(
+			t.Context(),
+			srv.CreatePreAuthKey(t, id),
+			false,
+			hostinfo("second"),
+		),
+	)
 	assert.Equal(t, "second", givenName())
 
 	// Wait for the first map so the poll carrying "second" cannot overwrite "third".
@@ -797,8 +971,19 @@ func TestReloginFollowsNewHostname(t *testing.T) {
 	_, _, err := srv.State().RenameNode(srv.State().ListNodes().At(0).ID(), "chosen")
 	require.NoError(t, err)
 
-	require.NoError(t, client.LogoutAndDisconnect(t.Context()))
-	require.NoError(t, client.Relogin(t.Context(), srv.CreatePreAuthKey(t, id), false, hostinfo("fourth")))
+	require.NoError(
+		t,
+		client.LogoutAndDisconnect(t.Context()),
+	)
+	require.NoError(
+		t,
+		client.Relogin(
+			t.Context(),
+			srv.CreatePreAuthKey(t, id),
+			false,
+			hostinfo("fourth"),
+		),
+	)
 	assert.Equal(t, "chosen", givenName(), "a login keeps an admin-set name")
 }
 
@@ -822,13 +1007,24 @@ func TestLogoutOfDeletedDeviceRegistersNothing(t *testing.T) {
 			srv := servertest.NewServer(t)
 			owner := srv.CreateUser(t, "owner")
 
-			_, err := srv.State().SetPolicy([]byte(`{"tagOwners":{"tag:server":["owner@"]}}`))
+			_, err := srv.State().
+				SetPolicy([]byte(`{"tagOwners":{"tag:server":["owner@"]}}`))
 			require.NoError(t, err)
 
-			client := servertest.NewClient(t, srv, "device", servertest.WithAuthKey(key(srv, types.UserID(owner.ID))))
-			client.WaitForCondition(t, "a first map", 20*time.Second, func(nm *netmap.NetworkMap) bool {
-				return nm != nil && nm.SelfNode.Valid()
-			})
+			client := servertest.NewClient(
+				t,
+				srv,
+				"device",
+				servertest.WithAuthKey(key(srv, types.UserID(owner.ID))),
+			)
+			client.WaitForCondition(
+				t,
+				"a first map",
+				20*time.Second,
+				func(nm *netmap.NetworkMap) bool {
+					return nm != nil && nm.SelfNode.Valid()
+				},
+			)
 
 			nodes := srv.State().ListNodes()
 			require.Equal(t, 1, nodes.Len())
@@ -872,7 +1068,9 @@ func TestLogoutReloginAllClientsConverge(t *testing.T) {
 	// Production tuning: the integration flake happens with the default
 	// 800ms batch delay (large coalescing windows) and a multi-worker
 	// batcher, so reproduce with the same knobs.
-	h := servertest.NewHarness(t, numClients,
+	h := servertest.NewHarness(
+		t,
+		numClients,
 		servertest.WithServerOptions(
 			servertest.WithBatchDelay(800*time.Millisecond),
 			servertest.WithBatcherWorkers(types.DefaultBatcherWorkers()),
@@ -932,7 +1130,9 @@ func TestLogoutReloginWithPollChurn(t *testing.T) {
 		reloginStagger = 500 * time.Millisecond
 	)
 
-	h := servertest.NewHarness(t, numClients,
+	h := servertest.NewHarness(
+		t,
+		numClients,
 		servertest.WithServerOptions(
 			servertest.WithBatchDelay(800*time.Millisecond),
 			servertest.WithBatcherWorkers(types.DefaultBatcherWorkers()),
@@ -1018,9 +1218,19 @@ func logoutAllAndWaitOffline(t *testing.T, h *servertest.TestHarness) {
 
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		for _, node := range st.ListNodes().All() {
-			assert.True(c, node.IsExpired(), "node %d should be expired after logout", node.ID())
+			assert.True(
+				c,
+				node.IsExpired(),
+				"node %d should be expired after logout",
+				node.ID(),
+			)
 			online := node.IsOnline()
-			assert.True(c, online.Valid() && !online.Get(), "node %d should be offline after logout", node.ID())
+			assert.True(
+				c,
+				online.Valid() && !online.Get(),
+				"node %d should be offline after logout",
+				node.ID(),
+			)
 		}
 	}, 30*time.Second, 100*time.Millisecond, "all nodes expired and offline after logout")
 }
@@ -1028,7 +1238,13 @@ func logoutAllAndWaitOffline(t *testing.T, h *servertest.TestHarness) {
 // waitForMeshOrDump waits until client c reports at least wantPeers peers.
 // On timeout it dumps every client's view of the mesh before failing, so a
 // reproduced flake shows exactly which clients are stuck and what they see.
-func waitForMeshOrDump(t *testing.T, all []*servertest.TestClient, c *servertest.TestClient, wantPeers int, timeout time.Duration) {
+func waitForMeshOrDump(
+	t *testing.T,
+	all []*servertest.TestClient,
+	c *servertest.TestClient,
+	wantPeers int,
+	timeout time.Duration,
+) {
 	t.Helper()
 
 	deadline := time.After(timeout)
@@ -1055,7 +1271,12 @@ func waitForMeshOrDump(t *testing.T, all []*servertest.TestClient, c *servertest
 				got = len(nm.Peers)
 			}
 
-			t.Fatalf("client %s did not converge: want %d peers, got %d", c.Name, wantPeers, got)
+			t.Fatalf(
+				"client %s did not converge: want %d peers, got %d",
+				c.Name,
+				wantPeers,
+				got,
+			)
 		}
 	}
 }
@@ -1078,7 +1299,14 @@ func describeNetmap(c *servertest.TestClient) string {
 			hostname = hi.Hostname()
 		}
 
-		fmt.Fprintf(&out, " %s(id=%d expired=%t online=%v)", hostname, p.ID(), p.KeyExpiry().Before(time.Now()), p.Online())
+		fmt.Fprintf(
+			&out,
+			" %s(id=%d expired=%t online=%v)",
+			hostname,
+			p.ID(),
+			p.KeyExpiry().Before(time.Now()),
+			p.Online(),
+		)
 	}
 
 	return out.String()
@@ -1093,13 +1321,24 @@ func TestPeerLastSeenPatches(t *testing.T) {
 	srv := servertest.NewServer(t)
 	user := srv.CreateUser(t, "seen-user")
 
-	watcher := servertest.NewClient(t, srv, "seen-watcher",
-		servertest.WithUser(user), servertest.WithDeltaUpdates())
-	node := servertest.NewClient(t, srv, "seen-node", servertest.WithUser(user))
+	watcher := servertest.NewClient(
+		t,
+		srv,
+		"seen-watcher",
+		servertest.WithUser(user),
+		servertest.WithDeltaUpdates(),
+	)
+	node := servertest.NewClient(
+		t,
+		srv,
+		"seen-node",
+		servertest.WithUser(user),
+	)
 
 	peerOnline := func(want bool) func(*netmap.NetworkMap) bool {
 		return func(nm *netmap.NetworkMap) bool {
-			return len(nm.Peers) == 1 && nm.Peers[0].Online().Valid() && nm.Peers[0].Online().Get() == want
+			return len(nm.Peers) == 1 && nm.Peers[0].Online().Valid() &&
+				nm.Peers[0].Online().Get() == want
 		}
 	}
 
@@ -1170,7 +1409,13 @@ func TestTsnetRestartWithAnotherKey(t *testing.T) {
 
 			dir := t.TempDir()
 			up := func(authKey string, logf logger.Logf) (*tsnet.Server, error) {
-				ts := &tsnet.Server{Dir: dir, Hostname: "wake", ControlURL: srv.URL, AuthKey: authKey, Logf: logf}
+				ts := &tsnet.Server{
+					Dir:        dir,
+					Hostname:   "wake",
+					ControlURL: srv.URL,
+					AuthKey:    authKey,
+					Logf:       logf,
+				}
 
 				ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 				defer cancel()
@@ -1192,11 +1437,14 @@ func TestTsnetRestartWithAnotherKey(t *testing.T) {
 
 			switch tt.keyState {
 			case "spent":
-				_, _, err = st.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: presented.Key},
-					NodeKey:  key.NewNode().Public(),
-					Hostinfo: &tailcfg.Hostinfo{Hostname: "sibling"},
-				}, key.NewMachine().Public())
+				_, _, err = st.HandleNodeFromPreAuthKey(
+					tailcfg.RegisterRequest{
+						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: presented.Key},
+						NodeKey:  key.NewNode().Public(),
+						Hostinfo: &tailcfg.Hostinfo{Hostname: "sibling"},
+					},
+					key.NewMachine().Public(),
+				)
 			case "expired":
 				err = st.ExpirePreAuthKey(presented.ID)
 			case "revoked":
@@ -1214,7 +1462,12 @@ func TestTsnetRestartWithAnotherKey(t *testing.T) {
 			)
 
 			second, err := up(presented.Key, func(format string, args ...any) {
-				if line := fmt.Sprintf(format, args...); strings.Contains(line, "RegisterReq: got response") {
+				if line := fmt.Sprintf(
+					format,
+					args...); strings.Contains(
+					line,
+					"RegisterReq: got response",
+				) {
 					mu.Lock()
 					defer mu.Unlock()
 
@@ -1229,9 +1482,17 @@ func TestTsnetRestartWithAnotherKey(t *testing.T) {
 				mu.Lock()
 				defer mu.Unlock()
 
-				if assert.NotEmpty(c, answers, "the login that sends the key is answered") {
-					assert.Contains(c, answers[0], "machineAuthorized=true",
-						"a restart under the node's own node key must not judge the key it sends")
+				if assert.NotEmpty(
+					c,
+					answers,
+					"the login that sends the key is answered",
+				) {
+					assert.Contains(
+						c,
+						answers[0],
+						"machineAuthorized=true",
+						"a restart under the node's own node key must not judge the key it sends",
+					)
 				}
 			}, 10*time.Second, 50*time.Millisecond)
 
@@ -1244,7 +1505,12 @@ func TestTsnetRestartWithAnotherKey(t *testing.T) {
 
 			stored, err := st.GetPreAuthKeyByID(presented.ID)
 			require.NoError(t, err)
-			assert.Equal(t, tt.keyState == "spent", stored.Used, "a restart must not spend the key it sends")
+			assert.Equal(
+				t,
+				tt.keyState == "spent",
+				stored.Used,
+				"a restart must not spend the key it sends",
+			)
 		})
 	}
 }

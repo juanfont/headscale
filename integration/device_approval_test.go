@@ -36,12 +36,19 @@ func TestDeviceApprovalAuthKey(t *testing.T) {
 		hsic.WithTestName("approval-authkey"),
 		hsic.WithConfigEnv(approvalOn),
 		// The relay refuses the device while it waits; it must still come up.
-		hsic.WithConfigEnv(map[string]string{"HEADSCALE_DERP_SERVER_VERIFY_CLIENTS": "true"}),
+		hsic.WithConfigEnv(
+			map[string]string{"HEADSCALE_DERP_SERVER_VERIFY_CLIENTS": "true"},
+		),
 	)
 	require.NoError(t, err)
 
 	// The latest release sees the oldest supported client come and go.
-	observer := approvalDaemon(t, scenario, "observer", MustTestVersions[2])
+	observer := approvalDaemon(
+		t,
+		scenario,
+		"observer",
+		MustTestVersions[2],
+	)
 	dut := approvalDaemon(
 		t,
 		scenario,
@@ -57,12 +64,18 @@ func TestDeviceApprovalAuthKey(t *testing.T) {
 	preapproved, err := hs.Execute(
 		[]string{"headscale", "auth", "keys", "create", "observer", "--preapproved"},
 	)
-	require.NoError(t, err)
+	require.NoError(
+		t,
+		err,
+	)
 	require.NoError(
 		t,
 		observer.Login(hs.GetEndpoint(), strings.TrimSpace(preapproved)),
 	)
-	require.NoError(t, observer.WaitForRunning(integrationutil.PeerSyncTimeout()))
+	require.NoError(
+		t,
+		observer.WaitForRunning(integrationutil.PeerSyncTimeout()),
+	)
 
 	ordinary, err := hs.Execute(
 		[]string{"headscale", "auth", "keys", "create", "subject"},

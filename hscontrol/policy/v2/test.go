@@ -198,14 +198,18 @@ func (r PolicyTestResults) Errors() string {
 		for _, dst := range res.AcceptFail {
 			failures.addf(
 				"%s -> %s%s: expected ALLOWED, got DENIED",
-				src, clipTestLabel(dst), protoSuffix,
+				src,
+				clipTestLabel(dst),
+				protoSuffix,
 			)
 		}
 
 		for _, dst := range res.DenyFail {
 			failures.addf(
 				"%s -> %s%s: expected DENIED, got ALLOWED",
-				src, clipTestLabel(dst), protoSuffix,
+				src,
+				clipTestLabel(dst),
+				protoSuffix,
 			)
 		}
 	}
@@ -292,7 +296,10 @@ func (r PolicyTestResults) failures() []TestFailure {
 	for _, res := range r.Results {
 		if !res.Passed {
 			one := PolicyTestResults{Results: []PolicyTestResult{res}}
-			out = append(out, TestFailure{Src: res.Src, Errors: strings.Split(one.Errors(), "\n")})
+			out = append(
+				out,
+				TestFailure{Src: res.Src, Errors: strings.Split(one.Errors(), "\n")},
+			)
 		}
 	}
 
@@ -338,15 +345,38 @@ func (r PolicyTestResults) data() ([]FailedTest, []testError) {
 				e = sourceSentence(res.Src, res.sourceErr)
 			}
 
-			unevaluated = append(unevaluated, testError{block: "tests", index: i, message: e})
+			unevaluated = append(
+				unevaluated,
+				testError{block: "tests", index: i, message: e},
+			)
 		}
 
 		for _, dst := range res.AcceptFail {
-			failed = append(failed, FailedTest{Kind: "acl", Index: i, Src: res.Src, Dst: dst, Want: testAccept, Got: testDeny})
+			failed = append(
+				failed,
+				FailedTest{
+					Kind:  "acl",
+					Index: i,
+					Src:   res.Src,
+					Dst:   dst,
+					Want:  testAccept,
+					Got:   testDeny,
+				},
+			)
 		}
 
 		for _, dst := range res.DenyFail {
-			failed = append(failed, FailedTest{Kind: "acl", Index: i, Src: res.Src, Dst: dst, Want: testDeny, Got: testAccept})
+			failed = append(
+				failed,
+				FailedTest{
+					Kind:  "acl",
+					Index: i,
+					Src:   res.Src,
+					Dst:   dst,
+					Want:  testDeny,
+					Got:   testAccept,
+				},
+			)
 		}
 	}
 
@@ -372,7 +402,11 @@ func (pm *PolicyManager) RunTests() error {
 // evaluateTests runs the `tests` block against a fresh compilation of pol.
 // It is the user-write sandbox: the live [PolicyManager] state is left
 // untouched, so a failing test rejects the write without side effects.
-func evaluateTests(pol *Policy, users []types.User, nodes views.Slice[types.NodeView]) error {
+func evaluateTests(
+	pol *Policy,
+	users []types.User,
+	nodes views.Slice[types.NodeView],
+) error {
 	if pol == nil || len(pol.Tests) == 0 {
 		return nil
 	}
@@ -396,7 +430,12 @@ func evaluateTests(pol *Policy, users []types.User, nodes views.Slice[types.Node
 // compiled filter rules derived from it, and the active users/nodes, run
 // every test and return the aggregated outcome. It does not lock anything
 // or mutate any input.
-func runPolicyTests(pol *Policy, filter []tailcfg.FilterRule, users []types.User, nodes views.Slice[types.NodeView]) PolicyTestResults {
+func runPolicyTests(
+	pol *Policy,
+	filter []tailcfg.FilterRule,
+	users []types.User,
+	nodes views.Slice[types.NodeView],
+) PolicyTestResults {
 	results := PolicyTestResults{
 		AllPassed: true,
 		Results:   make([]PolicyTestResult, 0, len(pol.Tests)),
@@ -433,7 +472,10 @@ func runPolicyTest(
 	srcPrefixes, err := resolveTestSource(test.Src, pol, users, nodes)
 	if err != nil {
 		res.Passed = false
-		res.Errors = append(res.Errors, fmt.Sprintf("failed to resolve source %q: %v", test.Src, err))
+		res.Errors = append(
+			res.Errors,
+			fmt.Sprintf("failed to resolve source %q: %v", test.Src, err),
+		)
 		res.sourceErr = err
 
 		return res
@@ -441,7 +483,10 @@ func runPolicyTest(
 
 	if len(srcPrefixes) == 0 {
 		res.Passed = false
-		res.Errors = append(res.Errors, fmt.Sprintf("source %q resolved to no IP addresses", test.Src))
+		res.Errors = append(
+			res.Errors,
+			fmt.Sprintf("source %q resolved to no IP addresses", test.Src),
+		)
 
 		return res
 	}
@@ -449,11 +494,21 @@ func runPolicyTest(
 	check := func(dsts []string, wantAllowed bool, ok, fail *[]string) {
 		for _, dst := range dsts {
 			allowed, err := evalReachability(
-				srcPrefixes, dst, test.Proto, pol, rules, users, nodes, wantAllowed,
+				srcPrefixes,
+				dst,
+				test.Proto,
+				pol,
+				rules,
+				users,
+				nodes,
+				wantAllowed,
 			)
 			if err != nil {
 				res.Passed = false
-				res.Errors = append(res.Errors, fmt.Sprintf("error testing %q: %v", dst, err))
+				res.Errors = append(
+					res.Errors,
+					fmt.Sprintf("error testing %q: %v", dst, err),
+				)
 
 				continue
 			}
@@ -477,7 +532,12 @@ func runPolicyTest(
 // resolveTestSource resolves the Src alias of a [PolicyTest] into a slice of
 // [netip.Prefix]. [parseAlias] + [Alias.Resolve] cover every alias type the rest
 // of the policy engine supports, so tests inherit alias semantics for free.
-func resolveTestSource(src string, pol *Policy, users []types.User, nodes views.Slice[types.NodeView]) ([]netip.Prefix, error) {
+func resolveTestSource(
+	src string,
+	pol *Policy,
+	users []types.User,
+	nodes views.Slice[types.NodeView],
+) ([]netip.Prefix, error) {
 	alias, err := parseAlias(src)
 	if err != nil {
 		return nil, fmt.Errorf("invalid alias: %w", err)
@@ -572,7 +632,10 @@ func evalReachability(
 
 // nodeTargets splits dst into the addresses of each node it holds and,
 // when any is left, the addresses no node holds.
-func nodeTargets(dst ResolvedAddresses, nodes views.Slice[types.NodeView]) [][]netip.Prefix {
+func nodeTargets(
+	dst ResolvedAddresses,
+	nodes views.Slice[types.NodeView],
+) [][]netip.Prefix {
 	var (
 		out  [][]netip.Prefix
 		rest netipx.IPSetBuilder
@@ -700,7 +763,8 @@ func parseTestRules(filter []tailcfg.FilterRule) []testRule {
 
 		for ports, b := range dsts {
 			parsed.dsts = append(
-				parsed.dsts, testRuleDst{ips: buildTestAddrs(b), ports: ports},
+				parsed.dsts,
+				testRuleDst{ips: buildTestAddrs(b), ports: ports},
 			)
 		}
 
@@ -847,7 +911,11 @@ func CheckPolicy(b []byte) error {
 // ValidatePolicy reports whether a policy write of b would be accepted
 // against users and nodes. It runs the [PolicyManager.SetPolicy] write
 // boundary, `tests` and `sshTests` included, on a throwaway manager.
-func ValidatePolicy(b []byte, users types.Users, nodes views.Slice[types.NodeView]) error {
+func ValidatePolicy(
+	b []byte,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) error {
 	_, err := PreparePolicy(b, users, nodes)
 
 	return err

@@ -11,7 +11,9 @@ import (
 // against one limit per client address; limited writes the API's own 429.
 // The address is r.RemoteAddr, which [trustedProxyRealIP] has resolved by
 // then. With cfg.Requests 0, the middleware passes every request.
-func apiRateLimit(cfg types.APIRateLimit) func(limited http.HandlerFunc) func(http.Handler) http.Handler {
+func apiRateLimit(
+	cfg types.APIRateLimit,
+) func(limited http.HandlerFunc) func(http.Handler) http.Handler {
 	if cfg.Requests <= 0 {
 		return func(http.HandlerFunc) func(http.Handler) http.Handler {
 			return func(next http.Handler) http.Handler { return next }

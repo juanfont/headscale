@@ -157,7 +157,9 @@ func TestAPIV1PolicyVerdictCompat(t *testing.T) {
 func runAPICompat(t *testing.T, id string, v1 bool) {
 	t.Helper()
 
-	c, err := testcapture.Read(filepath.Join("servertest", "testdata", "steps", id+".hujson"))
+	c, err := testcapture.Read(
+		filepath.Join("servertest", "testdata", "steps", id+".hujson"),
+	)
 	require.NoError(t, err)
 	require.NotEmpty(t, c.Steps, "%s: not a step capture", id)
 
@@ -182,7 +184,8 @@ func runAPICompat(t *testing.T, id string, v1 bool) {
 
 	for k := range apiv2CompatSkipReasons {
 		check := k[strings.LastIndex(k, "/")+1:]
-		if strings.HasPrefix(k, id+"/") && strings.HasPrefix(check, "v1-") == v1 && !r.evaluated[k] {
+		if strings.HasPrefix(k, id+"/") && strings.HasPrefix(check, "v1-") == v1 &&
+			!r.evaluated[k] {
 			t.Errorf("skip entry %q names no check", k)
 		}
 	}
@@ -274,12 +277,16 @@ func newAPIReplay(t *testing.T, c *testcapture.Capture, useV1 bool) *apiReplay {
 
 	r.admin = admin
 
-	r.v2, _ = apiv2.Handler(apiv2.Backend{State: app.state, Change: app.Change, Cfg: app.cfg})
+	r.v2, _ = apiv2.Handler(
+		apiv2.Backend{State: app.state, Change: app.Change, Cfg: app.cfg},
+	)
 
 	// SaaS held this policy before the first step, so its tags exist for
 	// the keys a setup step makes before it writes a policy.
 	if c.Input.FullPolicy != "" {
-		_, _, err := app.state.UpdatePolicy(r.policyBody(t, json.RawMessage(c.Input.FullPolicy)))
+		_, _, err := app.state.UpdatePolicy(
+			r.policyBody(t, json.RawMessage(c.Input.FullPolicy)),
+		)
 		require.NoError(t, err)
 	}
 
@@ -372,7 +379,11 @@ func apiCompatCheck(t *testing.T, key, want, got string) {
 
 // join registers the node with the labelled key, as the capture's stock
 // client did, and records its device ID.
-func (r *apiReplay) join(t *testing.T, step testcapture.Step, a testcapture.Action) []apiCheck {
+func (r *apiReplay) join(
+	t *testing.T,
+	step testcapture.Step,
+	a testcapture.Action,
+) []apiCheck {
 	t.Helper()
 
 	secret, ok := r.secrets[a.Key]
@@ -387,12 +398,15 @@ func (r *apiReplay) join(t *testing.T, step testcapture.Step, a testcapture.Acti
 		hi.RoutableIPs = append(hi.RoutableIPs, netip.MustParsePrefix(route))
 	}
 
-	node, change, err := r.app.state.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
-		NodeKey:  key.NewNode().Public(),
-		Hostinfo: hi,
-		Expiry:   time.Now().Add(24 * time.Hour),
-	}, key.NewMachine().Public())
+	node, change, err := r.app.state.HandleNodeFromPreAuthKey(
+		tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
+			NodeKey:  key.NewNode().Public(),
+			Hostinfo: hi,
+			Expiry:   time.Now().Add(24 * time.Hour),
+		},
+		key.NewMachine().Public(),
+	)
 	r.app.Change(change)
 
 	got := "accepted"
@@ -416,7 +430,8 @@ func (r *apiReplay) join(t *testing.T, step testcapture.Step, a testcapture.Acti
 	}
 
 	want := "refused"
-	if att := step.Register[a.Node]; len(att) > 0 && att[len(att)-1].MachineAuthorized != nil &&
+	if att := step.Register[a.Node]; len(att) > 0 &&
+		att[len(att)-1].MachineAuthorized != nil &&
 		*att[len(att)-1].MachineAuthorized {
 		want = "accepted"
 	}
@@ -441,8 +456,16 @@ func (r *apiReplay) token(t *testing.T, a testcapture.Action) []apiCheck {
 		form.Set("tags", strings.Join(*a.RequestTags, " "))
 	}
 
-	status, _, body := r.serve(t, http.MethodPost, "/api/v2/oauth/token",
-		map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, []byte(form.Encode()), r.v2)
+	status, _, body := r.serve(
+		t,
+		http.MethodPost,
+		"/api/v2/oauth/token",
+		map[string]string{
+			"Content-Type": "application/x-www-form-urlencoded",
+		},
+		[]byte(form.Encode()),
+		r.v2,
+	)
 
 	checks := []apiCheck{
 		{"status", strconv.Itoa(a.Status), strconv.Itoa(status)},
@@ -464,7 +487,8 @@ func (r *apiReplay) token(t *testing.T, a testcapture.Action) []apiCheck {
 	case a.Status == http.StatusOK && status == http.StatusOK:
 		r.tokens[a.Principal] = got.AccessToken
 
-		checks = append(checks,
+		checks = append(
+			checks,
 			apiCheck{"scope", want.Scope, got.Scope},
 			apiCheck{"tags", want.Tags, got.Tags},
 			apiCheck{
@@ -486,7 +510,12 @@ func (r *apiReplay) token(t *testing.T, a testcapture.Action) []apiCheck {
 var labelRE = regexp.MustCompile(`\{(?:device|key|client):[^}]+\}`)
 
 // api sends one admin API call as its principal and compares the answer.
-func (r *apiReplay) api(t *testing.T, step testcapture.Step, i int, a testcapture.Action) []apiCheck {
+func (r *apiReplay) api(
+	t *testing.T,
+	step testcapture.Step,
+	i int,
+	a testcapture.Action,
+) []apiCheck {
 	t.Helper()
 
 	endpoint, _, _ := strings.Cut(a.Path, "?")
@@ -523,7 +552,8 @@ func (r *apiReplay) api(t *testing.T, step testcapture.Step, i int, a testcaptur
 		{"outcome", verdict(!saasRefused), verdict(!hsRefused)},
 	}
 
-	if len(a.Response) > 0 && (!saasOK && a.Status == status || isValidate && saasRefused) {
+	if len(a.Response) > 0 &&
+		(!saasOK && a.Status == status || isValidate && saasRefused) {
 		checks = append(checks, messageCheck(t, a.Response, resp))
 	}
 
@@ -542,7 +572,12 @@ func (r *apiReplay) api(t *testing.T, step testcapture.Step, i int, a testcaptur
 	}
 
 	if a.Status == status {
-		checks = append(checks, contentTypeChecks(a.RespHeader["Content-Type"], respHeader.Get("Content-Type"))...)
+		checks = append(
+			checks,
+			contentTypeChecks(
+				a.RespHeader["Content-Type"],
+				respHeader.Get("Content-Type"),
+			)...)
 	}
 
 	if a.Kind == "api" && saasRefused && (isWrite || isValidate) {
@@ -575,7 +610,11 @@ func mediaType(contentType string) string {
 
 // request is the call a sent, with SaaS's labels, emails and addresses
 // replaced by headscale's and its principal's credential.
-func (r *apiReplay) request(t *testing.T, a testcapture.Action, isPolicy bool) (string, map[string]string, []byte) {
+func (r *apiReplay) request(
+	t *testing.T,
+	a testcapture.Action,
+	isPolicy bool,
+) (string, map[string]string, []byte) {
 	t.Helper()
 
 	body := []byte(a.Body)
@@ -627,7 +666,12 @@ func (r *apiReplay) serve(
 ) (int, http.Header, []byte) {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), method, path, bytes.NewReader(body))
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		method,
+		path,
+		bytes.NewReader(body),
+	)
 	for k, v := range header {
 		req.Header.Set(k, v)
 	}
@@ -736,7 +780,12 @@ func (r *apiReplay) record(t *testing.T, a testcapture.Action, resp []byte) {
 }
 
 // bodyChecks compares what a successful call returned, by endpoint.
-func (r *apiReplay) bodyChecks(t *testing.T, a testcapture.Action, endpoint string, resp []byte) []apiCheck {
+func (r *apiReplay) bodyChecks(
+	t *testing.T,
+	a testcapture.Action,
+	endpoint string,
+	resp []byte,
+) []apiCheck {
 	t.Helper()
 
 	switch {
@@ -760,7 +809,13 @@ func (r *apiReplay) bodyChecks(t *testing.T, a testcapture.Action, endpoint stri
 	case strings.HasPrefix(endpoint, "/device/") && a.Method == http.MethodGet:
 		alias := strings.TrimSuffix(strings.TrimPrefix(endpoint, "/device/{device:"), "}")
 
-		return r.deviceChecks("", alias, strings.Contains(a.Path, "fields=all"), decodeBody(t, a.Response), decodeBody(t, resp))
+		return r.deviceChecks(
+			"",
+			alias,
+			strings.Contains(a.Path, "fields=all"),
+			decodeBody(t, a.Response),
+			decodeBody(t, resp),
+		)
 	}
 
 	return nil
@@ -768,7 +823,12 @@ func (r *apiReplay) bodyChecks(t *testing.T, a testcapture.Action, endpoint stri
 
 // keyChecks compares an auth key or OAuth client.
 func (r *apiReplay) keyChecks(want, got apiBody) []apiCheck {
-	r.observe("creator-user-id", want.ID, presence(want.UserID != nil), presence(got.UserID != nil))
+	r.observe(
+		"creator-user-id",
+		want.ID,
+		presence(want.UserID != nil),
+		presence(got.UserID != nil),
+	)
 
 	state := func(b apiBody) string {
 		return fmt.Sprintf("invalid %t revoked %s", b.Invalid, presence(b.Revoked != nil))
@@ -781,7 +841,8 @@ func (r *apiReplay) keyChecks(want, got apiBody) []apiCheck {
 	}
 
 	if want.KeyType == "client" {
-		return append(checks,
+		return append(
+			checks,
 			apiCheck{"scopes", sortedStrings(want.Scopes), sortedStrings(got.Scopes)},
 			apiCheck{"tags", sortedStrings(want.Tags), sortedStrings(got.Tags)},
 		)
@@ -794,13 +855,23 @@ func (r *apiReplay) keyChecks(want, got apiBody) []apiCheck {
 
 		c := b.Capabilities.Devices.Create
 
-		return fmt.Sprintf("reusable %t ephemeral %t preauthorized %t tags %s",
-			c.Reusable, c.Ephemeral, c.Preauthorized, sortedStrings(c.Tags))
+		return fmt.Sprintf(
+			"reusable %t ephemeral %t preauthorized %t tags %s",
+			c.Reusable,
+			c.Ephemeral,
+			c.Preauthorized,
+			sortedStrings(c.Tags),
+		)
 	}
 
-	return append(checks,
+	return append(
+		checks,
 		apiCheck{"capabilities", caps(want), caps(got)},
-		apiCheck{"expiry", strconv.FormatInt(want.ExpirySeconds, 10), strconv.FormatInt(got.ExpirySeconds, 10)},
+		apiCheck{
+			"expiry",
+			strconv.FormatInt(want.ExpirySeconds, 10),
+			strconv.FormatInt(got.ExpirySeconds, 10),
+		},
 	)
 }
 
@@ -839,7 +910,11 @@ func (r *apiReplay) label(kind, id string) string {
 	return "{unmatched}"
 }
 
-func (r *apiReplay) deviceListChecks(t *testing.T, a testcapture.Action, resp []byte) []apiCheck {
+func (r *apiReplay) deviceListChecks(
+	t *testing.T,
+	a testcapture.Action,
+	resp []byte,
+) []apiCheck {
 	t.Helper()
 
 	all := strings.Contains(a.Path, "fields=all")
@@ -855,7 +930,13 @@ func (r *apiReplay) deviceListChecks(t *testing.T, a testcapture.Action, resp []
 	}
 
 	wantBy, gotBy := byLabel(want.Devices), byLabel(got.Devices)
-	checks := []apiCheck{{"listed", sortedStrings(slices.Collect(maps.Keys(wantBy))), sortedStrings(slices.Collect(maps.Keys(gotBy)))}}
+	checks := []apiCheck{
+		{
+			"listed",
+			sortedStrings(slices.Collect(maps.Keys(wantBy))),
+			sortedStrings(slices.Collect(maps.Keys(gotBy))),
+		},
+	}
 
 	order := func(devs []apiBody) string {
 		labels := make([]string, 0, len(devs))
@@ -881,7 +962,11 @@ func (r *apiReplay) deviceListChecks(t *testing.T, a testcapture.Action, resp []
 }
 
 // deviceChecks compares a device's tags, owner and, with fields=all, routes.
-func (r *apiReplay) deviceChecks(prefix, alias string, all bool, want, got apiBody) []apiCheck {
+func (r *apiReplay) deviceChecks(
+	prefix, alias string,
+	all bool,
+	want, got apiBody,
+) []apiCheck {
 	label := "{device:" + alias + "}"
 
 	// Apart per read shape, so a field fixed in one shape only shows.
@@ -890,17 +975,42 @@ func (r *apiReplay) deviceChecks(prefix, alias string, all bool, want, got apiBo
 		shape = "all/"
 	}
 
-	r.observe(shape+"device-oauth-client", label, optional(want.OAuthClientID), r.credentialLabel(got.OAuthClientID))
-	r.observe(shape+"device-user", label, r.userName(want.User), got.User)
+	r.observe(
+		shape+"device-oauth-client",
+		label,
+		optional(want.OAuthClientID),
+		r.credentialLabel(got.OAuthClientID),
+	)
+	r.observe(
+		shape+"device-user",
+		label,
+		r.userName(want.User),
+		got.User,
+	)
 
 	checks := []apiCheck{
-		{prefix + "tags", sortedStrings(want.Tags), sortedStrings(got.Tags)},
-		{prefix + "owner", deviceOwner(want.Tags, r.userName(want.User)), deviceOwner(got.Tags, got.User)},
-		{prefix + "fields", deviceFields(want), deviceFields(got)},
+		{
+			prefix + "tags",
+			sortedStrings(want.Tags),
+			sortedStrings(got.Tags),
+		},
+		{
+			prefix + "owner",
+			deviceOwner(want.Tags, r.userName(want.User)),
+			deviceOwner(got.Tags, got.User),
+		},
+		{
+			prefix + "fields",
+			deviceFields(want),
+			deviceFields(got),
+		},
 	}
 
 	if all {
-		checks = append(checks, apiCheck{prefix + "routes", routesOf(want), routesOf(got)})
+		checks = append(
+			checks,
+			apiCheck{prefix + "routes", routesOf(want), routesOf(got)},
+		)
 
 		if routesOf(want) == routesOf(apiBody{}) {
 			r.observe("empty-route-lists", label, listShape(want), listShape(got))
@@ -958,7 +1068,11 @@ func routesOf(b apiBody) string {
 		return out
 	}
 
-	return fmt.Sprintf("advertised %s enabled %s", sortedStrings(list(b.AdvertisedRoutes)), sortedStrings(list(b.EnabledRoutes)))
+	return fmt.Sprintf(
+		"advertised %s enabled %s",
+		sortedStrings(list(b.AdvertisedRoutes)),
+		sortedStrings(list(b.EnabledRoutes)),
+	)
 }
 
 // listShape is how a body wrote its route lists: absent, null or [].
@@ -971,7 +1085,11 @@ func listShape(b apiBody) string {
 		return string(raw)
 	}
 
-	return "advertised " + shape(b.AdvertisedRoutes) + " enabled " + shape(b.EnabledRoutes)
+	return "advertised " + shape(
+		b.AdvertisedRoutes,
+	) + " enabled " + shape(
+		b.EnabledRoutes,
+	)
 }
 
 func presence(set bool) string {
@@ -1036,9 +1154,12 @@ func (r *apiReplay) aggregateChecks(t *testing.T) {
 			r.evaluated[key] = true
 
 			t.Run(name, func(t *testing.T) {
-				apiCompatCheck(t, key,
+				apiCompatCheck(
+					t,
+					key,
 					strings.Join(slices.Sorted(maps.Keys(seen[0])), "|"),
-					strings.Join(slices.Sorted(maps.Keys(seen[1])), "|"))
+					strings.Join(slices.Sorted(maps.Keys(seen[1])), "|"),
+				)
 			})
 		}
 	}
@@ -1088,7 +1209,11 @@ func errorTexts(raw []byte) []string {
 
 // policyCheck compares a policy answer: the HuJSON text byte for byte when
 // SaaS sent text, else the document.
-func (r *apiReplay) policyCheck(t *testing.T, a testcapture.Action, resp []byte) apiCheck {
+func (r *apiReplay) policyCheck(
+	t *testing.T,
+	a testcapture.Action,
+	resp []byte,
+) apiCheck {
 	t.Helper()
 
 	want := string(r.policyBody(t, a.Response))
@@ -1139,7 +1264,12 @@ func (r *apiReplay) etagCheck(step testcapture.Step, i int, label, hs string) ap
 // hostnames it names that the policy does not, how many detail entries for
 // which users, and whether a second principal sending the same body to the
 // same endpoint got the same answer.
-func (r *apiReplay) refusalChecks(t *testing.T, a testcapture.Action, endpoint string, sent, resp []byte) []apiCheck {
+func (r *apiReplay) refusalChecks(
+	t *testing.T,
+	a testcapture.Action,
+	endpoint string,
+	sent, resp []byte,
+) []apiCheck {
 	t.Helper()
 
 	var hostnames []string
@@ -1154,7 +1284,10 @@ func (r *apiReplay) refusalChecks(t *testing.T, a testcapture.Action, endpoint s
 		var out []string
 
 		for _, h := range hostnames {
-			if slices.ContainsFunc(texts, func(s string) bool { return strings.Contains(s, h) }) {
+			if slices.ContainsFunc(
+				texts,
+				func(s string) bool { return strings.Contains(s, h) },
+			) {
 				out = append(out, h)
 			}
 		}
@@ -1191,7 +1324,14 @@ func (r *apiReplay) refusalChecks(t *testing.T, a testcapture.Action, endpoint s
 
 	sameBody := endpoint + " " + string(sent)
 	if prev, ok := r.refusals[sameBody]; ok && bytes.Equal(prev[0], a.Response) {
-		checks = append(checks, apiCheck{"same-answer", "same", map[bool]string{true: "same", false: "differs"}[bytes.Equal(prev[1], resp)]})
+		checks = append(
+			checks,
+			apiCheck{
+				"same-answer",
+				"same",
+				map[bool]string{true: "same", false: "differs"}[bytes.Equal(prev[1], resp)],
+			},
+		)
 	}
 
 	r.refusals[sameBody] = [2][]byte{a.Response, resp}
@@ -1235,7 +1375,11 @@ func (r *apiReplay) enforcedNow(t *testing.T) string {
 // enforcedCheck compares whether a policy row changed what nodes enforce.
 // Every row starts from the baseline the first captured step installed, so
 // SaaS's change is its nodes' rules against that step's.
-func (r *apiReplay) enforcedCheck(t *testing.T, step testcapture.Step, kind, before string) (apiCheck, bool) {
+func (r *apiReplay) enforcedCheck(
+	t *testing.T,
+	step testcapture.Step,
+	kind, before string,
+) (apiCheck, bool) {
 	t.Helper()
 
 	if len(step.Captures) == 0 || kind != "api" {
@@ -1262,14 +1406,23 @@ func (r *apiReplay) enforcedCheck(t *testing.T, step testcapture.Step, kind, bef
 		name = "v1-enforced"
 	}
 
-	return apiCheck{name, changed(!maps.Equal(saas, r.saasBaseline)), changed(r.enforcedNow(t) != before)}, true
+	return apiCheck{
+		name,
+		changed(!maps.Equal(saas, r.saasBaseline)),
+		changed(r.enforcedNow(t) != before),
+	}, true
 }
 
 // v1Policy sends a policy write or validate through the v1 API. Writes
 // refused by SaaS only for their If-Match have no v1 form and are not sent.
 //
 // TODO(0.33): remove with /api/v1.
-func (r *apiReplay) v1Policy(t *testing.T, step testcapture.Step, i int, a testcapture.Action) []apiCheck {
+func (r *apiReplay) v1Policy(
+	t *testing.T,
+	step testcapture.Step,
+	i int,
+	a testcapture.Action,
+) []apiCheck {
 	t.Helper()
 
 	endpoint, _, _ := strings.Cut(a.Path, "?")
@@ -1286,7 +1439,9 @@ func (r *apiReplay) v1Policy(t *testing.T, step testcapture.Step, i int, a testc
 		return nil
 	}
 
-	body, err := json.Marshal(map[string]string{"policy": string(r.policyBody(t, a.Body))})
+	body, err := json.Marshal(
+		map[string]string{"policy": string(r.policyBody(t, a.Body))},
+	)
 	require.NoError(t, err)
 
 	if endpoint == "/tailnet/-/acl/validate" {
@@ -1298,7 +1453,13 @@ func (r *apiReplay) v1Policy(t *testing.T, step testcapture.Step, i int, a testc
 		}
 		require.NoError(t, json.Unmarshal(a.Response, &saas))
 
-		return []apiCheck{{"v1-verdict", verdict(a.Status == http.StatusOK && saas.Message == ""), verdict(isSuccess(res.status))}}
+		return []apiCheck{
+			{
+				"v1-verdict",
+				verdict(a.Status == http.StatusOK && saas.Message == ""),
+				verdict(isSuccess(res.status)),
+			},
+		}
 	}
 
 	storedBefore := r.storedPolicy()
@@ -1312,12 +1473,20 @@ func (r *apiReplay) v1Policy(t *testing.T, step testcapture.Step, i int, a testc
 	}
 
 	if a.Kind == "policy" {
-		require.Truef(t, isSuccess(res.status), "%s: setup policy: %s", step.Name, res.body)
+		require.Truef(
+			t,
+			isSuccess(res.status),
+			"%s: setup policy: %s",
+			step.Name,
+			res.body,
+		)
 
 		return nil
 	}
 
-	checks := []apiCheck{{"v1-verdict", verdict(a.Status/100 == 2), verdict(isSuccess(res.status))}}
+	checks := []apiCheck{
+		{"v1-verdict", verdict(a.Status/100 == 2), verdict(isSuccess(res.status))},
+	}
 
 	// SaaS's stored policy changed when the step's next read has a new ETag.
 	for _, next := range step.Actions[i+1:] {

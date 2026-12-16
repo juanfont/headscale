@@ -121,7 +121,12 @@ func TestTailscaleNodesJoiningHeadcale(t *testing.T) {
 	})
 
 	t.Run("create-tailscale", func(t *testing.T) {
-		err := scenario.CreateTailscaleNodesInUser(user, "unstable", count, tsic.WithNetwork(scenario.networks[scenario.testDefaultNetwork]))
+		err := scenario.CreateTailscaleNodesInUser(
+			user,
+			"unstable",
+			count,
+			tsic.WithNetwork(scenario.networks[scenario.testDefaultNetwork]),
+		)
 		if err != nil {
 			t.Fatalf("failed to add tailscale nodes: %s", err)
 		}
@@ -176,18 +181,21 @@ func TestLoginDiagnosticsHideAuthID(t *testing.T) {
 	page := "<html>" + id + "</html>"
 	form := `<form action="/confirm/` + id + `"><input name="` + registerConfirmCSRFField + `" value="x"></form>`
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.HasPrefix(r.URL.Path, "/fail/"), strings.HasPrefix(r.URL.Path, "/confirm/"):
-			w.WriteHeader(http.StatusServiceUnavailable)
-		case strings.HasPrefix(r.URL.Path, "/form/"):
-			_, _ = io.WriteString(w, form)
+	srv := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case strings.HasPrefix(r.URL.Path, "/fail/"),
+				strings.HasPrefix(r.URL.Path, "/confirm/"):
+				w.WriteHeader(http.StatusServiceUnavailable)
+			case strings.HasPrefix(r.URL.Path, "/form/"):
+				_, _ = io.WriteString(w, form)
 
-			return
-		}
+				return
+			}
 
-		_, _ = io.WriteString(w, page)
-	}))
+			_, _ = io.WriteString(w, page)
+		}),
+	)
 	defer srv.Close()
 
 	closed := httptest.NewServer(http.NotFoundHandler())

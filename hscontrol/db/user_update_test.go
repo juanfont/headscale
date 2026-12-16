@@ -73,8 +73,17 @@ func TestUserUpdatePreservesUnchangedFields(t *testing.T) {
 	// But if Updates() is used, these will also pass (and it's safer).
 	assert.Equal(t, "testuser", updatedUser.Name, "Name should be preserved")
 	assert.Equal(t, "test@example.com", updatedUser.Email, "Email should be preserved")
-	assert.True(t, updatedUser.ProviderIdentifier.Valid, "ProviderIdentifier should be preserved")
-	assert.Equal(t, "provider-123", updatedUser.ProviderIdentifier.String, "ProviderIdentifier value should be preserved")
+	assert.True(
+		t,
+		updatedUser.ProviderIdentifier.Valid,
+		"ProviderIdentifier should be preserved",
+	)
+	assert.Equal(
+		t,
+		"provider-123",
+		updatedUser.ProviderIdentifier.String,
+		"ProviderIdentifier value should be preserved",
+	)
 }
 
 // TestUserUpdateWithUpdatesMethod tests that using Updates() instead of Save()

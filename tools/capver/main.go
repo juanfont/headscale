@@ -84,10 +84,18 @@ func fetch(ctx context.Context, url, bearer string) ([]byte, error) {
 			return io.ReadAll(resp.Body)
 		case resp.StatusCode == http.StatusNotFound:
 			return nil, backoff.Permanent(fmt.Errorf("%s: %w", url, errNotFound))
-		case resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode >= http.StatusInternalServerError:
-			return nil, fmt.Errorf("%s: %w: %d", url, errUnexpectedStatusCode, resp.StatusCode)
+		case resp.StatusCode == http.StatusTooManyRequests,
+			resp.StatusCode >= http.StatusInternalServerError:
+			return nil, fmt.Errorf(
+				"%s: %w: %d",
+				url,
+				errUnexpectedStatusCode,
+				resp.StatusCode,
+			)
 		default:
-			return nil, backoff.Permanent(fmt.Errorf("%s: %w: %d", url, errUnexpectedStatusCode, resp.StatusCode))
+			return nil, backoff.Permanent(
+				fmt.Errorf("%s: %w: %d", url, errUnexpectedStatusCode, resp.StatusCode),
+			)
 		}
 	},
 		backoff.WithBackOff(fetchBackOff()),
@@ -196,7 +204,9 @@ func getMinorVersionsFromTags(tags []string) map[string]string {
 
 // getCapabilityVersions fetches container tags from GHCR, identifies minor versions,
 // and fetches the capability version for each from the Tailscale source.
-func getCapabilityVersions(ctx context.Context) (map[string]tailcfg.CapabilityVersion, error) {
+func getCapabilityVersions(
+	ctx context.Context,
+) (map[string]tailcfg.CapabilityVersion, error) {
 	// Fetch container tags from GHCR
 	tags, err := getGHCRTags(ctx)
 	if err != nil {
@@ -244,7 +254,9 @@ func sortedMinorVersions(versions map[string]tailcfg.CapabilityVersion) []string
 	return slices.SortedFunc(maps.Keys(versions), cmpver.Compare)
 }
 
-func calculateMinSupportedCapabilityVersion(versions map[string]tailcfg.CapabilityVersion) tailcfg.CapabilityVersion {
+func calculateMinSupportedCapabilityVersion(
+	versions map[string]tailcfg.CapabilityVersion,
+) tailcfg.CapabilityVersion {
 	// Since we now store minor versions directly, just sort and take the oldest of the latest N
 	minorVersions := sortedMinorVersions(versions)
 
@@ -262,7 +274,9 @@ func calculateMinSupportedCapabilityVersion(versions map[string]tailcfg.Capabili
 
 // firstTailscaleVerPerCapVer inverts versions into a map from each capability
 // version to the first (lowest-sorted) Tailscale minor version reporting it.
-func firstTailscaleVerPerCapVer(versions map[string]tailcfg.CapabilityVersion) map[tailcfg.CapabilityVersion]string {
+func firstTailscaleVerPerCapVer(
+	versions map[string]tailcfg.CapabilityVersion,
+) map[tailcfg.CapabilityVersion]string {
 	sortedVersions := sortedMinorVersions(versions)
 
 	capVerToTailscaleVer := make(map[tailcfg.CapabilityVersion]string)
@@ -277,7 +291,10 @@ func firstTailscaleVerPerCapVer(versions map[string]tailcfg.CapabilityVersion) m
 	return capVerToTailscaleVer
 }
 
-func writeCapabilityVersionsToFile(versions map[string]tailcfg.CapabilityVersion, minSupportedCapVer tailcfg.CapabilityVersion) error {
+func writeCapabilityVersionsToFile(
+	versions map[string]tailcfg.CapabilityVersion,
+	minSupportedCapVer tailcfg.CapabilityVersion,
+) error {
 	// Generate the Go code as a string
 	var content strings.Builder
 	content.WriteString("package capver\n\n")
@@ -294,8 +311,12 @@ func writeCapabilityVersionsToFile(versions map[string]tailcfg.CapabilityVersion
 
 	content.WriteString("}\n")
 
-	content.WriteString("\n\n")
-	content.WriteString("var capVerToTailscaleVer = map[tailcfg.CapabilityVersion]string{\n")
+	content.WriteString(
+		"\n\n",
+	)
+	content.WriteString(
+		"var capVerToTailscaleVer = map[tailcfg.CapabilityVersion]string{\n",
+	)
 
 	capVerToTailscaleVer := firstTailscaleVerPerCapVer(versions)
 
@@ -308,13 +329,27 @@ func writeCapabilityVersionsToFile(versions map[string]tailcfg.CapabilityVersion
 	content.WriteString("}\n\n")
 
 	// Add the [capver.SupportedMajorMinorVersions] constant
-	content.WriteString("// SupportedMajorMinorVersions is the number of major.minor Tailscale versions supported.\n")
-	fmt.Fprintf(&content, "const SupportedMajorMinorVersions = %d\n\n", supportedMajorMinorVersions)
+	content.WriteString(
+		"// SupportedMajorMinorVersions is the number of major.minor Tailscale versions supported.\n",
+	)
+	fmt.Fprintf(
+		&content,
+		"const SupportedMajorMinorVersions = %d\n\n",
+		supportedMajorMinorVersions,
+	)
 
 	// Add the [capver.MinSupportedCapabilityVersion] constant
-	content.WriteString("// MinSupportedCapabilityVersion represents the minimum capability version\n")
-	content.WriteString("// supported by this Headscale instance (latest 10 minor versions)\n")
-	fmt.Fprintf(&content, "const MinSupportedCapabilityVersion tailcfg.CapabilityVersion = %d\n", minSupportedCapVer)
+	content.WriteString(
+		"// MinSupportedCapabilityVersion represents the minimum capability version\n",
+	)
+	content.WriteString(
+		"// supported by this Headscale instance (latest 10 minor versions)\n",
+	)
+	fmt.Fprintf(
+		&content,
+		"const MinSupportedCapabilityVersion tailcfg.CapabilityVersion = %d\n",
+		minSupportedCapVer,
+	)
 
 	// Format the generated code
 	formatted, err := format.Source([]byte(content.String()))
@@ -331,7 +366,10 @@ func writeCapabilityVersionsToFile(versions map[string]tailcfg.CapabilityVersion
 	return nil
 }
 
-func writeTestDataFile(versions map[string]tailcfg.CapabilityVersion, minSupportedCapVer tailcfg.CapabilityVersion) error {
+func writeTestDataFile(
+	versions map[string]tailcfg.CapabilityVersion,
+	minSupportedCapVer tailcfg.CapabilityVersion,
+) error {
 	// Sort minor versions
 	minorVersions := sortedMinorVersions(versions)
 
@@ -428,9 +466,15 @@ func writeTestDataFile(versions map[string]tailcfg.CapabilityVersion, minSupport
 	}
 
 	// Edge cases
-	content.WriteString("\t{9001, \"\"}, // Test case for a version higher than any in the map\n")
-	content.WriteString("\t{60, \"\"},   // Test case for a version lower than any in the map\n")
-	content.WriteString("}\n")
+	content.WriteString(
+		"\t{9001, \"\"}, // Test case for a version higher than any in the map\n",
+	)
+	content.WriteString(
+		"\t{60, \"\"},   // Test case for a version lower than any in the map\n",
+	)
+	content.WriteString(
+		"}\n",
+	)
 
 	// Format the generated code
 	formatted, err := format.Source([]byte(content.String()))

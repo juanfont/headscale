@@ -74,7 +74,11 @@ func TestApproveRoutesWithPolicy_NeverRemovesApprovedRoutes(t *testing.T) {
 		}
 	}`
 
-	pm, err := policyv2.NewPolicyManager([]byte(policyJSON), users, views.SliceOf([]types.NodeView{node1.View(), node2.View()}))
+	pm, err := policyv2.NewPolicyManager(
+		[]byte(policyJSON),
+		users,
+		views.SliceOf([]types.NodeView{node1.View(), node2.View()}),
+	)
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -192,18 +196,40 @@ func TestApproveRoutesWithPolicy_NeverRemovesApprovedRoutes(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotApproved, gotChanged := ApproveRoutesWithPolicy(pm, tt.node.View(), tt.currentApproved, views.SliceOf(tt.announcedRoutes))
+			gotApproved, gotChanged := ApproveRoutesWithPolicy(
+				pm,
+				tt.node.View(),
+				tt.currentApproved,
+				views.SliceOf(tt.announcedRoutes),
+			)
 
-			assert.Equal(t, tt.wantChanged, gotChanged, "changed flag mismatch: %s", tt.description)
+			assert.Equal(
+				t,
+				tt.wantChanged,
+				gotChanged,
+				"changed flag mismatch: %s",
+				tt.description,
+			)
 
 			// Sort for comparison since ApproveRoutesWithPolicy sorts the results
 			slices.SortFunc(tt.wantApproved, netip.Prefix.Compare)
-			assert.Equal(t, tt.wantApproved, gotApproved, "approved routes mismatch: %s", tt.description)
+			assert.Equal(
+				t,
+				tt.wantApproved,
+				gotApproved,
+				"approved routes mismatch: %s",
+				tt.description,
+			)
 
 			// Verify that all previously approved routes are still present
 			for _, prevRoute := range tt.currentApproved {
-				assert.Contains(t, gotApproved, prevRoute,
-					"previously approved route %s was removed - this should never happen", prevRoute)
+				assert.Contains(
+					t,
+					gotApproved,
+					prevRoute,
+					"previously approved route %s was removed - this should never happen",
+					prevRoute,
+				)
 			}
 		})
 	}
@@ -328,7 +354,12 @@ func TestApproveRoutesWithPolicy_NilAndEmptyCases(t *testing.T) {
 					pm = nil
 				}
 
-				gotApproved, gotChanged := ApproveRoutesWithPolicy(pm, node.View(), tt.currentApproved, views.SliceOf(tt.announcedRoutes))
+				gotApproved, gotChanged := ApproveRoutesWithPolicy(
+					pm,
+					node.View(),
+					tt.currentApproved,
+					views.SliceOf(tt.announcedRoutes),
+				)
 
 				assert.Equal(t, tt.wantChanged, gotChanged, "changed flag mismatch")
 
@@ -337,7 +368,12 @@ func TestApproveRoutesWithPolicy_NilAndEmptyCases(t *testing.T) {
 					assert.Nil(t, gotApproved, "expected nil approved routes")
 				} else {
 					slices.SortFunc(tt.wantApproved, netip.Prefix.Compare)
-					assert.Equal(t, tt.wantApproved, gotApproved, "approved routes mismatch")
+					assert.Equal(
+						t,
+						tt.wantApproved,
+						gotApproved,
+						"approved routes mismatch",
+					)
 				}
 			})
 		}
@@ -369,19 +405,33 @@ func TestApproveRoutesWithPolicyLargeRouteSet(t *testing.T) {
 		User:           new(user),
 		ApprovedRoutes: current,
 	}
-	pm, err := policyv2.NewPolicyManager([]byte(`{
+	pm, err := policyv2.NewPolicyManager(
+		[]byte(`{
 		"acls": [],
 		"autoApprovers": {"routes": {"10.0.0.0/8": ["router@"]}}
-	}`), []types.User{user}, types.Nodes{n}.ViewSlice())
+	}`),
+		[]types.User{user},
+		types.Nodes{n}.ViewSlice(),
+	)
 	require.NoError(t, err)
 
-	approved, changed := ApproveRoutesWithPolicy(pm, n.View(), current, views.SliceOf(announced))
+	approved, changed := ApproveRoutesWithPolicy(
+		pm,
+		n.View(),
+		current,
+		views.SliceOf(announced),
+	)
 	require.True(t, changed)
 	require.Equal(t, want, approved)
 	require.Equal(t, currentBefore, current, "existing approvals must remain immutable")
 	require.Equal(t, announcedBefore, announced, "announcements must remain immutable")
 
-	again, changed := ApproveRoutesWithPolicy(pm, n.View(), approved, views.SliceOf(announced))
+	again, changed := ApproveRoutesWithPolicy(
+		pm,
+		n.View(),
+		approved,
+		views.SliceOf(announced),
+	)
 	require.False(t, changed)
 	require.Equal(t, want, again)
 }
@@ -402,10 +452,14 @@ func BenchmarkApproveRoutesWithPolicyLargeRouteSet(b *testing.B) {
 		UserID: new(user.ID),
 		User:   new(user),
 	}
-	pm, err := policyv2.NewPolicyManager([]byte(`{
+	pm, err := policyv2.NewPolicyManager(
+		[]byte(`{
 		"acls": [],
 		"autoApprovers": {"routes": {"10.0.0.0/8": ["router@"]}}
-	}`), []types.User{user}, types.Nodes{n}.ViewSlice())
+	}`),
+		[]types.User{user},
+		types.Nodes{n}.ViewSlice(),
+	)
 	require.NoError(b, err)
 
 	for _, retained := range []int{0, len(routes) / 2, len(routes)} {
@@ -421,7 +475,11 @@ func BenchmarkApproveRoutesWithPolicyLargeRouteSet(b *testing.B) {
 
 			for b.Loop() {
 				approved, changed = ApproveRoutesWithPolicy(
-					pm, n.View(), current, views.SliceOf(routes))
+					pm,
+					n.View(),
+					current,
+					views.SliceOf(routes),
+				)
 			}
 
 			if len(approved) != len(routes) || changed != (retained < len(routes)) {

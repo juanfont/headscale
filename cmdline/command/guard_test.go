@@ -71,7 +71,11 @@ func TestGuardOf(t *testing.T) {
 	require.Nil(t, guardOf(struct {
 		User clientv0.User `arg:"user"`
 	}{User: clientv0.User{Id: "3"}}))
-	require.Nil(t, guardOf(NoInput{}), "no target, no guard")
+	require.Nil(
+		t,
+		guardOf(NoInput{}),
+		"no target, no guard",
+	)
 }
 
 // guarded is an entity with a revision, as a node is.

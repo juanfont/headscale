@@ -59,13 +59,27 @@ func TestResolveMagicDNS(t *testing.T) {
 					"ip", peerFQDN,
 				}
 				result, _, err := client.Execute(command)
-				assert.NoError(ct, err, "Failed to execute resolve/ip command %s from %s", peerFQDN, client.Hostname())
+				assert.NoError(
+					ct,
+					err,
+					"Failed to execute resolve/ip command %s from %s",
+					peerFQDN,
+					client.Hostname(),
+				)
 
 				ips, err := peer.IPs()
 				assert.NoError(ct, err, "Failed to get IPs for %s", peer.Hostname())
 
 				for _, ip := range ips {
-					assert.Contains(ct, result, ip.String(), "IP %s should be found in DNS resolution result from %s to %s", ip.String(), client.Hostname(), peer.Hostname())
+					assert.Contains(
+						ct,
+						result,
+						ip.String(),
+						"IP %s should be found in DNS resolution result from %s to %s",
+						ip.String(),
+						client.Hostname(),
+						peer.Hostname(),
+					)
 				}
 			}, integrationutil.StatusReadyTimeout, 2*time.Second)
 		}
@@ -124,7 +138,12 @@ func TestResolveMagicDNSExtraRecordsPath(t *testing.T) {
 	requireNoErrListClientIPs(t, err)
 
 	for _, client := range allClients {
-		assertCommandOutputContains(t, client, []string{"dig", "test.myvpn.example.com"}, "6.6.6.6")
+		assertCommandOutputContains(
+			t,
+			client,
+			[]string{"dig", "test.myvpn.example.com"},
+			"6.6.6.6",
+		)
 	}
 
 	hs, err := scenario.Headscale()
@@ -143,7 +162,12 @@ func TestResolveMagicDNSExtraRecordsPath(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, client := range allClients {
-		assertCommandOutputContains(t, client, []string{"dig", "docker.myvpn.example.com"}, "2.2.2.2")
+		assertCommandOutputContains(
+			t,
+			client,
+			[]string{"dig", "docker.myvpn.example.com"},
+			"2.2.2.2",
+		)
 	}
 
 	// Write a new file and move it to the path to ensure the reload
@@ -161,8 +185,18 @@ func TestResolveMagicDNSExtraRecordsPath(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, client := range allClients {
-		assertCommandOutputContains(t, client, []string{"dig", "test.myvpn.example.com"}, "6.6.6.6")
-		assertCommandOutputContains(t, client, []string{"dig", "otherrecord.myvpn.example.com"}, "7.7.7.7")
+		assertCommandOutputContains(
+			t,
+			client,
+			[]string{"dig", "test.myvpn.example.com"},
+			"6.6.6.6",
+		)
+		assertCommandOutputContains(
+			t,
+			client,
+			[]string{"dig", "otherrecord.myvpn.example.com"},
+			"7.7.7.7",
+		)
 	}
 
 	// Write a new file and copy it to the path to ensure the reload
@@ -181,7 +215,12 @@ func TestResolveMagicDNSExtraRecordsPath(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, client := range allClients {
-		assertCommandOutputContains(t, client, []string{"dig", "copy.myvpn.example.com"}, "8.8.8.8")
+		assertCommandOutputContains(
+			t,
+			client,
+			[]string{"dig", "copy.myvpn.example.com"},
+			"8.8.8.8",
+		)
 	}
 
 	// Write in place to ensure pipe like behaviour works
@@ -197,7 +236,12 @@ func TestResolveMagicDNSExtraRecordsPath(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, client := range allClients {
-		assertCommandOutputContains(t, client, []string{"dig", "docker.myvpn.example.com"}, "9.9.9.9")
+		assertCommandOutputContains(
+			t,
+			client,
+			[]string{"dig", "docker.myvpn.example.com"},
+			"9.9.9.9",
+		)
 	}
 
 	// Delete the file and create a new one to ensure it is picked up again.
@@ -219,6 +263,11 @@ func TestResolveMagicDNSExtraRecordsPath(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, client := range allClients {
-		assertCommandOutputContains(t, client, []string{"dig", "copy.myvpn.example.com"}, "8.8.8.8")
+		assertCommandOutputContains(
+			t,
+			client,
+			[]string{"dig", "copy.myvpn.example.com"},
+			"8.8.8.8",
+		)
 	}
 }

@@ -241,10 +241,14 @@ func TestCredentialAnswersWhole(t *testing.T) {
 			`{"userId": "`+aliceID+`", "expiry": "2099-01-02T03:04:05Z"}`,
 		)
 		k := decodeCreatedAPIKey(t, rec)
-		requireAnswer(t, `{"id": "`+k.ID+`", "prefix": "`+k.Prefix+`",
+		requireAnswer(
+			t,
+			`{"id": "`+k.ID+`", "prefix": "`+k.Prefix+`",
 			"owner": {"user": {"id": "`+aliceID+`", "name": "alice", "loginName": "alice", "displayName": "", "email": ""}, "tags": []},
 			"state": "valid", "expiry": "2099-01-02T03:04:05Z", "created": "`+rfc3339(*k.Created)+`",
-			"lastSeen": null, "revoked": null, "removal": null, "key": "`+k.Key+`"}`, rec.Body.Bytes())
+			"lastSeen": null, "revoked": null, "removal": null, "key": "`+k.Key+`"}`,
+			rec.Body.Bytes(),
+		)
 	})
 
 	t.Run("an API key with no owner, revoked", func(t *testing.T) {
@@ -260,9 +264,13 @@ func TestCredentialAnswersWhole(t *testing.T) {
 
 		rec := api.Get(Prefix+"/api-keys/"+k.ID, auth)
 		got := getAPIKey(t, api, auth, k.ID)
-		requireAnswer(t, `{"id": "`+k.ID+`", "prefix": "`+k.Prefix+`", "owner": null,
+		requireAnswer(
+			t,
+			`{"id": "`+k.ID+`", "prefix": "`+k.Prefix+`", "owner": null,
 			"state": "revoked", "expiry": "2099-01-02T03:04:05Z", "created": "`+rfc3339(*k.Created)+`",
-			"lastSeen": null, "revoked": "`+rfc3339(*got.Revoked)+`", "removal": "`+rfc3339(got.Revoked.Add(7*24*time.Hour))+`"}`, rec.Body.Bytes())
+			"lastSeen": null, "revoked": "`+rfc3339(*got.Revoked)+`", "removal": "`+rfc3339(got.Revoked.Add(7*24*time.Hour))+`"}`,
+			rec.Body.Bytes(),
+		)
 	})
 
 	t.Run("an API key made by the old API", func(t *testing.T) {
@@ -273,9 +281,13 @@ func TestCredentialAnswersWhole(t *testing.T) {
 		require.NoError(t, err)
 
 		id := strconv.FormatUint(old.ID, 10)
-		requireAnswer(t, `{"id": "`+id+`", "prefix": "`+old.Prefix+`", "owner": null,
+		requireAnswer(
+			t,
+			`{"id": "`+id+`", "prefix": "`+old.Prefix+`", "owner": null,
 			"state": "valid", "expiry": "2099-01-02T03:04:05.123456Z", "created": "`+rfc3339(micro(*stored.CreatedAt))+`",
-			"lastSeen": null, "revoked": null, "removal": null}`, api.Get(Prefix+"/api-keys/"+id, auth).Body.Bytes())
+			"lastSeen": null, "revoked": null, "removal": null}`,
+			api.Get(Prefix+"/api-keys/"+id, auth).Body.Bytes(),
+		)
 	})
 
 	t.Run("an OAuth client", func(t *testing.T) {

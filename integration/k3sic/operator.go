@@ -38,7 +38,9 @@ func (k *K3sInContainer) ApplyManifest(name, manifest string) error {
 // (hsic.HeadscaleInContainer.GetIPEndpoint) so the pods need no DNS or CA. The
 // operator and proxy images come from ghcr at the capver-derived tag. Blocks
 // (helm --wait) until the operator deployment is available.
-func (k *K3sInContainer) InstallOperator(loginServer, clientID, clientSecret string) error {
+func (k *K3sInContainer) InstallOperator(
+	loginServer, clientID, clientSecret string,
+) error {
 	repoAdd := "helm repo add tailscale https://pkgs.tailscale.com/helmcharts && helm repo update"
 
 	_, stderr, err := k.Execute([]string{shellBin, "-c", repoAdd})
@@ -50,7 +52,12 @@ func (k *K3sInContainer) InstallOperator(loginServer, clientID, clientSecret str
 		kubectlBin, "create", "namespace", tailscaleNamespace,
 	})
 	if err != nil {
-		return fmt.Errorf("creating %s namespace (stderr: %s): %w", tailscaleNamespace, stderr, err)
+		return fmt.Errorf(
+			"creating %s namespace (stderr: %s): %w",
+			tailscaleNamespace,
+			stderr,
+			err,
+		)
 	}
 
 	// Precreate the operator-oauth Secret with --from-literal instead of the
@@ -59,12 +66,23 @@ func (k *K3sInContainer) InstallOperator(loginServer, clientID, clientSecret str
 	// rejects it. --from-literal always stores strings. The chart uses a Secret
 	// named operator-oauth when oauth.clientId is unset.
 	_, stderr, err = k.Execute([]string{
-		kubectlBin, "-n", tailscaleNamespace, "create", "secret", "generic", "operator-oauth",
+		kubectlBin,
+		"-n",
+		tailscaleNamespace,
+		"create",
+		"secret",
+		"generic",
+		"operator-oauth",
 		"--from-literal=client_id=" + clientID,
 		"--from-literal=client_secret=" + clientSecret,
 	})
 	if err != nil {
-		return dockertestutil.Redactf(err, "creating operator-oauth secret (stderr: %s): %v", stderr, err)
+		return dockertestutil.Redactf(
+			err,
+			"creating operator-oauth secret (stderr: %s): %v",
+			stderr,
+			err,
+		)
 	}
 
 	opRepo, opTag, _ := strings.Cut(OperatorImage(), ":")
@@ -88,7 +106,13 @@ func (k *K3sInContainer) InstallOperator(loginServer, clientID, clientSecret str
 	_, stderr, err = k.Execute(install)
 	if err != nil {
 		k.DumpDiagnostics()
-		return dockertestutil.Redactf(err, "helm install operator (stderr: %s): %v", stderr, err)
+
+		return dockertestutil.Redactf(
+			err,
+			"helm install operator (stderr: %s): %v",
+			stderr,
+			err,
+		)
 	}
 
 	// hsic serves the embedded DERP without TLS, but a proxy dials DERP over HTTPS
@@ -109,7 +133,8 @@ func (k *K3sInContainer) InstallOperator(loginServer, clientID, clientSecret str
 const DERPWebsocketProxyClass = "headscale-derp-ws"
 
 func (k *K3sInContainer) applyDERPWebsocketProxyClass() error {
-	manifest := fmt.Sprintf(`apiVersion: tailscale.com/v1alpha1
+	manifest := fmt.Sprintf(
+		`apiVersion: tailscale.com/v1alpha1
 kind: ProxyClass
 metadata:
   name: %s
@@ -122,7 +147,9 @@ spec:
             value: "true"
           - name: TS_DEBUG_USE_DERP_HTTP
             value: "true"
-`, DERPWebsocketProxyClass)
+`,
+		DERPWebsocketProxyClass,
+	)
 
 	return k.ApplyManifest("proxyclass-"+DERPWebsocketProxyClass, manifest)
 }
@@ -130,8 +157,12 @@ spec:
 // DeployConnector applies a Connector CR advertising an egress subnet router for
 // advertiseRoutes, tagged with tags. The operator provisions a proxy and
 // registers it as a node in Headscale.
-func (k *K3sInContainer) DeployConnector(name string, tags, advertiseRoutes []string) error {
-	manifest := fmt.Sprintf(`apiVersion: tailscale.com/v1alpha1
+func (k *K3sInContainer) DeployConnector(
+	name string,
+	tags, advertiseRoutes []string,
+) error {
+	manifest := fmt.Sprintf(
+		`apiVersion: tailscale.com/v1alpha1
 kind: Connector
 metadata:
   name: %s
@@ -142,7 +173,12 @@ spec:
   subnetRouter:
     advertiseRoutes:
 %s
-`, name, DERPWebsocketProxyClass, yamlList(tags, 4), yamlList(advertiseRoutes, 6))
+`,
+		name,
+		DERPWebsocketProxyClass,
+		yamlList(tags, 4),
+		yamlList(advertiseRoutes, 6),
+	)
 
 	return k.ApplyManifest("connector-"+name, manifest)
 }
@@ -150,8 +186,13 @@ spec:
 // DeployProxyGroup applies a ProxyGroup CR of the given type ("ingress" or
 // "egress") with replicas proxies tagged with tags. ProxyGroups are the current
 // way to run a pool of operator proxies for HA ingress/egress.
-func (k *K3sInContainer) DeployProxyGroup(name, proxyType string, replicas int, tags []string) error {
-	manifest := fmt.Sprintf(`apiVersion: tailscale.com/v1alpha1
+func (k *K3sInContainer) DeployProxyGroup(
+	name, proxyType string,
+	replicas int,
+	tags []string,
+) error {
+	manifest := fmt.Sprintf(
+		`apiVersion: tailscale.com/v1alpha1
 kind: ProxyGroup
 metadata:
   name: %s
@@ -161,7 +202,13 @@ spec:
   proxyClass: %s
   tags:
 %s
-`, name, proxyType, replicas, DERPWebsocketProxyClass, yamlList(tags, 4))
+`,
+		name,
+		proxyType,
+		replicas,
+		DERPWebsocketProxyClass,
+		yamlList(tags, 4),
+	)
 
 	return k.ApplyManifest("proxygroup-"+name, manifest)
 }
@@ -171,7 +218,8 @@ spec:
 // ClusterIP Service of the same name on port 80. Use it as the in-cluster target
 // for connectivity tests; expose it to the tailnet with [ExposeServiceToTailnet].
 func (k *K3sInContainer) DeployEchoServer(name string) error {
-	manifest := fmt.Sprintf(`apiVersion: apps/v1
+	manifest := fmt.Sprintf(
+		`apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: %s
@@ -202,7 +250,13 @@ spec:
   ports:
     - port: 80
       targetPort: 80
-`, name, name, name, name, name)
+`,
+		name,
+		name,
+		name,
+		name,
+		name,
+	)
 
 	return k.ApplyManifest("echo-"+name, manifest)
 }
@@ -213,7 +267,8 @@ spec:
 // node outside the cluster (a regular tsic client) can reach the service over
 // the tailnet.
 func (k *K3sInContainer) ExposeServiceToTailnet(name string, tags []string) error {
-	manifest := fmt.Sprintf(`apiVersion: v1
+	manifest := fmt.Sprintf(
+		`apiVersion: v1
 kind: Service
 metadata:
   name: %s-ts
@@ -228,7 +283,12 @@ spec:
   ports:
     - port: 80
       targetPort: 80
-`, name, strings.Join(tags, ","), DERPWebsocketProxyClass, name)
+`,
+		name,
+		strings.Join(tags, ","),
+		DERPWebsocketProxyClass,
+		name,
+	)
 
 	return k.ApplyManifest("expose-"+name, manifest)
 }

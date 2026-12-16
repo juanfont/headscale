@@ -79,7 +79,14 @@ func TestSafeHostinfo_MarshalZerologObject(t *testing.T) {
 				zf.Hostname: "myhost",
 				zf.OS:       "linux",
 			},
-			wantAbsent: []string{"os_version", "device_model", "ipn_version", "OSVersion", "DeviceModel", "IPNVersion"},
+			wantAbsent: []string{
+				"os_version",
+				"device_model",
+				"ipn_version",
+				"OSVersion",
+				"DeviceModel",
+				"IPNVersion",
+			},
 		},
 	}
 

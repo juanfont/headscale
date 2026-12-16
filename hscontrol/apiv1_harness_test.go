@@ -90,7 +90,10 @@ func nodeStoreWriters() map[string]bool {
 	ids := map[string]bool{}
 
 	for g := range strings.SplitSeq(buf.String(), "\n\n") {
-		if strings.Contains(g, "\ncreated by github.com/juanfont/headscale/hscontrol/state.(*NodeStore).Start in ") {
+		if strings.Contains(
+			g,
+			"\ncreated by github.com/juanfont/headscale/hscontrol/state.(*NodeStore).Start in ",
+		) {
 			id, _, _ := strings.Cut(strings.TrimPrefix(g, "goroutine "), " ")
 			ids[id] = true
 		}
@@ -147,7 +150,11 @@ func (h *apiV1Harness) callHuma(method, path string, body []byte) httpResult {
 // assertParity asserts the Huma response matches the golden: equal status, and
 // for success an equal JSON body (timestamps neutralised). Error bodies are not
 // compared; TestAPIV1ErrorBody pins their shape.
-func (h *apiV1Harness) assertParity(t *testing.T, method, path string, body []byte) httpResult {
+func (h *apiV1Harness) assertParity(
+	t *testing.T,
+	method, path string,
+	body []byte,
+) httpResult {
 	t.Helper()
 
 	hum := h.callHuma(method, path, body)
@@ -184,8 +191,13 @@ func assertParityIsolated(
 func assertStatus(t *testing.T, got httpResult, want int) {
 	t.Helper()
 
-	assert.Equalf(t, want, got.status,
-		"unexpected HTTP status (golden-independent guard); body: %s", got.body)
+	assert.Equalf(
+		t,
+		want,
+		got.status,
+		"unexpected HTTP status (golden-independent guard); body: %s",
+		got.body,
+	)
 }
 
 func isSuccess(status int) bool {
@@ -231,15 +243,27 @@ func assertAgainstGolden(t *testing.T, method, path string, hum httpResult) {
 	}
 
 	raw, err := os.ReadFile(gpath)
-	require.NoErrorf(t, err,
+	require.NoErrorf(
+		t,
+		err,
 		"missing golden %s for %s %s — run with HEADSCALE_UPDATE_GOLDEN=1 to generate",
-		gpath, method, path)
+		gpath,
+		method,
+		path,
+	)
 
 	var golden goldenRecord
 	require.NoErrorf(t, json.Unmarshal(raw, &golden), "decoding golden %s", gpath)
 
-	assert.Equalf(t, golden.Status, hum.status,
-		"status mismatch for %s %s\nhuma body: %s", method, path, hum.body)
+	assert.Equalf(
+		t,
+		golden.Status,
+		hum.status,
+		"status mismatch for %s %s\nhuma body: %s",
+		method,
+		path,
+		hum.body,
+	)
 
 	if isSuccess(golden.Status) {
 		var goldenBody any
@@ -247,8 +271,14 @@ func assertAgainstGolden(t *testing.T, method, path string, hum httpResult) {
 			goldenBody = normalizeJSON(t, golden.Body, true)
 		}
 
-		assert.Equalf(t, goldenBody, normalizeJSON(t, hum.body, true),
-			"body mismatch for %s %s", method, path)
+		assert.Equalf(
+			t,
+			goldenBody,
+			normalizeJSON(t, hum.body, true),
+			"body mismatch for %s %s",
+			method,
+			path,
+		)
 	}
 }
 
@@ -273,10 +303,18 @@ func writeGolden(t *testing.T, gpath string, hum httpResult) {
 	out, err := json.MarshalIndent(rec, "", "  ")
 	require.NoErrorf(t, err, "marshalling golden record for %s", gpath)
 
-	require.NoErrorf(t, os.MkdirAll(filepath.Dir(gpath), 0o755),
-		"creating golden dir for %s", gpath)
-	require.NoErrorf(t, os.WriteFile(gpath, append(out, '\n'), 0o600),
-		"writing golden %s", gpath)
+	require.NoErrorf(
+		t,
+		os.MkdirAll(filepath.Dir(gpath), 0o755),
+		"creating golden dir for %s",
+		gpath,
+	)
+	require.NoErrorf(
+		t,
+		os.WriteFile(gpath, append(out, '\n'), 0o600),
+		"writing golden %s",
+		gpath,
+	)
 
 	t.Logf("updated golden %s", gpath)
 }

@@ -1259,13 +1259,19 @@ func TestReduceRoutes(t *testing.T) {
 					{
 						SrcIPs: []string{"100.64.0.2"}, // node
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "10.10.10.0/24", Ports: tailcfg.PortRange{First: 22, Last: 22}}, // Only SSH
+							{
+								IP:    "10.10.10.0/24",
+								Ports: tailcfg.PortRange{First: 22, Last: 22},
+							}, // Only SSH
 						},
 					},
 					{
 						SrcIPs: []string{"100.64.0.2"}, // node
 						DstPorts: []tailcfg.NetPortRange{
-							{IP: "10.10.11.0/24", Ports: tailcfg.PortRange{First: 80, Last: 80}}, // Only HTTP
+							{
+								IP:    "10.10.11.0/24",
+								Ports: tailcfg.PortRange{First: 80, Last: 80},
+							}, // Only HTTP
 						},
 					},
 				},
@@ -1648,9 +1654,12 @@ func TestReduceRoutesDerivesNodeRoutesOnce(t *testing.T) {
 	}
 	matchers := matcher.MatchesFromFilterRules([]tailcfg.FilterRule{{
 		SrcIPs: []string{"*"},
-		DstPorts: []tailcfg.NetPortRange{{
-			IP: "192.0.2.0/24", Ports: tailcfg.PortRangeAny,
-		}},
+		DstPorts: []tailcfg.NetPortRange{
+			{
+				IP:    "192.0.2.0/24",
+				Ports: tailcfg.PortRangeAny,
+			},
+		},
 	}})
 
 	var reduced []netip.Prefix
@@ -1666,7 +1675,10 @@ func TestReduceRoutesDerivesNodeRoutesOnce(t *testing.T) {
 	})
 
 	require.Nil(t, reduced)
-	require.LessOrEqual(t, bulk, single+1,
+	require.LessOrEqual(
+		t,
+		bulk,
+		single+1,
 		"route derivation must not repeat for each candidate",
 	)
 }
@@ -1687,9 +1699,12 @@ func BenchmarkReduceRoutesOwnPrimaries(b *testing.B) {
 	}
 	matchers := matcher.MatchesFromFilterRules([]tailcfg.FilterRule{{
 		SrcIPs: []string{"*"},
-		DstPorts: []tailcfg.NetPortRange{{
-			IP: "192.0.2.0/24", Ports: tailcfg.PortRangeAny,
-		}},
+		DstPorts: []tailcfg.NetPortRange{
+			{
+				IP:    "192.0.2.0/24",
+				Ports: tailcfg.PortRangeAny,
+			},
+		},
 	}})
 
 	var reduced []netip.Prefix

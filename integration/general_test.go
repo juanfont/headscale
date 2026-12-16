@@ -441,7 +441,8 @@ func TestTaildrop(t *testing.T) {
 
 	// Every node may reach every other, as with no policy; a key for tags
 	// needs tags the policy names.
-	err = scenario.CreateHeadscaleEnv([]tsic.Option{},
+	err = scenario.CreateHeadscaleEnv(
+		[]tsic.Option{},
 		hsic.WithTestName("taildrop"),
 		hsic.WithACLPolicy(&policyv2.Policy{
 			ACLs: []policyv2.ACL{{
@@ -535,9 +536,15 @@ func TestTaildrop(t *testing.T) {
 
 	// Expected: len(MustTestVersions) for user1 + len(MustTestVersions) for user2 + 1 tagged
 	expectedClientCount := len(MustTestVersions)*2 + 1
-	require.Len(t, allClients, expectedClientCount,
+	require.Len(
+		t,
+		allClients,
+		expectedClientCount,
 		"should have %d clients: %d user1 + %d user2 + 1 tagged",
-		expectedClientCount, len(MustTestVersions), len(MustTestVersions))
+		expectedClientCount,
+		len(MustTestVersions),
+		len(MustTestVersions),
+	)
 
 	err = scenario.WaitForTailscaleSync()
 	requireNoErrSync(t, err)
@@ -583,19 +590,34 @@ func TestTaildrop(t *testing.T) {
 					if peer.Hostname() == client.Hostname() {
 						continue
 					}
-					assert.True(ct, isInFileTargets(fts, peer.Hostname()),
-						"user1 client %s should see user1 peer %s in FileTargets", client.Hostname(), peer.Hostname())
+					assert.True(
+						ct,
+						isInFileTargets(fts, peer.Hostname()),
+						"user1 client %s should see user1 peer %s in FileTargets",
+						client.Hostname(),
+						peer.Hostname(),
+					)
 				}
 
 				// Should NOT see user2 clients
 				for _, peer := range user2Clients {
-					assert.False(ct, isInFileTargets(fts, peer.Hostname()),
-						"user1 client %s should NOT see user2 peer %s in FileTargets", client.Hostname(), peer.Hostname())
+					assert.False(
+						ct,
+						isInFileTargets(fts, peer.Hostname()),
+						"user1 client %s should NOT see user2 peer %s in FileTargets",
+						client.Hostname(),
+						peer.Hostname(),
+					)
 				}
 
 				// Should NOT see tagged client
-				assert.False(ct, isInFileTargets(fts, taggedClient.Hostname()),
-					"user1 client %s should NOT see tagged client %s in FileTargets", client.Hostname(), taggedClient.Hostname())
+				assert.False(
+					ct,
+					isInFileTargets(fts, taggedClient.Hostname()),
+					"user1 client %s should NOT see tagged client %s in FileTargets",
+					client.Hostname(),
+					taggedClient.Hostname(),
+				)
 			}, integrationutil.ScaledTimeout(10*time.Second), 1*time.Second)
 		}
 	})
@@ -612,19 +634,34 @@ func TestTaildrop(t *testing.T) {
 					if peer.Hostname() == client.Hostname() {
 						continue
 					}
-					assert.True(ct, isInFileTargets(fts, peer.Hostname()),
-						"user2 client %s should see user2 peer %s in FileTargets", client.Hostname(), peer.Hostname())
+					assert.True(
+						ct,
+						isInFileTargets(fts, peer.Hostname()),
+						"user2 client %s should see user2 peer %s in FileTargets",
+						client.Hostname(),
+						peer.Hostname(),
+					)
 				}
 
 				// Should NOT see user1 clients
 				for _, peer := range user1Clients {
-					assert.False(ct, isInFileTargets(fts, peer.Hostname()),
-						"user2 client %s should NOT see user1 peer %s in FileTargets", client.Hostname(), peer.Hostname())
+					assert.False(
+						ct,
+						isInFileTargets(fts, peer.Hostname()),
+						"user2 client %s should NOT see user1 peer %s in FileTargets",
+						client.Hostname(),
+						peer.Hostname(),
+					)
 				}
 
 				// Should NOT see tagged client
-				assert.False(ct, isInFileTargets(fts, taggedClient.Hostname()),
-					"user2 client %s should NOT see tagged client %s in FileTargets", client.Hostname(), taggedClient.Hostname())
+				assert.False(
+					ct,
+					isInFileTargets(fts, taggedClient.Hostname()),
+					"user2 client %s should NOT see tagged client %s in FileTargets",
+					client.Hostname(),
+					taggedClient.Hostname(),
+				)
 			}, integrationutil.ScaledTimeout(10*time.Second), 1*time.Second)
 		}
 	})
@@ -881,8 +918,12 @@ func TestUpdateHostnameFromClient(t *testing.T) {
 			assert.Equal(ct, hostname, node.Hostname, "Node name should match hostname")
 
 			// GivenName is sanitised via [dnsname.SanitizeHostname] (SaaS algorithm).
-			assert.Equal(ct, dnsname.SanitizeHostname(hostname), node.Name,
-				"Given name should match SaaS hostname-sanitisation rules")
+			assert.Equal(
+				ct,
+				dnsname.SanitizeHostname(hostname),
+				node.Name,
+				"Given name should match SaaS hostname-sanitisation rules",
+			)
 		}
 	}, integrationutil.ScaledTimeout(20*time.Second), 1*time.Second)
 
@@ -897,7 +938,8 @@ func TestUpdateHostnameFromClient(t *testing.T) {
 				node.Id,
 				"--name",
 				givenName,
-			})
+			},
+		)
 		require.NoError(t, err)
 	}
 
@@ -918,25 +960,49 @@ func TestUpdateHostnameFromClient(t *testing.T) {
 			// Check self node
 			selfID := string(status.Self.ID)
 			expectedDNS := expectedDNSNames[selfID]
-			assert.Equal(ct, expectedDNS, status.Self.DNSName,
-				"Self DNSName should be renamed for client %s (ID: %s)", client.Hostname(), selfID)
+			assert.Equal(
+				ct,
+				expectedDNS,
+				status.Self.DNSName,
+				"Self DNSName should be renamed for client %s (ID: %s)",
+				client.Hostname(),
+				selfID,
+			)
 
 			// HostName should remain as the original client-reported hostname
 			originalHostname := hostnames[selfID]
-			assert.Equal(ct, originalHostname, status.Self.HostName,
-				"Self HostName should remain unchanged for client %s (ID: %s)", client.Hostname(), selfID)
+			assert.Equal(
+				ct,
+				originalHostname,
+				status.Self.HostName,
+				"Self HostName should remain unchanged for client %s (ID: %s)",
+				client.Hostname(),
+				selfID,
+			)
 
 			// Check peers
 			for _, peer := range status.Peer {
 				peerID := string(peer.ID)
 				if expectedDNS, ok := expectedDNSNames[peerID]; ok {
-					assert.Equal(ct, expectedDNS, peer.DNSName,
-						"Peer DNSName should be renamed for peer ID %s as seen by client %s", peerID, client.Hostname())
+					assert.Equal(
+						ct,
+						expectedDNS,
+						peer.DNSName,
+						"Peer DNSName should be renamed for peer ID %s as seen by client %s",
+						peerID,
+						client.Hostname(),
+					)
 
 					// HostName should remain as the original client-reported hostname
 					originalHostname := hostnames[peerID]
-					assert.Equal(ct, originalHostname, peer.HostName,
-						"Peer HostName should remain unchanged for peer ID %s as seen by client %s", peerID, client.Hostname())
+					assert.Equal(
+						ct,
+						originalHostname,
+						peer.HostName,
+						"Peer HostName should remain unchanged for peer ID %s as seen by client %s",
+						peerID,
+						client.Hostname(),
+					)
 				}
 			}
 		}
@@ -1062,8 +1128,12 @@ func quiescedMapResponseCounts(
 		current, err := mapResponseCountsByType(headscale)
 		assert.NoError(ct, err)
 		assert.NotEmpty(ct, current, "metrics should carry the map response counter")
-		assert.Equal(ct, previous, current[peersMapResponseType],
-			"whole-peer fan-out is still moving")
+		assert.Equal(
+			ct,
+			previous,
+			current[peersMapResponseType],
+			"whole-peer fan-out is still moving",
+		)
 
 		previous = current[peersMapResponseType]
 		counts = current
@@ -1114,11 +1184,18 @@ func TestHostinfoChangeReachesPeersOnlyWhenPeerVisible(t *testing.T) {
 
 	subjectStableID := string(subject.MustStatus().Self.ID)
 	subjectNodeID, err := strconv.ParseUint(subjectStableID, 10, 64)
-	require.NoErrorf(t, err,
-		"headscale issues numeric stable node IDs, got %q", subjectStableID)
+	require.NoErrorf(
+		t,
+		err,
+		"headscale issues numeric stable node IDs, got %q",
+		subjectStableID,
+	)
 
-	baseline := quiescedMapResponseCounts(t, headscale,
-		"registration fan-out should settle before the baseline counter read")
+	baseline := quiescedMapResponseCounts(
+		t,
+		headscale,
+		"registration fan-out should settle before the baseline counter read",
+	)
 
 	// Shields-up moves Hostinfo.ShieldsUp and nothing a peer reads.
 	_, _, err = subject.Execute([]string{"tailscale", "set", "--shields-up=true"})
@@ -1140,22 +1217,30 @@ func TestHostinfoChangeReachesPeersOnlyWhenPeerVisible(t *testing.T) {
 			return
 		}
 
-		assert.True(ct, node.Hostinfo.ShieldsUp,
-			"headscale should have processed the shields-up map request")
+		assert.True(
+			ct,
+			node.Hostinfo.ShieldsUp,
+			"headscale should have processed the shields-up map request",
+		)
 	}, integrationutil.HAConvergeTimeout, 1*time.Second,
 		"headscale should record the shields-up Hostinfo change")
 
-	afterShields := quiescedMapResponseCounts(t, headscale,
-		"map response counter should settle after the shields-up change")
+	afterShields := quiescedMapResponseCounts(
+		t,
+		headscale,
+		"map response counter should settle after the shields-up change",
+	)
 
 	t.Logf("map response counts: baseline=%v afterShields=%v", baseline, afterShields)
 
 	// assert, not require: the peer-visible half below is the other side of
 	// the same contract and its evidence is worth having in the same run.
-	assert.Equal(t,
+	assert.Equal(
+		t,
 		baseline[peersMapResponseType],
 		afterShields[peersMapResponseType],
-		"shields-up touches no Hostinfo field a peer reads, so no peer should be handed the whole node again")
+		"shields-up touches no Hostinfo field a peer reads, so no peer should be handed the whole node again",
+	)
 
 	// Hostname is rendered by every peer, so this one has to travel.
 	const newHostname = "shields-up-renamed"
@@ -1176,23 +1261,33 @@ func TestHostinfoChangeReachesPeersOnlyWhenPeerVisible(t *testing.T) {
 
 			seen = true
 
-			assert.Equal(ct, newHostname, peer.HostName,
-				"peer %s should be seen under its new hostname", subjectStableID)
+			assert.Equal(
+				ct,
+				newHostname,
+				peer.HostName,
+				"peer %s should be seen under its new hostname",
+				subjectStableID,
+			)
 		}
 
 		assert.True(ct, seen, "observer should still have node %s as a peer", subjectStableID)
 	}, integrationutil.HAConvergeTimeout, 1*time.Second,
 		"hostname is peer-visible, so the rename must reach the peer")
 
-	afterHostname := quiescedMapResponseCounts(t, headscale,
-		"map response counter should settle after the hostname change")
+	afterHostname := quiescedMapResponseCounts(
+		t,
+		headscale,
+		"map response counter should settle after the hostname change",
+	)
 
 	t.Logf("map response counts after hostname change: %v", afterHostname)
 
-	require.Greater(t,
+	require.Greater(
+		t,
 		afterHostname[peersMapResponseType],
 		afterShields[peersMapResponseType],
-		"a hostname change is peer-visible and must fan out as a whole-peer resend")
+		"a hostname change is peer-visible and must fan out as a whole-peer resend",
+	)
 }
 
 func TestExpireNode(t *testing.T) {
@@ -1842,8 +1937,12 @@ func TestNodeDeletionEndsLongPoll(t *testing.T) {
 	require.NotEmpty(t, allClients)
 
 	for _, client := range allClients {
-		require.NoError(t, client.WaitForRunning(integrationutil.StatusReadyTimeout),
-			"client %s must be Running before the deletion", client.Hostname())
+		require.NoError(
+			t,
+			client.WaitForRunning(integrationutil.StatusReadyTimeout),
+			"client %s must be Running before the deletion",
+			client.Hostname(),
+		)
 	}
 
 	var nodeIDsByName map[string]uint64
@@ -1877,8 +1976,12 @@ func TestNodeDeletionEndsLongPoll(t *testing.T) {
 
 		// Clients read a map 404 as removal since 1.106; "unstable" may predate it.
 		if v := deleted.Version(); v == "head" || (v != "unstable" && cmpver.Compare(v, "1.106") >= 0) {
-			require.NoError(t, deleted.WaitForNeedsLogin(integrationutil.StatusReadyTimeout),
-				"deleted client %s must stop polling and ask for a new login", deleted.Hostname())
+			require.NoError(
+				t,
+				deleted.WaitForNeedsLogin(integrationutil.StatusReadyTimeout),
+				"deleted client %s must stop polling and ask for a new login",
+				deleted.Hostname(),
+			)
 		}
 
 		for _, client := range allClients[i+1:] {

@@ -237,7 +237,12 @@ func TestReferenceNamesEveryCommand(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, c := range Tree().Commands() {
-		require.Contains(t, string(ref), "\n### headscale "+c.Path+"\n", "reference")
+		require.Contains(
+			t,
+			string(ref),
+			"\n### headscale "+c.Path+"\n",
+			"reference",
+		)
 		require.Contains(
 			t,
 			string(man),
@@ -255,9 +260,21 @@ func TestReferenceNamesEveryCommand(t *testing.T) {
 
 	// The tree has one word per level; a flag on most server commands
 	// names the exceptions.
-	require.Contains(t, string(ref), "\n├── nodes ")
-	require.Contains(t, string(ref), "\n│   ├── routes ")
-	require.Contains(t, string(man), "\n|   |\\-\\- routes ")
+	require.Contains(
+		t,
+		string(ref),
+		"\n├── nodes ",
+	)
+	require.Contains(
+		t,
+		string(ref),
+		"\n│   ├── routes ",
+	)
+	require.Contains(
+		t,
+		string(man),
+		"\n|   |\\-\\- routes ",
+	)
 	require.Contains(
 		t,
 		string(ref),

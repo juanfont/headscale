@@ -189,11 +189,16 @@ var serveCases = []cliCase{
 // example does.
 func TestServe(t *testing.T) { //nolint:paralleltest // it changes the working directory
 	keepLog(t)
-	runCasesIn(t, map[string]string{
-		"bad.yaml":    validConfig + "bogus_key: 1\n",
-		"wrong.yaml":  "server_url: ftp://headscale.example.com\n",
-		"syntax.yaml": validConfig + "derp: [\n",
-	}, serveFiles, serveCases)
+	runCasesIn(
+		t,
+		map[string]string{
+			"bad.yaml":    validConfig + "bogus_key: 1\n",
+			"wrong.yaml":  "server_url: ftp://headscale.example.com\n",
+			"syntax.yaml": validConfig + "derp: [\n",
+		},
+		serveFiles,
+		serveCases,
+	)
 }
 
 // TestServeFindsItsConfig: without --config, serve searches; what it finds
@@ -351,7 +356,11 @@ func TestServeWarnsOnAConfigItCannotLoad(t *testing.T) {
 					stderr.String(),
 					"WRN unknown environment variable HEADSCALE_BOGUS\n",
 				)
-				require.Contains(t, stderr.String(), tt.err)
+				require.Contains(
+					t,
+					stderr.String(),
+					tt.err,
+				)
 				require.Less(
 					t,
 					strings.Index(stderr.String(), "WRN"),

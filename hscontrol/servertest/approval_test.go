@@ -48,11 +48,20 @@ func TestDeviceApprovalLiveMap(t *testing.T) {
 		preapproved.Body,
 	)
 
-	observer := servertest.NewClient(t, srv, "observer",
-		servertest.WithUser(user), servertest.WithAuthKey(preapproved.JSON201.Key))
-	subject := servertest.NewClient(t, srv, "subject",
+	observer := servertest.NewClient(
+		t,
+		srv,
+		"observer",
 		servertest.WithUser(user),
-		servertest.WithAuthKey(srv.CreatePreAuthKey(t, types.UserID(user.ID))))
+		servertest.WithAuthKey(preapproved.JSON201.Key),
+	)
+	subject := servertest.NewClient(
+		t,
+		srv,
+		"subject",
+		servertest.WithUser(user),
+		servertest.WithAuthKey(srv.CreatePreAuthKey(t, types.UserID(user.ID))),
+	)
 
 	id := strconv.FormatInt(int64(subject.Netmap().SelfNode.ID()), 10)
 
@@ -85,7 +94,10 @@ func TestDeviceApprovalLiveMap(t *testing.T) {
 
 	for _, approved := range []bool{true, false, true} {
 		resp, err := c.SetNodeApprovalWithResponse(
-			ctx, id, nil, clientv0.SetNodeApprovalBody{Approved: approved},
+			ctx,
+			id,
+			nil,
+			clientv0.SetNodeApprovalBody{Approved: approved},
 		)
 		require.NoError(t, err)
 		require.Equal(t, http.StatusOK, resp.StatusCode(), "%s", resp.Body)
@@ -142,13 +154,24 @@ func TestDeviceApprovalAtRegistration(t *testing.T) {
 		register servertest.ClientOption
 		want     bool
 	}{
-		{"ordinary-key", key(false), false},
-		{"preapproved-key", key(true), true},
+		{
+			"ordinary-key",
+			key(false),
+			false,
+		},
+		{
+			"preapproved-key",
+			key(true),
+			true,
+		},
 		{
 			"v0-register",
 			servertest.WithInteractiveLogin(func(id string) error {
-				reg, err := c.RegisterAuthRequestWithResponse(t.Context(), id,
-					clientv0.RegisterAuthRequestJSONRequestBody{UserId: user.StringID()})
+				reg, err := c.RegisterAuthRequestWithResponse(
+					t.Context(),
+					id,
+					clientv0.RegisterAuthRequestJSONRequestBody{UserId: user.StringID()},
+				)
 				require.NoError(t, err)
 				require.Equal(t, http.StatusCreated, reg.StatusCode(), "%s", reg.Body)
 				require.True(t, reg.JSON201.Approved)
@@ -211,9 +234,13 @@ func TestDeviceApprovalLogout(t *testing.T) {
 
 	for _, approved := range []bool{false, true} {
 		t.Run(strconv.FormatBool(approved), func(t *testing.T) {
-			cl := servertest.NewClient(t, srv, "device-"+strconv.FormatBool(approved),
+			cl := servertest.NewClient(
+				t,
+				srv,
+				"device-"+strconv.FormatBool(approved),
 				servertest.WithUser(user),
-				servertest.WithAuthKey(srv.CreatePreAuthKey(t, types.UserID(user.ID))))
+				servertest.WithAuthKey(srv.CreatePreAuthKey(t, types.UserID(user.ID))),
+			)
 			self := cl.Netmap().SelfNode.ID()
 			//nolint:gosec // a node ID is positive
 			id := types.NodeID(self)

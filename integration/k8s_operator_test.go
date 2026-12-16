@@ -40,7 +40,10 @@ func k8sOperatorPolicy() *policyv2.Policy {
 				Action:  "accept",
 				Sources: []policyv2.Alias{policyv2.Wildcard},
 				Destinations: []policyv2.AliasWithPorts{
-					{Alias: policyv2.Wildcard, Ports: []tailcfg.PortRange{tailcfg.PortRangeAny}},
+					{
+						Alias: policyv2.Wildcard,
+						Ports: []tailcfg.PortRange{tailcfg.PortRangeAny},
+					},
 				},
 			},
 		},
@@ -98,7 +101,11 @@ func TestK8sOperator(t *testing.T) {
 		[]string{"devices:core", "auth_keys"},
 		[]string{tagK8sOperator},
 	)
-	require.NoError(t, err, "creating OAuth client (server-side OAuth must be implemented)")
+	require.NoError(
+		t,
+		err,
+		"creating OAuth client (server-side OAuth must be implemented)",
+	)
 	require.NotEmpty(t, clientID)
 	require.NotEmpty(t, clientSecret)
 
@@ -139,22 +146,33 @@ func TestK8sOperator(t *testing.T) {
 		assert.EventuallyWithT(t, func(c *assert.CollectT) {
 			nodes, err := headscale.ListNodes()
 			assert.NoError(c, err)
-			assert.True(c, hasNodeWithTag(nodes, tagK8sOperator),
+			assert.True(
+				c,
+				hasNodeWithTag(nodes, tagK8sOperator),
 				"expected a node tagged %s registered by the operator, got %s",
-				tagK8sOperator, describeNodes(nodes))
+				tagK8sOperator,
+				describeNodes(nodes),
+			)
 		}, integrationutil.ScaledTimeout(180*time.Second), 2*time.Second,
 			"operator node should register and be tagged "+tagK8sOperator)
 	})
 
 	t.Run("egress-connector", func(t *testing.T) {
-		require.NoError(t, k3s.DeployConnector("k8s-egress", []string{tagK8s}, []string{"10.40.0.0/14"}))
+		require.NoError(
+			t,
+			k3s.DeployConnector("k8s-egress", []string{tagK8s}, []string{"10.40.0.0/14"}),
+		)
 
 		assert.EventuallyWithT(t, func(c *assert.CollectT) {
 			nodes, err := headscale.ListNodes()
 			assert.NoError(c, err)
-			assert.True(c, hasNodeWithTag(nodes, tagK8s),
+			assert.True(
+				c,
+				hasNodeWithTag(nodes, tagK8s),
 				"expected a proxy node tagged %s registered by the operator, got %s",
-				tagK8s, describeNodes(nodes))
+				tagK8s,
+				describeNodes(nodes),
+			)
 		}, integrationutil.ScaledTimeout(180*time.Second), 2*time.Second,
 			"egress proxy node should register and be tagged "+tagK8s)
 	})
@@ -178,7 +196,12 @@ func TestK8sOperator(t *testing.T) {
 			assert.NoError(c, err)
 
 			ip, ok := nodeIPv4ByName(nodes, "echo")
-			assert.True(c, ok, "ingress proxy node for echo should register, got %s", describeNodes(nodes))
+			assert.True(
+				c,
+				ok,
+				"ingress proxy node for echo should register, got %s",
+				describeNodes(nodes),
+			)
 
 			svcIP = ip
 		}, integrationutil.ScaledTimeout(180*time.Second), 2*time.Second,
@@ -203,15 +226,24 @@ func TestK8sOperator(t *testing.T) {
 
 		const replicas = 2
 
-		require.NoError(t, k3s.DeployProxyGroup("ts-ingress", "ingress", replicas, []string{tagK8s}))
+		require.NoError(
+			t,
+			k3s.DeployProxyGroup("ts-ingress", "ingress", replicas, []string{tagK8s}),
+		)
 
 		// A ProxyGroup runs a pool of proxies; each replica registers its own node.
 		assert.EventuallyWithT(t, func(c *assert.CollectT) {
 			nodes, err := headscale.ListNodes()
 			assert.NoError(c, err)
-			assert.GreaterOrEqual(c, countNodesWithTag(nodes, tagK8s), before+replicas,
+			assert.GreaterOrEqual(
+				c,
+				countNodesWithTag(nodes, tagK8s),
+				before+replicas,
 				"expected %d more %s nodes from the ProxyGroup, got %s",
-				replicas, tagK8s, describeNodes(nodes))
+				replicas,
+				tagK8s,
+				describeNodes(nodes),
+			)
 		}, integrationutil.ScaledTimeout(180*time.Second), 2*time.Second,
 			"ProxyGroup replicas should each register a node tagged "+tagK8s)
 	})
@@ -259,7 +291,10 @@ func nodeIPv4ByName(nodes []*clientv0.Node, substr string) (string, bool) {
 func describeNodes(nodes []*clientv0.Node) string {
 	parts := make([]string, 0, len(nodes))
 	for _, node := range nodes {
-		parts = append(parts, fmt.Sprintf("%s%v", node.Hostname, integrationutil.OwnerTags(node.Owner)))
+		parts = append(
+			parts,
+			fmt.Sprintf("%s%v", node.Hostname, integrationutil.OwnerTags(node.Owner)),
+		)
 	}
 
 	return "[" + strings.Join(parts, " ") + "]"

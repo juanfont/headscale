@@ -23,7 +23,13 @@ import (
 // because the in-flight initial map may have been generated from a snapshot
 // older than the change.
 func TestUnreadyConnectionDefersBroadcastsUntilInitialMap(t *testing.T) {
-	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 2, normalBufferSize)
+	testData, cleanup := setupBatcherWithTestData(
+		t,
+		NewBatcherAndMapper,
+		1,
+		2,
+		normalBufferSize,
+	)
 	defer cleanup()
 
 	batcher := testData.Batcher.Batcher
@@ -138,8 +144,11 @@ func TestUnreadyConnectionBesideReadyOneHoldsBroadcasts(t *testing.T) {
 		select {
 		case resp := <-ch:
 			if len(resp.PeersChanged) == 0 {
-				t.Fatalf("%s connection: expected PeersChanged delta, got %+v",
-					name, resp)
+				t.Fatalf(
+					"%s connection: expected PeersChanged delta, got %+v",
+					name,
+					resp,
+				)
 			}
 		default:
 			t.Fatalf("%s connection did not receive the retried change", name)
@@ -186,7 +195,11 @@ func TestHeldChangesKeepOrderWhenStreamTurnsReady(t *testing.T) {
 			name: "online_then_offline",
 			bundle: func(p, _ types.NodeID) []change.Change {
 				return []change.Change{
-					change.NodeOnline(p), change.DERPMap(), change.NodeOffline(p, time.Time{}),
+					change.NodeOnline(
+						p,
+					),
+					change.DERPMap(),
+					change.NodeOffline(p, time.Time{}),
 				}
 			},
 			want: func(p, _ types.NodeID) []string {
@@ -315,7 +328,13 @@ func TestHeldChangesKeepOrderWhenStreamTurnsReady(t *testing.T) {
 // lastSentPeers must stay empty; otherwise future computePeerDiff calculations
 // miss peer additions or removals after reconnect.
 func TestSyncInitialMapNoPhantomPeersOnTimeout(t *testing.T) {
-	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 2, normalBufferSize)
+	testData, cleanup := setupBatcherWithTestData(
+		t,
+		NewBatcherAndMapper,
+		1,
+		2,
+		normalBufferSize,
+	)
 	defer cleanup()
 
 	batcher := testData.Batcher.Batcher
@@ -326,7 +345,12 @@ func TestSyncInitialMapNoPhantomPeersOnTimeout(t *testing.T) {
 
 	state.Connect(peerNode.n.ID)
 
-	err := batcher.AddNode(peerNode.n.ID, peerNode.ch, tailcfg.CapabilityVersion(100), nil)
+	err := batcher.AddNode(
+		peerNode.n.ID,
+		peerNode.ch,
+		tailcfg.CapabilityVersion(100),
+		nil,
+	)
 	if err != nil {
 		t.Fatalf("adding peer node: %v", err)
 	}
@@ -353,7 +377,10 @@ func TestSyncInitialMapNoPhantomPeersOnTimeout(t *testing.T) {
 	}
 
 	if nc.hasActiveConnections() {
-		t.Fatalf("expected node %d to have no active connections after timeout", targetNode.n.ID)
+		t.Fatalf(
+			"expected node %d to have no active connections after timeout",
+			targetNode.n.ID,
+		)
 	}
 
 	var phantom []tailcfg.NodeID
@@ -364,8 +391,11 @@ func TestSyncInitialMapNoPhantomPeersOnTimeout(t *testing.T) {
 	})
 
 	if len(phantom) != 0 {
-		t.Errorf("lastSentPeers must be empty after a failed initial-map delivery, got %d: %v",
-			len(phantom), phantom)
+		t.Errorf(
+			"lastSentPeers must be empty after a failed initial-map delivery, got %d: %v",
+			len(phantom),
+			phantom,
+		)
 	}
 }
 
@@ -384,7 +414,13 @@ func TestInitialMapCarriesDebugConfigOnEveryStream(t *testing.T) {
 		{"logtail_enabled", true, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 3, normalBufferSize)
+			testData, cleanup := setupBatcherWithTestData(
+				t,
+				NewBatcherAndMapper,
+				1,
+				3,
+				normalBufferSize,
+			)
 			defer cleanup()
 
 			// Set before any AddNode queues work, so no worker reads it concurrently.
@@ -421,7 +457,12 @@ func TestInitialMapCarriesDebugConfigOnEveryStream(t *testing.T) {
 				}
 
 				if !reflect.DeepEqual(tt.want, resp.Debug) {
-					t.Errorf("node %d initial map Debug = %+v, want %+v", n.n.ID, resp.Debug, tt.want)
+					t.Errorf(
+						"node %d initial map Debug = %+v, want %+v",
+						n.n.ID,
+						resp.Debug,
+						tt.want,
+					)
 				}
 			}
 
@@ -434,7 +475,11 @@ func TestInitialMapCarriesDebugConfigOnEveryStream(t *testing.T) {
 			}
 
 			if resp := firstFrame(t, second); !reflect.DeepEqual(tt.want, resp.Debug) {
-				t.Errorf("second stream initial map Debug = %+v, want %+v", resp.Debug, tt.want)
+				t.Errorf(
+					"second stream initial map Debug = %+v, want %+v",
+					resp.Debug,
+					tt.want,
+				)
 			}
 
 			batcher.AddWork(change.DERPMap())
@@ -449,7 +494,11 @@ func TestInitialMapCarriesDebugConfigOnEveryStream(t *testing.T) {
 					}
 
 					if resp.Debug != nil {
-						t.Errorf("node %d DERP frame carries Debug %+v", n.n.ID, resp.Debug)
+						t.Errorf(
+							"node %d DERP frame carries Debug %+v",
+							n.n.ID,
+							resp.Debug,
+						)
 					}
 
 					break

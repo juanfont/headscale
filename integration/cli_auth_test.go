@@ -31,7 +31,17 @@ func TestAuthCommandValidation(t *testing.T) {
 
 	// A registration that waits, which approve must not answer.
 	pending := types.MustAuthID().Raw()
-	_, err := headscale.Execute([]string{"headscale", "debug", "create-node", "--name", "pending", "--key", pending})
+	_, err := headscale.Execute(
+		[]string{
+			"headscale",
+			"debug",
+			"create-node",
+			"--name",
+			"pending",
+			"--key",
+			pending,
+		},
+	)
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -39,14 +49,46 @@ func TestAuthCommandValidation(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{name: "register malformed auth-id", args: []string{"auth", "register", "not-valid", "user1"}, wantErr: notAnID},
-		{name: "register nonexistent user", args: []string{"auth", "register", unknown, "ghost"}, wantErr: `no user matches "ghost"`},
-		{name: "register unknown auth-id", args: []string{"auth", "register", unknown, "user1"}, wantErr: gone},
-		{name: "approve malformed auth-id", args: []string{"auth", "approve", "not-valid"}, wantErr: notAnID},
-		{name: "approve unknown auth-id", args: []string{"auth", "approve", unknown}, wantErr: gone},
-		{name: "approve a registration", args: []string{"auth", "approve", pending}, wantErr: "this is a registration request. It needs a user"},
-		{name: "reject malformed auth-id", args: []string{"auth", "reject", "not-valid", "--force"}, wantErr: notAnID},
-		{name: "reject unknown auth-id", args: []string{"auth", "reject", unknown, "--force"}, wantErr: gone},
+		{
+			name:    "register malformed auth-id",
+			args:    []string{"auth", "register", "not-valid", "user1"},
+			wantErr: notAnID,
+		},
+		{
+			name:    "register nonexistent user",
+			args:    []string{"auth", "register", unknown, "ghost"},
+			wantErr: `no user matches "ghost"`,
+		},
+		{
+			name:    "register unknown auth-id",
+			args:    []string{"auth", "register", unknown, "user1"},
+			wantErr: gone,
+		},
+		{
+			name:    "approve malformed auth-id",
+			args:    []string{"auth", "approve", "not-valid"},
+			wantErr: notAnID,
+		},
+		{
+			name:    "approve unknown auth-id",
+			args:    []string{"auth", "approve", unknown},
+			wantErr: gone,
+		},
+		{
+			name:    "approve a registration",
+			args:    []string{"auth", "approve", pending},
+			wantErr: "this is a registration request. It needs a user",
+		},
+		{
+			name:    "reject malformed auth-id",
+			args:    []string{"auth", "reject", "not-valid", "--force"},
+			wantErr: notAnID,
+		},
+		{
+			name:    "reject unknown auth-id",
+			args:    []string{"auth", "reject", unknown, "--force"},
+			wantErr: gone,
+		},
 	}
 
 	for _, tt := range tests {
@@ -57,9 +99,13 @@ func TestAuthCommandValidation(t *testing.T) {
 	}
 
 	// reject answers the registration, so it no longer waits.
-	_, err = headscale.Execute([]string{"headscale", "auth", "reject", pending, "--force"})
+	_, err = headscale.Execute(
+		[]string{"headscale", "auth", "reject", pending, "--force"},
+	)
 	require.NoError(t, err)
 
-	_, err = headscale.Execute([]string{"headscale", "auth", "register", pending, "user1"})
+	_, err = headscale.Execute(
+		[]string{"headscale", "auth", "register", pending, "user1"},
+	)
 	require.ErrorContains(t, err, gone)
 }

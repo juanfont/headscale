@@ -179,7 +179,10 @@ var ErrCouldNotAllocateIP = errors.New("failed to allocate IP")
 // prev so a run of allocations (e.g. BackfillNodeIPs) does not rescan
 // already-issued addresses, and so prev is read under the lock rather than in
 // the caller's frame.
-func (i *IPAllocator) allocateNext(prev *netip.Addr, prefix *netip.Prefix) (*netip.Addr, error) {
+func (i *IPAllocator) allocateNext(
+	prev *netip.Addr,
+	prefix *netip.Prefix,
+) (*netip.Addr, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
@@ -187,7 +190,10 @@ func (i *IPAllocator) allocateNext(prev *netip.Addr, prefix *netip.Prefix) (*net
 }
 
 // allocateNextLocked is [IPAllocator.allocateNext] for a caller holding i.mu.
-func (i *IPAllocator) allocateNextLocked(prev *netip.Addr, prefix *netip.Prefix) (*netip.Addr, error) {
+func (i *IPAllocator) allocateNextLocked(
+	prev *netip.Addr,
+	prefix *netip.Prefix,
+) (*netip.Addr, error) {
 	ret, err := i.next(*prev, prefix)
 	if err != nil {
 		return nil, err
@@ -302,7 +308,9 @@ func randomNext(pfx netip.Prefix) (netip.Addr, error) {
 	// big.Int.Bytes() strips leading zero bytes, so a value with a zero high
 	// byte yields a too-short slice that AddrFromSlice rejects. Pad to the
 	// prefix's address width.
-	ip, ok := netip.AddrFromSlice(valInRange.FillBytes(make([]byte, len(fromIP.AsSlice()))))
+	ip, ok := netip.AddrFromSlice(
+		valInRange.FillBytes(make([]byte, len(fromIP.AsSlice()))),
+	)
 	if !ok {
 		return netip.Addr{}, errGeneratedIPBytesInvalid
 	}
@@ -358,7 +366,10 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 		}
 
 		for _, node := range nodes {
-			log.Trace().Caller().EmbedObject(node).Msg("ip backfill check started because node found in database")
+			log.Trace().
+				Caller().
+				EmbedObject(node).
+				Msg("ip backfill check started because node found in database")
 
 			changed := false
 			// IPv4 prefix is set, but node ip is missing, alloc
@@ -371,7 +382,15 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 				node.IPv4 = ret4
 				changed = true
 
-				ret = append(ret, fmt.Sprintf("assigned IPv4 %q to Node(%d) %q", ret4.String(), node.ID, node.Hostname))
+				ret = append(
+					ret,
+					fmt.Sprintf(
+						"assigned IPv4 %q to Node(%d) %q",
+						ret4.String(),
+						node.ID,
+						node.Hostname,
+					),
+				)
 			}
 
 			// IPv6 prefix is set, but node ip is missing, alloc
@@ -384,19 +403,43 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 				node.IPv6 = ret6
 				changed = true
 
-				ret = append(ret, fmt.Sprintf("assigned IPv6 %q to Node(%d) %q", ret6.String(), node.ID, node.Hostname))
+				ret = append(
+					ret,
+					fmt.Sprintf(
+						"assigned IPv6 %q to Node(%d) %q",
+						ret6.String(),
+						node.ID,
+						node.Hostname,
+					),
+				)
 			}
 
 			// IPv4 prefix is not set, but node has IP, remove
 			if i.prefix4 == nil && node.IPv4 != nil {
-				ret = append(ret, fmt.Sprintf("removing IPv4 %q from Node(%d) %q", node.IPv4.String(), node.ID, node.Hostname))
+				ret = append(
+					ret,
+					fmt.Sprintf(
+						"removing IPv4 %q from Node(%d) %q",
+						node.IPv4.String(),
+						node.ID,
+						node.Hostname,
+					),
+				)
 				node.IPv4 = nil
 				changed = true
 			}
 
 			// IPv6 prefix is not set, but node has IP, remove
 			if i.prefix6 == nil && node.IPv6 != nil {
-				ret = append(ret, fmt.Sprintf("removing IPv6 %q from Node(%d) %q", node.IPv6.String(), node.ID, node.Hostname))
+				ret = append(
+					ret,
+					fmt.Sprintf(
+						"removing IPv6 %q from Node(%d) %q",
+						node.IPv6.String(),
+						node.ID,
+						node.Hostname,
+					),
+				)
 				node.IPv6 = nil
 				changed = true
 			}
@@ -407,7 +450,11 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 				// zero values, but we DO want to update IPv4/IPv6 to nil when removing them.
 				err := tx.Model(node).Select("ipv4", "ipv6").Updates(node).Error
 				if err != nil {
-					return fmt.Errorf("saving node(%d) after adding IPs: %w", node.ID, err)
+					return fmt.Errorf(
+						"saving node(%d) after adding IPs: %w",
+						node.ID,
+						err,
+					)
 				}
 			}
 		}

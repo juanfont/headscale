@@ -124,7 +124,9 @@ func readPrimaries(
 				rt.Fatalf(
 					"prefix %s has two owners: %d and %d "+
 						"(GetNodePrimaryRoutes claimed both)",
-					p, prev, c.id,
+					p,
+					prev,
+					c.id,
 				)
 			}
 
@@ -198,7 +200,10 @@ func checkHAInvariants(
 		if !slices.Contains(got, prefix) {
 			rt.Fatalf(
 				"prefix %s primary=%d but GetNodePrimaryRoutes(%d)=%v missing it",
-				prefix, owner, owner, got,
+				prefix,
+				owner,
+				owner,
+				got,
 			)
 		}
 	}
@@ -206,10 +211,7 @@ func checkHAInvariants(
 	for prefix, owner := range primaries {
 		nv, ok := st.GetNodeByID(owner)
 		if !ok || !nv.Valid() {
-			rt.Fatalf(
-				"prefix %s primary %d missing from NodeStore",
-				prefix, owner,
-			)
+			rt.Fatalf("prefix %s primary %d missing from NodeStore", prefix, owner)
 		}
 
 		// Invariant 1: primary IsOnline in the NodeStore view while any
@@ -217,14 +219,21 @@ func checkHAInvariants(
 		// recently-disconnected node with IsOnline=true; the structural
 		// rule still requires the bit before the snapshot may keep it as
 		// primary over a healthy candidate.
-		healthyCandidate := slices.ContainsFunc(advertisersByPrefix[prefix], st.IsNodeHealthy)
+		healthyCandidate := slices.ContainsFunc(
+			advertisersByPrefix[prefix],
+			st.IsNodeHealthy,
+		)
 
 		online, known := nv.IsOnline().GetOk()
 		if (!known || !online) && healthyCandidate {
 			rt.Fatalf(
 				"prefix %s primary %d is not online (IsOnline=%v known=%v) "+
 					"but %v has a healthy candidate",
-				prefix, owner, online, known, advertisersByPrefix[prefix],
+				prefix,
+				owner,
+				online,
+				known,
+				advertisersByPrefix[prefix],
 			)
 		}
 
@@ -234,14 +243,18 @@ func checkHAInvariants(
 		if !slices.Contains(approved, prefix) {
 			rt.Fatalf(
 				"prefix %s primary %d does not advertise it (approved=%v)",
-				prefix, owner, approved,
+				prefix,
+				owner,
+				approved,
 			)
 		}
 
 		if healthyCandidate && !slices.Contains(advertisersByPrefix[prefix], owner) {
 			rt.Fatalf(
 				"prefix %s primary %d not in advertiser set %v",
-				prefix, owner, advertisersByPrefix[prefix],
+				prefix,
+				owner,
+				advertisersByPrefix[prefix],
 			)
 		}
 
@@ -254,7 +267,9 @@ func checkHAInvariants(
 			if st.IsNodeHealthy(c) && cv.SessionStart().Before(nv.SessionStart()) {
 				rt.Fatalf(
 					"prefix %s primary %d holds it over %d, whose session is older",
-					prefix, owner, c,
+					prefix,
+					owner,
+					c,
 				)
 			}
 		}
@@ -276,7 +291,9 @@ func checkHAInvariants(
 		if hasPrimary && anyHealthy && !st.IsNodeHealthy(owner) {
 			rt.Fatalf(
 				"prefix %s primary %d unhealthy but %v has a healthy candidate",
-				prefix, owner, candidates,
+				prefix,
+				owner,
+				candidates,
 			)
 		}
 
@@ -292,7 +309,9 @@ func checkHAInvariants(
 			rt.Fatalf(
 				"prefix %s with no router available elected %d, "+
 					"but prev primary %d still approves it",
-				prefix, owner, prevOwner,
+				prefix,
+				owner,
+				prevOwner,
 			)
 		}
 
@@ -301,7 +320,8 @@ func checkHAInvariants(
 			rt.Fatalf(
 				"prefix %s with no router available moved to %d, "+
 					"which the prober declared unreachable",
-				prefix, owner,
+				prefix,
+				owner,
 			)
 		}
 	}
@@ -576,7 +596,8 @@ func TestRapidHAProber(t *testing.T) {
 								"the first probe after reconnect; "+
 								"session-stability guard should have "+
 								"deferred",
-							c.id, c.name,
+							c.id,
+							c.name,
 						)
 					}
 

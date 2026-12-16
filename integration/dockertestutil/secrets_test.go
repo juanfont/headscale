@@ -18,14 +18,27 @@ import (
 // secretFields are the members that hold a credential's secret: Key of the
 // v0 objects that make a credential and of the v2 key, and the names a
 // helper of its own would give one.
-var secretFields = []string{"Key", "Secret", "ClientSecret", "AccessToken", "Token", "APIKey", "ApiKey"}
+var secretFields = []string{
+	"Key",
+	"Secret",
+	"ClientSecret",
+	"AccessToken",
+	"Token",
+	"APIKey",
+	"ApiKey",
+}
 
 // authIDSources return an auth ID, or a URL or command line that holds one:
 // it answers a waiting registration or SSH check, so it is a secret too.
 // What net/http hands code it calls back is not seen: a request or an
 // answer inside an http.RoundTripper, a cookie in a jar. Nor is a
 // container's own output; the saved logs are masked whole.
-var authIDSources = []string{"LoginWithURL", "findSSHCheckAuthID", "findNewSSHCheckAuthID", "pageCommand"}
+var authIDSources = []string{
+	"LoginWithURL",
+	"findSSHCheckAuthID",
+	"findNewSSHCheckAuthID",
+	"pageCommand",
+}
 
 // carrierFields are the members of a request or an answer that carry what
 // it was made from: an auth ID in a login URL is in the page it returns.
@@ -49,7 +62,12 @@ var runners = []string{"Execute", "executeEnv", "ExecuteCommand", "Shell"}
 // decoders run a command they are given, which the suite uses for a create
 // with -o json among others, and return or fill what it printed: a command
 // that reaches one tainted is taken to make a credential.
-var decoders = []string{"cliJSON", "cliJSONEnv", "executeAndUnmarshal", "assertJSONRoundtrip"}
+var decoders = []string{
+	"cliJSON",
+	"cliJSONEnv",
+	"executeAndUnmarshal",
+	"assertJSONRoundtrip",
+}
 
 // passOn are the calls outside the suite whose result holds what they were
 // given: conversions, formatting, the strings package, and the decoders,
@@ -145,7 +163,8 @@ func createsCredential(call *ast.CallExpr) bool {
 		}
 
 		for i := 0; i+1 < len(words); i++ {
-			if (words[i] == "keys" || words[i] == "oauth-clients") && words[i+1] == "create" {
+			if (words[i] == "keys" || words[i] == "oauth-clients") &&
+				words[i+1] == "create" {
 				return true
 			}
 		}
@@ -176,7 +195,8 @@ func (s *scope) expr(e ast.Expr, idx int) bool {
 	case *ast.SelectorExpr:
 		// Another member of a value that holds a secret is not the secret,
 		// but for the body and the URL of a request or an answer.
-		return slices.Contains(secretFields, e.Sel.Name) || slices.Contains(carrierFields, e.Sel.Name) && s.expr(e.X, 0)
+		return slices.Contains(secretFields, e.Sel.Name) ||
+			slices.Contains(carrierFields, e.Sel.Name) && s.expr(e.X, 0)
 	case *ast.StarExpr:
 		return s.expr(e.X, 0)
 	case *ast.UnaryExpr:
@@ -222,9 +242,11 @@ func (s *scope) call(c *ast.CallExpr, idx int) bool {
 
 	// A call that reads a secret into a value given by address, as a decoder
 	// or a helper that runs a command and decodes its output, taints it.
-	if argTainted && (slices.Contains(passOn, name) || slices.Contains(decoders, name)) || createsCredential(c) {
+	if argTainted && (slices.Contains(passOn, name) || slices.Contains(decoders, name)) ||
+		createsCredential(c) {
 		for _, a := range c.Args {
-			if u, ok := a.(*ast.UnaryExpr); ok && u.Op == token.AND && !slices.Contains(maskers, name) {
+			if u, ok := a.(*ast.UnaryExpr); ok && u.Op == token.AND &&
+				!slices.Contains(maskers, name) {
 				if id, ok := u.X.(*ast.Ident); ok {
 					s.tainted[id.Name] = true
 				}
@@ -236,13 +258,15 @@ func (s *scope) call(c *ast.CallExpr, idx int) bool {
 	case slices.Contains(maskers, name), slices.Contains(cleanCalls, name):
 		return false
 	case slices.Contains(runners, name):
-		return idx == 0 && (createsCredential(c) || slices.ContainsFunc(c.Args, func(a ast.Expr) bool {
-			id, ok := a.(*ast.Ident)
+		return idx == 0 &&
+			(createsCredential(c) || slices.ContainsFunc(c.Args, func(a ast.Expr) bool {
+				id, ok := a.(*ast.Ident)
 
-			return ok && s.creates[id.Name]
-		}))
+				return ok && s.creates[id.Name]
+			}))
 	case slices.Contains(decoders, name):
-		return name != "executeAndUnmarshal" && idx == 0 && (argTainted || createsCredential(c))
+		return name != "executeAndUnmarshal" && idx == 0 &&
+			(argTainted || createsCredential(c))
 	case createsCredential(c), slices.Contains(authIDSources, name):
 		return idx == 0
 	case s.f.sigs[name] != nil:
@@ -260,7 +284,8 @@ func (s *scope) call(c *ast.CallExpr, idx int) bool {
 		// the call was given.
 		sel, ok := c.Fun.(*ast.SelectorExpr)
 
-		return ok && s.expr(sel.X, 0) || strings.HasSuffix(name, "WithResponse") && argTainted
+		return ok && s.expr(sel.X, 0) ||
+			strings.HasSuffix(name, "WithResponse") && argTainted
 	}
 }
 
@@ -290,7 +315,9 @@ func (s *scope) assign(lhs, rhs []ast.Expr) {
 			t = s.expr(rhs[i], 0)
 
 			if id, ok := l.(*ast.Ident); ok {
-				s.creates[id.Name] = createsCredential(&ast.CallExpr{Args: []ast.Expr{rhs[i]}})
+				s.creates[id.Name] = createsCredential(
+					&ast.CallExpr{Args: []ast.Expr{rhs[i]}},
+				)
 			}
 		case len(rhs) == 1:
 			t = s.expr(rhs[0], i)
@@ -359,7 +386,12 @@ func (s *scope) sink(c *ast.CallExpr) string {
 
 // walkFunc runs the taint through one function: its tainted parameters, its
 // assignments to a fixpoint, the results it returns, and the sinks it reaches.
-func (f *flow) walkFunc(name string, typ *ast.FuncType, body *ast.BlockStmt, report func(token.Pos, string)) {
+func (f *flow) walkFunc(
+	name string,
+	typ *ast.FuncType,
+	body *ast.BlockStmt,
+	report func(token.Pos, string),
+) {
 	if body == nil {
 		return
 	}
@@ -418,7 +450,8 @@ func (s *scope) walk(n ast.Node, name string, report func(token.Pos, string), to
 		case *ast.ReturnStmt:
 			s.sinks(n, name, report)
 
-			if top && !slices.Contains(runners, name) && !slices.Contains(decoders, name) {
+			if top && !slices.Contains(runners, name) &&
+				!slices.Contains(decoders, name) {
 				for i, r := range n.Results {
 					if s.expr(r, 0) {
 						s.f.mark(s.f.results, name, i)
@@ -440,7 +473,9 @@ func (s *scope) walk(n ast.Node, name string, report func(token.Pos, string), to
 			s.sinks(n, name, report)
 
 			if es, ok := n.(*ast.ExprStmt); ok {
-				if c, ok := es.X.(*ast.CallExpr); ok && callName(c.Fun) == "append" && len(c.Args) > 0 && s.expr(c, 0) {
+				if c, ok := es.X.(*ast.CallExpr); ok && callName(c.Fun) == "append" &&
+					len(c.Args) > 0 &&
+					s.expr(c, 0) {
 					s.assign([]ast.Expr{c.Args[0]}, []ast.Expr{c})
 				}
 			}
@@ -479,7 +514,11 @@ func (s *scope) sinks(n ast.Node, name string, report func(token.Pos, string)) {
 // that logs or fails with a value that may hold a credential's secret,
 // unmasked, outside secretExempt.
 func secretSinks(fset *token.FileSet, files map[string]*ast.File) []string {
-	f := &flow{params: map[string]map[int]bool{}, results: map[string]map[int]bool{}, sigs: map[string][]*ast.FuncType{}}
+	f := &flow{
+		params:  map[string]map[int]bool{},
+		results: map[string]map[int]bool{},
+		sigs:    map[string][]*ast.FuncType{},
+	}
 
 	type fn struct {
 		file, name string
@@ -516,7 +555,10 @@ func secretSinks(fset *token.FileSet, files map[string]*ast.File) []string {
 
 		f.walkFunc(x.name, x.typ, x.body, func(pos token.Pos, what string) {
 			p := fset.Position(pos)
-			found = append(found, fmt.Sprintf("%s:%d: %s in %s", x.file, p.Line, what, x.name))
+			found = append(
+				found,
+				fmt.Sprintf("%s:%d: %s in %s", x.file, p.Line, what, x.name),
+			)
 		})
 	}
 
@@ -555,18 +597,32 @@ func TestNoSecretReachesALog(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	require.Empty(t, secretSinks(fset, files), "a secret reaches these sinks unmasked: mask it with dockertestutil.Redact or Redactf, or drop it")
+	require.Empty(
+		t,
+		secretSinks(fset, files),
+		"a secret reaches these sinks unmasked: mask it with dockertestutil.Redact or Redactf, or drop it",
+	)
 
 	for key := range secretExempt {
 		file, fn, _ := strings.Cut(key, ":")
 
 		f, ok := files[file]
-		require.True(t, ok, "exemption %s names no file", key)
-		require.True(t, slices.ContainsFunc(f.Decls, func(d ast.Decl) bool {
-			fd, ok := d.(*ast.FuncDecl)
+		require.True(
+			t,
+			ok,
+			"exemption %s names no file",
+			key,
+		)
+		require.True(
+			t,
+			slices.ContainsFunc(f.Decls, func(d ast.Decl) bool {
+				fd, ok := d.(*ast.FuncDecl)
 
-			return ok && fd.Name.Name == fn
-		}), "exemption %s names no function", key)
+				return ok && fd.Name.Name == fn
+			}),
+			"exemption %s names no function",
+			key,
+		)
 	}
 }
 
@@ -633,17 +689,21 @@ func register(body string) {
 	file, err := parser.ParseFile(fset, "x.go", src, 0)
 	require.NoError(t, err)
 
-	require.Equal(t, []string{
-		"x.go:20: Logf in TestX",
-		"x.go:21: NoError in TestX",
-		"x.go:25: Printf in TestX",
-		"x.go:29: Printf in TestX",
-		"x.go:32: Logf in TestX",
-		"x.go:44: Errorf in fetch",
-		"x.go:47: Printf in fetch",
-		"x.go:4: Errorf in helper",
-		"x.go:53: Printf in register",
-	}, secretSinks(fset, map[string]*ast.File{"x.go": file}))
+	require.Equal(
+		t,
+		[]string{
+			"x.go:20: Logf in TestX",
+			"x.go:21: NoError in TestX",
+			"x.go:25: Printf in TestX",
+			"x.go:29: Printf in TestX",
+			"x.go:32: Logf in TestX",
+			"x.go:44: Errorf in fetch",
+			"x.go:47: Printf in fetch",
+			"x.go:4: Errorf in helper",
+			"x.go:53: Printf in register",
+		},
+		secretSinks(fset, map[string]*ast.File{"x.go": file}),
+	)
 }
 
 // TestSecretFlowBounds: a create whose command is bound to a name before it

@@ -40,7 +40,8 @@ func TestUserCommand(t *testing.T) {
 	)
 
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
-		err := executeAndUnmarshal(headscale,
+		err := executeAndUnmarshal(
+			headscale,
 			[]string{
 				"headscale",
 				"users",
@@ -78,7 +79,8 @@ func TestUserCommand(t *testing.T) {
 	var listAfterRenameUsers []*clientv0.User
 
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
-		err := executeAndUnmarshal(headscale,
+		err := executeAndUnmarshal(
+			headscale,
 			[]string{
 				"headscale",
 				"users",
@@ -104,7 +106,8 @@ func TestUserCommand(t *testing.T) {
 	var listByUsername []*clientv0.User
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		err = executeAndUnmarshal(headscale,
+		err = executeAndUnmarshal(
+			headscale,
 			[]string{
 				"headscale",
 				"users",
@@ -137,7 +140,8 @@ func TestUserCommand(t *testing.T) {
 	var byID *clientv0.User
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		err = executeAndUnmarshal(headscale,
+		err = executeAndUnmarshal(
+			headscale,
 			[]string{
 				"headscale",
 				"users",
@@ -171,7 +175,8 @@ func TestUserCommand(t *testing.T) {
 	var listAfterIDDelete []*clientv0.User
 
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
-		err := executeAndUnmarshal(headscale,
+		err := executeAndUnmarshal(
+			headscale,
 			[]string{
 				"headscale",
 				"users",
@@ -215,7 +220,8 @@ func TestUserCommand(t *testing.T) {
 	var listAfterNameDelete []clientv0.User
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		err = executeAndUnmarshal(headscale,
+		err = executeAndUnmarshal(
+			headscale,
 			[]string{
 				"headscale",
 				"users",
@@ -264,7 +270,8 @@ func TestUserCreateCommand(t *testing.T) {
 	var byEmail []*clientv0.User
 
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
-		err := executeAndUnmarshal(headscale,
+		err := executeAndUnmarshal(
+			headscale,
 			[]string{
 				"headscale",
 				"users",
@@ -301,13 +308,48 @@ func TestUserCommandValidation(t *testing.T) {
 		wantErr       string
 		wantEmptyList bool
 	}{
-		{name: "create missing name", args: []string{"users", "create"}, wantErr: "`users create` needs 1 argument, got 0."},
-		{name: "create duplicate", args: []string{"users", "create", "user1"}, wantErr: `the name "user1" belongs to User 1`},
-		{name: "set nothing to change", args: []string{"users", "set", "1"}, wantErr: "nothing to change"},
-		{name: "set missing user", args: []string{"users", "set", "--name", "x"}, wantErr: "`users set` needs 1 argument, got 0."},
-		{name: "delete missing user", args: []string{"users", "delete", "--force"}, wantErr: "`users delete` needs 1 argument, got 0."},
-		{name: "delete nonexistent", args: []string{"users", "delete", "99999", "--force"}, wantErr: `no user matches "99999"`},
-		{name: "list nonexistent name is empty", args: []string{"users", "list", "--filter", "name=ghost", "--output", "json"}, wantEmptyList: true},
+		{
+			name:    "create missing name",
+			args:    []string{"users", "create"},
+			wantErr: "`users create` needs 1 argument, got 0.",
+		},
+		{
+			name:    "create duplicate",
+			args:    []string{"users", "create", "user1"},
+			wantErr: `the name "user1" belongs to User 1`,
+		},
+		{
+			name:    "set nothing to change",
+			args:    []string{"users", "set", "1"},
+			wantErr: "nothing to change",
+		},
+		{
+			name:    "set missing user",
+			args:    []string{"users", "set", "--name", "x"},
+			wantErr: "`users set` needs 1 argument, got 0.",
+		},
+		{
+			name:    "delete missing user",
+			args:    []string{"users", "delete", "--force"},
+			wantErr: "`users delete` needs 1 argument, got 0.",
+		},
+		{
+			name:    "delete nonexistent",
+			args:    []string{"users", "delete", "99999", "--force"},
+			wantErr: `no user matches "99999"`,
+		},
+		{
+			name: "list nonexistent name is empty",
+			args: []string{
+				"users",
+				"list",
+				"--filter",
+				"name=ghost",
+				"--output",
+				"json",
+			},
+			wantEmptyList: true,
+		},
 	}
 
 	for _, tt := range tests {

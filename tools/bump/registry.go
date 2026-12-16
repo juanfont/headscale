@@ -49,7 +49,12 @@ func dockerHubTags(ctx context.Context, image, filter string) ([]string, error) 
 
 // highestTag returns the newest version captured by pattern across an image's
 // published tags. pattern must have exactly one capture group.
-func highestTag(ctx context.Context, image, filter string, pattern *regexp.Regexp, keep func(string) bool) (string, error) {
+func highestTag(
+	ctx context.Context,
+	image, filter string,
+	pattern *regexp.Regexp,
+	keep func(string) bool,
+) (string, error) {
 	names, err := dockerHubTags(ctx, image, filter)
 	if err != nil {
 		return "", err
@@ -152,12 +157,22 @@ func debianStableCodename(ctx context.Context) (string, error) {
 		return m[1], nil
 	}
 
-	return "", fmt.Errorf("%w: no debian codename matches %s-slim", errNoMatchingTag, major)
+	return "", fmt.Errorf(
+		"%w: no debian codename matches %s-slim",
+		errNoMatchingTag,
+		major,
+	)
 }
 
 func isDebianAlias(name string) bool {
 	switch name {
-	case "stable", "testing", "unstable", "oldstable", "oldoldstable", "sid", "experimental":
+	case "stable",
+		"testing",
+		"unstable",
+		"oldstable",
+		"oldoldstable",
+		"sid",
+		"experimental":
 		return true
 	default:
 		return false

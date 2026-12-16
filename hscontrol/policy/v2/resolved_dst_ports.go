@@ -69,12 +69,15 @@ func (pol *Policy) checkResolvedDstPorts(
 					nodes,
 					grant.Destinations,
 				)
-				total += viaDstPorts(&compiledGrant{via: &viaGrantData{
-					viaTags:              grant.Via,
-					resolvedDsts:         dsts,
-					hasAutoGroupInternet: internet,
-					internetProtocols:    grant.InternetProtocols,
-				}}, nodes)
+				total += viaDstPorts(
+					&compiledGrant{via: &viaGrantData{
+						viaTags:              grant.Via,
+						resolvedDsts:         dsts,
+						hasAutoGroupInternet: internet,
+						internetProtocols:    grant.InternetProtocols,
+					}},
+					nodes,
+				)
 			}
 
 			app, ok := grant.appPart()

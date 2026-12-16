@@ -100,7 +100,10 @@ func TestAPIv2DeviceApproval(t *testing.T) {
 		}
 
 		secret, issuer, err := srv.State().CreateOAuthClient(
-			[]string{"auth_keys"}, []string{"tag:ci"}, "approval", &owner.ID,
+			[]string{"auth_keys"},
+			[]string{"tag:ci"},
+			"approval",
+			&owner.ID,
 		)
 		require.NoError(t, err)
 
@@ -115,7 +118,15 @@ func TestAPIv2DeviceApproval(t *testing.T) {
 		taggedRequest.Capabilities.Devices.Create.Tags = []string{"tag:ci"}
 		tagged, err := oauth.Keys().CreateAuthKey(ctx, taggedRequest)
 		require.NoError(t, err)
-		taggedDUT := approvalClient(t, srv, owner, sdk, "sdk-oauth-pending", tagged.Key, false)
+		taggedDUT := approvalClient(
+			t,
+			srv,
+			owner,
+			sdk,
+			"sdk-oauth-pending",
+			tagged.Key,
+			false,
+		)
 		taggedID := strconv.FormatInt(int64(taggedDUT.Netmap().SelfNode.ID()), 10)
 		nodeKey := taggedDUT.Netmap().SelfNode.Key()
 
@@ -123,10 +134,13 @@ func TestAPIv2DeviceApproval(t *testing.T) {
 		preapproved, err := oauth.Keys().CreateAuthKey(ctx, taggedRequest)
 		require.NoError(t, err)
 		require.True(t, preapproved.Capabilities.Devices.Create.Preauthorized)
-		require.NoError(t, taggedDUT.Relogin(ctx, preapproved.Key, true, &tailcfg.Hostinfo{
-			BackendLogID: "servertest-" + taggedDUT.Name,
-			Hostname:     taggedDUT.Name,
-		}))
+		require.NoError(
+			t,
+			taggedDUT.Relogin(ctx, preapproved.Key, true, &tailcfg.Hostinfo{
+				BackendLogID: "servertest-" + taggedDUT.Name,
+				Hostname:     taggedDUT.Name,
+			}),
+		)
 		requireApprovalClient(t, sdk, taggedDUT, taggedID, true)
 		require.NotEqual(t, nodeKey, taggedDUT.Netmap().SelfNode.Key())
 
@@ -134,10 +148,23 @@ func TestAPIv2DeviceApproval(t *testing.T) {
 		// pre-approved key is still accepted and read back as one.
 		srv.State().SetDeviceApprovalForTesting(false)
 		requireApprovalMode(t, sdk, false)
-		approvalClient(t, srv, owner, sdk, "sdk-review-off", pending.Key, true)
 		approvalClient(
-			t, srv, owner, sdk, "sdk-review-off-preapproved",
-			approvalSDKKey(t, sdk, true).Key, true,
+			t,
+			srv,
+			owner,
+			sdk,
+			"sdk-review-off",
+			pending.Key,
+			true,
+		)
+		approvalClient(
+			t,
+			srv,
+			owner,
+			sdk,
+			"sdk-review-off-preapproved",
+			approvalSDKKey(t, sdk, true).Key,
+			true,
 		)
 	})
 
@@ -151,17 +178,20 @@ func TestAPIv2DeviceApproval(t *testing.T) {
 			var k tsclient.Key
 			require.NoError(
 				t,
-				json.Unmarshal([]byte(run(
-					"create",
-					"key",
-					"--type",
-					"authkey",
-					"--preauthorized="+strconv.FormatBool(
-						preapproved,
-					),
-					"-o",
-					"json",
-				)), &k),
+				json.Unmarshal(
+					[]byte(run(
+						"create",
+						"key",
+						"--type",
+						"authkey",
+						"--preauthorized="+strconv.FormatBool(
+							preapproved,
+						),
+						"-o",
+						"json",
+					)),
+					&k,
+				),
 			)
 			stored, err := sdk.Keys().Get(t.Context(), k.ID)
 			require.NoError(t, err)
@@ -219,7 +249,11 @@ func TestAPIv2DeviceApproval(t *testing.T) {
 			requireApprovalMode(t, sdk, true)
 
 			// A configuration that mirrors the server applies.
-			approvalTFWrite(t, tf, approvalTFKeys+strings.Replace(approvalTFSettings, "false", "true", 1))
+			approvalTFWrite(
+				t,
+				tf,
+				approvalTFKeys+strings.Replace(approvalTFSettings, "false", "true", 1),
+			)
 			approvalTFApply(tf)
 			tf.assertNoDrift()
 
@@ -250,12 +284,16 @@ func TestAPIv2DeviceApproval(t *testing.T) {
 			id := strconv.FormatInt(int64(ordinary.Netmap().SelfNode.ID()), 10)
 
 			for _, approved := range []bool{true, false, true} {
-				approvalTFWrite(t, tf, approvalTFKeys+fmt.Sprintf(`
+				approvalTFWrite(t, tf, approvalTFKeys+fmt.Sprintf(
+					`
 resource "tailscale_device_authorization" "subject" {
   device_id  = %q
   authorized = %t
 }
-`, id, approved))
+`,
+					id,
+					approved,
+				))
 				approvalTFApply(tf)
 				tf.assertNoDrift()
 				requireApprovalClient(t, sdk, ordinary, id, approved)

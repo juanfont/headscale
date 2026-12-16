@@ -27,7 +27,9 @@ var statedColumns = table.Columns[stated]{
 func onlyTree(tb testing.TB, rows ...stated) *Tree {
 	tb.Helper()
 
-	tree, err := testBuild("prog", "A program",
+	tree, err := testBuild(
+		"prog",
+		"A program",
 		NewList(ListSpec[testS, NoInput, stated]{
 			Name:    "keys",
 			Short:   "List keys",

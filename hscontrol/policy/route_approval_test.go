@@ -20,9 +20,12 @@ import (
 func TestApproveRoutesWithPolicyLogsAddedRoutes(t *testing.T) {
 	current := make([]netip.Prefix, 1000)
 	for i := range current {
-		current[i] = netip.PrefixFrom(netip.AddrFrom4([4]byte{
-			10, byte(i >> 8), byte(i & 0xff), 0,
-		}), 24)
+		current[i] = netip.PrefixFrom(
+			netip.AddrFrom4([4]byte{
+				10, byte(i >> 8), byte(i & 0xff), 0,
+			}),
+			24,
+		)
 	}
 
 	added := netip.MustParsePrefix("10.200.0.0/24")
@@ -34,10 +37,14 @@ func TestApproveRoutesWithPolicyLogsAddedRoutes(t *testing.T) {
 		User:           new(user),
 		ApprovedRoutes: current,
 	}
-	pm, err := NewPolicyManager([]byte(`{
+	pm, err := NewPolicyManager(
+		[]byte(`{
 		"acls": [],
 		"autoApprovers": {"routes": {"10.0.0.0/8": ["router@"]}}
-	}`), []types.User{user}, types.Nodes{node}.ViewSlice())
+	}`),
+		[]types.User{user},
+		types.Nodes{node}.ViewSlice(),
+	)
 	require.NoError(t, err)
 
 	var output bytes.Buffer
@@ -54,13 +61,20 @@ func TestApproveRoutesWithPolicyLogsAddedRoutes(t *testing.T) {
 	})
 
 	approved, changed := ApproveRoutesWithPolicy(
-		pm, node.View(), current, views.SliceOf([]netip.Prefix{added}),
+		pm,
+		node.View(),
+		current,
+		views.SliceOf([]netip.Prefix{added}),
 	)
 	require.True(t, changed)
 	require.Len(t, approved, 1001)
 
 	_, changed = ApproveRoutesWithPolicy(
-		pm, node.View(), approved, views.SliceOf([]netip.Prefix{added}))
+		pm,
+		node.View(),
+		approved,
+		views.SliceOf([]netip.Prefix{added}),
+	)
 	require.False(t, changed)
 	require.NotEmpty(t, output.String(), "expected one info log for the new approval")
 
@@ -899,7 +913,11 @@ func TestNodeCanApproveRoute(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Initialize all policy manager implementations
-			policyManagers, err := PolicyManagersForTest([]byte(tt.policy), users, types.Nodes{&tt.node}.ViewSlice())
+			policyManagers, err := PolicyManagersForTest(
+				[]byte(tt.policy),
+				users,
+				types.Nodes{&tt.node}.ViewSlice(),
+			)
 			if tt.name == "empty policy" {
 				// We expect this one to have a valid but empty policy
 				require.NoError(t, err)
@@ -919,7 +937,12 @@ func TestNodeCanApproveRoute(t *testing.T) {
 						t.Errorf("NodeCanApproveRoute() mismatch (-want +got):\n%s", diff)
 					}
 
-					assert.Equal(t, tt.canApprove, result, "Unexpected route approval result")
+					assert.Equal(
+						t,
+						tt.canApprove,
+						result,
+						"Unexpected route approval result",
+					)
 				})
 			}
 		})

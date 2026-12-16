@@ -62,16 +62,22 @@ func defaultPingTimeoutVal() time.Duration {
 }
 
 var (
-	errTailscalePingFailed         = errors.New("ping failed")
-	errTailscalePingNotDERP        = errors.New("ping not via DERP")
-	errTailscaleNotLoggedIn        = errors.New("tailscale not logged in")
-	errTailscaleWrongPeerCount     = errors.New("wrong peer count")
-	errInvalidClientConfig         = errors.New("verifiably invalid client config requested")
-	errInvalidTailscaleImageFormat = errors.New("invalid HEADSCALE_INTEGRATION_TAILSCALE_IMAGE format, expected repository:tag")
-	errTailscaleImageRequiredInCI  = errors.New("HEADSCALE_INTEGRATION_TAILSCALE_IMAGE must be set in CI for HEAD version")
-	errContainerNotInitialized     = errors.New("container not initialized")
-	errFQDNNotYetAvailable         = errors.New("FQDN not yet available")
-	errCurlEmptyResponseBody       = errors.New("curl returned empty response body")
+	errTailscalePingFailed     = errors.New("ping failed")
+	errTailscalePingNotDERP    = errors.New("ping not via DERP")
+	errTailscaleNotLoggedIn    = errors.New("tailscale not logged in")
+	errTailscaleWrongPeerCount = errors.New("wrong peer count")
+	errInvalidClientConfig     = errors.New(
+		"verifiably invalid client config requested",
+	)
+	errInvalidTailscaleImageFormat = errors.New(
+		"invalid HEADSCALE_INTEGRATION_TAILSCALE_IMAGE format, expected repository:tag",
+	)
+	errTailscaleImageRequiredInCI = errors.New(
+		"HEADSCALE_INTEGRATION_TAILSCALE_IMAGE must be set in CI for HEAD version",
+	)
+	errContainerNotInitialized = errors.New("container not initialized")
+	errFQDNNotYetAvailable     = errors.New("FQDN not yet available")
+	errCurlEmptyResponseBody   = errors.New("curl returned empty response body")
 )
 
 const (
@@ -229,9 +235,7 @@ func WithBuildTag(tag string) Option {
 			panic(errInvalidClientConfig)
 		}
 
-		tsic.buildConfig.tags = append(
-			tsic.buildConfig.tags, tag,
-		)
+		tsic.buildConfig.tags = append(tsic.buildConfig.tags, tag)
 	}
 }
 
@@ -288,13 +292,18 @@ func (t *TailscaleInContainer) buildEntrypoint() []string {
 	var commands []string
 
 	// Wait for network to be ready
-	commands = append(commands, "while ! ip route show default >/dev/null 2>&1; do sleep 0.1; done")
+	commands = append(
+		commands,
+		"while ! ip route show default >/dev/null 2>&1; do sleep 0.1; done",
+	)
 
 	// If CA certs are configured, wait for them to be written by the Go code
 	// (certs are written after container start via [TailscaleInContainer.WriteFile])
 	if len(t.caCerts) > 0 {
-		commands = append(commands,
-			fmt.Sprintf("while [ ! -f %s/user-0.crt ]; do sleep 0.1; done", caCertRoot))
+		commands = append(
+			commands,
+			fmt.Sprintf("while [ ! -f %s/user-0.crt ]; do sleep 0.1; done", caCertRoot),
+		)
 	}
 
 	// Install packages if requested (requires internet access)
@@ -316,8 +325,10 @@ func (t *TailscaleInContainer) buildEntrypoint() []string {
 	// Start webserver in background if requested
 	// Use subshell to avoid & interfering with command joining
 	if t.withWebserverPort > 0 {
-		commands = append(commands,
-			fmt.Sprintf("(python3 -m http.server --bind :: %d &)", t.withWebserverPort))
+		commands = append(
+			commands,
+			fmt.Sprintf("(python3 -m http.server --bind :: %d &)", t.withWebserverPort),
+		)
 	}
 
 	// Start tailscaled (must be last as it's the foreground process)
@@ -346,7 +357,12 @@ func New(
 	if runID != "" {
 		// Use last 6 chars of run ID (the random hash part) for brevity
 		runIDShort := runID[len(runID)-6:]
-		hostname = fmt.Sprintf("ts-%s-%s-%s", runIDShort, strings.ReplaceAll(version, ".", "-"), hash)
+		hostname = fmt.Sprintf(
+			"ts-%s-%s-%s",
+			runIDShort,
+			strings.ReplaceAll(version, ".", "-"),
+			hash,
+		)
 	} else {
 		hostname = fmt.Sprintf("ts-%s-%s", strings.ReplaceAll(version, ".", "-"), hash)
 	}
@@ -396,12 +412,17 @@ func New(
 		// Plain-HTTP DERP additionally needs the client to dial http:// instead of
 		// the default https://; see [WithDERPOverHTTP].
 		if tsic.withDERPOverHTTP {
-			tailscaleOptions.Env = append(tailscaleOptions.Env, "TS_DEBUG_USE_DERP_HTTP=true")
+			tailscaleOptions.Env = append(
+				tailscaleOptions.Env,
+				"TS_DEBUG_USE_DERP_HTTP=true",
+			)
 		}
 	}
 
-	tailscaleOptions.ExtraHosts = append(tailscaleOptions.ExtraHosts,
-		"host.docker.internal:host-gateway")
+	tailscaleOptions.ExtraHosts = append(
+		tailscaleOptions.ExtraHosts,
+		"host.docker.internal:host-gateway",
+	)
 
 	if tsic.workdir != "" {
 		tailscaleOptions.WorkingDir = tsic.workdir
@@ -441,8 +462,11 @@ func New(
 		hasBuildTags := len(tsic.buildConfig.tags) > 0
 		if hasBuildTags && prebuiltImage != "" {
 			//nolint:gosec // G706: integration-only log of trusted env value
-			log.Printf("Ignoring pre-built image %s because custom build tags are required: %v",
-				prebuiltImage, tsic.buildConfig.tags)
+			log.Printf(
+				"Ignoring pre-built image %s because custom build tags are required: %v",
+				prebuiltImage,
+				tsic.buildConfig.tags,
+			)
 			prebuiltImage = ""
 		}
 
@@ -467,7 +491,11 @@ func New(
 				dockertestutil.DockerMemoryLimit,
 			)
 			if err != nil {
-				return nil, fmt.Errorf("running pre-built tailscale container %q: %w", prebuiltImage, err)
+				return nil, fmt.Errorf(
+					"running pre-built tailscale container %q: %w",
+					prebuiltImage,
+					err,
+				)
 			}
 		} else if util.IsCI() && !hasBuildTags {
 			// In CI, we require a pre-built image unless custom build tags are needed
@@ -500,9 +528,15 @@ func New(
 			)
 			if err != nil {
 				// Try to get more detailed build output
-				log.Printf("Docker build failed for %s, attempting to get detailed output...", hostname)
+				log.Printf(
+					"Docker build failed for %s, attempting to get detailed output...",
+					hostname,
+				)
 
-				buildOutput, buildErr := dockertestutil.RunDockerBuildForDiagnostics(dockerContextPath, "Dockerfile.tailscale-HEAD")
+				buildOutput, buildErr := dockertestutil.RunDockerBuildForDiagnostics(
+					dockerContextPath,
+					"Dockerfile.tailscale-HEAD",
+				)
 
 				// Show the last 100 lines of build output to avoid overwhelming the logs
 				lines := strings.Split(buildOutput, "\n")
@@ -556,10 +590,18 @@ func New(
 		tailscaleOptions.Repository = "tailscale/tailscale"
 		tailscaleOptions.Tag = version
 
-		err = dockertestutil.PullWithAuth(pool, tailscaleOptions.Repository+":"+tailscaleOptions.Tag)
+		err = dockertestutil.PullWithAuth(
+			pool,
+			tailscaleOptions.Repository+":"+tailscaleOptions.Tag,
+		)
 		if err != nil {
 			//nolint:gosec // G706: tag value is from MustTestVersions, not external input
-			log.Printf("Pull failed for %s:%s, error: %v", tailscaleOptions.Repository, tailscaleOptions.Tag, err)
+			log.Printf(
+				"Pull failed for %s:%s, error: %v",
+				tailscaleOptions.Repository,
+				tailscaleOptions.Tag,
+				err,
+			)
 		}
 
 		container, err = pool.RunWithOptions(
@@ -576,10 +618,18 @@ func New(
 		tailscaleOptions.Repository = "ghcr.io/tailscale/tailscale"
 		tailscaleOptions.Tag = "v" + version
 
-		err = dockertestutil.PullWithAuth(pool, tailscaleOptions.Repository+":"+tailscaleOptions.Tag)
+		err = dockertestutil.PullWithAuth(
+			pool,
+			tailscaleOptions.Repository+":"+tailscaleOptions.Tag,
+		)
 		if err != nil {
 			//nolint:gosec // G706: tag value is from MustTestVersions, not external input
-			log.Printf("Pull failed for %s:%s, error: %v", tailscaleOptions.Repository, tailscaleOptions.Tag, err)
+			log.Printf(
+				"Pull failed for %s:%s, error: %v",
+				tailscaleOptions.Repository,
+				tailscaleOptions.Tag,
+				err,
+			)
 		}
 
 		container, err = pool.RunWithOptions(
@@ -590,7 +640,12 @@ func New(
 			dockertestutil.DockerMemoryLimit,
 		)
 		if err != nil {
-			log.Printf("Docker run failed for %s (version: v%s), error: %v", hostname, version, err)
+			log.Printf(
+				"Docker run failed for %s (version: v%s), error: %v",
+				hostname,
+				version,
+				err,
+			)
 		}
 	}
 
@@ -678,11 +733,7 @@ func (t *TailscaleInContainer) Execute(
 
 // Logs retrieves the container logs.
 func (t *TailscaleInContainer) Logs(stdout, stderr io.Writer) error {
-	return dockertestutil.WriteLog(
-		t.pool,
-		t.container,
-		stdout, stderr,
-	)
+	return dockertestutil.WriteLog(t.pool, t.container, stdout, stderr)
 }
 
 func (t *TailscaleInContainer) buildLoginCommand(
@@ -731,9 +782,13 @@ func (t *TailscaleInContainer) Login(
 	command := t.buildLoginCommand(loginServer, authKey)
 
 	//nolint:noinlineerr
-	if _, _, err := t.Execute(command, dockertestutil.ExecuteCommandTimeout(dockerExecuteTimeout)); err != nil {
+	if _, _, err := t.Execute(
+		command,
+		dockertestutil.ExecuteCommandTimeout(dockerExecuteTimeout),
+	); err != nil {
 		// The command carries the auth key.
-		return dockertestutil.Redactf(err,
+		return dockertestutil.Redactf(
+			err,
 			"%s failed to join tailscale client (%s): %v",
 			t.hostname,
 			strings.Join(command, " "),
@@ -791,15 +846,41 @@ func startLogin(
 
 		exitCode, err := exec(command, dockertest.ExecOptions{StdOut: l, StdErr: l})
 		// The command carries the auth key, and its output may echo it.
-		log.Printf("%s", dockertestutil.Redact(fmt.Sprintf("%v finished (exit %d): %s", command, exitCode, l.output.String())))
+		log.Printf(
+			"%s",
+			dockertestutil.Redact(
+				fmt.Sprintf(
+					"%v finished (exit %d): %s",
+					command,
+					exitCode,
+					l.output.String(),
+				),
+			),
+		)
 
 		switch {
 		case err != nil:
-			l.err = dockertestutil.Redactf(err, "tailscale up: %s: %v", l.output.String(), err)
+			l.err = dockertestutil.Redactf(
+				err,
+				"tailscale up: %s: %v",
+				l.output.String(),
+				err,
+			)
 		case exitCode != 0:
-			l.err = dockertestutil.Redactf(dockertestutil.ErrDockertestCommandFailed, "tailscale up exited %d: %s: %v", exitCode, l.output.String(), dockertestutil.ErrDockertestCommandFailed)
+			l.err = dockertestutil.Redactf(
+				dockertestutil.ErrDockertestCommandFailed,
+				"tailscale up exited %d: %s: %v",
+				exitCode,
+				l.output.String(),
+				dockertestutil.ErrDockertestCommandFailed,
+			)
 		case !l.foundURL:
-			l.err = dockertestutil.Redactf(util.ErrNoURLFound, "tailscale up: %s: %v", l.output.String(), util.ErrNoURLFound)
+			l.err = dockertestutil.Redactf(
+				util.ErrNoURLFound,
+				"tailscale up: %s: %v",
+				l.output.String(),
+				util.ErrNoURLFound,
+			)
 		}
 	}()
 
@@ -878,7 +959,10 @@ func (t *TailscaleInContainer) Restart() error {
 	// We use exponential backoff to poll until we can successfully execute a command
 	_, err = backoff.Retry(context.Background(), func() (struct{}, error) {
 		// Try to execute a simple command to verify the container is responsive
-		_, _, err := t.Execute([]string{tailscaleBin, "version"}, dockertestutil.ExecuteCommandTimeout(5*time.Second))
+		_, _, err := t.Execute(
+			[]string{tailscaleBin, "version"},
+			dockertestutil.ExecuteCommandTimeout(5*time.Second),
+		)
 		if err != nil {
 			return struct{}{}, fmt.Errorf("container not ready: %w", err)
 		}
@@ -886,7 +970,11 @@ func (t *TailscaleInContainer) Restart() error {
 		return struct{}{}, nil
 	}, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxElapsedTime(30*time.Second))
 	if err != nil {
-		return fmt.Errorf("timeout waiting for container %s to restart and become ready: %w", t.hostname, err)
+		return fmt.Errorf(
+			"timeout waiting for container %s to restart and become ready: %w",
+			t.hostname,
+			err,
+		)
 	}
 
 	return nil
@@ -900,7 +988,10 @@ func (t *TailscaleInContainer) Up() error {
 	}
 
 	//nolint:noinlineerr
-	if _, _, err := t.Execute(command, dockertestutil.ExecuteCommandTimeout(dockerExecuteTimeout)); err != nil {
+	if _, _, err := t.Execute(
+		command,
+		dockertestutil.ExecuteCommandTimeout(dockerExecuteTimeout),
+	); err != nil {
 		return fmt.Errorf(
 			"%s failed to bring tailscale client up (%s): %w",
 			t.hostname,
@@ -920,7 +1011,10 @@ func (t *TailscaleInContainer) Down() error {
 	}
 
 	//nolint:noinlineerr
-	if _, _, err := t.Execute(command, dockertestutil.ExecuteCommandTimeout(dockerExecuteTimeout)); err != nil {
+	if _, _, err := t.Execute(
+		command,
+		dockertestutil.ExecuteCommandTimeout(dockerExecuteTimeout),
+	); err != nil {
 		return fmt.Errorf(
 			"%s failed to bring tailscale client down (%s): %w",
 			t.hostname,
@@ -1082,7 +1176,11 @@ func (t *TailscaleInContainer) Status(save ...bool) (*ipnstate.Status, error) {
 	}
 
 	//nolint:gosec // test infrastructure log files
-	err = os.WriteFile(fmt.Sprintf("/tmp/control/%s_status.json", t.hostname), []byte(raw), 0o755)
+	err = os.WriteFile(
+		fmt.Sprintf("/tmp/control/%s_status.json", t.hostname),
+		[]byte(raw),
+		0o755,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("status netmap to /tmp/control: %w", err)
 	}
@@ -1139,7 +1237,11 @@ func (t *TailscaleInContainer) Netmap() (*netmap.NetworkMap, error) {
 	}
 
 	//nolint:gosec // test infrastructure log files
-	err = os.WriteFile(fmt.Sprintf("/tmp/control/%s_netmap.json", t.hostname), []byte(raw), 0o755)
+	err = os.WriteFile(
+		fmt.Sprintf("/tmp/control/%s_netmap.json", t.hostname),
+		[]byte(raw),
+		0o755,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("saving netmap to /tmp/control: %w", err)
 	}
@@ -1147,7 +1249,9 @@ func (t *TailscaleInContainer) Netmap() (*netmap.NetworkMap, error) {
 	return nm, nil
 }
 
-func (t *TailscaleInContainer) DebugDERPRegion(region string) (*ipnstate.DebugDERPRegionReport, error) {
+func (t *TailscaleInContainer) DebugDERPRegion(
+	region string,
+) (*ipnstate.DebugDERPRegionReport, error) {
 	if !util.TailscaleVersionNewerOrEqual("1.34", t.version) {
 		panic("tsic.DebugDERPRegion() called with unsupported version: " + t.version)
 	}
@@ -1270,7 +1374,10 @@ func (t *TailscaleInContainer) WaitForRunning(timeout time.Duration) error {
 	return t.waitForBackendState("Running", timeout)
 }
 
-func (t *TailscaleInContainer) waitForBackendState(state string, timeout time.Duration) error {
+func (t *TailscaleInContainer) waitForBackendState(
+	state string,
+	timeout time.Duration,
+) error {
 	ticker := time.NewTicker(integrationutil.PeerSyncRetryInterval())
 	defer ticker.Stop()
 
@@ -1292,7 +1399,12 @@ func (t *TailscaleInContainer) waitForBackendState(state string, timeout time.Du
 		select {
 		case <-ctx.Done():
 			//nolint:err113
-			return fmt.Errorf("timeout waiting for backend state %s on %s after %v", state, t.hostname, timeout)
+			return fmt.Errorf(
+				"timeout waiting for backend state %s on %s after %v",
+				state,
+				t.hostname,
+				timeout,
+			)
 		case <-ticker.C:
 			status, err := t.Status()
 			if err != nil {
@@ -1321,7 +1433,10 @@ func (t *TailscaleInContainer) waitForBackendState(state string, timeout time.Du
 // - All peers have a DERP relay assigned
 //
 // Uses multierr to collect all validation errors.
-func (t *TailscaleInContainer) WaitForPeers(expected int, timeout, retryInterval time.Duration) error {
+func (t *TailscaleInContainer) WaitForPeers(
+	expected int,
+	timeout, retryInterval time.Duration,
+) error {
 	ticker := time.NewTicker(retryInterval)
 	defer ticker.Stop()
 
@@ -1334,11 +1449,22 @@ func (t *TailscaleInContainer) WaitForPeers(expected int, timeout, retryInterval
 		select {
 		case <-ctx.Done():
 			if len(lastErrs) > 0 {
-				return fmt.Errorf("timeout waiting for %d peers on %s after %v, errors: %w", expected, t.hostname, timeout, multierr.New(lastErrs...))
+				return fmt.Errorf(
+					"timeout waiting for %d peers on %s after %v, errors: %w",
+					expected,
+					t.hostname,
+					timeout,
+					multierr.New(lastErrs...),
+				)
 			}
 
 			//nolint:err113
-			return fmt.Errorf("timeout waiting for %d peers on %s after %v", expected, t.hostname, timeout)
+			return fmt.Errorf(
+				"timeout waiting for %d peers on %s after %v",
+				expected,
+				t.hostname,
+				timeout,
+			)
 		case <-ticker.C:
 			status, err := t.Status()
 			if err != nil {
@@ -1367,17 +1493,38 @@ func (t *TailscaleInContainer) WaitForPeers(expected int, timeout, retryInterval
 
 				if !peer.Online {
 					//nolint:err113
-					peerErrors = append(peerErrors, fmt.Errorf("[%s] peer count correct, but %s is not online", t.hostname, peer.HostName))
+					peerErrors = append(
+						peerErrors,
+						fmt.Errorf(
+							"[%s] peer count correct, but %s is not online",
+							t.hostname,
+							peer.HostName,
+						),
+					)
 				}
 
 				if peer.HostName == "" {
 					//nolint:err113
-					peerErrors = append(peerErrors, fmt.Errorf("[%s] peer count correct, but %s does not have a Hostname", t.hostname, peer.HostName))
+					peerErrors = append(
+						peerErrors,
+						fmt.Errorf(
+							"[%s] peer count correct, but %s does not have a Hostname",
+							t.hostname,
+							peer.HostName,
+						),
+					)
 				}
 
 				if peer.Relay == "" {
 					//nolint:err113
-					peerErrors = append(peerErrors, fmt.Errorf("[%s] peer count correct, but %s does not have a DERP", t.hostname, peer.HostName))
+					peerErrors = append(
+						peerErrors,
+						fmt.Errorf(
+							"[%s] peer count correct, but %s does not have a DERP",
+							t.hostname,
+							peer.HostName,
+						),
+					)
 				}
 			}
 
@@ -1453,7 +1600,8 @@ func (t *TailscaleInContainer) Ping(hostnameOrIP string, opts ...PingOption) err
 	command := make([]string, 0, 7)
 	command = append(
 		command,
-		tailscaleBin, "ping",
+		tailscaleBin,
+		"ping",
 		fmt.Sprintf("--timeout=%s", args.timeout),
 		fmt.Sprintf("--c=%d", args.count),
 	)
@@ -1473,7 +1621,10 @@ func (t *TailscaleInContainer) Ping(hostnameOrIP string, opts ...PingOption) err
 		),
 	)
 	if err != nil {
-		log.Printf("command: %v", command)
+		log.Printf(
+			"command: %v",
+			command,
+		)
 		log.Printf(
 			"running ping command from %s to %s, err: %s",
 			t.Hostname(),
@@ -1606,7 +1757,12 @@ func (t *TailscaleInContainer) Curl(url string, opts ...CurlOption) (string, err
 	// [assert.EventuallyWithT] see [assert.NoError] pass and [assert.Len] fail with
 	// no error to drive a retry.
 	if result == "" {
-		return result, fmt.Errorf("%w: %s from %s", errCurlEmptyResponseBody, url, t.Hostname())
+		return result, fmt.Errorf(
+			"%w: %s from %s",
+			errCurlEmptyResponseBody,
+			url,
+			t.Hostname(),
+		)
 	}
 
 	return result, nil
@@ -1617,10 +1773,12 @@ func (t *TailscaleInContainer) Curl(url string, opts ...CurlOption) (string, err
 // to quickly detect blocked connections without waiting for multiple retries.
 func (t *TailscaleInContainer) CurlFailFast(url string) (string, error) {
 	// Use aggressive timeouts for fast failure detection
-	return t.Curl(url,
+	return t.Curl(
+		url,
 		WithCurlConnectionTimeout(1*time.Second),
 		WithCurlMaxTime(2*time.Second),
-		WithCurlRetry(1))
+		WithCurlRetry(1),
+	)
 }
 
 func (t *TailscaleInContainer) Traceroute(ip netip.Addr) (util.Traceroute, error) {
@@ -1698,7 +1856,11 @@ func (t *TailscaleInContainer) ReadFile(path string) ([]byte, error) {
 
 		if !strings.Contains(path, hdr.Name) {
 			//nolint:err113
-			return nil, fmt.Errorf("file not found in tar archive, looking for: %s, header was: %s", path, hdr.Name)
+			return nil, fmt.Errorf(
+				"file not found in tar archive, looking for: %s, header was: %s",
+				path,
+				hdr.Name,
+			)
 		}
 
 		//nolint:gosec,noinlineerr // trusted tar from test container
@@ -1756,7 +1918,10 @@ func (t *TailscaleInContainer) ConnectToNetwork(network *dockertest.Network) err
 func (t *TailscaleInContainer) PacketFilter() ([]filter.Match, error) {
 	if !util.TailscaleVersionNewerOrEqual("1.56", t.version) {
 		//nolint:err113
-		return nil, fmt.Errorf("tsic.PacketFilter() requires Tailscale 1.56+, current version: %s", t.version)
+		return nil, fmt.Errorf(
+			"tsic.PacketFilter() requires Tailscale 1.56+, current version: %s",
+			t.version,
+		)
 	}
 
 	nm, err := t.Netmap()

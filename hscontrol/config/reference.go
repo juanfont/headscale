@@ -141,15 +141,26 @@ func (r *reference) secrets(keys []keyInfo) {
 	}
 
 	r.WriteString(referenceSecrets)
-	fmt.Fprintf(r, "The secrets are %s and every setting of %s, where a non-string one, such as acme-dns `config`, is the JSON in the file.\n\n",
-		strings.Join(names, ", "), r.link(providerKey))
+	fmt.Fprintf(
+		r,
+		"The secrets are %s and every setting of %s, where a non-string one, such as acme-dns `config`, is the JSON in the file.\n\n",
+		strings.Join(names, ", "),
+		r.link(providerKey),
+	)
 	r.WriteString(referenceNixSecret)
 }
 
 // key writes k's heading and block.
 func (r *reference) key(k keyInfo) error {
 	name := k.Path[strings.LastIndex(k.Path, ".")+1:]
-	fmt.Fprintf(r, "%s `%s` { #%s data-toc-label=\"%s\" }\n\n", strings.Repeat("#", 2+strings.Count(k.Path, ".")), k.Path, k.Path, name)
+	fmt.Fprintf(
+		r,
+		"%s `%s` { #%s data-toc-label=\"%s\" }\n\n",
+		strings.Repeat("#", 2+strings.Count(k.Path, ".")),
+		k.Path,
+		k.Path,
+		name,
+	)
 
 	if k.Section {
 		r.paragraph(r.prose(k.Doc, k.Path))
@@ -219,7 +230,13 @@ func (r *reference) details(k keyInfo) {
 	values := make([][]string, 0, len(k.Type.Enum))
 
 	for _, v := range k.Type.Enum {
-		values = append(values, []string{"`" + v + "`", r.prose(types.ConfigValueDoc(k.Field.Type, v), k.Path)})
+		values = append(
+			values,
+			[]string{
+				"`" + v + "`",
+				r.prose(types.ConfigValueDoc(k.Field.Type, v), k.Path),
+			},
+		)
 	}
 
 	if slices.ContainsFunc(values, func(row []string) bool { return row[1] != "" }) {
@@ -229,7 +246,14 @@ func (r *reference) details(k keyInfo) {
 	if k.Field.Type == recordsType {
 		fields := make([][]string, 0, len(dnsRecordFields))
 		for _, f := range dnsRecordFields {
-			fields = append(fields, []string{"`" + f.Name + "`", "[string](#type-string)", r.prose(f.Doc, k.Path)})
+			fields = append(
+				fields,
+				[]string{
+					"`" + f.Name + "`",
+					"[string](#type-string)",
+					r.prose(f.Doc, k.Path),
+				},
+			)
 		}
 
 		r.table([]string{"Field", "Type", "Description"}, fields)
@@ -240,16 +264,24 @@ func (r *reference) details(k keyInfo) {
 		providers := make([][]string, 0, len(names))
 
 		for _, p := range names {
-			providers = append(providers, []string{"`" + p + "`", "`" + strings.Join(hsdns.SettingNames(p), "`, `") + "`"})
+			providers = append(
+				providers,
+				[]string{
+					"`" + p + "`",
+					"`" + strings.Join(hsdns.SettingNames(p), "`, `") + "`",
+				},
+			)
 		}
 
 		r.table([]string{"Provider", "Settings"}, providers)
 		// A variable holds text, so an object setting takes a file there.
-		r.paragraph("Each text setting can also be set on its own as `HEADSCALE_DNS_CHALLENGE_PROVIDER_<SETTING>`, e.g. " +
-			"`HEADSCALE_DNS_CHALLENGE_PROVIDER_API_KEY`, which wins over the same setting in `" + k.Env + "` and in the configuration file. " +
-			"An object setting, such as the `config` of `acmedns`, goes inside the JSON object of `" + k.Env + "`, " +
-			"or in a JSON file that its own variable names with `file:<path>`. " +
-			"See [Environment variables](dns.md#environment-variables).")
+		r.paragraph(
+			"Each text setting can also be set on its own as `HEADSCALE_DNS_CHALLENGE_PROVIDER_<SETTING>`, e.g. " +
+				"`HEADSCALE_DNS_CHALLENGE_PROVIDER_API_KEY`, which wins over the same setting in `" + k.Env + "` and in the configuration file. " +
+				"An object setting, such as the `config` of `acmedns`, goes inside the JSON object of `" + k.Env + "`, " +
+				"or in a JSON file that its own variable names with `file:<path>`. " +
+				"See [Environment variables](dns.md#environment-variables).",
+		)
 	}
 }
 
@@ -269,9 +301,15 @@ func (r *reference) examples(k keyInfo) error {
 	if !clientOnly(k.Path) {
 		var creds []string
 
-		nix := "services.headscale.settings." + k.Path + " = " + nixLiteral(credentials(k.Path, k.Example, &creds), 0) + ";\n"
+		nix := "services.headscale.settings." + k.Path + " = " + nixLiteral(
+			credentials(k.Path, k.Example, &creds),
+			0,
+		) + ";\n"
 		if len(creds) > 0 {
-			nix += "systemd.services.headscale.serviceConfig.LoadCredential = [ \"" + strings.Join(creds, "\" \"") + "\" ];\n"
+			nix += "systemd.services.headscale.serviceConfig.LoadCredential = [ \"" + strings.Join(
+				creds,
+				"\" \"",
+			) + "\" ];\n"
 		}
 
 		r.WriteString("=== \"NixOS\"\n\n")
@@ -335,7 +373,17 @@ func (r *reference) removed() {
 	for _, k := range append(slices.Clone(removedKeys), provider) {
 		k.Hint = r.hint(k.Hint)
 		id := strings.NewReplacer("<", "", ">", "").Replace(k.Old)
-		rows = append(rows, row{k.Old, []string{`<span id="` + id + `"></span>` + "`" + k.Old + "`", k.Since, k.hintAs(r.keyRef, "%s: `%s`")}})
+		rows = append(
+			rows,
+			row{
+				k.Old,
+				[]string{
+					`<span id="` + id + `"></span>` + "`" + k.Old + "`",
+					k.Since,
+					k.hintAs(r.keyRef, "%s: `%s`"),
+				},
+			},
+		)
 	}
 
 	slices.SortFunc(rows, func(a, b row) int { return strings.Compare(a.old, b.old) })
@@ -493,7 +541,9 @@ func (r *reference) table(header []string, body [][]string) {
 
 	line := func(cells []string) {
 		for j, c := range cells {
-			r.WriteString("| " + c + strings.Repeat(" ", widths[j]-utf8.RuneCountInString(c)) + " ")
+			r.WriteString(
+				"| " + c + strings.Repeat(" ", widths[j]-utf8.RuneCountInString(c)) + " ",
+			)
 		}
 
 		r.WriteString("|\n")

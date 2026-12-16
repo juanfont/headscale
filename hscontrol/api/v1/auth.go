@@ -153,7 +153,9 @@ func answerAuthRequest(ctx context.Context, b Backend, rawID string, approve boo
 	}
 
 	if errors.Is(err, state.ErrAuthRequestKind) {
-		return huma.Error400BadRequest("auth_id is not an SSH check; register a node with auth register")
+		return huma.Error400BadRequest(
+			"auth_id is not an SSH check; register a node with auth register",
+		)
 	}
 
 	return err

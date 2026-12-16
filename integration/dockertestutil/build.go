@@ -18,7 +18,16 @@ func RunDockerBuildForDiagnostics(contextDir, dockerfile string) (string, error)
 	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "docker", "build", "--progress=plain", "--no-cache", "-f", dockerfile, contextDir)
+	cmd := exec.CommandContext(
+		ctx,
+		"docker",
+		"build",
+		"--progress=plain",
+		"--no-cache",
+		"-f",
+		dockerfile,
+		contextDir,
+	)
 	output, err := cmd.CombinedOutput()
 
 	return string(output), err

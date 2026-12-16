@@ -99,8 +99,12 @@ func tailscaleGo(ctx context.Context) (string, error) {
 // tagExists asks the registry whether a tag is published. Rewriting a
 // Dockerfile to a tag that has not been pushed yet turns a bump into an outage.
 func tagExists(ctx context.Context, image, tag string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		fmt.Sprintf(dockerHubTagURL, image, tag), nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		fmt.Sprintf(dockerHubTagURL, image, tag),
+		nil,
+	)
 	if err != nil {
 		return fmt.Errorf("building tag request: %w", err)
 	}
@@ -130,7 +134,12 @@ func higher(a, b string) string {
 }
 
 // bumpBuilders raises each pin to want, and reports what moved.
-func bumpBuilders(ctx context.Context, r *repo, pins []goPin, want string) ([]string, error) {
+func bumpBuilders(
+	ctx context.Context,
+	r *repo,
+	pins []goPin,
+	want string,
+) ([]string, error) {
 	var moved []string
 
 	for _, pin := range pins {
@@ -161,7 +170,10 @@ func bumpBuilders(ctx context.Context, r *repo, pins []goPin, want string) ([]st
 			return nil, err
 		}
 
-		moved = append(moved, fmt.Sprintf("%s golang %s -> %s (%s)", pin.File, have, want, pin.Why))
+		moved = append(
+			moved,
+			fmt.Sprintf("%s golang %s -> %s (%s)", pin.File, have, want, pin.Why),
+		)
 	}
 
 	return moved, nil
@@ -251,8 +263,13 @@ func gateDockerGo(ctx context.Context, r *repo) error {
 			}
 
 			if semver.Compare("v"+have, "v"+check.floor) < 0 {
-				return fmt.Errorf("%s: golang %s is below the required %s: %w",
-					pin.File, have, check.floor, errTagMissing)
+				return fmt.Errorf(
+					"%s: golang %s is below the required %s: %w",
+					pin.File,
+					have,
+					check.floor,
+					errTagMissing,
+				)
 			}
 		}
 	}

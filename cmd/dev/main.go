@@ -80,7 +80,8 @@ func main() {
 	if *port < 1 || *port > maxDevPort {
 		log.Fatalf(
 			"--port must be in 1..%d (higher values overflow the derived metrics port); got %d",
-			maxDevPort, *port,
+			maxDevPort,
+			*port,
 		)
 	}
 
@@ -111,8 +112,12 @@ func run() error {
 	configPath := filepath.Join(tmpDir, "config.yaml")
 	configContent := fmt.Sprintf(
 		devConfig,
-		*port, *port, metricsPort,
-		tmpDir, tmpDir, tmpDir,
+		*port,
+		*port,
+		metricsPort,
+		tmpDir,
+		tmpDir,
+		tmpDir,
 	)
 
 	err = os.WriteFile(configPath, []byte(configContent), 0o600)
@@ -125,7 +130,11 @@ func run() error {
 
 	hsBin := filepath.Join(tmpDir, "headscale")
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		syscall.SIGINT,
+		syscall.SIGTERM,
+	)
 	defer stop()
 
 	build := exec.CommandContext(ctx, "go", "build", "-o", hsBin, "./cmd/headscale")
@@ -166,7 +175,18 @@ func run() error {
 	}
 
 	// stdout carries the key alone.
-	keyOut, err := runHS(ctx, hsBin, configPath, "auth", "keys", "create", "dev", "--reusable", "-e", "24h")
+	keyOut, err := runHS(
+		ctx,
+		hsBin,
+		configPath,
+		"auth",
+		"keys",
+		"create",
+		"dev",
+		"--reusable",
+		"-e",
+		"24h",
+	)
 	if err != nil {
 		return fmt.Errorf("creating pre-auth key: %w", err)
 	}
@@ -209,12 +229,18 @@ Manage headscale:
 
 Press Ctrl+C to stop.
 `,
-		*port, metricsPort, metricsPort,
-		configPath, tmpDir,
+		*port,
+		metricsPort,
+		metricsPort,
+		configPath,
+		tmpDir,
 		keyPath,
-		*port, shellQuote("--auth-key=file:"+keyPath),
-		shellQuote(hsBin), shellQuote(configPath),
-		shellQuote(hsBin), shellQuote(configPath),
+		*port,
+		shellQuote("--auth-key=file:"+keyPath),
+		shellQuote(hsBin),
+		shellQuote(configPath),
+		shellQuote(hsBin),
+		shellQuote(configPath),
 	)
 
 	// Wait for headscale to exit.
@@ -277,7 +303,11 @@ func runHS(ctx context.Context, bin, config string, args ...string) ([]byte, err
 // prints to copy: as it is when it holds only characters no shell treats
 // specially, else in single quotes, each single quote written as '\”.
 func shellQuote(s string) string {
-	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./:=@%+,-") == "" {
+	if s != "" &&
+		strings.Trim(
+			s,
+			"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./:=@%+,-",
+		) == "" {
 		return s
 	}
 

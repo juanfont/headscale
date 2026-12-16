@@ -18,7 +18,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func explainPolicy(t *testing.T, users types.Users, pol string) ([]PolicyError, []FailedTest) {
+func explainPolicy(
+	t *testing.T,
+	users types.Users,
+	pol string,
+) ([]PolicyError, []FailedTest) {
 	t.Helper()
 
 	err := ValidatePolicy([]byte(pol), users, sshTestNodes(users).ViewSlice())
@@ -34,8 +38,19 @@ func explainPolicy(t *testing.T, users types.Users, pol string) ([]PolicyError, 
 // goErrorMarks are the words of a Go error, of a decoder or of a step that
 // wraps an error: none belongs in a sentence for a person.
 var goErrorMarks = []string{
-	"json:", "Go ", "v2.", "unmarshal", "%!", ": resolving:", "parsing ", "setting policy",
-	"loading policy", "hujson:", "jsontext", "<nil>", "within \"/",
+	"json:",
+	"Go ",
+	"v2.",
+	"unmarshal",
+	"%!",
+	": resolving:",
+	"parsing ",
+	"setting policy",
+	"loading policy",
+	"hujson:",
+	"jsontext",
+	"<nil>",
+	"within \"/",
 }
 
 // requireSentences fails when an entry that Explain makes of err, which
@@ -48,7 +63,12 @@ func requireSentences(t *testing.T, b []byte, err error) {
 	for _, p := range e.Errors {
 		for _, mark := range goErrorMarks {
 			if strings.Contains(p.Message, mark) {
-				t.Errorf("Explain(%q) has %q, a mark of a Go error, in %q", b, mark, p.Message)
+				t.Errorf(
+					"Explain(%q) has %q, a mark of a Go error, in %q",
+					b,
+					mark,
+					p.Message,
+				)
 			}
 		}
 	}
@@ -65,32 +85,64 @@ func TestExplainPlacesProblems(t *testing.T) {
 		{
 			name: "syntax",
 			pol:  "{\n  \"acls\": [\n    {\"action\": \"accept\",, }\n  ]\n}",
-			want: []PolicyError{{Message: "invalid character ',' at start of value", Line: 3, Column: 25}},
+			want: []PolicyError{
+				{Message: "invalid character ',' at start of value", Line: 3, Column: 25},
+			},
 		},
 		{
 			name: "a syntax error on one line, at its column",
 			pol:  `{"acls": [{"action": "accept"} {"action": "accept"}]}`,
-			want: []PolicyError{{Message: "invalid character '{' after array value (expecting ',' or ']')", Line: 1, Column: 32}},
+			want: []PolicyError{
+				{
+					Message: "invalid character '{' after array value (expecting ',' or ']')",
+					Line:    1,
+					Column:  32,
+				},
+			},
 		},
 		{
 			name: "a name twice in one object, at the second",
 			pol:  "{\n  \"groups\": {},\n  \"groups\": {}\n}",
-			want: []PolicyError{{Message: `"groups" is named twice in the same object; name it once`, Line: 3, Column: 3}},
+			want: []PolicyError{
+				{
+					Message: `"groups" is named twice in the same object; name it once`,
+					Line:    3,
+					Column:  3,
+				},
+			},
 		},
 		{
 			name: "a name twice deeper, at the second",
 			pol:  `{"acls": [{"action": "accept", "src": ["*"], "action": "accept", "dst": ["*:*"]}]}`,
-			want: []PolicyError{{Message: `"action" is named twice in the same object; name it once`, Line: 1, Column: 46}},
+			want: []PolicyError{
+				{
+					Message: `"action" is named twice in the same object; name it once`,
+					Line:    1,
+					Column:  46,
+				},
+			},
 		},
 		{
 			name: "a name twice in two spellings the decoder takes as one, at the second",
 			pol:  "{\n\"acls\": [],\n\"A_CLS\": []\n}",
-			want: []PolicyError{{Message: `"A_CLS" is named twice in the same object; name it once`, Line: 3, Column: 1}},
+			want: []PolicyError{
+				{
+					Message: `"A_CLS" is named twice in the same object; name it once`,
+					Line:    3,
+					Column:  1,
+				},
+			},
 		},
 		{
 			name: "a field twice in two spellings deeper, at the second",
 			pol:  "{\"acls\":[{\"action\":\"accept\",\"src\":[\"*\"],\"dst\":[\"*:*\"],\n\"S-RC\":[\"*\"]}]}",
-			want: []PolicyError{{Message: `"S-RC" is named twice in the same object; name it once`, Line: 2, Column: 1}},
+			want: []PolicyError{
+				{
+					Message: `"S-RC" is named twice in the same object; name it once`,
+					Line:    2,
+					Column:  1,
+				},
+			},
 		},
 		{
 			name: "an unknown field under a field in another spelling",
@@ -118,7 +170,9 @@ func TestExplainPlacesProblems(t *testing.T) {
 		{
 			name: "a value of the wrong type",
 			pol:  "{\n  \"tagOwners\": {\"tag:a\": 5}\n}",
-			want: []PolicyError{{Message: "has a value of the wrong type", Line: 2, Column: 26}},
+			want: []PolicyError{
+				{Message: "has a value of the wrong type", Line: 2, Column: 26},
+			},
 		},
 		{
 			name: "an unknown tag, group or host, each use at its own place",
@@ -164,17 +218,27 @@ func TestExplainPlacesProblems(t *testing.T) {
 		{
 			name: "not an object",
 			pol:  "[1, 2]",
-			want: []PolicyError{{Message: "the policy must be an object, such as {}", Line: 1, Column: 1}},
+			want: []PolicyError{
+				{Message: "the policy must be an object, such as {}", Line: 1, Column: 1},
+			},
 		},
 		{
 			name: "a byte-order mark",
 			pol:  "\ufeff{}",
-			want: []PolicyError{{Message: "the text has a byte-order mark, which HuJSON does not allow; save the file without it", Line: 1, Column: 1}},
+			want: []PolicyError{
+				{
+					Message: "the text has a byte-order mark, which HuJSON does not allow; save the file without it",
+					Line:    1,
+					Column:  1,
+				},
+			},
 		},
 		{
 			name: "cut short",
 			pol:  "{\"acls\": [",
-			want: []PolicyError{{Message: "the text ends before the policy does", Line: 1, Column: 11}},
+			want: []PolicyError{
+				{Message: "the text ends before the policy does", Line: 1, Column: 11},
+			},
 		},
 		{
 			name: "blank reads as empty",
@@ -184,14 +248,28 @@ func TestExplainPlacesProblems(t *testing.T) {
 		{
 			name: "a test entry that is not valid",
 			pol:  `{"tests": [{"src": "*", "accept": ["*:22"]}, {"src": "*", "accept": ["no-port"]}]}`,
-			want: []PolicyError{{Message: `tests[1]: accept "no-port": hostport must contain a colon`, Line: 1, Column: 46}},
+			want: []PolicyError{
+				{
+					Message: `tests[1]: accept "no-port": hostport must contain a colon`,
+					Line:    1,
+					Column:  46,
+				},
+			},
 		},
 		{
 			name: "an sshTests entry that is not valid, at its entry",
 			pol:  "{\"sshTests\": [\n  {\"dst\": [\"tag:x\"], \"accept\": [\"root\"]}]}",
 			want: []PolicyError{
-				{Message: `sshTests[0]: SSH tests entry must have a non-empty src`, Line: 2, Column: 3},
-				{Message: `sshTests[0]: SSH tests dst contains unknown tag "tag:x"`, Line: 2, Column: 3},
+				{
+					Message: `sshTests[0]: SSH tests entry must have a non-empty src`,
+					Line:    2,
+					Column:  3,
+				},
+				{
+					Message: `sshTests[0]: SSH tests dst contains unknown tag "tag:x"`,
+					Line:    2,
+					Column:  3,
+				},
 			},
 		},
 		{
@@ -229,12 +307,18 @@ func TestExplainAmbiguousUser(t *testing.T) {
 	got, failed := explainPolicy(t, users, pol)
 	require.Empty(t, failed)
 
-	want := []PolicyError{{
-		Message: `"alice@" matches more than one user, so it matches none: 1 (alice), 9 (alice); give the users different names or emails, or name one by its provider identifier`,
-		Line:    3, Column: 36,
-	}}
+	want := []PolicyError{
+		{
+			Message: `"alice@" matches more than one user, so it matches none: 1 (alice), 9 (alice); give the users different names or emails, or name one by its provider identifier`,
+			Line:    3,
+			Column:  36,
+		},
+	}
 	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("one entry for the text, where the policy first names it (-want +got):\n%s", diff)
+		t.Errorf(
+			"one entry for the text, where the policy first names it (-want +got):\n%s",
+			diff,
+		)
 	}
 
 	// The text that the other APIs answer stays as it was.
@@ -275,13 +359,81 @@ func TestExplainFailedTests(t *testing.T) {
 	problems, failed := explainPolicy(t, users, pol)
 
 	wantFailed := []FailedTest{
-		{Kind: "acl", Index: 1, Src: "bob@", Dst: "tag:server:22", Want: "accept", Got: "deny", Line: 10, Column: 5},
-		{Kind: "acl", Index: 2, Src: "alice@", Dst: "tag:server:22", Want: "deny", Got: "accept", Line: 11, Column: 5},
-		{Kind: "ssh", Index: 0, Src: "alice@", Dst: "tag:server", User: "root", Want: "check", Got: "accept", Line: 15, Column: 5},
-		{Kind: "ssh", Index: 1, Src: "bob@", Dst: "tag:prod", User: "root", Want: "deny", Got: "check", Line: 16, Column: 5},
-		{Kind: "ssh", Index: 2, Src: "alice@", Dst: "tag:server", User: "root", Want: "deny", Got: "accept", Line: 17, Column: 5},
-		{Kind: "ssh", Index: 3, Src: "bob@", Dst: "tag:server", User: "root", Want: "accept", Got: "deny", Line: 18, Column: 5},
-		{Kind: "ssh", Index: 3, Src: "bob@", Dst: "tag:server", User: "root", Want: "check", Got: "deny", Line: 18, Column: 5},
+		{
+			Kind:   "acl",
+			Index:  1,
+			Src:    "bob@",
+			Dst:    "tag:server:22",
+			Want:   "accept",
+			Got:    "deny",
+			Line:   10,
+			Column: 5,
+		},
+		{
+			Kind:   "acl",
+			Index:  2,
+			Src:    "alice@",
+			Dst:    "tag:server:22",
+			Want:   "deny",
+			Got:    "accept",
+			Line:   11,
+			Column: 5,
+		},
+		{
+			Kind:   "ssh",
+			Index:  0,
+			Src:    "alice@",
+			Dst:    "tag:server",
+			User:   "root",
+			Want:   "check",
+			Got:    "accept",
+			Line:   15,
+			Column: 5,
+		},
+		{
+			Kind:   "ssh",
+			Index:  1,
+			Src:    "bob@",
+			Dst:    "tag:prod",
+			User:   "root",
+			Want:   "deny",
+			Got:    "check",
+			Line:   16,
+			Column: 5,
+		},
+		{
+			Kind:   "ssh",
+			Index:  2,
+			Src:    "alice@",
+			Dst:    "tag:server",
+			User:   "root",
+			Want:   "deny",
+			Got:    "accept",
+			Line:   17,
+			Column: 5,
+		},
+		{
+			Kind:   "ssh",
+			Index:  3,
+			Src:    "bob@",
+			Dst:    "tag:server",
+			User:   "root",
+			Want:   "accept",
+			Got:    "deny",
+			Line:   18,
+			Column: 5,
+		},
+		{
+			Kind:   "ssh",
+			Index:  3,
+			Src:    "bob@",
+			Dst:    "tag:server",
+			User:   "root",
+			Want:   "check",
+			Got:    "deny",
+			Line:   18,
+			Column: 5,
+		},
 	}
 	if diff := cmp.Diff(wantFailed, failed); diff != "" {
 		t.Errorf("failed tests mismatch (-want +got):\n%s", diff)
@@ -291,7 +443,10 @@ func TestExplainFailedTests(t *testing.T) {
 		{Message: `tests[3]: the source "nobody@" matches no user`, Line: 12, Column: 5},
 	}
 	if diff := cmp.Diff(wantProblems, problems); diff != "" {
-		t.Errorf("an entry that cannot run is a problem at the entry (-want +got):\n%s", diff)
+		t.Errorf(
+			"an entry that cannot run is a problem at the entry (-want +got):\n%s",
+			diff,
+		)
 	}
 }
 
@@ -357,7 +512,12 @@ func TestExplainBounds(t *testing.T) {
 
 	e := Explain([]byte(pol), err)
 	require.Len(t, e.FailedTests, maxExplained)
-	require.Equal(t, maxExplained+5, e.FailedTestCount, "the count is of every failed test")
+	require.Equal(
+		t,
+		maxExplained+5,
+		e.FailedTestCount,
+		"the count is of every failed test",
+	)
 	require.Empty(t, e.Errors, "the cut is no problem of the policy")
 	require.Zero(t, e.ErrorCount)
 }
@@ -372,7 +532,11 @@ func TestExplainSameThroughEveryStep(t *testing.T) {
 	require.Error(t, err)
 
 	want := Explain(pol, err)
-	require.Equal(t, []PolicyError{{Message: `unknown tag "tag:nope"`, Line: 1, Column: 40}}, want.Errors)
+	require.Equal(
+		t,
+		[]PolicyError{{Message: `unknown tag "tag:nope"`, Line: 1, Column: 40}},
+		want.Errors,
+	)
 
 	for _, wrapped := range []error{
 		fmt.Errorf("setting policy: %w", err),
@@ -394,7 +558,10 @@ func TestExplainPlacesEverySpelling(t *testing.T) {
 
 	spellings := func(name string) []string {
 		return []string{
-			name, strings.ToUpper(name), name[:1] + "_" + name[1:], name[:1] + "-" + name[1:],
+			name,
+			strings.ToUpper(name),
+			name[:1] + "_" + name[1:],
+			name[:1] + "-" + name[1:],
 			"_" + strings.ToUpper(name[:1]) + name[1:] + "-",
 		}
 	}
@@ -423,7 +590,12 @@ func TestExplainPlacesEverySpelling(t *testing.T) {
 «{"src":"bob@","dst":["bob@"],"deny":["root"]}]`,
 	}
 
-	tokens := map[string]string{"host": "nohost", "tag": "tag:nope", "group": "group:nope", "user": "alice@"}
+	tokens := map[string]string{
+		"host":  "nohost",
+		"tag":   "tag:nope",
+		"group": "group:nope",
+		"user":  "alice@",
+	}
 
 	// marked is doc without its marks, and where they were.
 	marked := func(doc string) (string, [][2]int) {
@@ -442,7 +614,10 @@ func TestExplainPlacesEverySpelling(t *testing.T) {
 	}
 
 	sorted := func(p [][2]int) [][2]int {
-		slices.SortFunc(p, func(a, b [2]int) int { return (a[0]-b[0])*1000 + a[1] - b[1] })
+		slices.SortFunc(
+			p,
+			func(a, b [2]int) int { return (a[0]-b[0])*1000 + a[1] - b[1] },
+		)
 
 		return p
 	}
@@ -455,7 +630,11 @@ func TestExplainPlacesEverySpelling(t *testing.T) {
 			}
 
 			if !ok {
-				t.Errorf("placedAt places %s at %s, which this test has no document for", kind, path)
+				t.Errorf(
+					"placedAt places %s at %s, which this test has no document for",
+					kind,
+					path,
+				)
 
 				continue
 			}
@@ -487,7 +666,10 @@ func TestExplainPlacesEverySpelling(t *testing.T) {
 
 				for _, d := range docs {
 					for _, spelled := range spellings(seg) {
-						next = append(next, strings.ReplaceAll(d, `"`+seg+`":`, `"`+spelled+`":`))
+						next = append(
+							next,
+							strings.ReplaceAll(d, `"`+seg+`":`, `"`+spelled+`":`),
+						)
 					}
 				}
 
@@ -498,7 +680,11 @@ func TestExplainPlacesEverySpelling(t *testing.T) {
 				pol, want := marked("{\n" + d + "\n}")
 
 				t.Run(kind+"/"+path+"/"+pol, func(t *testing.T) {
-					err := ValidatePolicy([]byte(pol), users, sshTestNodes(users).ViewSlice())
+					err := ValidatePolicy(
+						[]byte(pol),
+						users,
+						sshTestNodes(users).ViewSlice(),
+					)
 					require.Error(t, err, pol)
 
 					ex := Explain([]byte(pol), err)
@@ -526,17 +712,37 @@ func TestExplainPlacesEverySpelling(t *testing.T) {
 						got = append(got, [2]int{f.Line, f.Column})
 					}
 
-					require.Equal(t, sorted(want), sorted(got), "the failed tests, at their entries: %s", pol)
+					require.Equal(
+						t,
+						sorted(want),
+						sorted(got),
+						"the failed tests, at their entries: %s",
+						pol,
+					)
 
 					// Refused before the tests: each is counted as not run.
 					refused := pol[:len(pol)-2] + `,"grants":[{"ip":["*"],"dst":["*"],"src":["tag:nope"]}]}`
-					if strings.Contains(strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(pol)), `"grants"`) {
+					if strings.Contains(
+						strings.ToLower(
+							strings.NewReplacer("_", "", "-", "").Replace(pol),
+						),
+						`"grants"`,
+					) {
 						refused = pol[:len(pol)-2] + `,"nodeAttrs":[{"target":["tag:nope"]}]}`
 					}
 
-					err = ValidatePolicy([]byte(refused), users, sshTestNodes(users).ViewSlice())
+					err = ValidatePolicy(
+						[]byte(refused),
+						users,
+						sshTestNodes(users).ViewSlice(),
+					)
 					require.Error(t, err, refused)
-					require.Equal(t, len(want), Explain([]byte(refused), err).TestsNotRun, refused)
+					require.Equal(
+						t,
+						len(want),
+						Explain([]byte(refused), err).TestsNotRun,
+						refused,
+					)
 				})
 			}
 		}
@@ -553,14 +759,46 @@ func TestExplainPlacesDuplicateKeys(t *testing.T) {
 	// The members of each object, %s, in a whole policy; a key's prefix and
 	// the value of each member.
 	documents := map[string]struct{ doc, prefix, value string }{
-		"groups":                         {`{"groups":{%s}}`, "group:", `[]`},
-		"hosts":                          {`{"hosts":{%s}}`, "", `"1.2.3.4"`},
-		"tagOwners":                      {`{"tagOwners":{%s}}`, "tag:", `[]`},
-		"grants/*/app":                   {`{"grants":[{"src":["*"],"dst":["*"],"app":{%s}}]}`, "example.com/", `[]`},
-		"grants/*/app/*/*":               {`{"grants":[{"src":["*"],"dst":["*"],"app":{"example.com/cap":[{%s}]}}]}`, "", `1`},
-		"autoApprovers/routes":           {`{"autoApprovers":{"routes":{%s}}}`, "", `[]`},
-		"derpMap/HomeParams/RegionScore": {`{"derpMap":{"HomeParams":{"RegionScore":{%s}}}}`, "", `1`},
-		"derpMap/Regions":                {`{"derpMap":{"Regions":{%s}}}`, "", `null`},
+		"groups": {
+			`{"groups":{%s}}`,
+			"group:",
+			`[]`,
+		},
+		"hosts": {
+			`{"hosts":{%s}}`,
+			"",
+			`"1.2.3.4"`,
+		},
+		"tagOwners": {
+			`{"tagOwners":{%s}}`,
+			"tag:",
+			`[]`,
+		},
+		"grants/*/app": {
+			`{"grants":[{"src":["*"],"dst":["*"],"app":{%s}}]}`,
+			"example.com/",
+			`[]`,
+		},
+		"grants/*/app/*/*": {
+			`{"grants":[{"src":["*"],"dst":["*"],"app":{"example.com/cap":[{%s}]}}]}`,
+			"",
+			`1`,
+		},
+		"autoApprovers/routes": {
+			`{"autoApprovers":{"routes":{%s}}}`,
+			"",
+			`[]`,
+		},
+		"derpMap/HomeParams/RegionScore": {
+			`{"derpMap":{"HomeParams":{"RegionScore":{%s}}}}`,
+			"",
+			`1`,
+		},
+		"derpMap/Regions": {
+			`{"derpMap":{"Regions":{%s}}}`,
+			"",
+			`null`,
+		},
 	}
 
 	// Pairs of keys: the same twice, awkward ones among them, letters that
@@ -620,7 +858,10 @@ func TestExplainPlacesDuplicateKeys(t *testing.T) {
 	for _, path := range paths {
 		d, ok := documents[path]
 		if !ok {
-			t.Errorf("the policy has a map at %s, which this test has no document for", path)
+			t.Errorf(
+				"the policy has a map at %s, which this test has no document for",
+				path,
+			)
 
 			continue
 		}
@@ -633,7 +874,10 @@ func TestExplainPlacesDuplicateKeys(t *testing.T) {
 			second, err := json.Marshal(d.prefix + pair[1])
 			require.NoError(t, err)
 
-			pol := fmt.Sprintf(d.doc, string(first)+":"+d.value+",\n"+string(second)+":"+d.value)
+			pol := fmt.Sprintf(
+				d.doc,
+				string(first)+":"+d.value+",\n"+string(second)+":"+d.value,
+			)
 
 			t.Run(path+"/"+pol, func(t *testing.T) {
 				_, err := ParsePolicy([]byte(pol))
@@ -646,7 +890,14 @@ func TestExplainPlacesDuplicateKeys(t *testing.T) {
 
 				got := Explain([]byte(pol), err).Errors
 				require.Len(t, got, 1, pol)
-				require.Equal(t, [2]int{2, 1}, [2]int{got[0].Line, got[0].Column}, "%s: %s", pol, got[0].Message)
+				require.Equal(
+					t,
+					[2]int{2, 1},
+					[2]int{got[0].Line, got[0].Column},
+					"%s: %s",
+					pol,
+					got[0].Message,
+				)
 			})
 		}
 
@@ -665,7 +916,9 @@ type placeBuilder struct {
 // gap is what may stand between two tokens: nothing, white space or a
 // comment.
 func (g *placeBuilder) gap() {
-	g.sb.WriteString([]string{"", " ", "\n", "\n  ", " /* a, \"b\": [ */ ", " // c: {\n"}[g.r.IntN(6)])
+	g.sb.WriteString(
+		[]string{"", " ", "\n", "\n  ", " /* a, \"b\": [ */ ", " // c: {\n"}[g.r.IntN(6)],
+	)
 }
 
 // spelled is name as the decoder takes it: any case, '-' and '_' anywhere.
@@ -690,11 +943,20 @@ type member struct {
 	faultValue bool
 }
 
-func raw(s string) func(*placeBuilder) { return func(g *placeBuilder) { g.sb.WriteString(s) } }
+func raw(
+	s string,
+) func(*placeBuilder) {
+	return func(g *placeBuilder) { g.sb.WriteString(s) }
+}
 
 // meta is a member the decoder never sees, holding a name twice of its own.
 func (g *placeBuilder) meta() member {
-	return member{name: "#note" + strconv.Itoa(g.r.IntN(3)), value: raw([]string{`"x"`, `{"a":1,"a":2}`, `[{"b":{"c":1,"c":2}}]`, `{}`}[g.r.IntN(4)])}
+	return member{
+		name: "#note" + strconv.Itoa(g.r.IntN(3)),
+		value: raw(
+			[]string{`"x"`, `{"a":1,"a":2}`, `[{"b":{"c":1,"c":2}}]`, `{}`}[g.r.IntN(4)],
+		),
+	}
 }
 
 // object writes members, metadata members among them when meta is set, in
@@ -761,8 +1023,17 @@ func (g *placeBuilder) list(n int, write func(i int)) {
 // place it: a name given twice (at the second), a field the decoder does not
 // know (at its value), a name not defined (at its use).
 var placeFaults = []string{
-	"twice at the top", "twice in an ACL", "twice in groups", "twice in hosts", "twice in tagOwners",
-	"twice in routes", "twice in a capability", "unknown field", "unknown tag", "unknown host", "unknown group",
+	"twice at the top",
+	"twice in an ACL",
+	"twice in groups",
+	"twice in hosts",
+	"twice in tagOwners",
+	"twice in routes",
+	"twice in a capability",
+	"unknown field",
+	"unknown tag",
+	"unknown host",
+	"unknown group",
 }
 
 // build writes a policy with entries ordinary entries in each list and map
@@ -786,33 +1057,48 @@ func (g *placeBuilder) build(entries int, fault string) []byte {
 		}
 
 		members := []member{
-			{name: g.spelled("action"), value: raw(`"accept"`)},
-			{name: g.spelled("src"), value: func(g *placeBuilder) {
-				g.list(1, func(int) {
-					if src != `"tag:a0"` {
-						g.fault = g.sb.Len()
-					}
+			{
+				name:  g.spelled("action"),
+				value: raw(`"accept"`),
+			},
+			{
+				name: g.spelled("src"),
+				value: func(g *placeBuilder) {
+					g.list(1, func(int) {
+						if src != `"tag:a0"` {
+							g.fault = g.sb.Len()
+						}
 
-					g.sb.WriteString(src)
-				})
-			}},
-			{name: g.spelled("dst"), value: func(g *placeBuilder) {
-				g.list(1, func(int) {
-					if dst != `"h0:22"` {
-						g.fault = g.sb.Len()
-					}
+						g.sb.WriteString(src)
+					})
+				},
+			},
+			{
+				name: g.spelled("dst"),
+				value: func(g *placeBuilder) {
+					g.list(1, func(int) {
+						if dst != `"h0:22"` {
+							g.fault = g.sb.Len()
+						}
 
-					g.sb.WriteString(dst)
-				})
-			}},
+						g.sb.WriteString(dst)
+					})
+				},
+			},
 		}
 
 		if i == entries-1 && is("twice in an ACL") {
-			members = append(members, member{name: g.spelled("src"), value: raw(`["*"]`), faultName: true})
+			members = append(
+				members,
+				member{name: g.spelled("src"), value: raw(`["*"]`), faultName: true},
+			)
 		}
 
 		if i == entries-1 && is("unknown field") {
-			members = append(members, member{name: "bogus", value: raw(`1`), faultValue: true})
+			members = append(
+				members,
+				member{name: "bogus", value: raw(`1`), faultValue: true},
+			)
 		}
 
 		g.object(members, true)
@@ -827,7 +1113,10 @@ func (g *placeBuilder) build(entries int, fault string) []byte {
 			}
 
 			if twice {
-				members = append(members, member{name: second, value: raw(value), faultName: true})
+				members = append(
+					members,
+					member{name: second, value: raw(value), faultName: true},
+				)
 			}
 
 			g.object(members, true)
@@ -835,43 +1124,121 @@ func (g *placeBuilder) build(entries int, fault string) []byte {
 	}
 
 	top := []member{
-		{name: g.spelled("tagOwners"), value: keyed(func(i int) string { return "tag:" + string(rune('a'+i%26)) + strconv.Itoa(i/26) }, `[]`, is("twice in tagOwners"), "tag:a0")},
-		{name: g.spelled("groups"), value: keyed(func(i int) string { return "group:g" + strconv.Itoa(i) }, `["alice@"]`, is("twice in groups"), "group:g0")},
-		{name: g.spelled("hosts"), value: keyed(func(i int) string { return "h" + strconv.Itoa(i) }, `"10.0.0.1"`, is("twice in hosts"), "h0")},
-		{name: g.spelled("acls"), value: func(g *placeBuilder) {
-			g.list(entries, acl)
-		}},
-		{name: g.spelled("autoApprovers"), value: func(g *placeBuilder) {
-			g.object([]member{{name: g.spelled("routes"), value: keyed(func(i int) string {
-				return fmt.Sprintf("2001:db8:%x::/48", i)
-			}, `["tag:a0"]`, is("twice in routes"), "2001:0db8:0::/48")}}, true)
-		}},
-		{name: g.spelled("grants"), value: func(g *placeBuilder) {
-			g.list(1, func(int) {
-				// The payload is no type of the policy, and the stripping
-				// leaves it as written: no metadata members in it.
-				g.object([]member{
-					{name: "src", value: raw(`["*"]`)},
-					{name: "dst", value: raw(`["*"]`)},
-					{name: "app", value: func(g *placeBuilder) {
-						g.object([]member{{name: "example.com/cap", value: func(g *placeBuilder) {
-							g.list(1, func(int) {
-								var members []member
-								for i := range entries {
-									members = append(members, member{name: "k" + strconv.Itoa(i), value: raw(`"tag:nope"`)})
-								}
+		{
+			name: g.spelled("tagOwners"),
+			value: keyed(
+				func(i int) string { return "tag:" + string(rune('a'+i%26)) + strconv.Itoa(i/26) },
+				`[]`,
+				is("twice in tagOwners"),
+				"tag:a0",
+			),
+		},
+		{
+			name: g.spelled("groups"),
+			value: keyed(
+				func(i int) string { return "group:g" + strconv.Itoa(i) },
+				`["alice@"]`,
+				is("twice in groups"),
+				"group:g0",
+			),
+		},
+		{
+			name: g.spelled("hosts"),
+			value: keyed(
+				func(i int) string { return "h" + strconv.Itoa(i) },
+				`"10.0.0.1"`,
+				is("twice in hosts"),
+				"h0",
+			),
+		},
+		{
+			name: g.spelled("acls"),
+			value: func(g *placeBuilder) {
+				g.list(entries, acl)
+			},
+		},
+		{
+			name: g.spelled("autoApprovers"),
+			value: func(g *placeBuilder) {
+				g.object(
+					[]member{
+						{
+							name: g.spelled("routes"),
+							value: keyed(func(i int) string {
+								return fmt.Sprintf("2001:db8:%x::/48", i)
+							}, `["tag:a0"]`, is("twice in routes"), "2001:0db8:0::/48"),
+						},
+					},
+					true,
+				)
+			},
+		},
+		{
+			name: g.spelled("grants"),
+			value: func(g *placeBuilder) {
+				g.list(1, func(int) {
+					// The payload is no type of the policy, and the stripping
+					// leaves it as written: no metadata members in it.
+					g.object(
+						[]member{
+							{
+								name:  "src",
+								value: raw(`["*"]`),
+							},
+							{
+								name:  "dst",
+								value: raw(`["*"]`),
+							},
+							{
+								name: "app",
+								value: func(g *placeBuilder) {
+									g.object(
+										[]member{
+											{
+												name: "example.com/cap",
+												value: func(g *placeBuilder) {
+													g.list(1, func(int) {
+														var members []member
+														for i := range entries {
+															members = append(
+																members,
+																member{
+																	name: "k" + strconv.Itoa(
+																		i,
+																	),
+																	value: raw(
+																		`"tag:nope"`,
+																	),
+																},
+															)
+														}
 
-								if is("twice in a capability") {
-									members = append(members, member{name: "k0", value: raw(`1`), faultName: true})
-								}
+														if is("twice in a capability") {
+															members = append(
+																members,
+																member{
+																	name:      "k0",
+																	value:     raw(`1`),
+																	faultName: true,
+																},
+															)
+														}
 
-								g.object(members, false)
-							})
-						}}}, false)
-					}},
-				}, true)
-			})
-		}},
+														g.object(members, false)
+													})
+												},
+											},
+										},
+										false,
+									)
+								},
+							},
+						},
+						true,
+					)
+				})
+			},
+		},
 	}
 
 	g.r.Shuffle(len(top), func(i, j int) { top[i], top[j] = top[j], top[i] })
@@ -880,10 +1247,21 @@ func (g *placeBuilder) build(entries int, fault string) []byte {
 		// Again, after the first, in another spelling.
 		first := g.r.IntN(len(top))
 		again := top[first]
-		again.name, again.value, again.faultName = g.spelled(strings.Trim(strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(again.name)), " ")), raw(`[]`), true
+		again.name, again.value, again.faultName = g.spelled(
+			strings.Trim(
+				strings.ToLower(
+					strings.NewReplacer("_", "", "-", "").Replace(again.name),
+				),
+				" ",
+			),
+		), raw(
+			`[]`,
+		), true
 
-		if strings.Contains(strings.ToLower(again.name), "owner") || strings.Contains(strings.ToLower(again.name), "group") ||
-			strings.Contains(strings.ToLower(again.name), "host") || strings.Contains(strings.ToLower(again.name), "approver") {
+		if strings.Contains(strings.ToLower(again.name), "owner") ||
+			strings.Contains(strings.ToLower(again.name), "group") ||
+			strings.Contains(strings.ToLower(again.name), "host") ||
+			strings.Contains(strings.ToLower(again.name), "approver") {
 			again.value = raw(`{}`)
 		}
 
@@ -916,7 +1294,16 @@ func TestExplainPlacesWhatTheBuilderPlanted(t *testing.T) {
 			got := Explain(b, err).Errors
 
 			require.Len(t, got, 1, "%s: seed %d\n%s\n%v", fault, seed, b, got)
-			require.Equal(t, [2]int{line, col}, [2]int{got[0].Line, got[0].Column}, "%s (%s): seed %d\n%s", fault, got[0].Message, seed, b)
+			require.Equal(
+				t,
+				[2]int{line, col},
+				[2]int{got[0].Line, got[0].Column},
+				"%s (%s): seed %d\n%s",
+				fault,
+				got[0].Message,
+				seed,
+				b,
+			)
 		}
 	}
 }
@@ -937,7 +1324,15 @@ func TestExplainGrowsWithTheText(t *testing.T) {
 		}
 
 		small, large := cost(32), cost(256)
-		require.Less(t, large/small, 8.0*1.5, "%s: %v allocations for 32 entries, %v for 256", fault, small, large)
+		require.Less(
+			t,
+			large/small,
+			8.0*1.5,
+			"%s: %v allocations for 32 entries, %v for 256",
+			fault,
+			small,
+			large,
+		)
 	}
 }
 
@@ -977,7 +1372,14 @@ func TestExplainPlacesTheReviewersCases(t *testing.T) {
 
 		got := Explain(b, err).Errors
 		require.Len(t, got, 1, text)
-		require.Equal(t, [2]int{line, col}, [2]int{got[0].Line, got[0].Column}, "%s: %s", got[0].Message, text)
+		require.Equal(
+			t,
+			[2]int{line, col},
+			[2]int{got[0].Line, got[0].Column},
+			"%s: %s",
+			got[0].Message,
+			text,
+		)
 	}
 }
 
@@ -992,18 +1394,78 @@ func TestExplainPlacesTwiceInEveryObject(t *testing.T) {
 	// The members of each object, %s, in a whole policy; a field of it and
 	// a value for that field.
 	documents := map[string]struct{ doc, members, field, value string }{
-		"":                          {`{%s}`, `"groups":{}`, "acls", `[]`},
-		"acls/*":                    {`{"acls":[{%s}]}`, `"action":"accept","src":["*"],"dst":["*:*"]`, "proto", `"tcp"`},
-		"grants/*":                  {`{"grants":[{%s}]}`, `"src":["*"],"dst":["*"],"ip":["*"]`, "via", `[]`},
-		"nodeAttrs/*":               {`{"nodeAttrs":[{%s}]}`, `"target":["*"]`, "attr", `[]`},
-		"autoApprovers":             {`{"autoApprovers":{%s}}`, `"routes":{}`, "exitNode", `[]`},
-		"ssh/*":                     {`{"ssh":[{%s}]}`, `"action":"accept","src":["autogroup:member"],"dst":["autogroup:self"],"users":["root"]`, "acceptEnv", `[]`},
-		"tests/*":                   {`{"tests":[{%s}]}`, `"src":"alice@","accept":["alice@:22"]`, "deny", `[]`},
-		"sshTests/*":                {`{"sshTests":[{%s}]}`, `"src":"alice@","dst":["alice@"],"accept":["root"]`, "deny", `[]`},
-		"derpMap":                   {`{"derpMap":{%s}}`, `"Regions":{}`, "OmitDefaultRegions", `true`},
-		"derpMap/HomeParams":        {`{"derpMap":{"HomeParams":{%s}}}`, ``, "RegionScore", `{}`},
-		"derpMap/Regions/*":         {`{"derpMap":{"Regions":{"900":{%s}}}}`, `"RegionID":900`, "RegionCode", `"x"`},
-		"derpMap/Regions/*/Nodes/*": {`{"derpMap":{"Regions":{"900":{"RegionID":900,"Nodes":[{%s}]}}}}`, `"Name":"a"`, "HostName", `"a.example.com"`},
+		"": {
+			`{%s}`,
+			`"groups":{}`,
+			"acls",
+			`[]`,
+		},
+		"acls/*": {
+			`{"acls":[{%s}]}`,
+			`"action":"accept","src":["*"],"dst":["*:*"]`,
+			"proto",
+			`"tcp"`,
+		},
+		"grants/*": {
+			`{"grants":[{%s}]}`,
+			`"src":["*"],"dst":["*"],"ip":["*"]`,
+			"via",
+			`[]`,
+		},
+		"nodeAttrs/*": {
+			`{"nodeAttrs":[{%s}]}`,
+			`"target":["*"]`,
+			"attr",
+			`[]`,
+		},
+		"autoApprovers": {
+			`{"autoApprovers":{%s}}`,
+			`"routes":{}`,
+			"exitNode",
+			`[]`,
+		},
+		"ssh/*": {
+			`{"ssh":[{%s}]}`,
+			`"action":"accept","src":["autogroup:member"],"dst":["autogroup:self"],"users":["root"]`,
+			"acceptEnv",
+			`[]`,
+		},
+		"tests/*": {
+			`{"tests":[{%s}]}`,
+			`"src":"alice@","accept":["alice@:22"]`,
+			"deny",
+			`[]`,
+		},
+		"sshTests/*": {
+			`{"sshTests":[{%s}]}`,
+			`"src":"alice@","dst":["alice@"],"accept":["root"]`,
+			"deny",
+			`[]`,
+		},
+		"derpMap": {
+			`{"derpMap":{%s}}`,
+			`"Regions":{}`,
+			"OmitDefaultRegions",
+			`true`,
+		},
+		"derpMap/HomeParams": {
+			`{"derpMap":{"HomeParams":{%s}}}`,
+			``,
+			"RegionScore",
+			`{}`,
+		},
+		"derpMap/Regions/*": {
+			`{"derpMap":{"Regions":{"900":{%s}}}}`,
+			`"RegionID":900`,
+			"RegionCode",
+			`"x"`,
+		},
+		"derpMap/Regions/*/Nodes/*": {
+			`{"derpMap":{"Regions":{"900":{"RegionID":900,"Nodes":[{%s}]}}}}`,
+			`"Name":"a"`,
+			"HostName",
+			`"a.example.com"`,
+		},
 	}
 
 	// Structs whose text is not an object: a string or a number, which
@@ -1063,7 +1525,10 @@ func TestExplainPlacesTwiceInEveryObject(t *testing.T) {
 	for _, path := range paths {
 		d, ok := documents[path]
 		if !ok {
-			t.Errorf("the policy holds an object at %q, which this test has no document for", path)
+			t.Errorf(
+				"the policy holds an object at %q, which this test has no document for",
+				path,
+			)
 
 			continue
 		}
@@ -1075,8 +1540,17 @@ func TestExplainPlacesTwiceInEveryObject(t *testing.T) {
 					members += ","
 				}
 
-				members += fmt.Sprintf("%q:%s,\n«%q:%s", d.field, d.value, spelled, d.value)
-				text := fmt.Sprintf(d.doc, members)
+				members += fmt.Sprintf(
+					"%q:%s,\n«%q:%s",
+					d.field,
+					d.value,
+					spelled,
+					d.value,
+				)
+				text := fmt.Sprintf(
+					d.doc,
+					members,
+				)
 				i := strings.Index(text, "«")
 				b := []byte(text[:i] + text[i+len("«"):])
 
@@ -1087,7 +1561,14 @@ func TestExplainPlacesTwiceInEveryObject(t *testing.T) {
 					line, col := lineColumn(b, i)
 					got := Explain(b, err).Errors
 					require.Len(t, got, 1, "%s", b)
-					require.Equal(t, [2]int{line, col}, [2]int{got[0].Line, got[0].Column}, "%s: %s", got[0].Message, b)
+					require.Equal(
+						t,
+						[2]int{line, col},
+						[2]int{got[0].Line, got[0].Column},
+						"%s: %s",
+						got[0].Message,
+						b,
+					)
 				})
 			}
 		}

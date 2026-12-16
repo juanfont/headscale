@@ -79,7 +79,10 @@ func (h *Headscale) newMapSession(
 		node:   node,
 		capVer: req.Version,
 
-		ch:       make(chan *tailcfg.MapResponse, h.cfg.Tuning.NodeMapSessionBufferedChanSize),
+		ch: make(
+			chan *tailcfg.MapResponse,
+			h.cfg.Tuning.NodeMapSessionBufferedChanSize,
+		),
 		cancelCh: make(chan struct{}),
 
 		keepAlive:       ka,
@@ -123,7 +126,8 @@ func (m *mapSession) stopFromBatcher() {
 			return
 		}
 
-		err := http.NewResponseController(m.w).SetWriteDeadline(time.Now().Add(stopWriteGrace))
+		err := http.NewResponseController(m.w).
+			SetWriteDeadline(time.Now().Add(stopWriteGrace))
 		if err != nil && !errors.Is(err, http.ErrNotSupported) {
 			m.log.Debug().Caller().Err(err).Msg("failed to interrupt map response write")
 		}
@@ -248,7 +252,10 @@ func (m *mapSession) serveLongPoll() {
 			// A node deleted mid-session is gone by the time its own session
 			// releases; that is the expected order, not a failure.
 			if errors.Is(err, state.ErrNodeNotFound) {
-				m.log.Debug().Caller().Err(err).Msg("node deleted before its session was released")
+				m.log.Debug().
+					Caller().
+					Err(err).
+					Msg("node deleted before its session was released")
 			} else {
 				m.log.Error().Caller().Err(err).Msg("failed to disconnect node")
 			}
@@ -260,10 +267,15 @@ func (m *mapSession) serveLongPoll() {
 
 		m.h.Change(disconnectChanges...)
 		m.afterServeLongPoll()
-		m.log.Info().Caller().Str(zf.Chan, fmt.Sprintf("%p", m.ch)).Msg("node has disconnected")
+		m.log.Info().
+			Caller().
+			Str(zf.Chan, fmt.Sprintf("%p", m.ch)).
+			Msg("node has disconnected")
 	}()
 
-	ctx, cancel := context.WithCancel(context.WithValue(m.ctx, nodeNameContextKey, m.node.Hostname()))
+	ctx, cancel := context.WithCancel(
+		context.WithValue(m.ctx, nodeNameContextKey, m.node.Hostname()),
+	)
 	defer cancel()
 
 	m.keepAliveTicker = time.NewTicker(m.keepAlive)
@@ -279,7 +291,10 @@ func (m *mapSession) serveLongPoll() {
 	if err != nil {
 		m.h.Change(mapReqChange)
 
-		m.log.Error().Caller().Err(err).Msg("failed to update node from initial MapRequest")
+		m.log.Error().
+			Caller().
+			Err(err).
+			Msg("failed to update node from initial MapRequest")
 		// Write an explicit error rather than returning silently: a bare
 		// return leaves net/http to send an empty 200, which the client
 		// reads as "unexpected EOF" and retries forever (issue #3346).
@@ -313,7 +328,12 @@ func (m *mapSession) serveLongPoll() {
 	// it does not miss any updates that might be sent in the split
 	// time between the node connecting and the batcher being ready.
 	//nolint:noinlineerr
-	if err := m.h.mapBatcher.AddNode(m.node.ID(), m.ch, m.capVer, m.stopFromBatcher); err != nil {
+	if err := m.h.mapBatcher.AddNode(
+		m.node.ID(),
+		m.ch,
+		m.capVer,
+		m.stopFromBatcher,
+	); err != nil {
 		m.log.Error().Caller().Err(err).Msg("failed to add node to batcher")
 		// The map request already changed state other nodes must see.
 		m.h.Change(mapReqChange)
@@ -343,7 +363,10 @@ func (m *mapSession) serveLongPoll() {
 			return
 
 		case <-ctx.Done():
-			m.log.Trace().Caller().Str(zf.Chan, fmt.Sprintf("%p", m.ch)).Msg("poll context done")
+			m.log.Trace().
+				Caller().
+				Str(zf.Chan, fmt.Sprintf("%p", m.ch)).
+				Msg("poll context done")
 			mapResponseEnded.WithLabelValues("done").Inc()
 
 			return
@@ -353,7 +376,10 @@ func (m *mapSession) serveLongPoll() {
 			m.log.Trace().Caller().Bool(zf.OK, ok).Msg("received update from channel")
 
 			if !ok {
-				m.log.Trace().Caller().Msg("update channel closed, streaming session is likely being replaced")
+				m.log.Trace().
+					Caller().
+					Msg("update channel closed, streaming session is likely being replaced")
+
 				return
 			}
 
@@ -386,7 +412,8 @@ func (m *mapSession) serveLongPoll() {
 			}
 
 			if debugHighCardinalityMetrics {
-				mapResponseLastSentSeconds.WithLabelValues("keepalive", m.node.ID().String()).Set(float64(time.Now().Unix()))
+				mapResponseLastSentSeconds.WithLabelValues("keepalive", m.node.ID().String()).
+					Set(float64(time.Now().Unix()))
 			}
 
 			mapResponseSent.WithLabelValues("ok", "keepalive").Inc()
@@ -429,7 +456,12 @@ func (m *mapSession) writeMap(msg *tailcfg.MapResponse) error {
 // zstd-framed when the client asked for compression, behind a little-endian
 // length prefix. Tailscale clients request zstd unconditionally and decode
 // every frame with it, so the compression step is not optional.
-func writeMapResponse(w http.ResponseWriter, compress string, flush bool, msg *tailcfg.MapResponse) error {
+func writeMapResponse(
+	w http.ResponseWriter,
+	compress string,
+	flush bool,
+	msg *tailcfg.MapResponse,
+) error {
 	jsonBody, err := json.Marshal(msg)
 	if err != nil {
 		return fmt.Errorf("marshalling map response: %w", err)
@@ -439,7 +471,11 @@ func writeMapResponse(w http.ResponseWriter, compress string, flush bool, msg *t
 		jsonBody = zstdframe.AppendEncode(nil, jsonBody, zstdframe.FastestCompression)
 	}
 
-	data := make([]byte, reservedResponseHeaderSize, reservedResponseHeaderSize+len(jsonBody))
+	data := make(
+		[]byte,
+		reservedResponseHeaderSize,
+		reservedResponseHeaderSize+len(jsonBody),
+	)
 	//nolint:gosec // G115: JSON response size will not exceed uint32 max
 	binary.LittleEndian.PutUint32(data, uint32(len(jsonBody)))
 	data = append(data, jsonBody...)
@@ -453,7 +489,9 @@ func writeMapResponse(w http.ResponseWriter, compress string, flush bool, msg *t
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
 		} else {
-			log.Error().Caller().Msg("responseWriter does not implement http.Flusher, cannot flush")
+			log.Error().
+				Caller().
+				Msg("responseWriter does not implement http.Flusher, cannot flush")
 		}
 	}
 
@@ -507,6 +545,7 @@ func (s *sessions) wait(ctx context.Context) {
 	select {
 	case <-done:
 	case <-ctx.Done():
-		log.Warn().Msg("map sessions still open at the shutdown deadline; closing state anyway")
+		log.Warn().
+			Msg("map sessions still open at the shutdown deadline; closing state anyway")
 	}
 }

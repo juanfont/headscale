@@ -66,7 +66,12 @@ func TestProcessBatchedChangesSkipsNodesWithoutConnection(t *testing.T) {
 	nc.pendingMu.Lock()
 	pending := len(nc.pending)
 	nc.pendingMu.Unlock()
-	assert.Equal(t, 0, pending, "a node without a connection must not accumulate pending changes")
+	assert.Equal(
+		t,
+		0,
+		pending,
+		"a node without a connection must not accumulate pending changes",
+	)
 	assert.Empty(t, b.workCh, "no work may be queued for a node without a connection")
 	assert.False(t, nc.inFlight.Load())
 }
@@ -86,7 +91,11 @@ func TestAppendPendingStaysBoundedWhileInFlight(t *testing.T) {
 	for i := range 3000 {
 		peer := types.NodeID(i%50 + 2) //nolint:gosec // test
 
-		cs := []change.Change{change.NodeAdded(peer), change.NodeOnline(peer), change.PolicyChange()}
+		cs := []change.Change{
+			change.NodeAdded(peer),
+			change.NodeOnline(peer),
+			change.PolicyChange(),
+		}
 		if i%100 == 0 {
 			// The removal this node gets as a peer of the deleted one.
 			//nolint:gosec // test
@@ -135,6 +144,15 @@ func TestAppendPendingBoundsFoldedPatches(t *testing.T) {
 	nc.pendingMu.Unlock()
 
 	require.NotEmpty(t, pending)
-	assert.True(t, pending[0].IsFull(), "a backlog past the cap must collapse to a full map")
-	assert.LessOrEqual(t, countPatches(pending), maxPendingSize, "pending must not keep every patch")
+	assert.True(
+		t,
+		pending[0].IsFull(),
+		"a backlog past the cap must collapse to a full map",
+	)
+	assert.LessOrEqual(
+		t,
+		countPatches(pending),
+		maxPendingSize,
+		"pending must not keep every patch",
+	)
 }

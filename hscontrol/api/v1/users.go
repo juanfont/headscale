@@ -243,7 +243,11 @@ func parseUserID(s string) (types.UserID, error) {
 func conflictResponses(api huma.API) map[string]*huma.Response {
 	problem := map[string]*huma.MediaType{
 		"application/problem+json": {
-			Schema: api.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[huma.ErrorModel](), true, "Error"),
+			Schema: api.OpenAPI().Components.Schemas.Schema(
+				reflect.TypeFor[huma.ErrorModel](),
+				true,
+				"Error",
+			),
 		},
 	}
 

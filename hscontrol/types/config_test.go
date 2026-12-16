@@ -73,12 +73,22 @@ func TestConfigJSONOmitsSecrets(t *testing.T) {
 		},
 		DNSConfig: DNSConfig{
 			Nameservers: Nameservers{
-				Global: []string{"1.1.1.1", "https://" + secretDNSUser + ":" + secretDNSPass + "@dns.example.com/dns-query"},
-				Split:  map[string][]string{"corp.example.com": {"https://" + secretSplitToken + "@dns.example.com/q"}},
+				Global: []string{
+					"1.1.1.1",
+					"https://" + secretDNSUser + ":" + secretDNSPass + "@dns.example.com/dns-query",
+				},
+				Split: map[string][]string{
+					"corp.example.com": {
+						"https://" + secretSplitToken + "@dns.example.com/q",
+					},
+				},
 			},
 			Challenge: DNSChallengeConfig{
-				ProviderSettings: map[string]any{"name": "cloudflare", "api_token": secretDNSToken},
-				Provider:         &cloudflare.Provider{APIToken: secretDNSToken},
+				ProviderSettings: map[string]any{
+					"name":      "cloudflare",
+					"api_token": secretDNSToken,
+				},
+				Provider: &cloudflare.Provider{APIToken: secretDNSToken},
 			},
 		},
 		DERP: DERPConfig{
@@ -86,39 +96,104 @@ func TestConfigJSONOmitsSecrets(t *testing.T) {
 				"https://" + secretDERPUser + ":" + secretDERPPass + "@derp.example/map",
 				"https://" + secretDERPToken + "@derp.example/token-map",
 			},
-			DERPMap: &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-				900: {RegionCode: derpMapMarker},
-			}},
+			DERPMap: &tailcfg.DERPMap{
+				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
+					900: {RegionCode: derpMapMarker},
+				},
+			},
 		},
 	}
 
 	secrets := []string{
-		secretPostgresPass, secretClientSecret, secretAPIKey, secretDNSToken,
-		secretDERPUser, secretDERPPass, secretDERPToken,
-		secretServerUser, secretServerPass, secretCLIToken, secretDNSUser, secretDNSPass, secretSplitToken,
+		secretPostgresPass,
+		secretClientSecret,
+		secretAPIKey,
+		secretDNSToken,
+		secretDERPUser,
+		secretDERPPass,
+		secretDERPToken,
+		secretServerUser,
+		secretServerPass,
+		secretCLIToken,
+		secretDNSUser,
+		secretDNSPass,
+		secretSplitToken,
 	}
 
 	out, err := json.Marshal(cfg)
 	require.NoError(t, err)
 
 	for _, secret := range secrets {
-		assert.NotContains(t, string(out), secret,
-			"marshalled Config must not contain secret %q", secret)
+		assert.NotContains(
+			t,
+			string(out),
+			secret,
+			"marshalled Config must not contain secret %q",
+			secret,
+		)
 	}
 
 	// The URLs are still shown, without userinfo; the running values keep it.
-	assert.Contains(t, string(out), `"https://derp.example/map"`)
-	assert.Contains(t, string(out), `"https://derp.example/token-map"`)
-	assert.Contains(t, string(out), `"ServerURL":"https://headscale.example.com"`)
-	assert.Contains(t, string(out), `"Address":"https://cli.example.com"`)
-	assert.Contains(t, string(out), `"Global":["1.1.1.1","https://dns.example.com/dns-query"]`)
-	assert.Contains(t, string(out), `"Split":{"corp.example.com":["https://dns.example.com/q"]}`)
-	assert.Contains(t, string(cfg.DERP.URLs[0]), secretDERPUser+":"+secretDERPPass)
-	assert.Contains(t, string(cfg.DERP.URLs[1]), secretDERPToken)
-	assert.Contains(t, cfg.ServerURL, secretServerUser+":"+secretServerPass)
-	assert.Contains(t, cfg.CLI.Address, secretCLIToken)
-	assert.Contains(t, cfg.DNSConfig.Nameservers.Global[1], secretDNSUser+":"+secretDNSPass)
-	assert.Contains(t, cfg.DNSConfig.Nameservers.Split["corp.example.com"][0], secretSplitToken)
+	assert.Contains(
+		t,
+		string(out),
+		`"https://derp.example/map"`,
+	)
+	assert.Contains(
+		t,
+		string(out),
+		`"https://derp.example/token-map"`,
+	)
+	assert.Contains(
+		t,
+		string(out),
+		`"ServerURL":"https://headscale.example.com"`,
+	)
+	assert.Contains(
+		t,
+		string(out),
+		`"Address":"https://cli.example.com"`,
+	)
+	assert.Contains(
+		t,
+		string(out),
+		`"Global":["1.1.1.1","https://dns.example.com/dns-query"]`,
+	)
+	assert.Contains(
+		t,
+		string(out),
+		`"Split":{"corp.example.com":["https://dns.example.com/q"]}`,
+	)
+	assert.Contains(
+		t,
+		string(cfg.DERP.URLs[0]),
+		secretDERPUser+":"+secretDERPPass,
+	)
+	assert.Contains(
+		t,
+		string(cfg.DERP.URLs[1]),
+		secretDERPToken,
+	)
+	assert.Contains(
+		t,
+		cfg.ServerURL,
+		secretServerUser+":"+secretServerPass,
+	)
+	assert.Contains(
+		t,
+		cfg.CLI.Address,
+		secretCLIToken,
+	)
+	assert.Contains(
+		t,
+		cfg.DNSConfig.Nameservers.Global[1],
+		secretDNSUser+":"+secretDNSPass,
+	)
+	assert.Contains(
+		t,
+		cfg.DNSConfig.Nameservers.Split["corp.example.com"][0],
+		secretSplitToken,
+	)
 	// DERPMap is Go-only.
 	assert.NotContains(t, string(out), derpMapMarker)
 
@@ -136,8 +211,13 @@ func TestConfigJSONOmitsSecrets(t *testing.T) {
 	require.Contains(t, logged.String(), `"config":{`)
 
 	for _, secret := range secrets {
-		assert.NotContains(t, logged.String(), secret,
-			"logged Config must not contain secret %q", secret)
+		assert.NotContains(
+			t,
+			logged.String(),
+			secret,
+			"logged Config must not contain secret %q",
+			secret,
+		)
 	}
 }
 
@@ -186,7 +266,13 @@ func TestTailcfgDNSConfig(t *testing.T) {
 		},
 		{
 			name: "magic dns with base domain",
-			cfg:  Config{DNSConfig: DNSConfig{MagicDNS: true, BaseDomain: "example.com", SearchDomains: []string{"corp.com"}}},
+			cfg: Config{
+				DNSConfig: DNSConfig{
+					MagicDNS:      true,
+					BaseDomain:    "example.com",
+					SearchDomains: []string{"corp.com"},
+				},
+			},
 			want: &tailcfg.DNSConfig{
 				Proxied: true,
 				Domains: []string{"example.com", "corp.com"},
@@ -195,7 +281,12 @@ func TestTailcfgDNSConfig(t *testing.T) {
 		},
 		{
 			name: "override local dns",
-			cfg:  Config{DNSConfig: DNSConfig{OverrideLocalDNS: true, Nameservers: Nameservers{Global: []string{"1.1.1.1"}}}},
+			cfg: Config{
+				DNSConfig: DNSConfig{
+					OverrideLocalDNS: true,
+					Nameservers:      Nameservers{Global: []string{"1.1.1.1"}},
+				},
+			},
 			want: &tailcfg.DNSConfig{
 				Resolvers: []*dnstype.Resolver{{Addr: "1.1.1.1"}},
 				Routes:    map[string][]*dnstype.Resolver{},
@@ -209,7 +300,11 @@ func TestTailcfgDNSConfig(t *testing.T) {
 		},
 		{
 			name: "fallback resolvers",
-			cfg:  Config{DNSConfig: DNSConfig{Nameservers: Nameservers{Global: []string{"1.1.1.1"}}}},
+			cfg: Config{
+				DNSConfig: DNSConfig{
+					Nameservers: Nameservers{Global: []string{"1.1.1.1"}},
+				},
+			},
 			want: &tailcfg.DNSConfig{
 				FallbackResolvers: []*dnstype.Resolver{{Addr: "1.1.1.1"}},
 				Routes:            map[string][]*dnstype.Resolver{},
@@ -217,7 +312,13 @@ func TestTailcfgDNSConfig(t *testing.T) {
 		},
 		{
 			name: "split dns",
-			cfg:  Config{DNSConfig: DNSConfig{Nameservers: Nameservers{Split: map[string][]string{"corp.com": {"10.0.0.1"}}}}},
+			cfg: Config{
+				DNSConfig: DNSConfig{
+					Nameservers: Nameservers{
+						Split: map[string][]string{"corp.com": {"10.0.0.1"}},
+					},
+				},
+			},
 			want: &tailcfg.DNSConfig{
 				Routes: map[string][]*dnstype.Resolver{"corp.com": {{Addr: "10.0.0.1"}}},
 			},
@@ -240,8 +341,10 @@ func TestTailcfgDNSConfig(t *testing.T) {
 				{Name: "Grafana.Example.com", Type: "A", Value: "100.64.0.3"},
 			}}},
 			want: &tailcfg.DNSConfig{
-				Routes:       map[string][]*dnstype.Resolver{},
-				ExtraRecords: []tailcfg.DNSRecord{{Name: "grafana.example.com", Type: "A", Value: "100.64.0.3"}},
+				Routes: map[string][]*dnstype.Resolver{},
+				ExtraRecords: []tailcfg.DNSRecord{
+					{Name: "grafana.example.com", Type: "A", Value: "100.64.0.3"},
+				},
 			},
 		},
 	}
@@ -260,10 +363,12 @@ func TestLiveDNS(t *testing.T) {
 	goOnly := &cloudflare.Provider{APIToken: "go-only"}
 	cfg := &Config{
 		DNSConfig: DNSConfig{
-			MagicDNS:     true,
-			BaseDomain:   "example.com",
-			ExtraRecords: []tailcfg.DNSRecord{{Name: "Old.example.com", Type: "A", Value: "100.64.0.1"}},
-			Challenge:    DNSChallengeConfig{Provider: goOnly},
+			MagicDNS:   true,
+			BaseDomain: "example.com",
+			ExtraRecords: []tailcfg.DNSRecord{
+				{Name: "Old.example.com", Type: "A", Value: "100.64.0.1"},
+			},
+			Challenge: DNSChallengeConfig{Provider: goOnly},
 		},
 	}
 
@@ -272,16 +377,28 @@ func TestLiveDNS(t *testing.T) {
 	assert.True(t, cfg.HasExtraRecord("old.example.com."))
 
 	// Nothing holds the records before StartDNS.
-	cfg.SetExtraRecords([]tailcfg.DNSRecord{{Name: "early.example.com", Type: "A", Value: "100.64.0.9"}})
+	cfg.SetExtraRecords(
+		[]tailcfg.DNSRecord{{Name: "early.example.com", Type: "A", Value: "100.64.0.9"}},
+	)
 	assert.False(t, cfg.HasExtraRecord("early.example.com"))
-	assert.Equal(t, cfg.DNSConfig.ExtraRecords[0].Value, cfg.CloneTailcfgDNSConfig().ExtraRecords[0].Value)
+	assert.Equal(
+		t,
+		cfg.DNSConfig.ExtraRecords[0].Value,
+		cfg.CloneTailcfgDNSConfig().ExtraRecords[0].Value,
+	)
 
 	started := &cloudflare.Provider{APIToken: "started"}
 	cfg.StartDNS(started)
-	cfg.SetExtraRecords([]tailcfg.DNSRecord{{Name: "A.Example.com", Type: "A", Value: "100.64.0.2"}})
+	cfg.SetExtraRecords(
+		[]tailcfg.DNSRecord{{Name: "A.Example.com", Type: "A", Value: "100.64.0.2"}},
+	)
 
 	clone := cfg.CloneTailcfgDNSConfig()
-	assert.Equal(t, []tailcfg.DNSRecord{{Name: "a.example.com", Type: "A", Value: "100.64.0.2"}}, clone.ExtraRecords)
+	assert.Equal(
+		t,
+		[]tailcfg.DNSRecord{{Name: "a.example.com", Type: "A", Value: "100.64.0.2"}},
+		clone.ExtraRecords,
+	)
 	assert.True(t, cfg.HasExtraRecord("A.Example.com."))
 	assert.False(t, cfg.HasExtraRecord("old.example.com"))
 	assert.Same(t, started, cfg.DNSProvider())
@@ -313,19 +430,32 @@ func TestPostgresConfigDSN(t *testing.T) {
 				Pass: "secret",
 				Ssl:  "false",
 			},
-			host: "localhost", port: "5432", user: "hs", pass: "secret", path: "/headscale",
+			host: "localhost",
+			port: "5432",
+			user: "hs",
+			pass: "secret",
+			path: "/headscale",
 			want: map[string]string{"sslmode": "disable"},
 		},
 		{
 			name: "ssl true leaves the driver default",
 			cfg:  PostgresConfig{Host: "db", Name: "headscale", User: "hs", Ssl: "true"},
-			host: "db", user: "hs", path: "/headscale",
+			host: "db",
+			user: "hs",
+			path: "/headscale",
 			want: map[string]string{},
 		},
 		{
 			name: "raw sslmode is passed through",
-			cfg:  PostgresConfig{Host: "db", Name: "headscale", User: "hs", Ssl: "verify-full"},
-			host: "db", user: "hs", path: "/headscale",
+			cfg: PostgresConfig{
+				Host: "db",
+				Name: "headscale",
+				User: "hs",
+				Ssl:  "verify-full",
+			},
+			host: "db",
+			user: "hs",
+			path: "/headscale",
 			want: map[string]string{"sslmode": "verify-full"},
 		},
 		// Regression: the DSN used to be concatenated, so a space, quote
@@ -339,7 +469,10 @@ func TestPostgresConfigDSN(t *testing.T) {
 				User: "h's",
 				Pass: `p a'ss\w sslmode=disable #?&@`,
 			},
-			host: "db", user: "h's", pass: `p a'ss\w sslmode=disable #?&@`, path: "/head scale",
+			host: "db",
+			user: "h's",
+			pass: `p a'ss\w sslmode=disable #?&@`,
+			path: "/head scale",
 			want: map[string]string{},
 		},
 		{
@@ -350,13 +483,17 @@ func TestPostgresConfigDSN(t *testing.T) {
 				Name: "headscale",
 				User: "hs",
 			},
-			user: "hs", path: "/headscale",
+			user: "hs",
+			path: "/headscale",
 			want: map[string]string{"host": "/var/run/postgresql", "port": "5433"},
 		},
 		{
 			name: "ipv6 host is bracketed",
 			cfg:  PostgresConfig{Host: "::1", Port: 5432, Name: "headscale", User: "hs"},
-			host: "::1", port: "5432", user: "hs", path: "/headscale",
+			host: "::1",
+			port: "5432",
+			user: "hs",
+			path: "/headscale",
 			want: map[string]string{},
 		},
 	}
@@ -412,7 +549,12 @@ func TestServesRoute(t *testing.T) {
 
 	// Only the configured ranges hold nodes.
 	narrow := netip.MustParsePrefix("100.64.0.0/24")
-	assert.True(t, (&Config{Prefixes: PrefixesConfig{V4: &narrow}}).ServesRoute(netip.MustParsePrefix("100.100.0.1/32")))
+	assert.True(
+		t,
+		(&Config{Prefixes: PrefixesConfig{V4: &narrow}}).ServesRoute(
+			netip.MustParsePrefix("100.100.0.1/32"),
+		),
+	)
 }
 
 // TestDERPShuffleSeed: servers left on the default base domain do not all
@@ -424,16 +566,44 @@ func TestDERPShuffleSeed(t *testing.T) {
 		baseDomain string
 		want       string
 	}{
-		{name: "default domain a", serverURL: "https://a.example.com", baseDomain: DefaultBaseDomain, want: "a.example.com"},
-		{name: "default domain b", serverURL: "https://b.example.com:8443", baseDomain: DefaultBaseDomain, want: "b.example.com"},
-		{name: "default domain unparsable url", serverURL: "https://a.example.com/%zz", baseDomain: DefaultBaseDomain, want: ""},
-		{name: "operator domain", serverURL: "https://a.example.com", baseDomain: "corp.example.com", want: "corp.example.com"},
-		{name: "empty domain", serverURL: "https://a.example.com", baseDomain: "", want: ""},
+		{
+			name:       "default domain a",
+			serverURL:  "https://a.example.com",
+			baseDomain: DefaultBaseDomain,
+			want:       "a.example.com",
+		},
+		{
+			name:       "default domain b",
+			serverURL:  "https://b.example.com:8443",
+			baseDomain: DefaultBaseDomain,
+			want:       "b.example.com",
+		},
+		{
+			name:       "default domain unparsable url",
+			serverURL:  "https://a.example.com/%zz",
+			baseDomain: DefaultBaseDomain,
+			want:       "",
+		},
+		{
+			name:       "operator domain",
+			serverURL:  "https://a.example.com",
+			baseDomain: "corp.example.com",
+			want:       "corp.example.com",
+		},
+		{
+			name:       "empty domain",
+			serverURL:  "https://a.example.com",
+			baseDomain: "",
+			want:       "",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := &Config{ServerURL: tt.serverURL, DNSConfig: DNSConfig{BaseDomain: tt.baseDomain}}
+			c := &Config{
+				ServerURL: tt.serverURL,
+				DNSConfig: DNSConfig{BaseDomain: tt.baseDomain},
+			}
 			assert.Equal(t, tt.want, c.DERPShuffleSeed())
 		})
 	}
@@ -447,14 +617,30 @@ func TestDNSDomainsCompat(t *testing.T) {
 		"nodeattrs-tailnet-magicdns-on": true,
 	} {
 		t.Run(id, func(t *testing.T) {
-			c, err := testcapture.Read(filepath.Join("..", "policy", "v2", "testdata", "nodeattrs_results", id+".hujson"))
+			c, err := testcapture.Read(
+				filepath.Join(
+					"..",
+					"policy",
+					"v2",
+					"testdata",
+					"nodeattrs_results",
+					id+".hujson",
+				),
+			)
 			require.NoError(t, err)
 
-			got := dnsToTailcfgDNS(DNSConfig{MagicDNS: magicDNS, BaseDomain: "example.com"})
+			got := dnsToTailcfgDNS(
+				DNSConfig{MagicDNS: magicDNS, BaseDomain: "example.com"},
+			)
 
 			for node, capture := range c.Captures {
 				require.NotNil(t, capture.Netmap, node)
-				assert.Equal(t, len(capture.Netmap.DNS.Domains) > 0, len(got.Domains) > 0, node)
+				assert.Equal(
+					t,
+					len(capture.Netmap.DNS.Domains) > 0,
+					len(got.Domains) > 0,
+					node,
+				)
 			}
 		})
 	}
@@ -465,7 +651,10 @@ func TestDNSDomainsCompat(t *testing.T) {
 func TestDerivedValues(t *testing.T) {
 	etc := &Config{ConfigDir: "/etc/hs"}
 	sqlite := func(path string) *Config {
-		return &Config{ConfigDir: "/etc/hs", Database: DatabaseConfig{Sqlite: SqliteConfig{Path: path}}}
+		return &Config{
+			ConfigDir: "/etc/hs",
+			Database:  DatabaseConfig{Sqlite: SqliteConfig{Path: path}},
+		}
 	}
 	resolvers := func(r ...string) DNSChallengeConfig { return DNSChallengeConfig{Resolvers: r} }
 
@@ -473,23 +662,94 @@ func TestDerivedValues(t *testing.T) {
 		name      string
 		got, want any
 	}{
-		{"relative path", etc.AbsPath("./noise.key"), "/etc/hs/noise.key"},
-		{"absolute path", etc.AbsPath("/var/lib/hs/noise.key"), "/var/lib/hs/noise.key"},
-		{"no config dir", (&Config{}).AbsPath("./noise.key"), "./noise.key"},
-		{"empty path", etc.AbsPath(""), ""},
-		{"sqlite relative", sqlite("db.sqlite").SQLitePath(), "/etc/hs/db.sqlite"},
-		{"sqlite memory", sqlite(":memory:").SQLitePath(), ":memory:"},
-		{"sqlite", DatabaseConfig{Type: "sqlite"}.IsSQLite(), true},
-		{"sqlite3", DatabaseConfig{Type: "sqlite3"}.IsSQLite(), true},
-		{"postgres", DatabaseConfig{Type: "postgres"}.IsSQLite(), false},
-		{"workers unset", Tuning{}.BatcherWorkerCount(), DefaultBatcherWorkers()},
-		{"workers set", Tuning{BatcherWorkers: 7}.BatcherWorkerCount(), 7},
-		{"zone unset", DNSConfig{BaseDomain: "ts.example.com"}.CertificateZone(), "ts.example.com"},
-		{"zone set", DNSConfig{BaseDomain: "ts.example.com", Certificates: CertificatesConfig{Zone: "example.com"}}.CertificateZone(), "example.com"},
-		{"resolvers unset", resolvers().ResolverAddrs(), []string{"9.9.9.9:53", "149.112.112.112:53"}},
-		{"resolver bare IPv4", resolvers("9.9.9.9").ResolverAddrs(), []string{"9.9.9.9:53"}},
-		{"resolver bare IPv6", resolvers("2620:fe::fe").ResolverAddrs(), []string{"[2620:fe::fe]:53"}},
-		{"resolver with port", resolvers("[::1]:5353").ResolverAddrs(), []string{"[::1]:5353"}},
+		{
+			"relative path",
+			etc.AbsPath("./noise.key"),
+			"/etc/hs/noise.key",
+		},
+		{
+			"absolute path",
+			etc.AbsPath("/var/lib/hs/noise.key"),
+			"/var/lib/hs/noise.key",
+		},
+		{
+			"no config dir",
+			(&Config{}).AbsPath("./noise.key"),
+			"./noise.key",
+		},
+		{
+			"empty path",
+			etc.AbsPath(""),
+			"",
+		},
+		{
+			"sqlite relative",
+			sqlite("db.sqlite").SQLitePath(),
+			"/etc/hs/db.sqlite",
+		},
+		{
+			"sqlite memory",
+			sqlite(":memory:").SQLitePath(),
+			":memory:",
+		},
+		{
+			"sqlite",
+			DatabaseConfig{Type: "sqlite"}.IsSQLite(),
+			true,
+		},
+		{
+			"sqlite3",
+			DatabaseConfig{Type: "sqlite3"}.IsSQLite(),
+			true,
+		},
+		{
+			"postgres",
+			DatabaseConfig{Type: "postgres"}.IsSQLite(),
+			false,
+		},
+		{
+			"workers unset",
+			Tuning{}.BatcherWorkerCount(),
+			DefaultBatcherWorkers(),
+		},
+		{
+			"workers set",
+			Tuning{BatcherWorkers: 7}.BatcherWorkerCount(),
+			7,
+		},
+		{
+			"zone unset",
+			DNSConfig{BaseDomain: "ts.example.com"}.CertificateZone(),
+			"ts.example.com",
+		},
+		{
+			"zone set",
+			DNSConfig{
+				BaseDomain:   "ts.example.com",
+				Certificates: CertificatesConfig{Zone: "example.com"},
+			}.CertificateZone(),
+			"example.com",
+		},
+		{
+			"resolvers unset",
+			resolvers().ResolverAddrs(),
+			[]string{"9.9.9.9:53", "149.112.112.112:53"},
+		},
+		{
+			"resolver bare IPv4",
+			resolvers("9.9.9.9").ResolverAddrs(),
+			[]string{"9.9.9.9:53"},
+		},
+		{
+			"resolver bare IPv6",
+			resolvers("2620:fe::fe").ResolverAddrs(),
+			[]string{"[2620:fe::fe]:53"},
+		},
+		{
+			"resolver with port",
+			resolvers("[::1]:5353").ResolverAddrs(),
+			[]string{"[::1]:5353"},
+		},
 	}
 
 	for _, tt := range tests {

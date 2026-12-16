@@ -78,7 +78,11 @@ func latestRelease(ctx context.Context, owner, name string) (string, error) {
 		TagName string `json:"tag_name"`
 	}
 
-	err := githubJSON(ctx, fmt.Sprintf("/repos/%s/%s/releases/latest", owner, name), &release)
+	err := githubJSON(
+		ctx,
+		fmt.Sprintf("/repos/%s/%s/releases/latest", owner, name),
+		&release,
+	)
 	if err != nil {
 		return "", err
 	}
@@ -103,7 +107,16 @@ func currentSlug(ctx context.Context, r *repo, override string) (string, error) 
 		return env, nil
 	}
 
-	out, err := r.run(ctx, "gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
+	out, err := r.run(
+		ctx,
+		"gh",
+		"repo",
+		"view",
+		"--json",
+		"nameWithOwner",
+		"--jq",
+		".nameWithOwner",
+	)
 	if err != nil {
 		return "", err
 	}

@@ -115,7 +115,12 @@ func TestDestroyUserErrors(t *testing.T) {
 				// Verify preauth key credential was deleted.
 				var foundPak types.Credential
 
-				result := db.DB.First(&foundPak, "kind = ? AND id = ?", types.CredentialPreAuthKey, pak.ID)
+				result := db.DB.First(
+					&foundPak,
+					"kind = ? AND id = ?",
+					types.CredentialPreAuthKey,
+					pak.ID,
+				)
 				assert.ErrorIs(t, result.Error, gorm.ErrRecordNotFound)
 			},
 		},
@@ -128,7 +133,13 @@ func TestDestroyUserErrors(t *testing.T) {
 
 				user := db.CreateUserForTest("test")
 
-				tagged, err := db.CreatePreAuthKey(user.TypedID(), true, false, nil, []string{"tag:ci"})
+				tagged, err := db.CreatePreAuthKey(
+					user.TypedID(),
+					true,
+					false,
+					nil,
+					[]string{"tag:ci"},
+				)
 				require.NoError(t, err)
 
 				err = destroyUser(db, types.UserID(user.ID))
@@ -271,14 +282,22 @@ func TestDestroyUserErrors(t *testing.T) {
 				// Only userA's 2 keys should remain.
 				remaining, err := db.ListPreAuthKeys()
 				require.NoError(t, err)
-				assert.Len(t, remaining, 2,
+				assert.Len(
+					t,
+					remaining,
+					2,
 					"expected 2 keys for userA, got %d — DestroyUser deleted keys from other users",
-					len(remaining))
+					len(remaining),
+				)
 
 				for _, key := range remaining {
 					assert.NotNil(t, key.UserID)
-					assert.Equal(t, userA.ID, *key.UserID,
-						"remaining key should belong to userA")
+					assert.Equal(
+						t,
+						userA.ID,
+						*key.UserID,
+						"remaining key should belong to userA",
+					)
 				}
 			},
 		},
@@ -398,13 +417,24 @@ func TestCheckLocalUserTextsWithNoText(t *testing.T) {
 
 	var reads int
 
-	require.NoError(t, db.DB.Callback().Query().After("gorm:query").Register("count", func(*gorm.DB) { reads++ }))
+	require.NoError(
+		t,
+		db.DB.Callback().
+			Query().
+			After("gorm:query").
+			Register("count", func(*gorm.DB) { reads++ }),
+	)
 
 	require.NoError(t, CheckLocalUserTexts(db.DB, 0, "", ""))
 	require.Zero(t, reads)
 
 	var taken *UserTakenError
-	require.ErrorAs(t, CheckLocalUserTexts(db.DB, 0, "other-1", ""), &taken, "control: a name is checked")
+	require.ErrorAs(
+		t,
+		CheckLocalUserTexts(db.DB, 0, "other-1", ""),
+		&taken,
+		"control: a name is checked",
+	)
 }
 
 func TestListUsersPage(t *testing.T) {
@@ -413,7 +443,13 @@ func TestListUsersPage(t *testing.T) {
 
 	users := db.CreateUsersForTest(5, "page")
 
-	_, err = db.CreateUser(types.User{Name: "page-1", Email: "oidc@example.com", ProviderIdentifier: sql.NullString{String: "/oidc", Valid: true}})
+	_, err = db.CreateUser(
+		types.User{
+			Name:               "page-1",
+			Email:              "oidc@example.com",
+			ProviderIdentifier: sql.NullString{String: "/oidc", Valid: true},
+		},
+	)
 	require.NoError(t, err)
 
 	ids := func(us []types.User) []uint {
@@ -437,11 +473,21 @@ func TestListUsersPage(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, got, 2, "an OIDC user may share a local user's name")
 
-	got, err = ListUsersPage(db.DB, &types.User{Name: "page-1", Email: "oidc@example.com"}, 0, 10)
+	got, err = ListUsersPage(
+		db.DB,
+		&types.User{Name: "page-1", Email: "oidc@example.com"},
+		0,
+		10,
+	)
 	require.NoError(t, err)
 	assert.Len(t, got, 1, "all filters must match")
 
-	got, err = ListUsersPage(db.DB, &types.User{Name: "page-1"}, types.UserID(users[1].ID), 10)
+	got, err = ListUsersPage(
+		db.DB,
+		&types.User{Name: "page-1"},
+		types.UserID(users[1].ID),
+		10,
+	)
 	require.NoError(t, err)
 	assert.Len(t, got, 1)
 }
@@ -474,7 +520,13 @@ func TestDestroyUserContents(t *testing.T) {
 		revokedKey, err := db.CreatePreAuthKey(alice.TypedID(), false, false, nil, nil)
 		require.NoError(t, err)
 		require.NoError(t, db.RevokePreAuthKey(revokedKey.ID))
-		legacyTagged, err := db.CreatePreAuthKey(alice.TypedID(), true, false, nil, []string{"tag:ci"})
+		legacyTagged, err := db.CreatePreAuthKey(
+			alice.TypedID(),
+			true,
+			false,
+			nil,
+			[]string{"tag:ci"},
+		)
 		require.NoError(t, err)
 		bobKey, err := db.CreatePreAuthKey(bob.TypedID(), true, false, nil, nil)
 		require.NoError(t, err)
@@ -482,7 +534,10 @@ func TestDestroyUserContents(t *testing.T) {
 		var madeTagged, apiKey, revokedAPIKey *types.Credential
 
 		require.NoError(t, db.Write(func(tx *gorm.DB) error {
-			k, _, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{Tags: []string{"tag:ci"}, CreatedBy: &aliceID})
+			k, _, err := CreatePreAuthKeyFrom(
+				tx,
+				NewPreAuthKey{Tags: []string{"tag:ci"}, CreatedBy: &aliceID},
+			)
 			require.NoError(t, err)
 
 			madeTagged = &types.Credential{ID: k.ID}
@@ -496,12 +551,22 @@ func TestDestroyUserContents(t *testing.T) {
 		}))
 		require.NoError(t, db.RevokeAPIKey(revokedAPIKey.ID))
 
-		_, client, err := db.CreateOAuthClient([]string{"auth_keys"}, []string{"tag:ci"}, "", &alice.ID)
+		_, client, err := db.CreateOAuthClient(
+			[]string{"auth_keys"},
+			[]string{"tag:ci"},
+			"",
+			&alice.ID,
+		)
 		require.NoError(t, err)
 
 		owned := &types.Node{Hostname: "owned", UserID: &alice.ID, AuthKeyID: &authKey.ID}
 		// A node alice registered that has tags since: it keeps her key.
-		tagged := &types.Node{Hostname: "tagged", Tags: []string{"tag:ci"}, AuthKeyID: &authKey.ID, CreatedByUserID: &alice.ID}
+		tagged := &types.Node{
+			Hostname:        "tagged",
+			Tags:            []string{"tag:ci"},
+			AuthKeyID:       &authKey.ID,
+			CreatedByUserID: &alice.ID,
+		}
 		bobs := &types.Node{Hostname: "bobs", UserID: &bob.ID, AuthKeyID: &bobKey.ID}
 
 		for _, n := range []*types.Node{owned, tagged, bobs} {
@@ -531,9 +596,21 @@ func TestDestroyUserContents(t *testing.T) {
 
 		var left int64
 
-		require.NoError(t, db.DB.Model(&types.Credential{}).Where("user_id = ? OR created_by_user_id = ?", alice.ID, alice.ID).Count(&left).Error)
+		require.NoError(
+			t,
+			db.DB.Model(&types.Credential{}).
+				Where("user_id = ? OR created_by_user_id = ?", alice.ID, alice.ID).
+				Count(&left).
+				Error,
+		)
 		assert.Zero(t, left, "no credential names alice")
-		require.NoError(t, db.DB.Model(&types.Node{}).Where("user_id = ? OR created_by_user_id = ?", alice.ID, alice.ID).Count(&left).Error)
+		require.NoError(
+			t,
+			db.DB.Model(&types.Node{}).
+				Where("user_id = ? OR created_by_user_id = ?", alice.ID, alice.ID).
+				Count(&left).
+				Error,
+		)
 		assert.Zero(t, left, "no node names alice")
 
 		for _, id := range []uint64{legacyTagged.ID, madeTagged.ID} {
@@ -561,12 +638,29 @@ func TestDestroyUserContents(t *testing.T) {
 // insertCredentials adds n credentials of kind for user in one statement,
 // which the database fills: one gorm insert a row takes minutes under -race
 // at the sizes that pass a bind limit.
-func insertCredentials(tb testing.TB, db *HSDatabase, kind types.CredentialKind, n int, user *uint, revoked *time.Time) {
+func insertCredentials(
+	tb testing.TB,
+	db *HSDatabase,
+	kind types.CredentialKind,
+	n int,
+	user *uint,
+	revoked *time.Time,
+) {
 	tb.Helper()
 
-	require.NoError(tb, db.DB.Exec(`INSERT INTO credentials (kind, identifier, hash, user_id, revoked)
+	require.NoError(
+		tb,
+		db.DB.Exec(
+			`INSERT INTO credentials (kind, identifier, hash, user_id, revoked)
 		WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
-		SELECT ?, 'bulk' || i, ?, ?, ? FROM n`, n, kind, []byte("$x"), user, revoked).Error)
+		SELECT ?, 'bulk' || i, ?, ?, ? FROM n`,
+			n,
+			kind,
+			[]byte("$x"),
+			user,
+			revoked,
+		).Error,
+	)
 }
 
 // TestDestroyUserContentsPastTheBindLimit: a user with more keys than one
@@ -587,9 +681,16 @@ func TestDestroyUserContentsPastTheBindLimit(t *testing.T) {
 
 		var last uint64
 
-		require.NoError(t, db.DB.Model(&types.Credential{}).Select("MAX(id)").Scan(&last).Error)
+		require.NoError(
+			t,
+			db.DB.Model(&types.Credential{}).Select("MAX(id)").Scan(&last).Error,
+		)
 
-		tagged := &types.Node{Hostname: "tagged", Tags: []string{"tag:ci"}, AuthKeyID: &last}
+		tagged := &types.Node{
+			Hostname:  "tagged",
+			Tags:      []string{"tag:ci"},
+			AuthKeyID: &last,
+		}
 		require.NoError(t, db.DB.Save(tagged).Error)
 
 		require.NoError(t, destroyUser(db, types.UserID(alice.ID)))
@@ -616,31 +717,59 @@ func TestUserWritesWaitForADelete(t *testing.T) {
 		write func(tx *gorm.DB, uid types.UserID) error
 		err   error
 	}{
-		"auth key of the user": {func(tx *gorm.DB, uid types.UserID) error {
-			_, _, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{User: &uid})
+		"auth key of the user": {
+			func(tx *gorm.DB, uid types.UserID) error {
+				_, _, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{User: &uid})
 
-			return err
-		}, ErrUserNotFound},
-		"tagged key the legacy APIs file under its maker": {func(tx *gorm.DB, uid types.UserID) error {
-			_, _, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{User: &uid, Tags: []string{"tag:ci"}})
+				return err
+			},
+			ErrUserNotFound,
+		},
+		"tagged key the legacy APIs file under its maker": {
+			func(tx *gorm.DB, uid types.UserID) error {
+				_, _, err := CreatePreAuthKeyFrom(
+					tx,
+					NewPreAuthKey{User: &uid, Tags: []string{"tag:ci"}},
+				)
 
-			return err
-		}, ErrUserNotFound},
-		"tagged key the user made": {func(tx *gorm.DB, uid types.UserID) error {
-			_, _, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{Tags: []string{"tag:ci"}, CreatedBy: &uid})
+				return err
+			},
+			ErrUserNotFound,
+		},
+		"tagged key the user made": {
+			func(tx *gorm.DB, uid types.UserID) error {
+				_, _, err := CreatePreAuthKeyFrom(
+					tx,
+					NewPreAuthKey{Tags: []string{"tag:ci"}, CreatedBy: &uid},
+				)
 
-			return err
-		}, nil},
-		"API key of the user": {func(tx *gorm.DB, uid types.UserID) error {
-			_, _, err := CreateAPIKeyFrom(tx, NewAPIKey{Owner: &uid})
+				return err
+			},
+			nil,
+		},
+		"API key of the user": {
+			func(tx *gorm.DB, uid types.UserID) error {
+				_, _, err := CreateAPIKeyFrom(tx, NewAPIKey{Owner: &uid})
 
-			return err
-		}, ErrUserNotFound},
-		"OAuth client the user made": {func(tx *gorm.DB, uid types.UserID) error {
-			_, _, err := CreateOAuthClientFrom(tx, NewOAuthClient{Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"}, CreatedBy: &uid})
+				return err
+			},
+			ErrUserNotFound,
+		},
+		"OAuth client the user made": {
+			func(tx *gorm.DB, uid types.UserID) error {
+				_, _, err := CreateOAuthClientFrom(
+					tx,
+					NewOAuthClient{
+						Scopes:    []string{"auth_keys"},
+						Tags:      []string{"tag:ci"},
+						CreatedBy: &uid,
+					},
+				)
 
-			return err
-		}, nil},
+				return err
+			},
+			nil,
+		},
 	}
 
 	eachDB(t, func(t *testing.T, db *HSDatabase) {
@@ -652,7 +781,9 @@ func TestUserWritesWaitForADelete(t *testing.T) {
 
 			var c *UserContents
 
-			err := whileHeldThen(t, db,
+			err := whileHeldThen(
+				t,
+				db,
 				func(tx *gorm.DB) error {
 					var err error
 
@@ -661,7 +792,8 @@ func TestUserWritesWaitForADelete(t *testing.T) {
 					return err
 				},
 				func() error { return db.Write(func(tx *gorm.DB) error { return w.write(tx, uid) }) },
-				func(tx *gorm.DB) error { return DestroyUserContents(tx, c) })
+				func(tx *gorm.DB) error { return DestroyUserContents(tx, c) },
+			)
 			if w.err != nil {
 				require.ErrorIs(t, err, w.err, name)
 			} else {
@@ -670,7 +802,13 @@ func TestUserWritesWaitForADelete(t *testing.T) {
 
 			var left int64
 
-			require.NoError(t, db.DB.Model(&types.Credential{}).Where("user_id = ? OR created_by_user_id = ?", user.ID, user.ID).Count(&left).Error)
+			require.NoError(
+				t,
+				db.DB.Model(&types.Credential{}).
+					Where("user_id = ? OR created_by_user_id = ?", user.ID, user.ID).
+					Count(&left).
+					Error,
+			)
 			require.Zero(t, left, "%s: nothing names the user it was made for", name)
 		}
 	})
@@ -703,14 +841,25 @@ func TestUserDeleteLockOrder(t *testing.T) {
 			ops = append(ops,
 				func() error {
 					return db.Write(func(tx *gorm.DB) error {
-						_, _, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{User: &uid, Maker: key.ID})
+						_, _, err := CreatePreAuthKeyFrom(
+							tx,
+							NewPreAuthKey{User: &uid, Maker: key.ID},
+						)
 
 						return err
 					})
 				},
 				func() error {
 					return db.Write(func(tx *gorm.DB) error {
-						_, _, err := CreateOAuthClientFrom(tx, NewOAuthClient{Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"}, CreatedBy: &uid, Maker: key.ID})
+						_, _, err := CreateOAuthClientFrom(
+							tx,
+							NewOAuthClient{
+								Scopes:    []string{"auth_keys"},
+								Tags:      []string{"tag:ci"},
+								CreatedBy: &uid,
+								Maker:     key.ID,
+							},
+						)
 
 						return err
 					})
@@ -752,7 +901,14 @@ func TestUserDeleteStorm(t *testing.T) {
 		require.NoError(t, db.Write(func(tx *gorm.DB) error {
 			var err error
 
-			made, _, err = CreateOAuthClientFrom(tx, NewOAuthClient{Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"}, CreatedBy: &uid})
+			made, _, err = CreateOAuthClientFrom(
+				tx,
+				NewOAuthClient{
+					Scopes:    []string{"auth_keys"},
+					Tags:      []string{"tag:ci"},
+					CreatedBy: &uid,
+				},
+			)
 			if err != nil {
 				return err
 			}
@@ -772,24 +928,51 @@ func TestUserDeleteStorm(t *testing.T) {
 				return err
 			}
 
-			minting, _, err = CreateOAuthClientFrom(tx, NewOAuthClient{Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"}, CreatedBy: &uid, Maker: key.ID})
+			minting, _, err = CreateOAuthClientFrom(
+				tx,
+				NewOAuthClient{
+					Scopes:    []string{"auth_keys"},
+					Tags:      []string{"tag:ci"},
+					CreatedBy: &uid,
+					Maker:     key.ID,
+				},
+			)
 			if err != nil {
 				return err
 			}
 
-			revoking, _, err = CreateOAuthClientFrom(tx, NewOAuthClient{Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"}, CreatedBy: &uid, Maker: key.ID})
+			revoking, _, err = CreateOAuthClientFrom(
+				tx,
+				NewOAuthClient{
+					Scopes:    []string{"auth_keys"},
+					Tags:      []string{"tag:ci"},
+					CreatedBy: &uid,
+					Maker:     key.ID,
+				},
+			)
 
 			return err
 		}))
-		require.NoError(t, db.DB.Model(&types.Credential{}).Where("id IN ?", []uint64{made.ID, owned.ID}).
-			Update("revoked", time.Now().Add(-48*time.Hour).UTC()).Error)
+		require.NoError(
+			t,
+			db.DB.Model(&types.Credential{}).
+				Where("id IN ?", []uint64{made.ID, owned.ID}).
+				Update("revoked", time.Now().Add(-48*time.Hour).UTC()).
+				Error,
+		)
 
 		ops := make([]func() error, 0, 9)
-		ops = append(ops,
+		ops = append(
+			ops,
 			func() error { return destroyUser(db, uid) },
 			func() error { _, err := db.DestroyRevokedCredentialsBefore(time.Now()); return err },
 			func() error {
-				_, _, err := db.MintAccessToken(minting.Identifier, []string{"auth_keys"}, []string{"tag:ci"}, new(time.Now().Add(time.Hour)))
+				_, _, err := db.MintAccessToken(
+					minting.Identifier,
+					[]string{"auth_keys"},
+					[]string{"tag:ci"},
+					new(time.Now().Add(time.Hour)),
+				)
 
 				return err
 			},
@@ -801,14 +984,25 @@ func TestUserDeleteStorm(t *testing.T) {
 			ops = append(ops,
 				func() error {
 					return db.Write(func(tx *gorm.DB) error {
-						_, _, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{User: &uid, Maker: key.ID})
+						_, _, err := CreatePreAuthKeyFrom(
+							tx,
+							NewPreAuthKey{User: &uid, Maker: key.ID},
+						)
 
 						return err
 					})
 				},
 				func() error {
 					return db.Write(func(tx *gorm.DB) error {
-						_, _, err := CreateOAuthClientFrom(tx, NewOAuthClient{Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"}, CreatedBy: &uid, Maker: key.ID})
+						_, _, err := CreateOAuthClientFrom(
+							tx,
+							NewOAuthClient{
+								Scopes:    []string{"auth_keys"},
+								Tags:      []string{"tag:ci"},
+								CreatedBy: &uid,
+								Maker:     key.ID,
+							},
+						)
 
 						return err
 					})
@@ -841,7 +1035,9 @@ func TestUserContentsTokenMicrosecond(t *testing.T) {
 
 	made := time.Now().Truncate(time.Second)
 	first := UserContents{User: types.User{Model: gorm.Model{ID: 1, CreatedAt: made}}}
-	later := UserContents{User: types.User{Model: gorm.Model{ID: 1, CreatedAt: made.Add(time.Microsecond)}}}
+	later := UserContents{
+		User: types.User{Model: gorm.Model{ID: 1, CreatedAt: made.Add(time.Microsecond)}},
+	}
 
 	require.NotEqual(t, first.Token(), later.Token())
 }
@@ -851,7 +1047,10 @@ func TestUserContentsTokenMicrosecond(t *testing.T) {
 // another zone than when the user was made, gives the same token.
 func TestUserContentsTokenInAnyZone(t *testing.T) {
 	zones := []*time.Location{
-		time.UTC, time.FixedZone("east", 9*60*60), time.FixedZone("west", -5*60*60), time.FixedZone("south", -(3*60+30)*60),
+		time.UTC,
+		time.FixedZone("east", 9*60*60),
+		time.FixedZone("west", -5*60*60),
+		time.FixedZone("south", -(3*60+30)*60),
 	}
 
 	local := time.Local //nolint:gosmopolitan // the server's zone is what the test varies
@@ -863,7 +1062,10 @@ func TestUserContentsTokenInAnyZone(t *testing.T) {
 		t.Helper()
 
 		token := func(uid types.UserID) string {
-			c, err := Read(db.DB, func(rx *gorm.DB) (*UserContents, error) { return LockUserContents(rx, uid) })
+			c, err := Read(
+				db.DB,
+				func(rx *gorm.DB) (*UserContents, error) { return LockUserContents(rx, uid) },
+			)
 			require.NoError(t, err)
 
 			return c.Token()

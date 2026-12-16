@@ -50,10 +50,26 @@ func TestPrefixToIPNet(t *testing.T) {
 		in   netip.Prefix
 		want string
 	}{
-		{name: "v4", in: netip.MustParsePrefix("10.0.0.0/16"), want: "10.0.0.0/16"},
-		{name: "v4-host", in: netip.MustParsePrefix("127.0.0.1/32"), want: "127.0.0.1/32"},
-		{name: "v6", in: netip.MustParsePrefix("fd00::/8"), want: "fd00::/8"},
-		{name: "v6-host", in: netip.MustParsePrefix("::1/128"), want: "::1/128"},
+		{
+			name: "v4",
+			in:   netip.MustParsePrefix("10.0.0.0/16"),
+			want: "10.0.0.0/16",
+		},
+		{
+			name: "v4-host",
+			in:   netip.MustParsePrefix("127.0.0.1/32"),
+			want: "127.0.0.1/32",
+		},
+		{
+			name: "v6",
+			in:   netip.MustParsePrefix("fd00::/8"),
+			want: "fd00::/8",
+		},
+		{
+			name: "v6-host",
+			in:   netip.MustParsePrefix("::1/128"),
+			want: "::1/128",
+		},
 	}
 
 	for _, tt := range tests {
@@ -120,9 +136,12 @@ func TestTrustedProxyRealIP(t *testing.T) {
 			wantStripped: []string{"True-Client-IP", "X-Real-IP", "X-Forwarded-For"},
 		},
 		{
-			name:         "untrusted/keeps-unrelated-header",
-			remoteAddr:   "203.0.113.1:1234",
-			headers:      map[string]string{"User-Agent": "curl/8", "X-Real-IP": "1.2.3.4"},
+			name:       "untrusted/keeps-unrelated-header",
+			remoteAddr: "203.0.113.1:1234",
+			headers: map[string]string{
+				"User-Agent": "curl/8",
+				"X-Real-IP":  "1.2.3.4",
+			},
 			wantRemote:   "203.0.113.1:1234",
 			wantStripped: []string{"X-Real-IP"},
 			wantKept:     map[string]string{"User-Agent": "curl/8"},
@@ -202,7 +221,13 @@ func TestTrustedProxyRealIP(t *testing.T) {
 			}
 
 			for k, v := range tt.wantKept {
-				assert.Equal(t, v, observed.Header.Get(k), "header %s should be preserved", k)
+				assert.Equal(
+					t,
+					v,
+					observed.Header.Get(k),
+					"header %s should be preserved",
+					k,
+				)
 			}
 		})
 	}

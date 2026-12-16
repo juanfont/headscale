@@ -123,28 +123,59 @@ func TestSQLiteDriverPragmaIntegration(t *testing.T) {
 						t.Fatalf("Failed to query %s: %v", query, err)
 					}
 
-					t.Logf("%s: expected=%v, actual=%v", pragma, expectedValue, actualValue)
+					t.Logf(
+						"%s: expected=%v, actual=%v",
+						pragma,
+						expectedValue,
+						actualValue,
+					)
 
 					// Handle type conversion for comparison
 					switch expected := expectedValue.(type) {
 					case int:
 						if actual, ok := actualValue.(int64); ok {
 							if int64(expected) != actual {
-								t.Errorf("%s: expected %d, got %d", pragma, expected, actual)
+								t.Errorf(
+									"%s: expected %d, got %d",
+									pragma,
+									expected,
+									actual,
+								)
 							}
 						} else {
-							t.Errorf("%s: expected int %d, got %T %v", pragma, expected, actualValue, actualValue)
+							t.Errorf(
+								"%s: expected int %d, got %T %v",
+								pragma,
+								expected,
+								actualValue,
+								actualValue,
+							)
 						}
 					case string:
 						if actual, ok := actualValue.(string); ok {
 							if expected != actual {
-								t.Errorf("%s: expected %q, got %q", pragma, expected, actual)
+								t.Errorf(
+									"%s: expected %q, got %q",
+									pragma,
+									expected,
+									actual,
+								)
 							}
 						} else {
-							t.Errorf("%s: expected string %q, got %T %v", pragma, expected, actualValue, actualValue)
+							t.Errorf(
+								"%s: expected string %q, got %T %v",
+								pragma,
+								expected,
+								actualValue,
+								actualValue,
+							)
 						}
 					default:
-						t.Errorf("Unsupported expected type for %s: %T", pragma, expectedValue)
+						t.Errorf(
+							"Unsupported expected type for %s: %T",
+							pragma,
+							expectedValue,
+						)
 					}
 				})
 			}
@@ -200,13 +231,19 @@ func TestForeignKeyConstraintEnforcement(t *testing.T) {
 	}
 
 	// Test 1: Valid foreign key should work
-	_, err = db.ExecContext(ctx, "INSERT INTO child (id, parent_id, name) VALUES (1, 1, 'Child 1')")
+	_, err = db.ExecContext(
+		ctx,
+		"INSERT INTO child (id, parent_id, name) VALUES (1, 1, 'Child 1')",
+	)
 	if err != nil {
 		t.Fatalf("Valid foreign key insert failed: %v", err)
 	}
 
 	// Test 2: Invalid foreign key should fail
-	_, err = db.ExecContext(ctx, "INSERT INTO child (id, parent_id, name) VALUES (2, 999, 'Child 2')")
+	_, err = db.ExecContext(
+		ctx,
+		"INSERT INTO child (id, parent_id, name) VALUES (2, 999, 'Child 2')",
+	)
 	if err == nil {
 		t.Error("Expected foreign key constraint violation, but insert succeeded")
 	} else if !contains(err.Error(), "FOREIGN KEY constraint failed") {
@@ -218,7 +255,9 @@ func TestForeignKeyConstraintEnforcement(t *testing.T) {
 	// Test 3: Deleting referenced parent should fail
 	_, err = db.ExecContext(ctx, "DELETE FROM parent WHERE id = 1")
 	if err == nil {
-		t.Error("Expected foreign key constraint violation when deleting referenced parent")
+		t.Error(
+			"Expected foreign key constraint violation when deleting referenced parent",
+		)
 	} else if !contains(err.Error(), "FOREIGN KEY constraint failed") {
 		t.Errorf("Expected foreign key constraint error on delete, got: %v", err)
 	} else {
@@ -262,7 +301,8 @@ func TestJournalModeValidation(t *testing.T) {
 
 			var actualMode string
 
-			err = db.QueryRowContext(context.Background(), "PRAGMA journal_mode").Scan(&actualMode)
+			err = db.QueryRowContext(context.Background(), "PRAGMA journal_mode").
+				Scan(&actualMode)
 			if err != nil {
 				t.Fatalf("Failed to query journal_mode: %v", err)
 			}
@@ -307,7 +347,10 @@ func TestToURLOpensExactPath(t *testing.T) {
 			require.NoError(t, err, "database not created at configured path")
 
 			var mode string
-			require.NoError(t, db.QueryRowContext(t.Context(), "PRAGMA journal_mode").Scan(&mode))
+			require.NoError(
+				t,
+				db.QueryRowContext(t.Context(), "PRAGMA journal_mode").Scan(&mode),
+			)
 			require.Equal(t, "wal", mode)
 
 			// The read-only form tailsql uses must open the same file.
@@ -320,7 +363,10 @@ func TestToURLOpensExactPath(t *testing.T) {
 			defer ro.Close()
 
 			var n int
-			require.NoError(t, ro.QueryRowContext(t.Context(), "SELECT count(*) FROM t").Scan(&n))
+			require.NoError(
+				t,
+				ro.QueryRowContext(t.Context(), "SELECT count(*) FROM t").Scan(&n),
+			)
 
 			_, err = ro.ExecContext(t.Context(), "INSERT INTO t VALUES (1)")
 			require.ErrorContains(t, err, "readonly")

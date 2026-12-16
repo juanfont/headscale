@@ -63,12 +63,19 @@ func NewHeadscaleDatabase(ctx context.Context, cfg *types.Config) (*HSDatabase, 
 // lock, for a second handle beside the server's: a tool that only reads
 // while a server may run, or a test that seeds a database a state also has
 // open.
-func NewHeadscaleDatabaseShared(ctx context.Context, cfg *types.Config) (*HSDatabase, error) {
+func NewHeadscaleDatabaseShared(
+	ctx context.Context,
+	cfg *types.Config,
+) (*HSDatabase, error) {
 	return newHeadscaleDatabase(ctx, cfg, false)
 }
 
 //nolint:gocyclo // migration closures inflate the count; each is linear
-func newHeadscaleDatabase(ctx context.Context, cfg *types.Config, exclusive bool) (_ *HSDatabase, err error) {
+func newHeadscaleDatabase(
+	ctx context.Context,
+	cfg *types.Config,
+	exclusive bool,
+) (_ *HSDatabase, err error) {
 	var lock io.Closer
 
 	// SQLite: before opening, so a second server never touches the file.
@@ -244,15 +251,21 @@ func newHeadscaleDatabase(ctx context.Context, cfg *types.Config, exclusive bool
 var (
 	ErrDatabaseMissing = errors.New("the database does not exist")
 	ErrNotHeadscale    = errors.New("this is not a Headscale database")
-	ErrSchemaOlder     = errors.New("the database's schema is older than this headscale's")
-	ErrSchemaUnknown   = errors.New("the database has a migration that this headscale does not know")
+	ErrSchemaOlder     = errors.New(
+		"the database's schema is older than this headscale's",
+	)
+	ErrSchemaUnknown = errors.New(
+		"the database has a migration that this headscale does not know",
+	)
 	// ErrInUse is a database that another connection has open, such as a
 	// server's, which a write would change under it.
 	ErrInUse = errors.New("another program has the database open")
 	// ErrNeedsRecovery is a database that a read-only open cannot read as
 	// a server would find it: a write a crash left half done, which only a
 	// writer can roll back or index.
-	ErrNeedsRecovery = errors.New("the database holds a write that was not finished, which only a writer can recover")
+	ErrNeedsRecovery = errors.New(
+		"the database holds a write that was not finished, which only a writer can recover",
+	)
 )
 
 // VersionError is a database that a headscale of another minor version
@@ -308,7 +321,10 @@ var releasedMigrations = []string{
 // a database with a migration this build does not know or without one it
 // lists, and one a headscale of another minor version last opened.
 func OpenAsIs(cfg *types.Config, readOnly bool) (*HSDatabase, error) {
-	silent := &gorm.Config{Logger: logger.Default.LogMode(logger.Silent), TranslateError: true}
+	silent := &gorm.Config{
+		Logger:         logger.Default.LogMode(logger.Silent),
+		TranslateError: true,
+	}
 
 	var (
 		db  *gorm.DB
@@ -328,7 +344,13 @@ func OpenAsIs(cfg *types.Config, readOnly bool) (*HSDatabase, error) {
 		if !readOnly {
 			// No journal mode, auto vacuum or synchronous: each is kept in
 			// the file or changes it, and the server sets them when it starts.
-			c = &sqliteconfig.Config{Path: path, BusyTimeout: sqliteconfig.DefaultBusyTimeout, WALAutocheckpoint: -1, ForeignKeys: true, TxLock: sqliteconfig.TxLockImmediate}
+			c = &sqliteconfig.Config{
+				Path:              path,
+				BusyTimeout:       sqliteconfig.DefaultBusyTimeout,
+				WALAutocheckpoint: -1,
+				ForeignKeys:       true,
+				TxLock:            sqliteconfig.TxLockImmediate,
+			}
 		}
 
 		u, err := c.ToURL()
@@ -383,7 +405,11 @@ func OpenAsIs(cfg *types.Config, readOnly bool) (*HSDatabase, error) {
 		}
 
 	default:
-		return nil, fmt.Errorf("database of type %s is not supported: %w", cfg.Database.Type, errDatabaseNotSupported)
+		return nil, fmt.Errorf(
+			"database of type %s is not supported: %w",
+			cfg.Database.Type,
+			errDatabaseNotSupported,
+		)
 	}
 
 	hsdb := &HSDatabase{DB: db, cfg: cfg, asIs: true}
@@ -403,7 +429,10 @@ func OpenAsIs(cfg *types.Config, readOnly bool) (*HSDatabase, error) {
 
 		switch {
 		case herr != nil:
-			err = fmt.Errorf("asking whether another program has the database open: %w", herr)
+			err = fmt.Errorf(
+				"asking whether another program has the database open: %w",
+				herr,
+			)
 		case held && !readOnly:
 			err = fmt.Errorf("%w: another process holds its write-ahead log", ErrInUse)
 		}
@@ -455,7 +484,9 @@ func (hsdb *HSDatabase) OtherSessions() (int, error) {
 
 	var n int
 
-	err := hsdb.DB.Raw("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()").Scan(&n).Error
+	err := hsdb.DB.Raw("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()").
+		Scan(&n).
+		Error
 
 	return n, err
 }
@@ -518,7 +549,10 @@ func checkSchema(db *gorm.DB) error {
 	}
 
 	for _, id := range ids {
-		listed := slices.ContainsFunc(known, func(m *gormigrate.Migration) bool { return m.ID == id })
+		listed := slices.ContainsFunc(
+			known,
+			func(m *gormigrate.Migration) bool { return m.ID == id },
+		)
 		if id != "SCHEMA_INIT" && !listed && !slices.Contains(releasedMigrations, id) {
 			return fmt.Errorf("%w: %s", ErrSchemaUnknown, id)
 		}
@@ -697,7 +731,9 @@ AND (tags IS NULL OR tags = '' OR tags = '[]' OR tags = 'null');
 						return fmt.Errorf("creating oauth_clients table: %w", err)
 					}
 
-					err = tx.Exec(`CREATE UNIQUE INDEX idx_oauth_clients_client_id ON oauth_clients(client_id)`).Error
+					err = tx.Exec(
+						`CREATE UNIQUE INDEX idx_oauth_clients_client_id ON oauth_clients(client_id)`,
+					).Error
 					if err != nil {
 						return fmt.Errorf("creating oauth_clients index: %w", err)
 					}
@@ -718,7 +754,9 @@ AND (tags IS NULL OR tags = '' OR tags = '[]' OR tags = 'null');
 						return fmt.Errorf("creating oauth_access_tokens table: %w", err)
 					}
 
-					err = tx.Exec(`CREATE UNIQUE INDEX idx_oauth_access_tokens_prefix ON oauth_access_tokens(prefix)`).Error
+					err = tx.Exec(
+						`CREATE UNIQUE INDEX idx_oauth_access_tokens_prefix ON oauth_access_tokens(prefix)`,
+					).Error
 					if err != nil {
 						return fmt.Errorf("creating oauth_access_tokens index: %w", err)
 					}
@@ -788,7 +826,9 @@ AND expiry IS NOT NULL;
 			ID: "202610211200-node-auto-approved-routes",
 			Migrate: func(tx *gorm.DB) error {
 				return tx.Transaction(func(tx *gorm.DB) error {
-					return tx.Exec(`ALTER TABLE nodes ADD COLUMN auto_approved_routes text`).Error
+					return tx.Exec(
+						`ALTER TABLE nodes ADD COLUMN auto_approved_routes text`,
+					).Error
 				})
 			},
 			Rollback: func(db *gorm.DB) error { return nil },
@@ -810,17 +850,22 @@ AND expiry IS NOT NULL;
 						colType = "boolean"
 					}
 
-					err := tx.Exec(`ALTER TABLE nodes ADD COLUMN ephemeral ` + colType + ` DEFAULT false`).Error
+					err := tx.Exec(
+						`ALTER TABLE nodes ADD COLUMN ephemeral ` + colType + ` DEFAULT false`,
+					).Error
 					if err != nil {
 						return fmt.Errorf("adding ephemeral to nodes: %w", err)
 					}
 
-					err = tx.Exec(`
+					err = tx.Exec(
+						`
 UPDATE nodes SET ephemeral = true
 WHERE auth_key_id IN (
 SELECT id FROM credentials WHERE kind = ? AND ephemeral = true
 );
-						`, types.CredentialPreAuthKey).Error
+						`,
+						types.CredentialPreAuthKey,
+					).Error
 					if err != nil {
 						return fmt.Errorf("backfilling ephemeral on nodes: %w", err)
 					}
@@ -847,9 +892,14 @@ SELECT id FROM credentials WHERE kind = ? AND ephemeral = true
 						colType = "boolean"
 					}
 
-					err := tx.Exec(`ALTER TABLE credentials ADD COLUMN created_by_token ` + colType + ` DEFAULT false`).Error
+					err := tx.Exec(
+						`ALTER TABLE credentials ADD COLUMN created_by_token ` + colType + ` DEFAULT false`,
+					).Error
 					if err != nil {
-						return fmt.Errorf("adding created_by_token to credentials: %w", err)
+						return fmt.Errorf(
+							"adding created_by_token to credentials: %w",
+							err,
+						)
 					}
 
 					return nil
@@ -867,7 +917,9 @@ SELECT id FROM credentials WHERE kind = ? AND ephemeral = true
 						return nil
 					}
 
-					return tx.Exec(`ALTER TABLE nodes ADD COLUMN last_control_address text`).Error
+					return tx.Exec(
+						`ALTER TABLE nodes ADD COLUMN last_control_address text`,
+					).Error
 				})
 			},
 			Rollback: func(db *gorm.DB) error { return nil },
@@ -890,7 +942,9 @@ SELECT id FROM credentials WHERE kind = ? AND ephemeral = true
 						colType = "boolean"
 					}
 
-					err := tx.Exec(`ALTER TABLE nodes ADD COLUMN key_expiry_disabled ` + colType + ` DEFAULT false`).Error
+					err := tx.Exec(
+						`ALTER TABLE nodes ADD COLUMN key_expiry_disabled ` + colType + ` DEFAULT false`,
+					).Error
 					if err != nil {
 						return fmt.Errorf("adding key_expiry_disabled to nodes: %w", err)
 					}
@@ -937,9 +991,15 @@ WHERE tags IS NOT NULL AND tags != '[]' AND tags != '' AND tags != 'null'
 							return fmt.Errorf("reading the table of %T: %w", table, err)
 						}
 
-						err = tx.Exec(`ALTER TABLE ` + stmt.Table + ` ADD COLUMN created_by_user_id ` + colType).Error
+						err = tx.Exec(
+							`ALTER TABLE ` + stmt.Table + ` ADD COLUMN created_by_user_id ` + colType,
+						).Error
 						if err != nil {
-							return fmt.Errorf("adding created_by_user_id to %s: %w", stmt.Table, err)
+							return fmt.Errorf(
+								"adding created_by_user_id to %s: %w",
+								stmt.Table,
+								err,
+							)
 						}
 					}
 
@@ -992,7 +1052,12 @@ func openDB(cfg types.DatabaseConfig, sqlitePath string) (*gorm.DB, error) {
 	// TODO(kradalby): Integrate this with zerolog
 	var dbLogger logger.Interface
 	if cfg.Debug {
-		dbLogger = util.NewDBLogWrapper(&log.Logger, time.Duration(cfg.Gorm.SlowThreshold)*time.Millisecond, cfg.Gorm.SkipErrRecordNotFound, cfg.Gorm.ParameterizedQueries)
+		dbLogger = util.NewDBLogWrapper(
+			&log.Logger,
+			time.Duration(cfg.Gorm.SlowThreshold)*time.Millisecond,
+			cfg.Gorm.SkipErrRecordNotFound,
+			cfg.Gorm.ParameterizedQueries,
+		)
 	} else {
 		dbLogger = logger.Default.LogMode(logger.Silent)
 	}
@@ -1069,7 +1134,10 @@ func openDB(cfg types.DatabaseConfig, sqlitePath string) (*gorm.DB, error) {
 			Str(zf.Path, pg.DSN()).
 			Msg("Opening database")
 
-		pass, err := types.ResolveSecret("database.postgres.pass", string(cfg.Postgres.Pass))
+		pass, err := types.ResolveSecret(
+			"database.postgres.pass",
+			string(cfg.Postgres.Pass),
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -1105,7 +1173,11 @@ func openDB(cfg types.DatabaseConfig, sqlitePath string) (*gorm.DB, error) {
 	)
 }
 
-func runMigrations(cfg types.DatabaseConfig, dbConn *gorm.DB, migrations *gormigrate.Gormigrate) error {
+func runMigrations(
+	cfg types.DatabaseConfig,
+	dbConn *gorm.DB,
+	migrations *gormigrate.Gormigrate,
+) error {
 	if cfg.IsSQLite() {
 		if err := migrations.Migrate(); err != nil { //nolint:noinlineerr
 			return err
@@ -1130,7 +1202,12 @@ func runMigrations(cfg types.DatabaseConfig, dbConn *gorm.DB, migrations *gormig
 		for rows.Next() {
 			var violation constraintViolation
 
-			err := rows.Scan(&violation.Table, &violation.RowID, &violation.Parent, &violation.ConstraintIndex)
+			err := rows.Scan(
+				&violation.Table,
+				&violation.RowID,
+				&violation.Parent,
+				&violation.ConstraintIndex,
+			)
 			if err != nil {
 				return err
 			}
@@ -1180,7 +1257,8 @@ func (hsdb *HSDatabase) PingDB(ctx context.Context) error {
 // keeps the space of deleted rows; one opened by OpenAsIs stays as it is.
 // Interrupted by ctx, VACUUM rolls back and the database stays as it was.
 func (hsdb *HSDatabase) Vacuum(ctx context.Context) error {
-	if !hsdb.cfg.Database.IsSQLite() || !hsdb.cfg.Database.Sqlite.WriteAheadLog || hsdb.asIs {
+	if !hsdb.cfg.Database.IsSQLite() || !hsdb.cfg.Database.Sqlite.WriteAheadLog ||
+		hsdb.asIs {
 		return nil
 	}
 

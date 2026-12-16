@@ -45,7 +45,11 @@ func AuthSuccess(result AuthSuccessResult) *elem.Element {
 		result.Title,
 		box,
 		H2(elem.Text("Getting started")),
-		P(elem.Text("Check out the documentation to learn more about headscale and Tailscale:")),
+		P(
+			elem.Text(
+				"Check out the documentation to learn more about headscale and Tailscale:",
+			),
+		),
 		Ul(
 			elem.Li(
 				nil,

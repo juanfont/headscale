@@ -15,8 +15,10 @@ import (
 )
 
 var (
-	ErrNotPropagated = errors.New("TXT record not visible on all authoritative nameservers")
-	errCNAMEChain    = errors.New("ACME challenge CNAME chain does not end")
+	ErrNotPropagated = errors.New(
+		"TXT record not visible on all authoritative nameservers",
+	)
+	errCNAMEChain = errors.New("ACME challenge CNAME chain does not end")
 )
 
 const (
@@ -51,7 +53,10 @@ func newTXTChecker(resolvers []string, timeout time.Duration) txtChecker {
 // for headscale's own certificate: certmagic's check accepts the first
 // nameserver serving the value and follows only the first CNAME of a
 // delegated challenge.
-func AwaitTXT(resolvers []string, timeout time.Duration) func(ctx context.Context, fqdn, value string) error {
+func AwaitTXT(
+	resolvers []string,
+	timeout time.Duration,
+) func(ctx context.Context, fqdn, value string) error {
 	return newTXTChecker(resolvers, timeout).wait
 }
 
@@ -76,7 +81,10 @@ func (c txtChecker) wait(ctx context.Context, fqdn, value string) error {
 	}
 
 	if target != fqdn {
-		log.Debug().Str("fqdn", fqdn).Str("target", target).Msg("ACME challenge delegated by CNAME")
+		log.Debug().
+			Str("fqdn", fqdn).
+			Str("target", target).
+			Msg("ACME challenge delegated by CNAME")
 
 		fqdn = target
 	}
@@ -116,7 +124,9 @@ func (c txtChecker) wait(ctx context.Context, fqdn, value string) error {
 					qctx, cancel := context.WithTimeout(ctx, c.interval)
 					defer cancel()
 
-					txts, _ := resolverAt(net.JoinHostPort(addr, c.port)).LookupTXT(qctx, fqdn)
+					txts, _ := resolverAt(
+						net.JoinHostPort(addr, c.port),
+					).LookupTXT(qctx, fqdn)
 					if slices.Contains(txts, value) {
 						mu.Lock()
 						found[host] = addr
@@ -151,7 +161,12 @@ func (c txtChecker) wait(ctx context.Context, fqdn, value string) error {
 
 			slices.Sort(hosts)
 
-			return fmt.Errorf("%w: %s waiting for %s", ErrNotPropagated, fqdn, strings.Join(hosts, ", "))
+			return fmt.Errorf(
+				"%w: %s waiting for %s",
+				ErrNotPropagated,
+				fqdn,
+				strings.Join(hosts, ", "),
+			)
 		case <-time.After(c.interval):
 		}
 	}
@@ -160,7 +175,11 @@ func (c txtChecker) wait(ctx context.Context, fqdn, value string) error {
 // cnameTarget follows the CNAME chain from fqdn, as the CA does, and
 // returns its last name, or fqdn without one. A CNAME delegates the
 // challenge to another zone, as for acme-dns, sometimes through more.
-func (c txtChecker) cnameTarget(ctx context.Context, r *net.Resolver, fqdn string) (string, error) {
+func (c txtChecker) cnameTarget(
+	ctx context.Context,
+	r *net.Resolver,
+	fqdn string,
+) (string, error) {
 	chain := []string{fqdn}
 
 	for {
@@ -174,12 +193,20 @@ func (c txtChecker) cnameTarget(ctx context.Context, r *net.Resolver, fqdn strin
 			return "", fmt.Errorf("looking up CNAME of %s: %w", fqdn, c.via(err))
 		}
 
-		if slices.ContainsFunc(chain, func(n string) bool { return strings.EqualFold(n, target) }) {
+		if slices.ContainsFunc(
+			chain,
+			func(n string) bool { return strings.EqualFold(n, target) },
+		) {
 			return "", fmt.Errorf("%w: %s loops back to %s", errCNAMEChain, fqdn, target)
 		}
 
 		if len(chain) > maxCNAMEHops {
-			return "", fmt.Errorf("%w: more than %d hops from %s", errCNAMEChain, maxCNAMEHops, chain[0])
+			return "", fmt.Errorf(
+				"%w: more than %d hops from %s",
+				errCNAMEChain,
+				maxCNAMEHops,
+				chain[0],
+			)
 		}
 
 		chain = append(chain, target)

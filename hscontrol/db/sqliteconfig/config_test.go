@@ -22,7 +22,12 @@ func TestJournalMode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(string(tt.mode), func(t *testing.T) {
 			if got := tt.mode.IsValid(); got != tt.valid {
-				t.Errorf("JournalMode(%q).IsValid() = %v, want %v", tt.mode, got, tt.valid)
+				t.Errorf(
+					"JournalMode(%q).IsValid() = %v, want %v",
+					tt.mode,
+					got,
+					tt.valid,
+				)
 			}
 		})
 	}
@@ -65,7 +70,12 @@ func TestSynchronous(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(string(tt.mode), func(t *testing.T) {
 			if got := tt.mode.IsValid(); got != tt.valid {
-				t.Errorf("Synchronous(%q).IsValid() = %v, want %v", tt.mode, got, tt.valid)
+				t.Errorf(
+					"Synchronous(%q).IsValid() = %v, want %v",
+					tt.mode,
+					got,
+					tt.valid,
+				)
 			}
 		})
 	}

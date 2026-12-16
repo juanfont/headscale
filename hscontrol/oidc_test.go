@@ -113,7 +113,11 @@ func TestDoOIDCAuthorization(t *testing.T) {
 				AllowedEmails:        []string{},
 				AllowedGroups:        []string{"test group"},
 			},
-			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "bad@bad.com", EmailVerified: true},
+			claims: &types.OIDCClaims{
+				Groups:        []string{"test group"},
+				Email:         "bad@bad.com",
+				EmailVerified: true,
+			},
 		},
 		{
 			name:    "all checks pass",
@@ -124,7 +128,11 @@ func TestDoOIDCAuthorization(t *testing.T) {
 				AllowedEmails:        []string{"user@test.com"},
 				AllowedGroups:        []string{"test group"},
 			},
-			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "user@test.com", EmailVerified: true},
+			claims: &types.OIDCClaims{
+				Groups:        []string{"test group"},
+				Email:         "user@test.com",
+				EmailVerified: true,
+			},
 		},
 		{
 			name:    "all checks pass with unverified email",
@@ -135,7 +143,11 @@ func TestDoOIDCAuthorization(t *testing.T) {
 				AllowedEmails:        []string{"user@test.com"},
 				AllowedGroups:        []string{"test group"},
 			},
-			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "user@test.com", EmailVerified: false},
+			claims: &types.OIDCClaims{
+				Groups:        []string{"test group"},
+				Email:         "user@test.com",
+				EmailVerified: false,
+			},
 		},
 		{
 			name:    "fail on unverified email",
@@ -146,7 +158,11 @@ func TestDoOIDCAuthorization(t *testing.T) {
 				AllowedEmails:        []string{"user@test.com"},
 				AllowedGroups:        []string{"test group"},
 			},
-			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "user@test.com", EmailVerified: false},
+			claims: &types.OIDCClaims{
+				Groups:        []string{"test group"},
+				Email:         "user@test.com",
+				EmailVerified: false,
+			},
 		},
 		{
 			name:    "unverified email user only",
@@ -193,7 +209,12 @@ func TestDoOIDCAuthorization(t *testing.T) {
 		t.Run(tC.name, func(t *testing.T) {
 			err := doOIDCAuthorization(tC.cfg, tC.claims)
 			if ((err != nil) && !tC.wantErr) || ((err == nil) && tC.wantErr) {
-				t.Errorf("bad authorization: %s > want=%v | got=%v", tC.name, tC.wantErr, err)
+				t.Errorf(
+					"bad authorization: %s > want=%v | got=%v",
+					tC.name,
+					tC.wantErr,
+					err,
+				)
 			}
 		})
 	}
@@ -208,14 +229,23 @@ func TestDoOIDCAuthorization(t *testing.T) {
 func TestSetCSRFCookieSameSite(t *testing.T) {
 	a := &AuthProviderOIDC{serverURL: "http://hs.example.com"}
 	w := httptest.NewRecorder()
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/abcdef0123456789", nil)
+	r := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		"/auth/abcdef0123456789",
+		nil,
+	)
 
 	a.setCSRFCookie(w, r, "state", "state-value")
 
 	cookies := w.Result().Cookies()
 	require.Len(t, cookies, 1)
-	assert.Equal(t, http.SameSiteLaxMode, cookies[0].SameSite,
-		"OIDC CSRF cookie must explicitly set SameSite=Lax")
+	assert.Equal(
+		t,
+		http.SameSiteLaxMode,
+		cookies[0].SameSite,
+		"OIDC CSRF cookie must explicitly set SameSite=Lax",
+	)
 }
 
 // TestExtractCodeAndStateParam covers the callback's first trust-boundary
@@ -223,15 +253,33 @@ func TestSetCSRFCookieSameSite(t *testing.T) {
 // getCookieName can slice out of range.
 func TestExtractCodeAndStateParam(t *testing.T) {
 	_, _, err := extractCodeAndStateParamFromRequest(
-		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oidc/callback", nil))
+		httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			"/oidc/callback",
+			nil,
+		),
+	)
 	require.Error(t, err)
 
 	_, _, err = extractCodeAndStateParamFromRequest(
-		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oidc/callback?code=c&state=abc", nil))
+		httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			"/oidc/callback?code=c&state=abc",
+			nil,
+		),
+	)
 	require.ErrorIs(t, err, errOIDCStateTooShort)
 
 	code, state, err := extractCodeAndStateParamFromRequest(
-		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oidc/callback?code=c&state=abcdef0123", nil))
+		httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			"/oidc/callback?code=c&state=abcdef0123",
+			nil,
+		),
+	)
 	require.NoError(t, err)
 	assert.Equal(t, "c", code)
 	assert.Equal(t, "abcdef0123", state)
@@ -250,7 +298,11 @@ func TestGetAuthInfoFromStateSingleUse(t *testing.T) {
 	require.NotNil(t, got)
 	assert.True(t, got.Registration)
 
-	assert.Nil(t, a.getAuthInfoFromState("state-x"), "a consumed state must not resolve again")
+	assert.Nil(
+		t,
+		a.getAuthInfoFromState("state-x"),
+		"a consumed state must not resolve again",
+	)
 }
 
 func newOIDCPendingProvider(t *testing.T, capacity int) *AuthProviderOIDC {
@@ -270,11 +322,15 @@ func newOIDCPendingProvider(t *testing.T, capacity int) *AuthProviderOIDC {
 	}
 	t.Cleanup(func() { require.NoError(t, a.h.state.Close()) })
 
-	a.authCache = expirable.NewLRU[string, AuthInfo](capacity+authCacheSSHReserve, func(_ string, info AuthInfo) {
-		if info.Registration {
-			a.authCacheRegistrations.Add(-1)
-		}
-	}, time.Minute)
+	a.authCache = expirable.NewLRU[string, AuthInfo](
+		capacity+authCacheSSHReserve,
+		func(_ string, info AuthInfo) {
+			if info.Registration {
+				a.authCacheRegistrations.Add(-1)
+			}
+		},
+		time.Minute,
+	)
 	t.Cleanup(a.authCache.Close)
 
 	return a
@@ -283,21 +339,32 @@ func newOIDCPendingProvider(t *testing.T, capacity int) *AuthProviderOIDC {
 func oidcPendingAuthRequest(t *testing.T, authID types.AuthID) *http.Request {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/register/"+authID.Raw(), nil)
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		"/register/"+authID.Raw(),
+		nil,
+	)
 	rctx := chi.NewRouteContext()
 	rctx.URLParams.Add("auth_id", authID.Raw())
 
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 }
 
-func startOIDCPendingAuth(t *testing.T, a *AuthProviderOIDC, registration bool) (*httptest.ResponseRecorder, types.AuthID) {
+func startOIDCPendingAuth(
+	t *testing.T,
+	a *AuthProviderOIDC,
+	registration bool,
+) (*httptest.ResponseRecorder, types.AuthID) {
 	t.Helper()
 
 	authID := types.MustAuthID()
 
 	authReq := types.NewSSHCheckAuthRequest(1, 2)
 	if registration {
-		authReq = types.NewRegisterAuthRequest(&types.RegistrationData{Hostname: "pending-oidc"})
+		authReq = types.NewRegisterAuthRequest(
+			&types.RegistrationData{Hostname: "pending-oidc"},
+		)
 	}
 
 	require.NoError(t, a.h.state.SetAuthCacheEntry(authID, authReq))
@@ -333,14 +400,27 @@ func TestOIDCPendingAdmissionPreservesSessions(t *testing.T) {
 	}
 
 	rejected, _ := startOIDCPendingAuth(t, a, true)
-	assert.Equal(t, http.StatusServiceUnavailable, rejected.Code,
-		"a full pending-state cache must reject admission instead of evicting an in-flight login")
-	assert.Equal(t, "10", rejected.Header().Get("Retry-After"))
+	assert.Equal(
+		t,
+		http.StatusServiceUnavailable,
+		rejected.Code,
+		"a full pending-state cache must reject admission instead of evicting an in-flight login",
+	)
+	assert.Equal(
+		t,
+		"10",
+		rejected.Header().Get("Retry-After"),
+	)
 	assert.Empty(t, rejected.Header().Get("Location"))
 	assert.Empty(t, rejected.Header().Values("Set-Cookie"))
 
 	for state, want := range states {
-		assert.Equal(t, &want, a.getAuthInfoFromState(state), "an admitted session must survive a rejected admission")
+		assert.Equal(
+			t,
+			&want,
+			a.getAuthInfoFromState(state),
+			"an admitted session must survive a rejected admission",
+		)
 	}
 
 	assert.Zero(t, a.authCache.Len())
@@ -365,7 +445,12 @@ func TestOIDCPendingAdmissionReservesSSHCapacity(t *testing.T) {
 
 	for range 64 {
 		rec, authID := startOIDCPendingAuth(t, a, false)
-		require.Equal(t, http.StatusFound, rec.Code, "registration load must leave the SSH reserve available")
+		require.Equal(
+			t,
+			http.StatusFound,
+			rec.Code,
+			"registration load must leave the SSH reserve available",
+		)
 		location, err := rec.Result().Location()
 		require.NoError(t, err)
 
@@ -376,14 +461,23 @@ func TestOIDCPendingAdmissionReservesSSHCapacity(t *testing.T) {
 	}
 
 	full, _ := startOIDCPendingAuth(t, a, false)
-	assert.Equal(t, http.StatusServiceUnavailable, full.Code, "the SSH reserve must also be bounded")
+	assert.Equal(
+		t,
+		http.StatusServiceUnavailable,
+		full.Code,
+		"the SSH reserve must also be bounded",
+	)
 	assert.Empty(t, full.Header().Get("Location"))
 	assert.Empty(t, full.Header().Values("Set-Cookie"))
 	assert.Equal(t, 66, a.authCache.Len())
 
 	for state, authID := range registrations {
 		info := a.getAuthInfoFromState(state)
-		require.NotNil(t, info, "admission at the total bound must not evict an earlier registration")
+		require.NotNil(
+			t,
+			info,
+			"admission at the total bound must not evict an earlier registration",
+		)
 		assert.Equal(t, authID, info.AuthID)
 	}
 }
@@ -403,7 +497,15 @@ func TestOIDCPendingAdmissionConcurrent(t *testing.T) {
 
 	for range 4 {
 		authID := types.MustAuthID()
-		require.NoError(t, a.h.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{Hostname: "concurrent-oidc"})))
+		require.NoError(
+			t,
+			a.h.state.SetAuthCacheEntry(
+				authID,
+				types.NewRegisterAuthRequest(
+					&types.RegistrationData{Hostname: "concurrent-oidc"},
+				),
+			),
+		)
 		req := oidcPendingAuthRequest(t, authID)
 
 		workers.Go(func() {
@@ -438,7 +540,12 @@ func TestOIDCPendingAdmissionConcurrent(t *testing.T) {
 		}
 	}
 
-	require.Len(t, accepted, 2, "concurrent admission must respect the pending-state bound")
+	require.Len(
+		t,
+		accepted,
+		2,
+		"concurrent admission must respect the pending-state bound",
+	)
 	assert.Equal(t, 2, rejected)
 	assert.Equal(t, 2, a.authCache.Len())
 
@@ -454,8 +561,11 @@ func TestOIDCPendingAdmissionDuplicateState(t *testing.T) {
 	verifier := "original-verifier"
 	info := AuthInfo{AuthID: types.MustAuthID(), Verifier: &verifier, Registration: true}
 	require.True(t, a.addAuthInfoToState("same-state", info))
-	assert.False(t, a.addAuthInfoToState("same-state", AuthInfo{AuthID: types.MustAuthID()}),
-		"a duplicate state must not replace the auth ID, flow type, or PKCE verifier")
+	assert.False(
+		t,
+		a.addAuthInfoToState("same-state", AuthInfo{AuthID: types.MustAuthID()}),
+		"a duplicate state must not replace the auth ID, flow type, or PKCE verifier",
+	)
 	assert.Equal(t, &info, a.getAuthInfoFromState("same-state"))
 	assert.Zero(t, a.authCacheRegistrations.Load())
 }
@@ -463,11 +573,20 @@ func TestOIDCPendingAdmissionDuplicateState(t *testing.T) {
 func TestOIDCPendingAdmissionSSHUsesNormalSlots(t *testing.T) {
 	a := newOIDCPendingProvider(t, 1)
 	for i := range 65 {
-		require.True(t, a.addAuthInfoToState(fmt.Sprintf("ssh-state-%d", i), AuthInfo{AuthID: types.MustAuthID()}),
-			"SSH checks may use the regular slots as well as their reserve")
+		require.True(
+			t,
+			a.addAuthInfoToState(
+				fmt.Sprintf("ssh-state-%d", i),
+				AuthInfo{AuthID: types.MustAuthID()},
+			),
+			"SSH checks may use the regular slots as well as their reserve",
+		)
 	}
 
-	assert.False(t, a.addAuthInfoToState("one-too-many", AuthInfo{AuthID: types.MustAuthID()}))
+	assert.False(
+		t,
+		a.addAuthInfoToState("one-too-many", AuthInfo{AuthID: types.MustAuthID()}),
+	)
 	assert.Equal(t, 65, a.authCache.Len())
 	assert.Zero(t, a.authCacheRegistrations.Load())
 }
@@ -475,30 +594,39 @@ func TestOIDCPendingAdmissionSSHUsesNormalSlots(t *testing.T) {
 func TestOIDCPendingAdmissionRequiresAuthRequest(t *testing.T) {
 	for _, registration := range []bool{true, false} {
 		for _, existing := range []bool{false, true} {
-			t.Run(fmt.Sprintf("registration=%t/existing=%t", registration, existing), func(t *testing.T) {
-				a := newOIDCPendingProvider(t, 1)
-				authID := types.MustAuthID()
-				wantStatus := http.StatusGone
+			t.Run(
+				fmt.Sprintf("registration=%t/existing=%t", registration, existing),
+				func(t *testing.T) {
+					a := newOIDCPendingProvider(t, 1)
+					authID := types.MustAuthID()
+					wantStatus := http.StatusGone
 
-				if existing {
-					// A registration cannot authorize an SSH check, or vice versa.
-					authReq := types.NewRegisterAuthRequest(&types.RegistrationData{Hostname: "wrong-flow"})
-					if registration {
-						authReq = types.NewSSHCheckAuthRequest(1, 2)
+					if existing {
+						// A registration cannot authorize an SSH check, or vice versa.
+						authReq := types.NewRegisterAuthRequest(
+							&types.RegistrationData{Hostname: "wrong-flow"},
+						)
+						if registration {
+							authReq = types.NewSSHCheckAuthRequest(1, 2)
+						}
+
+						require.NoError(t, a.h.state.SetAuthCacheEntry(authID, authReq))
+
+						wantStatus = http.StatusBadRequest
 					}
 
-					require.NoError(t, a.h.state.SetAuthCacheEntry(authID, authReq))
-
-					wantStatus = http.StatusBadRequest
-				}
-
-				rec := httptest.NewRecorder()
-				a.authHandler(rec, oidcPendingAuthRequest(t, authID), registration)
-				assert.Equal(t, wantStatus, rec.Code)
-				assert.Empty(t, rec.Header().Get("Location"))
-				assert.Empty(t, rec.Header().Values("Set-Cookie"))
-				assert.Zero(t, a.authCache.Len(), "invalid auth requests must not reserve OIDC capacity")
-			})
+					rec := httptest.NewRecorder()
+					a.authHandler(rec, oidcPendingAuthRequest(t, authID), registration)
+					assert.Equal(t, wantStatus, rec.Code)
+					assert.Empty(t, rec.Header().Get("Location"))
+					assert.Empty(t, rec.Header().Values("Set-Cookie"))
+					assert.Zero(
+						t,
+						a.authCache.Len(),
+						"invalid auth requests must not reserve OIDC capacity",
+					)
+				},
+			)
 		}
 	}
 }
@@ -516,7 +644,12 @@ func TestOIDCPendingAdmissionInvalidPKCE(t *testing.T) {
 
 	a.cfg.PKCE.Method = types.PKCEMethodPlain
 	rec, _ = startOIDCPendingAuth(t, a, true)
-	assert.Equal(t, http.StatusFound, rec.Code, "a preparation error must leave capacity available")
+	assert.Equal(
+		t,
+		http.StatusFound,
+		rec.Code,
+		"a preparation error must leave capacity available",
+	)
 }
 
 func TestOIDCPendingAdmissionReclaimsExpired(t *testing.T) {
@@ -524,11 +657,15 @@ func TestOIDCPendingAdmissionReclaimsExpired(t *testing.T) {
 		a := newOIDCPendingProvider(t, 2)
 		a.authCache.Close()
 
-		a.authCache = expirable.NewLRU[string, AuthInfo](66, func(_ string, info AuthInfo) {
-			if info.Registration {
-				a.authCacheRegistrations.Add(-1)
-			}
-		}, time.Second)
+		a.authCache = expirable.NewLRU[string, AuthInfo](
+			66,
+			func(_ string, info AuthInfo) {
+				if info.Registration {
+					a.authCacheRegistrations.Add(-1)
+				}
+			},
+			time.Second,
+		)
 		defer a.authCache.Close()
 
 		old, _ := startOIDCPendingAuth(t, a, true)
@@ -545,12 +682,22 @@ func TestOIDCPendingAdmissionReclaimsExpired(t *testing.T) {
 
 		// Both entries share a cleanup bucket, which waits for the newer expiry.
 		<-time.After(time.Second - time.Millisecond + time.Nanosecond)
-		require.Equal(t, 2, a.authCache.Len(), "exercise expired entries that the sweeper has not removed")
+		require.Equal(
+			t,
+			2,
+			a.authCache.Len(),
+			"exercise expired entries that the sweeper has not removed",
+		)
 		_, ok := a.authCache.Peek(oldURL.Query().Get("state"))
 		require.False(t, ok)
 
 		next, _ := startOIDCPendingAuth(t, a, true)
-		assert.Equal(t, http.StatusFound, next.Code, "expired entries must not cause a false capacity rejection")
+		assert.Equal(
+			t,
+			http.StatusFound,
+			next.Code,
+			"expired entries must not cause a false capacity rejection",
+		)
 		assert.Nil(t, a.getAuthInfoFromState(oldURL.Query().Get("state")))
 		info := a.getAuthInfoFromState(liveURL.Query().Get("state"))
 		require.NotNil(t, info, "reclaiming expiry must preserve the live session")
@@ -563,19 +710,30 @@ func TestOIDCPendingAdmissionReclaimsSweptCapacity(t *testing.T) {
 	a.authCache.Close()
 
 	synctest.Test(t, func(t *testing.T) {
-		a.authCache = expirable.NewLRU[string, AuthInfo](65, func(_ string, info AuthInfo) {
-			if info.Registration {
-				a.authCacheRegistrations.Add(-1)
-			}
-		}, time.Second)
+		a.authCache = expirable.NewLRU[string, AuthInfo](
+			65,
+			func(_ string, info AuthInfo) {
+				if info.Registration {
+					a.authCacheRegistrations.Add(-1)
+				}
+			},
+			time.Second,
+		)
 		defer a.authCache.Close()
 
 		require.True(t, a.addAuthInfoToState("expires", AuthInfo{Registration: true}))
 
 		<-time.After(time.Second + 10*time.Millisecond)
 		synctest.Wait()
-		assert.Zero(t, a.authCache.Len())
-		assert.Zero(t, a.authCacheRegistrations.Load(), "background expiry must return the registration budget")
+		assert.Zero(
+			t,
+			a.authCache.Len(),
+		)
+		assert.Zero(
+			t,
+			a.authCacheRegistrations.Load(),
+			"background expiry must return the registration budget",
+		)
 		assert.True(t, a.addAuthInfoToState("replacement", AuthInfo{Registration: true}))
 	})
 }
@@ -583,63 +741,101 @@ func TestOIDCPendingAdmissionReclaimsSweptCapacity(t *testing.T) {
 func TestOIDCPendingCallbackReleasesOnError(t *testing.T) {
 	for _, pkce := range []bool{false, true} {
 		for _, missingToken := range []bool{false, true} {
-			t.Run(fmt.Sprintf("pkce=%t/missingToken=%t", pkce, missingToken), func(t *testing.T) {
-				a := newOIDCPendingProvider(t, 1)
-				a.cfg.PKCE.Enabled = pkce
-				a.cfg.PKCE.Method = types.PKCEMethodS256
+			t.Run(
+				fmt.Sprintf("pkce=%t/missingToken=%t", pkce, missingToken),
+				func(t *testing.T) {
+					a := newOIDCPendingProvider(t, 1)
+					a.cfg.PKCE.Enabled = pkce
+					a.cfg.PKCE.Method = types.PKCEMethodS256
 
-				var exchanges atomic.Int32
+					var exchanges atomic.Int32
 
-				tokenServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-					exchanges.Add(1)
-					w.Header().Set("Content-Type", "application/json")
+					tokenServer := httptest.NewServer(
+						http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+							exchanges.Add(1)
+							w.Header().Set("Content-Type", "application/json")
 
+							if missingToken {
+								_, _ = io.WriteString(
+									w,
+									`{"access_token":"test-token","token_type":"Bearer"}`,
+								)
+							} else {
+								w.WriteHeader(http.StatusBadRequest)
+								_, _ = io.WriteString(w, `{"error":"invalid_grant"}`)
+							}
+						}),
+					)
+					t.Cleanup(tokenServer.Close)
+					a.oauth2Config.Endpoint.TokenURL = tokenServer.URL
+
+					started, authID := startOIDCPendingAuth(t, a, true)
+					require.Equal(t, http.StatusFound, started.Code)
+					location, err := started.Result().Location()
+					require.NoError(t, err)
+
+					state := location.Query().Get("state")
+					callbackURL := "/oidc/callback?code=test-code&state=" + state
+					callback := httptest.NewRequestWithContext(
+						t.Context(),
+						http.MethodGet,
+						callbackURL,
+						nil,
+					)
+					//nolint:gosec // G124: request cookies carry only name and value on the wire.
+					callback.AddCookie(
+						&http.Cookie{Name: getCookieName("state", state), Value: state},
+					)
+
+					rec := httptest.NewRecorder()
+					a.OIDCCallbackHandler(rec, callback)
+
+					wantStatus := http.StatusForbidden
 					if missingToken {
-						_, _ = io.WriteString(w, `{"access_token":"test-token","token_type":"Bearer"}`)
-					} else {
-						w.WriteHeader(http.StatusBadRequest)
-						_, _ = io.WriteString(w, `{"error":"invalid_grant"}`)
+						wantStatus = http.StatusBadRequest
 					}
-				}))
-				t.Cleanup(tokenServer.Close)
-				a.oauth2Config.Endpoint.TokenURL = tokenServer.URL
 
-				started, authID := startOIDCPendingAuth(t, a, true)
-				require.Equal(t, http.StatusFound, started.Code)
-				location, err := started.Result().Location()
-				require.NoError(t, err)
+					assert.Equal(t, wantStatus, rec.Code)
+					assert.Zero(
+						t,
+						a.authCache.Len(),
+						"a callback error must release its pending-state slot",
+					)
+					_, pending := a.h.state.GetAuthCacheEntry(authID)
+					assert.True(
+						t,
+						pending,
+						"consuming OIDC state must preserve the underlying auth request",
+					)
 
-				state := location.Query().Get("state")
-				callbackURL := "/oidc/callback?code=test-code&state=" + state
-				callback := httptest.NewRequestWithContext(t.Context(), http.MethodGet, callbackURL, nil)
-				//nolint:gosec // G124: request cookies carry only name and value on the wire.
-				callback.AddCookie(&http.Cookie{Name: getCookieName("state", state), Value: state})
+					replay := httptest.NewRecorder()
+					a.OIDCCallbackHandler(replay, callback)
+					assert.Equal(
+						t,
+						http.StatusGone,
+						replay.Code,
+						"a failed callback must still consume its state",
+					)
+					assert.EqualValues(
+						t,
+						1,
+						exchanges.Load(),
+						"a consumed state must not reach token exchange again",
+					)
 
-				rec := httptest.NewRecorder()
-				a.OIDCCallbackHandler(rec, callback)
-
-				wantStatus := http.StatusForbidden
-				if missingToken {
-					wantStatus = http.StatusBadRequest
-				}
-
-				assert.Equal(t, wantStatus, rec.Code)
-				assert.Zero(t, a.authCache.Len(), "a callback error must release its pending-state slot")
-				_, pending := a.h.state.GetAuthCacheEntry(authID)
-				assert.True(t, pending, "consuming OIDC state must preserve the underlying auth request")
-
-				replay := httptest.NewRecorder()
-				a.OIDCCallbackHandler(replay, callback)
-				assert.Equal(t, http.StatusGone, replay.Code, "a failed callback must still consume its state")
-				assert.EqualValues(t, 1, exchanges.Load(), "a consumed state must not reach token exchange again")
-
-				next := httptest.NewRecorder()
-				a.RegisterHandler(next, oidcPendingAuthRequest(t, authID))
-				assert.Equal(t, http.StatusFound, next.Code, "the original auth request must support a fresh browser flow")
-				nextURL, err := next.Result().Location()
-				require.NoError(t, err)
-				assert.NotEqual(t, state, nextURL.Query().Get("state"))
-			})
+					next := httptest.NewRecorder()
+					a.RegisterHandler(next, oidcPendingAuthRequest(t, authID))
+					assert.Equal(
+						t,
+						http.StatusFound,
+						next.Code,
+						"the original auth request must support a fresh browser flow",
+					)
+					nextURL, err := next.Result().Location()
+					require.NoError(t, err)
+					assert.NotEqual(t, state, nextURL.Query().Get("state"))
+				},
+			)
 		}
 	}
 }
@@ -661,12 +857,14 @@ func TestOIDCPendingCallbackProviderError(t *testing.T) {
 
 			var exchanges atomic.Int32
 
-			tokenServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				exchanges.Add(1)
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusBadRequest)
-				_, _ = io.WriteString(w, `{"error":"invalid_grant"}`)
-			}))
+			tokenServer := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					exchanges.Add(1)
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusBadRequest)
+					_, _ = io.WriteString(w, `{"error":"invalid_grant"}`)
+				}),
+			)
 			t.Cleanup(tokenServer.Close)
 			a.oauth2Config.Endpoint.TokenURL = tokenServer.URL
 
@@ -682,38 +880,83 @@ func TestOIDCPendingCallbackProviderError(t *testing.T) {
 			require.Equal(t, http.StatusServiceUnavailable, full.Code)
 
 			query := url.Values{
-				"error":             {tc.providerError},
-				"error_description": {strings.Repeat("untrusted-provider-description-", 2048)},
-				"state":             {state},
-				"code":              {tc.code},
+				"error": {
+					tc.providerError,
+				},
+				"error_description": {
+					strings.Repeat("untrusted-provider-description-", 2048),
+				},
+				"state": {
+					state,
+				},
+				"code": {
+					tc.code,
+				},
 			}
 
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 
-			callback := httptest.NewRequestWithContext(ctx, http.MethodGet, "/oidc/callback?"+query.Encode(), nil)
+			callback := httptest.NewRequestWithContext(
+				ctx,
+				http.MethodGet,
+				"/oidc/callback?"+query.Encode(),
+				nil,
+			)
 			//nolint:gosec // G124: request cookies carry only name and value on the wire.
-			callback.AddCookie(&http.Cookie{Name: getCookieName("state", state), Value: state})
+			callback.AddCookie(
+				&http.Cookie{Name: getCookieName("state", state), Value: state},
+			)
 
 			rec := httptest.NewRecorder()
 			a.OIDCCallbackHandler(rec, callback)
 			assert.Equal(t, http.StatusForbidden, rec.Code)
 			assert.NotContains(t, rec.Body.String(), "untrusted-provider-description")
 			assert.NotContains(t, rec.Body.String(), "untrusted-provider-error")
-			assert.Less(t, rec.Body.Len(), 16*1024, "provider input must not inflate the error response")
-			assert.Zero(t, a.authCache.Len(), "provider cancellation must release its pending-state slot")
-			assert.Zero(t, a.authCacheRegistrations.Load())
+			assert.Less(
+				t,
+				rec.Body.Len(),
+				16*1024,
+				"provider input must not inflate the error response",
+			)
+			assert.Zero(
+				t,
+				a.authCache.Len(),
+				"provider cancellation must release its pending-state slot",
+			)
+			assert.Zero(
+				t,
+				a.authCacheRegistrations.Load(),
+			)
 			_, pending := a.h.state.GetAuthCacheEntry(authID)
-			assert.True(t, pending, "provider cancellation must preserve the underlying auth request")
+			assert.True(
+				t,
+				pending,
+				"provider cancellation must preserve the underlying auth request",
+			)
 
 			replay := httptest.NewRecorder()
 			a.OIDCCallbackHandler(replay, callback)
-			assert.Equal(t, http.StatusGone, replay.Code, "a provider-error callback must consume its state exactly once")
-			assert.Zero(t, exchanges.Load(), "provider-error callbacks must never exchange a code")
+			assert.Equal(
+				t,
+				http.StatusGone,
+				replay.Code,
+				"a provider-error callback must consume its state exactly once",
+			)
+			assert.Zero(
+				t,
+				exchanges.Load(),
+				"provider-error callbacks must never exchange a code",
+			)
 
 			next := httptest.NewRecorder()
 			a.RegisterHandler(next, oidcPendingAuthRequest(t, authID))
-			require.Equal(t, http.StatusFound, next.Code, "cancellation must free capacity for a fresh login")
+			require.Equal(
+				t,
+				http.StatusFound,
+				next.Code,
+				"cancellation must free capacity for a fresh login",
+			)
 			nextURL, err := next.Result().Location()
 			require.NoError(t, err)
 			assert.NotEqual(t, state, nextURL.Query().Get("state"))
@@ -752,7 +995,12 @@ func TestOIDCPendingCallbackProviderErrorValidation(t *testing.T) {
 		{name: "unknown state", query: "error=access_denied&state=unknown-state", cookie: "state_unknow=unknown-state", status: http.StatusGone},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			callback := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oidc/callback?"+tc.query, nil)
+			callback := httptest.NewRequestWithContext(
+				t.Context(),
+				http.MethodGet,
+				"/oidc/callback?"+tc.query,
+				nil,
+			)
 			callback.Header.Set("Cookie", tc.cookie)
 
 			rec := httptest.NewRecorder()
@@ -765,7 +1013,12 @@ func TestOIDCPendingCallbackProviderErrorValidation(t *testing.T) {
 
 			full := httptest.NewRecorder()
 			a.RegisterHandler(full, oidcPendingAuthRequest(t, authID))
-			assert.Equal(t, http.StatusServiceUnavailable, full.Code, "invalid callbacks must not free another browser's slot")
+			assert.Equal(
+				t,
+				http.StatusServiceUnavailable,
+				full.Code,
+				"invalid callbacks must not free another browser's slot",
+			)
 		})
 	}
 }
@@ -775,23 +1028,34 @@ func TestOIDCPendingCallbackRequiresState(t *testing.T) {
 
 	var exchanges atomic.Int32
 
-	tokenServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		exchanges.Add(1)
-		w.WriteHeader(http.StatusBadRequest)
-	}))
+	tokenServer := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			exchanges.Add(1)
+			w.WriteHeader(http.StatusBadRequest)
+		}),
+	)
 	t.Cleanup(tokenServer.Close)
 	a.oauth2Config.Endpoint.TokenURL = tokenServer.URL
 
 	const state = "unknown-oidc-state"
 
-	callback := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oidc/callback?code=test-code&state="+state, nil)
+	callback := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		"/oidc/callback?code=test-code&state="+state,
+		nil,
+	)
 	//nolint:gosec // G124: request cookies carry only name and value on the wire.
 	callback.AddCookie(&http.Cookie{Name: getCookieName("state", state), Value: state})
 
 	rec := httptest.NewRecorder()
 	a.OIDCCallbackHandler(rec, callback)
 	assert.Equal(t, http.StatusGone, rec.Code)
-	assert.Zero(t, exchanges.Load(), "unknown state must be rejected before token exchange even without PKCE")
+	assert.Zero(
+		t,
+		exchanges.Load(),
+		"unknown state must be rejected before token exchange even without PKCE",
+	)
 }
 
 func TestOIDCPendingCallbackConcurrent(t *testing.T) {
@@ -807,16 +1071,18 @@ func TestOIDCPendingCallbackConcurrent(t *testing.T) {
 
 	var exchanges atomic.Int32
 
-	tokenServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		exchanges.Add(1)
+	tokenServer := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			exchanges.Add(1)
 
-		entered <- struct{}{}
+			entered <- struct{}{}
 
-		<-release
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = io.WriteString(w, `{"error":"invalid_grant"}`)
-	}))
+			<-release
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":"invalid_grant"}`)
+		}),
+	)
 	t.Cleanup(tokenServer.Close)
 	t.Cleanup(unblock)
 
@@ -867,7 +1133,12 @@ func TestOIDCPendingCallbackConcurrent(t *testing.T) {
 	<-secondDone
 	assert.Equal(t, http.StatusForbidden, firstRec.Code)
 	assert.Equal(t, http.StatusGone, secondRec.Code)
-	assert.EqualValues(t, 1, exchanges.Load(), "only one callback may claim a pending state")
+	assert.EqualValues(
+		t,
+		1,
+		exchanges.Load(),
+		"only one callback may claim a pending state",
+	)
 	assert.Zero(t, a.authCache.Len())
 }
 
@@ -881,12 +1152,19 @@ func TestOIDCPendingCallbackCookieBinding(t *testing.T) {
 	state := location.Query().Get("state")
 
 	for _, value := range []string{"", "different-state"} {
-		callback := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oidc/callback?code=test-code&state="+state, nil)
+		callback := httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			"/oidc/callback?code=test-code&state="+state,
+			nil,
+		)
 		wantStatus := http.StatusBadRequest
 
 		if value != "" {
 			//nolint:gosec // G124: request cookies carry only name and value on the wire.
-			callback.AddCookie(&http.Cookie{Name: getCookieName("state", state), Value: value})
+			callback.AddCookie(
+				&http.Cookie{Name: getCookieName("state", state), Value: value},
+			)
 
 			wantStatus = http.StatusForbidden
 		}
@@ -896,7 +1174,11 @@ func TestOIDCPendingCallbackCookieBinding(t *testing.T) {
 		assert.Equal(t, wantStatus, rec.Code)
 
 		_, ok := a.authCache.Peek(state)
-		assert.True(t, ok, "an unbound callback must not consume another browser's pending state")
+		assert.True(
+			t,
+			ok,
+			"an unbound callback must not consume another browser's pending state",
+		)
 	}
 }
 
@@ -916,10 +1198,18 @@ func TestOIDCPendingCallbackPKCEFlow(t *testing.T) {
 			status, _, body := b.get(t, registerURL)
 			require.Equal(t, http.StatusOK, status)
 			assert.Contains(t, body, "Confirm node registration")
-			assert.Zero(t, a.authCache.Len(), "successful callbacks must release pending OIDC capacity")
+			assert.Zero(
+				t,
+				a.authCache.Len(),
+				"successful callbacks must release pending OIDC capacity",
+			)
 
 			authReq, ok := b.app.state.GetAuthCacheEntry(authID)
-			require.True(t, ok, "consuming OIDC state must preserve the registration for confirmation")
+			require.True(
+				t,
+				ok,
+				"consuming OIDC state must preserve the registration for confirmation",
+			)
 			assert.NotNil(t, authReq.PendingConfirmation())
 		})
 	}
@@ -958,7 +1248,10 @@ func TestOIDCPendingCallbackPreservesSSHVerdict(t *testing.T) {
 	require.Len(t, csrf, 2)
 
 	//nolint:noctx,bodyclose // test response closed below
-	confirmed, err := b.client.PostForm(landed.String(), url.Values{registerConfirmCSRFCookie: {csrf[1]}})
+	confirmed, err := b.client.PostForm(
+		landed.String(),
+		url.Values{registerConfirmCSRFCookie: {csrf[1]}},
+	)
 	require.NoError(t, err)
 
 	confirmedBody, err := io.ReadAll(confirmed.Body)
@@ -968,7 +1261,11 @@ func TestOIDCPendingCallbackPreservesSSHVerdict(t *testing.T) {
 	assert.Contains(t, string(confirmedBody), "You may return to your terminal.")
 
 	cached, ok := b.app.state.GetAuthCacheEntryForFollowup(authID)
-	require.True(t, ok, "completing OIDC must preserve the SSH verdict for its polling client")
+	require.True(
+		t,
+		ok,
+		"completing OIDC must preserve the SSH verdict for its polling client",
+	)
 	assert.Same(t, authReq, cached)
 
 	select {
@@ -1002,7 +1299,12 @@ func TestOIDCPendingCallbackNonceBinding(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "/oidc/callback", callbackURL.Path)
 
-	callback := httptest.NewRequestWithContext(t.Context(), http.MethodGet, callbackURL.String(), nil)
+	callback := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		callbackURL.String(),
+		nil,
+	)
 	for _, cookie := range b.client.Jar.Cookies(callbackURL) {
 		if strings.HasPrefix(cookie.Name, "nonce_") {
 			cookie.Value = "wrong-nonce"
@@ -1014,7 +1316,11 @@ func TestOIDCPendingCallbackNonceBinding(t *testing.T) {
 	rec := httptest.NewRecorder()
 	a.OIDCCallbackHandler(rec, callback)
 	assert.Equal(t, http.StatusForbidden, rec.Code)
-	assert.Zero(t, a.authCache.Len(), "nonce rejection must release the consumed pending state")
+	assert.Zero(
+		t,
+		a.authCache.Len(),
+		"nonce rejection must release the consumed pending state",
+	)
 }
 
 // TestClearOIDCCallbackCookie asserts the cookie is expired (negative MaxAge) on
@@ -1036,21 +1342,32 @@ func TestClearOIDCCallbackCookie(t *testing.T) {
 // cookies stay Secure behind a TLS-terminating reverse proxy where req.TLS is
 // nil.
 func TestSetCSRFCookieSecure(t *testing.T) {
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/abcdef0123456789", nil)
+	r := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		"/auth/abcdef0123456789",
+		nil,
+	)
 
 	secureRec := httptest.NewRecorder()
 	secureProvider := &AuthProviderOIDC{serverURL: "https://hs.example.com"}
 	secureProvider.setCSRFCookie(secureRec, r, "state", "state-value")
 	require.Len(t, secureRec.Result().Cookies(), 1)
-	assert.True(t, secureRec.Result().Cookies()[0].Secure,
-		"https server_url must set Secure even when req.TLS is nil (proxy case)")
+	assert.True(
+		t,
+		secureRec.Result().Cookies()[0].Secure,
+		"https server_url must set Secure even when req.TLS is nil (proxy case)",
+	)
 
 	plainRec := httptest.NewRecorder()
 	plainProvider := &AuthProviderOIDC{serverURL: "http://hs.example.com"}
 	plainProvider.setCSRFCookie(plainRec, r, "state", "state-value")
 	require.Len(t, plainRec.Result().Cookies(), 1)
-	assert.False(t, plainRec.Result().Cookies()[0].Secure,
-		"plain-http server_url without req.TLS must not set Secure")
+	assert.False(
+		t,
+		plainRec.Result().Cookies()[0].Secure,
+		"plain-http server_url without req.TLS must not set Secure",
+	)
 }
 
 // oidcBrowser drives the interactive OIDC registration flow the way a
@@ -1092,14 +1409,16 @@ func newOIDCBrowserWithPrefix(t *testing.T, prefix string) *oidcBrowser {
 	// the router late to break the cycle.
 	var router http.Handler
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if prefix == "" {
-			router.ServeHTTP(w, r)
-			return
-		}
+	srv := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if prefix == "" {
+				router.ServeHTTP(w, r)
+				return
+			}
 
-		http.StripPrefix(prefix, router).ServeHTTP(w, r)
-	}))
+			http.StripPrefix(prefix, router).ServeHTTP(w, r)
+		}),
+	)
 	t.Cleanup(srv.Close)
 	publicURL := srv.URL + prefix
 
@@ -1155,11 +1474,17 @@ func (b *oidcBrowser) pendingNode(t *testing.T) (types.AuthID, string) {
 	t.Helper()
 
 	authID := types.MustAuthID()
-	require.NoError(t, b.app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
-		MachineKey: key.NewMachine().Public(),
-		NodeKey:    key.NewNode().Public(),
-		Hostname:   "reload-victim",
-	})))
+	require.NoError(
+		t,
+		b.app.state.SetAuthCacheEntry(
+			authID,
+			types.NewRegisterAuthRequest(&types.RegistrationData{
+				MachineKey: key.NewMachine().Public(),
+				NodeKey:    key.NewNode().Public(),
+				Hostname:   "reload-victim",
+			}),
+		),
+	)
 
 	return authID, b.publicURL + "/register/" + authID.Raw()
 }
@@ -1197,19 +1522,34 @@ func TestOIDCLoginDoesNotParkTheBrowserOnTheCodeURL(t *testing.T) {
 
 	status, landed, body := b.get(t, registerURL)
 	require.Equal(t, http.StatusOK, status, "the login flow must reach a page")
-	require.Contains(t, body, "Confirm node registration",
-		"the flow must end on the confirmation interstitial")
+	require.Contains(
+		t,
+		body,
+		"Confirm node registration",
+		"the flow must end on the confirmation interstitial",
+	)
 
-	assert.Empty(t, landed.Query().Get("code"),
+	assert.Empty(
+		t,
+		landed.Query().Get("code"),
 		"the browser must not be left parked on the URL carrying the one-time "+
-			"OAuth code; any reload of it re-enters the spent callback")
+			"OAuth code; any reload of it re-enters the spent callback",
+	)
 
 	reloadedStatus, _, reloadedBody := b.get(t, landed.String())
 
-	require.Equal(t, http.StatusOK, reloadedStatus,
-		"reloading the page the flow left the browser on must re-render it")
-	assert.Contains(t, reloadedBody, "Confirm node registration",
-		"the reload must show the confirmation interstitial, not an error page")
+	require.Equal(
+		t,
+		http.StatusOK,
+		reloadedStatus,
+		"reloading the page the flow left the browser on must re-render it",
+	)
+	assert.Contains(
+		t,
+		reloadedBody,
+		"Confirm node registration",
+		"the reload must show the confirmation interstitial, not an error page",
+	)
 }
 
 // TestOIDCLoginCompletesAfterReload is the reporters' scenario end to
@@ -1226,8 +1566,12 @@ func TestOIDCLoginCompletesAfterReload(t *testing.T) {
 
 	// The spurious reload, on whatever URL the flow parked the browser on.
 	reloadedStatus, reloadedURL, body := b.get(t, landed.String())
-	require.Equal(t, http.StatusOK, reloadedStatus,
-		"the page the user is sitting on must survive a reload")
+	require.Equal(
+		t,
+		http.StatusOK,
+		reloadedStatus,
+		"the page the user is sitting on must survive a reload",
+	)
 
 	csrf := csrfInputRe.FindStringSubmatch(body)
 	require.Len(t, csrf, 2, "the reloaded page must still carry a usable confirm form")
@@ -1249,16 +1593,28 @@ func TestOIDCLoginCompletesAfterReload(t *testing.T) {
 	confirmedBody, err := io.ReadAll(confirmed.Body)
 	require.NoError(t, err)
 
-	require.Equal(t, http.StatusOK, confirmed.StatusCode,
-		"confirming after a reload must register the node")
-	assert.Contains(t, string(confirmedBody), "Node registered",
-		"the user must get the registration success page")
+	require.Equal(
+		t,
+		http.StatusOK,
+		confirmed.StatusCode,
+		"confirming after a reload must register the node",
+	)
+	assert.Contains(
+		t,
+		string(confirmedBody),
+		"Node registered",
+		"the user must get the registration success page",
+	)
 
 	_, cached := b.app.state.GetAuthCacheEntry(authID)
 	assert.False(t, cached, "a completed registration must consume the auth session")
-	assert.True(t, b.app.state.ListNodes().ContainsFunc(func(node types.NodeView) bool {
-		return node.Hostname() == "reload-victim"
-	}), "the pending node must be persisted after confirmation")
+	assert.True(
+		t,
+		b.app.state.ListNodes().ContainsFunc(func(node types.NodeView) bool {
+			return node.Hostname() == "reload-victim"
+		}),
+		"the pending node must be persisted after confirmation",
+	)
 }
 
 // TestOIDCRegistrationWaitsForApproval: an OIDC login approves nothing. With
@@ -1282,7 +1638,11 @@ func TestOIDCRegistrationWaitsForApproval(t *testing.T) {
 			body, err := io.ReadAll(resp.Body)
 			require.NoError(t, err)
 			require.Equal(t, http.StatusOK, resp.StatusCode, "%s", body)
-			assert.Equal(t, on, strings.Contains(string(body), "Device approval required"))
+			assert.Equal(
+				t,
+				on,
+				strings.Contains(string(body), "Device approval required"),
+			)
 
 			nodes := b.app.state.ListNodes()
 			require.Equal(t, 1, nodes.Len())
@@ -1311,11 +1671,19 @@ func TestRegisterConfirmGETIsNotADeadEnd(t *testing.T) {
 
 	confirmStatus, _, body := b.get(t, b.srv.URL+"/register/confirm/"+authID.Raw())
 
-	require.NotEqual(t, http.StatusMethodNotAllowed, confirmStatus,
+	require.NotEqual(
+		t,
+		http.StatusMethodNotAllowed,
+		confirmStatus,
 		"GET on the confirmation URL must not be a dead end for a user who "+
-			"refreshes or goes back")
-	require.Equal(t, http.StatusOK, confirmStatus,
-		"the confirmation page must be reachable by GET")
+			"refreshes or goes back",
+	)
+	require.Equal(
+		t,
+		http.StatusOK,
+		confirmStatus,
+		"the confirmation page must be reachable by GET",
+	)
 	assert.Contains(t, body, "Confirm node registration")
 }
 
@@ -1355,8 +1723,12 @@ func TestRegisterConfirmNeedsTheCallbackCookie(t *testing.T) {
 
 	defer viewed.Body.Close()
 
-	assert.Equal(t, http.StatusForbidden, viewed.StatusCode,
-		"the confirmation page must not render without the callback cookie")
+	assert.Equal(
+		t,
+		http.StatusForbidden,
+		viewed.StatusCode,
+		"the confirmation page must not render without the callback cookie",
+	)
 
 	//nolint:noctx,bodyclose // test client; closed below
 	submitted, err := attacker.PostForm(confirmURL, url.Values{
@@ -1366,13 +1738,20 @@ func TestRegisterConfirmNeedsTheCallbackCookie(t *testing.T) {
 
 	defer submitted.Body.Close()
 
-	assert.Equal(t, http.StatusForbidden, submitted.StatusCode,
-		"the registration must not finalise without the callback cookie")
+	assert.Equal(
+		t,
+		http.StatusForbidden,
+		submitted.StatusCode,
+		"the registration must not finalise without the callback cookie",
+	)
 
 	cached, ok := b.app.state.GetAuthCacheEntry(authID)
 	require.True(t, ok, "the pending registration must survive the attempt")
-	assert.NotNil(t, cached.PendingConfirmation(),
-		"the pending registration must still be waiting for the real user")
+	assert.NotNil(
+		t,
+		cached.PendingConfirmation(),
+		"the pending registration must still be waiting for the real user",
+	)
 }
 
 // TestSetRegisterConfirmCookieSameSite pins SameSite=Lax. Strict is
@@ -1386,14 +1765,27 @@ func TestSetRegisterConfirmCookieSameSite(t *testing.T) {
 	authID := types.MustAuthID()
 
 	rec := httptest.NewRecorder()
-	a.setRegisterConfirmCookie(rec,
-		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oidc/callback", nil),
-		authID, "token", 900)
+	a.setRegisterConfirmCookie(
+		rec,
+		httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			"/oidc/callback",
+			nil,
+		),
+		authID,
+		"token",
+		900,
+	)
 
 	cookies := rec.Result().Cookies()
 	require.Len(t, cookies, 1)
-	assert.Equal(t, http.SameSiteLaxMode, cookies[0].SameSite,
-		"the confirm cookie must survive the callback redirect")
+	assert.Equal(
+		t,
+		http.SameSiteLaxMode,
+		cookies[0].SameSite,
+		"the confirm cookie must survive the callback redirect",
+	)
 	assert.True(t, cookies[0].Secure, "https server_url must set Secure")
 	assert.Equal(t, "/register/confirm/"+authID.Raw(), cookies[0].Path)
 }
@@ -1408,8 +1800,12 @@ func TestRegisterConfirmURLFollowsServerURLPrefix(t *testing.T) {
 	authID, registerURL := b.pendingNode(t)
 
 	status, landed, body := b.get(t, registerURL)
-	require.Equal(t, http.StatusOK, status,
-		"the prefixed callback must receive its state and nonce cookies")
+	require.Equal(
+		t,
+		http.StatusOK,
+		status,
+		"the prefixed callback must receive its state and nonce cookies",
+	)
 	assert.Equal(t, "/hs/register/confirm/"+authID.Raw(), landed.Path)
 	assert.Contains(t, body, "Confirm node registration")
 }
@@ -1518,7 +1914,12 @@ func TestOIDCRefusesAlteredSubject(t *testing.T) {
 	users, err := b.app.state.ListAllUsers()
 	require.NoError(t, err)
 	require.Len(t, users, 1)
-	assert.Equal(t, *before, users[0], "a refused subject must not update an existing row")
+	assert.Equal(
+		t,
+		*before,
+		users[0],
+		"a refused subject must not update an existing row",
+	)
 }
 
 func TestOIDCLoginClearsUnverifiedEmail(t *testing.T) {
@@ -1553,7 +1954,11 @@ func TestOIDCLoginClearsUnverifiedEmail(t *testing.T) {
 func TestOIDCConcurrentFirstLoginCreatesOneUser(t *testing.T) {
 	app := createTestApp(t)
 	provider := &AuthProviderOIDC{h: app, cfg: &types.OIDCConfig{}}
-	claims := types.OIDCClaims{Iss: "https://idp.example.com", Sub: "racer", Username: "racer"}
+	claims := types.OIDCClaims{
+		Iss:      "https://idp.example.com",
+		Sub:      "racer",
+		Username: "racer",
+	}
 
 	const logins = 8
 
@@ -1616,7 +2021,15 @@ func TestOIDCCallbackDispatchesUserIdentityChange(t *testing.T) {
 	require.NoError(t, err)
 
 	responses := make(chan *tailcfg.MapResponse, 8)
-	require.NoError(t, b.app.mapBatcher.AddNode(node.ID, responses, tailcfg.CurrentCapabilityVersion, nil))
+	require.NoError(
+		t,
+		b.app.mapBatcher.AddNode(
+			node.ID,
+			responses,
+			tailcfg.CurrentCapabilityVersion,
+			nil,
+		),
+	)
 	t.Cleanup(func() { b.app.mapBatcher.RemoveNode(node.ID, responses) })
 
 	initial := <-responses
@@ -1666,7 +2079,13 @@ func (b *oidcBrowser) pendingSSHCheck(t *testing.T) (types.AuthID, types.Nodes) 
 	}
 
 	authID := types.MustAuthID()
-	require.NoError(t, b.app.state.SetAuthCacheEntry(authID, types.NewSSHCheckAuthRequest(nodes[0].ID, nodes[1].ID)))
+	require.NoError(
+		t,
+		b.app.state.SetAuthCacheEntry(
+			authID,
+			types.NewSSHCheckAuthRequest(nodes[0].ID, nodes[1].ID),
+		),
+	)
 
 	return authID, nodes
 }
@@ -1770,7 +2189,9 @@ func TestSSHCheckRejectsOtherUser(t *testing.T) {
 	authID, _ := b.pendingSSHCheck(t)
 	auth, ok := b.app.state.GetAuthCacheEntry(authID)
 	require.True(t, ok)
-	b.idp.QueueUser(&mockoidc.MockUser{Subject: "other-ssh-user", PreferredUsername: "other"})
+	b.idp.QueueUser(
+		&mockoidc.MockUser{Subject: "other-ssh-user", PreferredUsername: "other"},
+	)
 
 	status, _, _ := b.get(t, b.publicURL+"/auth/"+authID.Raw())
 	require.Equal(t, http.StatusForbidden, status)
@@ -1813,13 +2234,22 @@ func TestRegisterConfirmShowsExistingNode(t *testing.T) {
 	// A tagged node another credential made: a login on its machine adds a
 	// device instead of taking it.
 	taggedMachine := key.NewMachine().Public()
-	tagKey, err := b.app.state.CreatePreAuthKey(nil, true, false, nil, []string{"tag:server"})
+	tagKey, err := b.app.state.CreatePreAuthKey(
+		nil,
+		true,
+		false,
+		nil,
+		[]string{"tag:server"},
+	)
 	require.NoError(t, err)
-	_, _, err = b.app.state.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: tagKey.Key},
-		NodeKey:  key.NewNode().Public(),
-		Hostinfo: &tailcfg.Hostinfo{Hostname: "server"},
-	}, taggedMachine)
+	_, _, err = b.app.state.HandleNodeFromPreAuthKey(
+		tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: tagKey.Key},
+			NodeKey:  key.NewNode().Public(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "server"},
+		},
+		taggedMachine,
+	)
 	require.NoError(t, err)
 
 	for _, tt := range []struct {
@@ -1830,28 +2260,46 @@ func TestRegisterConfirmShowsExistingNode(t *testing.T) {
 		nodeCount  int
 	}{
 		{
-			name: "first login", machineKey: machineKey,
-			existing: "None, this is a new device", heading: "Node registered", nodeCount: 2,
+			name:       "first login",
+			machineKey: machineKey,
+			existing:   "None, this is a new device",
+			heading:    "Node registered",
+			nodeCount:  2,
 		},
 		{
-			name: "same machine", machineKey: machineKey,
-			existing: "laptop", heading: "Node reauthenticated", nodeCount: 2,
+			name:       "same machine",
+			machineKey: machineKey,
+			existing:   "laptop",
+			heading:    "Node reauthenticated",
+			nodeCount:  2,
 		},
 		{
-			name: "copied hostname", machineKey: key.NewMachine().Public(),
-			existing: "None, this is a new device", heading: "Node registered", nodeCount: 3,
+			name:       "copied hostname",
+			machineKey: key.NewMachine().Public(),
+			existing:   "None, this is a new device",
+			heading:    "Node registered",
+			nodeCount:  3,
 		},
 		{
-			name: "tagged machine", machineKey: taggedMachine,
-			existing: "None, this is a new device", heading: "Node registered", nodeCount: 4,
+			name:       "tagged machine",
+			machineKey: taggedMachine,
+			existing:   "None, this is a new device",
+			heading:    "Node registered",
+			nodeCount:  4,
 		},
 	} {
 		authID := types.MustAuthID()
-		require.NoError(t, b.app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
-			MachineKey: tt.machineKey,
-			NodeKey:    key.NewNode().Public(),
-			Hostname:   "laptop",
-		})))
+		require.NoError(
+			t,
+			b.app.state.SetAuthCacheEntry(
+				authID,
+				types.NewRegisterAuthRequest(&types.RegistrationData{
+					MachineKey: tt.machineKey,
+					NodeKey:    key.NewNode().Public(),
+					Hostname:   "laptop",
+				}),
+			),
+		)
 		b.idp.QueueUser(&mockoidc.MockUser{
 			Subject: "existing-device", PreferredUsername: "device-owner",
 		})
@@ -1860,7 +2308,12 @@ func TestRegisterConfirmShowsExistingNode(t *testing.T) {
 		require.Equal(t, http.StatusOK, status)
 
 		row := existingRow.FindStringSubmatch(body)
-		if assert.Len(t, row, 2, "the page must distinguish an existing node from client-supplied details") {
+		if assert.Len(
+			t,
+			row,
+			2,
+			"the page must distinguish an existing node from client-supplied details",
+		) {
 			assert.Equal(t, tt.existing, row[1], tt.name)
 		}
 
@@ -1894,22 +2347,30 @@ func TestRegisterConfirmShowsRequestedTags(t *testing.T) {
 
 	machineKey := key.NewMachine().Public()
 	authID := types.MustAuthID()
-	require.NoError(t, b.app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
-		MachineKey: machineKey,
-		NodeKey:    key.NewNode().Public(),
-		Hostname:   "tagged-laptop",
-		Hostinfo:   &tailcfg.Hostinfo{RequestTags: []string{"tag:prod"}},
-	})))
+	require.NoError(
+		t,
+		b.app.state.SetAuthCacheEntry(
+			authID,
+			types.NewRegisterAuthRequest(&types.RegistrationData{
+				MachineKey: machineKey,
+				NodeKey:    key.NewNode().Public(),
+				Hostname:   "tagged-laptop",
+				Hostinfo:   &tailcfg.Hostinfo{RequestTags: []string{"tag:prod"}},
+			}),
+		),
+	)
 	b.idp.QueueUser(&mockoidc.MockUser{Subject: ownerName, PreferredUsername: ownerName})
 
 	status, landed, body := b.get(t, b.publicURL+"/register/"+authID.Raw())
 	require.Equal(t, http.StatusOK, status)
 
-	registered := regexp.MustCompile(`>Registered to</td><td[^>]*>([^<]*)</td>`).FindStringSubmatch(body)
+	registered := regexp.MustCompile(`>Registered to</td><td[^>]*>([^<]*)</td>`).
+		FindStringSubmatch(body)
 	require.Len(t, registered, 2)
 	assert.Equal(t, "tag:prod", registered[1])
 
-	approved := regexp.MustCompile(`>Approved by</td><td[^>]*>([^<]*)</td>`).FindStringSubmatch(body)
+	approved := regexp.MustCompile(`>Approved by</td><td[^>]*>([^<]*)</td>`).
+		FindStringSubmatch(body)
 	if assert.Len(t, approved, 2) {
 		assert.Equal(t, ownerName, approved[1])
 	}
@@ -1928,7 +2389,8 @@ func TestRegisterConfirmShowsRequestedTags(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, confirmed.StatusCode)
 
-	success := regexp.MustCompile(`Registered as <strong>([^<]*)</strong>`).FindSubmatch(confirmedBody)
+	success := regexp.MustCompile(`Registered as <strong>([^<]*)</strong>`).
+		FindSubmatch(confirmedBody)
 	require.Len(t, success, 2)
 	assert.Equal(t, "tag:prod", string(success[1]))
 
@@ -1938,19 +2400,30 @@ func TestRegisterConfirmShowsRequestedTags(t *testing.T) {
 	require.Equal(t, []string{"tag:prod"}, nodes.At(0).Tags().AsSlice())
 
 	reloginID := types.MustAuthID()
-	require.NoError(t, b.app.state.SetAuthCacheEntry(reloginID, types.NewRegisterAuthRequest(&types.RegistrationData{
-		MachineKey: machineKey,
-		NodeKey:    key.NewNode().Public(),
-		Hostname:   "different-client-name",
-	})))
+	require.NoError(
+		t,
+		b.app.state.SetAuthCacheEntry(
+			reloginID,
+			types.NewRegisterAuthRequest(&types.RegistrationData{
+				MachineKey: machineKey,
+				NodeKey:    key.NewNode().Public(),
+				Hostname:   "different-client-name",
+			}),
+		),
+	)
 	b.idp.QueueUser(&mockoidc.MockUser{Subject: ownerName, PreferredUsername: ownerName})
 	status, _, body = b.get(t, b.publicURL+"/register/"+reloginID.Raw())
 	require.Equal(t, http.StatusOK, status)
 
-	existing := regexp.MustCompile(`>Existing node</td><td[^>]*>([^<]*)</td>`).FindStringSubmatch(body)
+	existing := regexp.MustCompile(`>Existing node</td><td[^>]*>([^<]*)</td>`).
+		FindStringSubmatch(body)
 	require.Len(t, existing, 2)
 	require.Equal(t, "tagged-laptop", existing[1])
-	require.True(t, b.app.state.ListNodes().At(0).IsTagged(), "viewing confirmation must not change ownership")
+	require.True(
+		t,
+		b.app.state.ListNodes().At(0).IsTagged(),
+		"viewing confirmation must not change ownership",
+	)
 }
 
 func TestRegisterConfirmEscapesAndRejectsUnownedTags(t *testing.T) {
@@ -1964,17 +2437,24 @@ func TestRegisterConfirmEscapesAndRejectsUnownedTags(t *testing.T) {
 		t.Run(tt.tag, func(t *testing.T) {
 			b := newOIDCBrowser(t)
 			authID := types.MustAuthID()
-			require.NoError(t, b.app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
-				MachineKey: key.NewMachine().Public(),
-				NodeKey:    key.NewNode().Public(),
-				Hostname:   "unowned-tag-node",
-				Hostinfo:   &tailcfg.Hostinfo{RequestTags: []string{tt.tag}},
-			})))
+			require.NoError(
+				t,
+				b.app.state.SetAuthCacheEntry(
+					authID,
+					types.NewRegisterAuthRequest(&types.RegistrationData{
+						MachineKey: key.NewMachine().Public(),
+						NodeKey:    key.NewNode().Public(),
+						Hostname:   "unowned-tag-node",
+						Hostinfo:   &tailcfg.Hostinfo{RequestTags: []string{tt.tag}},
+					}),
+				),
+			)
 
 			status, landed, body := b.get(t, b.publicURL+"/register/"+authID.Raw())
 			require.Equal(t, http.StatusOK, status)
 
-			row := regexp.MustCompile(`>Registered to</td><td[^>]*>(.*?)</td>`).FindStringSubmatch(body)
+			row := regexp.MustCompile(`>Registered to</td><td[^>]*>(.*?)</td>`).
+				FindStringSubmatch(body)
 			require.Len(t, row, 2)
 			assert.Equal(t, tt.display, row[1])
 
@@ -2009,10 +2489,16 @@ func TestOIDCRegistrationRejectsOversizedMergedHostinfo(t *testing.T) {
 
 	hostname := strings.Repeat("h", types.MaxHostnameLength)
 	authID := types.MustAuthID()
-	require.NoError(t, app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
-		MachineKey: node.MachineKey, NodeKey: key.NewNode().Public(),
-		Hostname: hostname, Hostinfo: &tailcfg.Hostinfo{Hostname: hostname},
-	})))
+	require.NoError(
+		t,
+		app.state.SetAuthCacheEntry(
+			authID,
+			types.NewRegisterAuthRequest(&types.RegistrationData{
+				MachineKey: node.MachineKey, NodeKey: key.NewNode().Public(),
+				Hostname: hostname, Hostinfo: &tailcfg.Hostinfo{Hostname: hostname},
+			}),
+		),
+	)
 
 	provider := &AuthProviderOIDC{h: app}
 	registered, err := provider.handleRegistration(t.Context(), user, authID, nil, nil)
@@ -2040,11 +2526,21 @@ func TestOIDCRegistrationAnswersRefusedTagsWithReason(t *testing.T) {
 	user := app.state.CreateUserForTest("oidc-tag-user")
 
 	authID := types.MustAuthID()
-	require.NoError(t, app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{
-		MachineKey: key.NewMachine().Public(), NodeKey: key.NewNode().Public(),
-		Hostname: "oidc-tag-node",
-		Hostinfo: &tailcfg.Hostinfo{Hostname: "oidc-tag-node", RequestTags: []string{"tag:forbidden"}},
-	})))
+	require.NoError(
+		t,
+		app.state.SetAuthCacheEntry(
+			authID,
+			types.NewRegisterAuthRequest(&types.RegistrationData{
+				MachineKey: key.NewMachine().Public(),
+				NodeKey:    key.NewNode().Public(),
+				Hostname:   "oidc-tag-node",
+				Hostinfo: &tailcfg.Hostinfo{
+					Hostname:    "oidc-tag-node",
+					RequestTags: []string{"tag:forbidden"},
+				},
+			}),
+		),
+	)
 
 	provider := &AuthProviderOIDC{h: app}
 	registered, err := provider.handleRegistration(t.Context(), user, authID, nil, nil)
@@ -2083,7 +2579,10 @@ func (b *oidcBrowser) confirmPage(t *testing.T, link, username string) func() in
 
 // confirmForm logs username in through the OIDC flow of link, and returns
 // the confirmation page it lands on and the form that answers it.
-func (b *oidcBrowser) confirmForm(t *testing.T, link, username string) (*url.URL, url.Values) {
+func (b *oidcBrowser) confirmForm(
+	t *testing.T,
+	link, username string,
+) (*url.URL, url.Values) {
 	t.Helper()
 
 	b.idp.QueueUser(&mockoidc.MockUser{Subject: username, PreferredUsername: username})
@@ -2100,14 +2599,22 @@ func (b *oidcBrowser) confirmForm(t *testing.T, link, username string) (*url.URL
 // confirmInProcess is the POST of the confirmation page of link, which
 // username logs in to, served in this process with ctx: when ctx ends, the
 // handler sees it at once.
-func (b *oidcBrowser) confirmInProcess(t *testing.T, link, username string) func(ctx context.Context) *httptest.ResponseRecorder {
+func (b *oidcBrowser) confirmInProcess(
+	t *testing.T,
+	link, username string,
+) func(ctx context.Context) *httptest.ResponseRecorder {
 	t.Helper()
 
 	landed, form := b.confirmForm(t, link, username)
 	cookies := b.client.Jar.Cookies(landed)
 
 	return func(ctx context.Context) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(ctx, http.MethodPost, landed.String(), strings.NewReader(form.Encode()))
+		req := httptest.NewRequestWithContext(
+			ctx,
+			http.MethodPost,
+			landed.String(),
+			strings.NewReader(form.Encode()),
+		)
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 		for _, c := range cookies {
@@ -2149,31 +2656,51 @@ func answerPaths(
 	// TODO(0.33): remove with /api/v1.
 	v1 := func(verb string) func() int {
 		return func() int {
-			return call(http.MethodPost, "/api/v1/auth/"+verb, fmt.Appendf(nil, `{"authId":%q}`, id.Raw()))
+			return call(
+				http.MethodPost,
+				"/api/v1/auth/"+verb,
+				fmt.Appendf(nil, `{"authId":%q}`, id.Raw()),
+			)
 		}
 	}
 	v0 := func(verb string) func() int {
 		return func() int {
-			return call(http.MethodPost, apiv0.Prefix+"/auth-requests/"+id.Raw()+"/"+verb, nil)
+			return call(
+				http.MethodPost,
+				apiv0.Prefix+"/auth-requests/"+id.Raw()+"/"+verb,
+				nil,
+			)
 		}
 	}
-	user := b.app.state.CreateUserForTest("contender-" + strconv.Itoa(int(contenders.Add(1))))
+	user := b.app.state.CreateUserForTest(
+		"contender-" + strconv.Itoa(int(contenders.Add(1))),
+	)
 
 	return map[string]func() int{
 		"v0 approve": v0("approve"),
 		"v0 reject":  v0("reject"),
 		"v0 register": func() int {
-			return call(http.MethodPost, apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
-				fmt.Appendf(nil, `{"userId":"%d"}`, user.ID))
+			return call(
+				http.MethodPost,
+				apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
+				fmt.Appendf(nil, `{"userId":"%d"}`, user.ID),
+			)
 		},
 		"v1 approve": v1("approve"),
 		"v1 reject":  v1("reject"),
 		"v1 register": func() int {
-			return call(http.MethodPost, "/api/v1/auth/register",
-				fmt.Appendf(nil, `{"authId":%q,"user":%q}`, id.Raw(), user.Name))
+			return call(
+				http.MethodPost,
+				"/api/v1/auth/register",
+				fmt.Appendf(nil, `{"authId":%q,"user":%q}`, id.Raw(), user.Name),
+			)
 		},
 		"v1 node register": func() int {
-			return call(http.MethodPost, "/api/v1/node/register?user="+user.Name+"&key="+id.Raw(), nil)
+			return call(
+				http.MethodPost,
+				"/api/v1/node/register?user="+user.Name+"&key="+id.Raw(),
+				nil,
+			)
 		},
 		"oidc confirm": confirm,
 		// The cache's eviction runs what its timeout runs.
@@ -2187,7 +2714,12 @@ var contenders atomic.Int32
 // startInside runs answer while an answer to the same request holds it,
 // and returns once answer waits for the claim: every path takes it. The
 // timeout never waits, so it runs here and must leave no verdict.
-func startInside(t *testing.T, name string, answer func() int, req *types.AuthRequest) <-chan int {
+func startInside(
+	t *testing.T,
+	name string,
+	answer func() int,
+	req *types.AuthRequest,
+) <-chan int {
 	t.Helper()
 
 	done := make(chan int, 1)
@@ -2227,10 +2759,15 @@ func startInside(t *testing.T, name string, answer func() int, req *types.AuthRe
 // it; each waits, then is told the request is gone.
 func TestAuthRequestAnsweredOnceByEveryPath(t *testing.T) {
 	gone := map[string]int{
-		"v0 approve": http.StatusNotFound, "v0 reject": http.StatusNotFound, "v0 register": http.StatusNotFound,
-		"v1 approve": http.StatusNotFound, "v1 reject": http.StatusNotFound,
-		"v1 register": http.StatusNotFound, "v1 node register": http.StatusNotFound,
-		"oidc confirm": http.StatusGone, "timeout": 0,
+		"v0 approve":       http.StatusNotFound,
+		"v0 reject":        http.StatusNotFound,
+		"v0 register":      http.StatusNotFound,
+		"v1 approve":       http.StatusNotFound,
+		"v1 reject":        http.StatusNotFound,
+		"v1 register":      http.StatusNotFound,
+		"v1 node register": http.StatusNotFound,
+		"oidc confirm":     http.StatusGone,
+		"timeout":          0,
 	}
 
 	// The reviewer's first probe: a node for a machine told "rejected".
@@ -2258,13 +2795,32 @@ func TestAuthRequestAnsweredOnceByEveryPath(t *testing.T) {
 					done = startInside(t, other, answer, req)
 				})
 
-				res := callHandler(b.app.SocketHandler(), http.MethodPost, apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
-					fmt.Appendf(nil, `{"userId":"%d"}`, alice.ID))
-				require.Equal(t, http.StatusCreated, res.status, string(res.body))
-				require.Equal(t, gone[other], within(t, done), "the other answer is told the request is gone")
+				res := callHandler(
+					b.app.SocketHandler(),
+					http.MethodPost,
+					apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
+					fmt.Appendf(nil, `{"userId":"%d"}`, alice.ID),
+				)
+				require.Equal(
+					t,
+					http.StatusCreated,
+					res.status,
+					string(res.body),
+				)
+				require.Equal(
+					t,
+					gone[other],
+					within(t, done),
+					"the other answer is told the request is gone",
+				)
 
 				verdict := verdictWithin(t, req)
-				require.True(t, verdict.Node.Valid(), "the machine is told its node: %v", verdict.Err)
+				require.True(
+					t,
+					verdict.Node.Valid(),
+					"the machine is told its node: %v",
+					verdict.Err,
+				)
 			})
 		}
 	})
@@ -2295,18 +2851,37 @@ func TestAuthRequestAnsweredOnceByEveryPath(t *testing.T) {
 				})
 
 				// No user has this ID: the register fails after its claim.
-				res := callHandler(b.app.SocketHandler(), http.MethodPost, apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
-					[]byte(`{"userId":"999999"}`))
-				require.Equal(t, http.StatusUnprocessableEntity, res.status, string(res.body))
+				res := callHandler(
+					b.app.SocketHandler(),
+					http.MethodPost,
+					apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
+					[]byte(`{"userId":"999999"}`),
+				)
+				require.Equal(
+					t,
+					http.StatusUnprocessableEntity,
+					res.status,
+					string(res.body),
+				)
 
 				status := within(t, done)
-				require.True(t, status >= 200 && status < 300, "the waiting answer is the one: %d", status)
+				require.True(
+					t,
+					status >= 200 && status < 300,
+					"the waiting answer is the one: %d",
+					status,
+				)
 
 				verdict := verdictWithin(t, req)
 				if strings.HasSuffix(other, "reject") {
 					require.ErrorIs(t, verdict.Err, state.ErrAuthRequestRejected)
 				} else {
-					require.True(t, verdict.Node.Valid(), "the machine is told its node: %v", verdict.Err)
+					require.True(
+						t,
+						verdict.Node.Valid(),
+						"the machine is told its node: %v",
+						verdict.Err,
+					)
 				}
 			})
 		}
@@ -2361,7 +2936,11 @@ func TestAuthRequestAnsweredOnceByEveryPath(t *testing.T) {
 
 				var confirm func() int
 				if other == "oidc confirm" {
-					confirm = b.confirmPage(t, b.publicURL+"/auth/"+id.Raw(), nodes[0].User.Name)
+					confirm = b.confirmPage(
+						t,
+						b.publicURL+"/auth/"+id.Raw(),
+						nodes[0].User.Name,
+					)
 				}
 
 				answer := answerPaths(t.Context(), t, b, b.app.SocketHandler(), id, confirm)[other]
@@ -2372,7 +2951,12 @@ func TestAuthRequestAnsweredOnceByEveryPath(t *testing.T) {
 
 				req.Deliver(types.AuthVerdict{Err: state.ErrAuthRequestRejected})
 
-				require.Equal(t, gone[other], within(t, done), "the other answer is told the request is gone")
+				require.Equal(
+					t,
+					gone[other],
+					within(t, done),
+					"the other answer is told the request is gone",
+				)
 				require.False(t, verdictWithin(t, req).Accept(), "the machine is told no")
 			})
 		}
@@ -2420,7 +3004,14 @@ func TestAuthRequestAnswersRace(t *testing.T) {
 		req, ok := b.app.state.GetAuthCacheEntry(id)
 		require.True(t, ok)
 
-		paths := answerPaths(t.Context(), t, b, b.app.SocketHandler(), id, b.confirmPage(t, b.publicURL+"/auth/"+id.Raw(), nodes[0].User.Name))
+		paths := answerPaths(
+			t.Context(),
+			t,
+			b,
+			b.app.SocketHandler(),
+			id,
+			b.confirmPage(t, b.publicURL+"/auth/"+id.Raw(), nodes[0].User.Name),
+		)
 		// A register of an SSH check is refused as of another kind.
 		for _, register := range []string{"v0 register", "v1 register", "v1 node register"} {
 			delete(paths, register)
@@ -2467,7 +3058,13 @@ func TestAuthRequestAnswersRace(t *testing.T) {
 
 		switch {
 		case len(winners) == 0:
-			require.ErrorIs(t, verdict.Err, state.ErrRegistrationExpired, "round %d: the timeout answered", round)
+			require.ErrorIs(
+				t,
+				verdict.Err,
+				state.ErrRegistrationExpired,
+				"round %d: the timeout answered",
+				round,
+			)
 		case strings.Contains(winners[0], "reject"):
 			require.False(t, verdict.Accept(), "round %d: %s won", round, winners[0])
 		default:

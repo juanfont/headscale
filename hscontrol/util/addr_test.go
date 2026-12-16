@@ -42,9 +42,12 @@ func Test_parseIPSet(t *testing.T) {
 				arg:  "10.0.0.1",
 				bits: nil,
 			},
-			want: set([]string{
-				"10.0.0.1",
-			}, []string{}),
+			want: set(
+				[]string{
+					"10.0.0.1",
+				},
+				[]string{},
+			),
 			wantErr: false,
 		},
 		{
@@ -53,9 +56,12 @@ func Test_parseIPSet(t *testing.T) {
 				arg:  "2001:db8:abcd:1234::2",
 				bits: nil,
 			},
-			want: set([]string{
-				"2001:db8:abcd:1234::2",
-			}, []string{}),
+			want: set(
+				[]string{
+					"2001:db8:abcd:1234::2",
+				},
+				[]string{},
+			),
 			wantErr: false,
 		},
 		{
@@ -144,7 +150,12 @@ func TestParseIPRangeMatchesParseIPSet(t *testing.T) {
 		r, rangeErr := ParseIPRange(arg)
 
 		if (setErr != nil) != (rangeErr != nil) {
-			t.Errorf("%q: ParseIPSet error %v, ParseIPRange error %v", arg, setErr, rangeErr)
+			t.Errorf(
+				"%q: ParseIPSet error %v, ParseIPRange error %v",
+				arg,
+				setErr,
+				rangeErr,
+			)
 
 			continue
 		}
@@ -153,7 +164,11 @@ func TestParseIPRangeMatchesParseIPSet(t *testing.T) {
 			continue
 		}
 
-		if diff := cmp.Diff(set.Ranges(), []netipx.IPRange{r}, cmp.Comparer(func(a, b netipx.IPRange) bool { return a == b })); diff != "" {
+		if diff := cmp.Diff(
+			set.Ranges(),
+			[]netipx.IPRange{r},
+			cmp.Comparer(func(a, b netipx.IPRange) bool { return a == b }),
+		); diff != "" {
 			t.Errorf("%q: (-ParseIPSet +ParseIPRange):\n%s", arg, diff)
 		}
 	}

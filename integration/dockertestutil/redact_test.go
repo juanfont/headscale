@@ -25,7 +25,11 @@ func TestRedact(t *testing.T) {
 		assert.Equal(t, want, Redact(in))
 	}
 
-	err := Redactf(ErrDockertestCommandFailed, "failed: %s", "hskey-api-0123456789ab-sentinel1")
+	err := Redactf(
+		ErrDockertestCommandFailed,
+		"failed: %s",
+		"hskey-api-0123456789ab-sentinel1",
+	)
 	assert.Equal(t, "failed: hskey-api-0123456789ab-***", err.Error())
 	assert.ErrorIs(t, err, ErrDockertestCommandFailed)
 }

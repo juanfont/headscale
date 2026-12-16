@@ -29,7 +29,11 @@ import (
 // NodeStore batching so the reconnect-storm contention is realistic. It mirrors
 // setupBatcherWithTestData but lets the test control BatcherWorkers and the
 // policy.
-func setupStormBatcher(tb testing.TB, nodeCount, workers int, policy string) (*TestData, func()) {
+func setupStormBatcher(
+	tb testing.TB,
+	nodeCount, workers int,
+	policy string,
+) (*TestData, func()) {
 	tb.Helper()
 
 	tmpDir := tb.TempDir()
@@ -38,16 +42,25 @@ func setupStormBatcher(tb testing.TB, nodeCount, workers int, policy string) (*T
 
 	cfg := &types.Config{
 		Database: types.DatabaseConfig{
-			Type:   types.DatabaseSqlite,
-			Sqlite: types.SqliteConfig{Path: tmpDir + "/headscale_test.db", WriteAheadLog: true},
+			Type: types.DatabaseSqlite,
+			Sqlite: types.SqliteConfig{
+				Path:          tmpDir + "/headscale_test.db",
+				WriteAheadLog: true,
+			},
 		},
-		Prefixes:  types.PrefixesConfig{V4: &prefixV4, V6: &prefixV6, Allocation: types.IPAllocationStrategySequential},
+		Prefixes: types.PrefixesConfig{
+			V4:         &prefixV4,
+			V6:         &prefixV6,
+			Allocation: types.IPAllocationStrategySequential,
+		},
 		DNSConfig: types.DNSConfig{BaseDomain: "headscale.test"},
 		Policy:    types.PolicyConfig{Mode: types.PolicyModeDB},
 		DERP: types.DERPConfig{
 			Server: types.DERPServerConfig{Enabled: false},
 			DERPMap: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{999: {RegionID: 999}},
+				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
+					999: {RegionID: 999},
+				},
 			},
 		},
 		Tuning: types.Tuning{
@@ -180,9 +193,20 @@ func TestInitialMapNotStarvedByReconnectStorm(t *testing.T) {
 	p50 := latencies[len(latencies)/2]
 	p95 := latencies[len(latencies)*95/100]
 	maxLatency := latencies[len(latencies)-1]
-	t.Logf("initial-map latency over %d nodes (workers=%d): p50=%s p95=%s max=%s",
-		nodeCount, workers, p50, p95, maxLatency)
+	t.Logf(
+		"initial-map latency over %d nodes (workers=%d): p50=%s p95=%s max=%s",
+		nodeCount,
+		workers,
+		p50,
+		p95,
+		maxLatency,
+	)
 
-	require.Less(t, maxLatency, maxAcceptableLatency,
-		"slowest initial map took %s: policy reads are serialising instead of running concurrently (issue #3346)", maxLatency)
+	require.Less(
+		t,
+		maxLatency,
+		maxAcceptableLatency,
+		"slowest initial map took %s: policy reads are serialising instead of running concurrently (issue #3346)",
+		maxLatency,
+	)
 }

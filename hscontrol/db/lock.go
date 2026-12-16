@@ -27,7 +27,8 @@ func lockPostgres(ctx context.Context, sqlDB *sql.DB) (io.Closer, error) {
 
 	var locked bool
 
-	err = conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock($1)", postgresLockKey).Scan(&locked)
+	err = conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock($1)", postgresLockKey).
+		Scan(&locked)
 	if err != nil {
 		_ = conn.Close()
 

@@ -55,7 +55,9 @@ const (
 func TestPolicyTesterCompat(t *testing.T) {
 	t.Parallel()
 
-	files, err := filepath.Glob(filepath.Join("testdata", "policytest_results", "*.hujson"))
+	files, err := filepath.Glob(
+		filepath.Join("testdata", "policytest_results", "*.hujson"),
+	)
 	require.NoError(t, err, "failed to glob test files")
 	require.NotEmpty(t, files, "no policytest captures")
 
@@ -80,7 +82,14 @@ func runTesterCompat(t *testing.T, c *testcapture.Capture, skips map[string]stri
 
 	// Each capture pins its own topology IPs; range and address tests mean
 	// nothing against other nodes.
-	_ = runTesterCompatFor(t, c, skips, c.TestID+"/", users, buildGrantsNodesFromCapture(users, c))
+	_ = runTesterCompatFor(
+		t,
+		c,
+		skips,
+		c.TestID+"/",
+		users,
+		buildGrantsNodesFromCapture(users, c),
+	)
 }
 
 // runTesterCompatFor is [runTesterCompat] against the given users and nodes,
@@ -133,7 +142,11 @@ func runTesterCompatFor(
 			return ""
 		}
 
-		return fmt.Sprintf("tailscale wants: %q\nheadscale got:   %q", body.Message, err.Error())
+		return fmt.Sprintf(
+			"tailscale wants: %q\nheadscale got:   %q",
+			body.Message,
+			err.Error(),
+		)
 	})
 
 	if len(body.Data) == 0 {
@@ -142,7 +155,15 @@ func runTesterCompatFor(
 		return err
 	}
 
-	requireFailureBreakdown(t, skips, key+"breakdown", body.Data, c.Input.FullPolicy, pm, err)
+	requireFailureBreakdown(
+		t,
+		skips,
+		key+"breakdown",
+		body.Data,
+		c.Input.FullPolicy,
+		pm,
+		err,
+	)
 
 	compatCheck(t, skips, key+"label", func() string {
 		return cmp.Diff(nodeLabels(c, fmt.Sprint(body.Data)), nodeLabels(c, err.Error()))
@@ -154,11 +175,13 @@ func runTesterCompatFor(
 var (
 	// [acl test error]: address "tag:server:22" (protocol "tcp"): want: Accept, got: Drop.
 	saasTestFailRE = regexp.MustCompile(
-		`^\[acl test error\]: address "(.+)" \(protocol "[^"]*"\): want: (Accept|Drop), got: (?:Accept|Drop)$`)
+		`^\[acl test error\]: address "(.+)" \(protocol "[^"]*"\): want: (Accept|Drop), got: (?:Accept|Drop)$`,
+	)
 
 	// [ssh test error]: src "a" at "ip", dst "b" at "ip", ssh user "root": want: "accept" got: "deny".
 	saasSSHTestFailRE = regexp.MustCompile(
-		`^\[ssh test error\]: src ".*" at ".*", dst "([^"]*)" at "[^"]*", ssh user "(.*)": want: "(accept|check|deny)" got: "[a-z]+"$`)
+		`^\[ssh test error\]: src ".*" at ".*", dst "([^"]*)" at "[^"]*", ssh user "(.*)": want: "(accept|check|deny)" got: "[a-z]+"$`,
+	)
 )
 
 // requireFailureBreakdown compares the failures SaaS lists in its error data
@@ -182,13 +205,19 @@ func requireFailureBreakdown(
 	for _, d := range data {
 		for _, line := range d.Errors {
 			if m := saasTestFailRE.FindStringSubmatch(line); m != nil {
-				want = append(want, fmt.Sprintf("%s -> %s: %s", d.User, m[1], testWant(m[2] == "Accept")))
+				want = append(
+					want,
+					fmt.Sprintf("%s -> %s: %s", d.User, m[1], testWant(m[2] == "Accept")),
+				)
 
 				continue
 			}
 
 			if m := saasSSHTestFailRE.FindStringSubmatch(line); m != nil {
-				want = append(want, fmt.Sprintf("%s/%s: %s @ %s", d.User, m[2], m[3], m[1]))
+				want = append(
+					want,
+					fmt.Sprintf("%s/%s: %s @ %s", d.User, m[2], m[3], m[1]),
+				)
 
 				continue
 			}
@@ -244,7 +273,12 @@ func parseRefusalBreakdown(policy string, refusal error) ([]string, error) {
 
 		i, err := strconv.Atoi(m[2])
 		if err != nil || i >= len(entries) {
-			return nil, fmt.Errorf("refusal names %s %s, which the policy does not have: %w", m[1], m[2], refusal)
+			return nil, fmt.Errorf(
+				"refusal names %s %s, which the policy does not have: %w",
+				m[1],
+				m[2],
+				refusal,
+			)
 		}
 
 		out = append(out, entries[i].Src+": error")
@@ -294,7 +328,10 @@ func testerBreakdown(pm *PolicyManager) []string {
 		} {
 			for user, dsts := range fails {
 				for _, dst := range dsts {
-					out = append(out, fmt.Sprintf("%s/%s: %s @ %s", res.Src, user, want, dst))
+					out = append(
+						out,
+						fmt.Sprintf("%s/%s: %s @ %s", res.Src, user, want, dst),
+					)
 				}
 			}
 		}
@@ -311,7 +348,8 @@ func nodeLabels(c *testcapture.Capture, text string) []string {
 	var out []string
 
 	for _, n := range c.Topology.Nodes {
-		if !strings.Contains(c.Input.FullPolicy, n.Hostname) && strings.Contains(text, n.Hostname) {
+		if !strings.Contains(c.Input.FullPolicy, n.Hostname) &&
+			strings.Contains(text, n.Hostname) {
 			out = append(out, n.Hostname)
 		}
 	}
@@ -325,7 +363,12 @@ func nodeLabels(c *testcapture.Capture, text string) []string {
 // element of key; mismatch returns "" when headscale matches SaaS. A key in
 // skips is a known difference that must still differ, so the fix that makes
 // it match has to delete the entry.
-func compatCheck(t *testing.T, skips map[string]string, key string, mismatch func() string) {
+func compatCheck(
+	t *testing.T,
+	skips map[string]string,
+	key string,
+	mismatch func() string,
+) {
 	t.Helper()
 
 	t.Run(path.Base(key), func(t *testing.T) {
@@ -400,7 +443,14 @@ func TestStandInsTesterCompat(t *testing.T) {
 					users, nodes = standIns(pol)
 				}
 
-				_ = runTesterCompatFor(t, c, standInTesterSkipReasons, c.TestID+"/", users, nodes)
+				_ = runTesterCompatFor(
+					t,
+					c,
+					standInTesterSkipReasons,
+					c.TestID+"/",
+					users,
+					nodes,
+				)
 			})
 		}
 	}
@@ -437,7 +487,11 @@ func TestStandInsVerdict(t *testing.T) {
 
 			b := []byte(c.Input.FullPolicy)
 
-			err := ValidatePolicy(b, users, buildGrantsNodesFromCapture(users, c).ViewSlice())
+			err := ValidatePolicy(
+				b,
+				users,
+				buildGrantsNodesFromCapture(users, c).ViewSlice(),
+			)
 			standIn := CheckPolicy(b)
 
 			compatCheck(t, standInVerdictSkipReasons, c.TestID+"/verdict", func() string {

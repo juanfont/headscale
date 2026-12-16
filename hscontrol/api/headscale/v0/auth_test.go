@@ -243,7 +243,11 @@ func TestAuth(t *testing.T) {
 				func(context.Context, *struct{}) (*struct{}, error) { return &struct{}{}, nil },
 			)
 
-			decodeProblem(t, api.Get(Prefix+"/bare"), CodeInternal)
+			decodeProblem(
+				t,
+				api.Get(Prefix+"/bare"),
+				CodeInternal,
+			)
 			decodeProblem(
 				t,
 				api.Get(Prefix+"/bare", "Authorization: Bearer "+noScope),

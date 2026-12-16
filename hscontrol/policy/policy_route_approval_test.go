@@ -196,7 +196,10 @@ func TestApproveRoutesWithPolicy_NeverRemovesRoutes(t *testing.T) {
 				assert.Equal(t, tt.wantChanged, gotChanged, "change flag mismatch")
 
 				// Check approved routes match expected
-				if diff := cmp.Diff(tt.wantApproved, gotApproved, util.Comparers...); diff != "" {
+				if diff := cmp.Diff(
+					tt.wantApproved,
+					gotApproved,
+					util.Comparers...); diff != "" {
 					t.Logf("Want: %v", tt.wantApproved)
 					t.Logf("Got:  %v", gotApproved)
 					t.Errorf("unexpected approved routes (-want +got):\n%s", diff)
@@ -204,14 +207,24 @@ func TestApproveRoutesWithPolicy_NeverRemovesRoutes(t *testing.T) {
 
 				// Verify all previously approved routes are still present
 				for _, prevRoute := range tt.currentApproved {
-					assert.Contains(t, gotApproved, prevRoute,
-						"previously approved route %s was removed - this should NEVER happen", prevRoute)
+					assert.Contains(
+						t,
+						gotApproved,
+						prevRoute,
+						"previously approved route %s was removed - this should NEVER happen",
+						prevRoute,
+					)
 				}
 
 				// Verify no routes were incorrectly removed
 				for _, removedRoute := range tt.wantRemovedRoutes {
-					assert.NotContains(t, gotApproved, removedRoute,
-						"route %s should have been removed but wasn't", removedRoute)
+					assert.NotContains(
+						t,
+						gotApproved,
+						removedRoute,
+						"route %s should have been removed but wasn't",
+						removedRoute,
+					)
 				}
 			})
 		}
@@ -316,7 +329,10 @@ func TestApproveRoutesWithPolicy_EdgeCases(t *testing.T) {
 
 				assert.Equal(t, tt.wantChanged, gotChanged)
 
-				if diff := cmp.Diff(tt.wantApproved, gotApproved, util.Comparers...); diff != "" {
+				if diff := cmp.Diff(
+					tt.wantApproved,
+					gotApproved,
+					util.Comparers...); diff != "" {
 					t.Errorf("unexpected approved routes (-want +got):\n%s", diff)
 				}
 			})
@@ -355,7 +371,12 @@ func TestApproveRoutesWithPolicy_NilPolicyManagerCase(t *testing.T) {
 	}
 
 	// With nil policy manager, should return current approved unchanged
-	gotApproved, gotChanged := ApproveRoutesWithPolicy(nil, node.View(), currentApproved, views.SliceOf(announcedRoutes))
+	gotApproved, gotChanged := ApproveRoutesWithPolicy(
+		nil,
+		node.View(),
+		currentApproved,
+		views.SliceOf(announcedRoutes),
+	)
 
 	assert.False(t, gotChanged)
 	assert.Equal(t, currentApproved, gotApproved)

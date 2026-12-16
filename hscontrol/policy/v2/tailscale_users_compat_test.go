@@ -58,19 +58,37 @@ func oidcUser(id uint, issuer, name, email string) types.User {
 // SaaS cannot have. The ambiguous ones match nobody by the #3160 rule
 // (never pick one of two equal matches), not by SaaS evidence.
 var userTokenOverlays = []userTokenOverlay{
-	{name: ""},
+	{
+		name: "",
+	},
 	{
 		name: "name-is-owner-email",
-		add:  types.Users{oidcUser(101, "https://idp-a.example.net", "odin@example.com", "other@example.net")},
+		add: types.Users{
+			oidcUser(
+				101,
+				"https://idp-a.example.net",
+				"odin@example.com",
+				"other@example.net",
+			),
+		},
 	},
 	{
 		name: "name-is-unknown-email",
-		add:  types.Users{oidcUser(101, "https://idp-a.example.net", "ghost@example.com", "other@example.net")},
+		add: types.Users{
+			oidcUser(
+				101,
+				"https://idp-a.example.net",
+				"ghost@example.com",
+				"other@example.net",
+			),
+		},
 	},
 	{
 		// An unverified e-mail is not stored.
 		name: "name-is-unknown-email-unverified",
-		add:  types.Users{oidcUser(101, "https://idp-a.example.net", "ghost@example.com", "")},
+		add: types.Users{
+			oidcUser(101, "https://idp-a.example.net", "ghost@example.com", ""),
+		},
 	},
 	{
 		// Okta and Entra on default config store the address as the name only.
@@ -86,8 +104,14 @@ var userTokenOverlays = []userTokenOverlay{
 			oidcUser(102, "https://idp-b.example.net", "ghost", "ghost@example.com"),
 		},
 	},
-	{name: "no-email-one", add: types.Users{{ID: 101, Name: "svc-a"}}},
-	{name: "no-email-two", add: types.Users{{ID: 101, Name: "svc-a"}, {ID: 102, Name: "svc-b"}}},
+	{
+		name: "no-email-one",
+		add:  types.Users{{ID: 101, Name: "svc-a"}},
+	},
+	{
+		name: "no-email-two",
+		add:  types.Users{{ID: 101, Name: "svc-a"}, {ID: 102, Name: "svc-b"}},
+	},
 }
 
 // userTokenSkipReasons lists checks where headscale differs from SaaS,
@@ -228,7 +252,10 @@ func userTokenUsersAndNodes(
 	nodes := buildGrantsNodesFromCapture(users, c)
 
 	// Stable IDs, so a node is the same node with and without the overlay.
-	slices.SortFunc(nodes, func(a, b *types.Node) int { return strings.Compare(a.GivenName, b.GivenName) })
+	slices.SortFunc(
+		nodes,
+		func(a, b *types.Node) int { return strings.Compare(a.GivenName, b.GivenName) },
+	)
 
 	for i, n := range nodes {
 		n.ID = types.NodeID(i + 1) //nolint:gosec
@@ -253,8 +280,13 @@ func userTokenUsersAndNodes(
 		v4, v6 = v4.Next(), v6.Next()
 
 		for _, n := range nodes {
-			require.Falsef(t, n.IPv4 != nil && *n.IPv4 == v4 || n.IPv6 != nil && *n.IPv6 == v6,
-				"overlay address of %s is used by %s", o.add[i].Name, n.GivenName)
+			require.Falsef(
+				t,
+				n.IPv4 != nil && *n.IPv4 == v4 || n.IPv6 != nil && *n.IPv6 == v6,
+				"overlay address of %s is used by %s",
+				o.add[i].Name,
+				n.GivenName,
+			)
 		}
 
 		user := &users[len(users)-len(o.add)+i]
@@ -275,7 +307,12 @@ func userTokenUsersAndNodes(
 }
 
 // runUserTokenCompat runs one capture under one overlay.
-func runUserTokenCompat(t *testing.T, c *testcapture.Capture, o userTokenOverlay, key string) {
+func runUserTokenCompat(
+	t *testing.T,
+	c *testcapture.Capture,
+	o userTokenOverlay,
+	key string,
+) {
 	t.Helper()
 
 	users, nodes, overlay := userTokenUsersAndNodes(t, c, o)
@@ -365,9 +402,23 @@ func runUserTokenCompat(t *testing.T, c *testcapture.Capture, o userTokenOverlay
 						case isOverlay:
 							diff = userTokenOverlayMismatch(check, pol, m.pm, node)
 						case unchanged != nil:
-							diff = userTokenUnchangedMismatch(check, unchanged, m.pm, node)
+							diff = userTokenUnchangedMismatch(
+								check,
+								unchanged,
+								m.pm,
+								node,
+							)
 						default:
-							diff = userTokenCaptureMismatch(check, c, pol, m.pm, users, nodes, node, capture)
+							diff = userTokenCaptureMismatch(
+								check,
+								c,
+								pol,
+								m.pm,
+								users,
+								nodes,
+								node,
+								capture,
+							)
 						}
 
 						if diff != "" {
@@ -435,15 +486,21 @@ func userTokenCaptureMismatch(
 			return err.Error()
 		}
 
-		return cmp.Diff(capture.PacketFilterRules, got, append(cmpOptions(), cmpopts.EquateEmpty())...)
+		return cmp.Diff(
+			capture.PacketFilterRules,
+			got,
+			append(cmpOptions(), cmpopts.EquateEmpty())...)
 	case "capmap":
-		tn, err := node.View().TailNode(0, noRoutes, nodeAttrsCompatConfig(c), pm.NodeCapMap(node.ID))
+		tn, err := node.View().
+			TailNode(0, noRoutes, nodeAttrsCompatConfig(c), pm.NodeCapMap(node.ID))
 		if err != nil {
 			return err.Error()
 		}
 
 		return cmp.Diff(
-			stripUnmodelledTailnetStateCaps(capMapFromView(capture.Netmap.SelfNode.CapMap())),
+			stripUnmodelledTailnetStateCaps(
+				capMapFromView(capture.Netmap.SelfNode.CapMap()),
+			),
 			stripUnmodelledTailnetStateCaps(tn.CapMap),
 			cmpopts.EquateEmpty(),
 		)
@@ -454,7 +511,11 @@ func userTokenCaptureMismatch(
 
 // userTokenUnchangedMismatch compares one output of a SaaS node under an
 // overlay with the same node's output without it.
-func userTokenUnchangedMismatch(check string, want, pm *PolicyManager, node *types.Node) string {
+func userTokenUnchangedMismatch(
+	check string,
+	want, pm *PolicyManager,
+	node *types.Node,
+) string {
 	switch check {
 	case "filter":
 		wantRules, err := want.FilterForNode(node.View())
@@ -469,7 +530,11 @@ func userTokenUnchangedMismatch(check string, want, pm *PolicyManager, node *typ
 
 		return cmp.Diff(wantRules, got, append(cmpOptions(), cmpopts.EquateEmpty())...)
 	case "capmap":
-		return cmp.Diff(want.NodeCapMap(node.ID), pm.NodeCapMap(node.ID), cmpopts.EquateEmpty())
+		return cmp.Diff(
+			want.NodeCapMap(node.ID),
+			pm.NodeCapMap(node.ID),
+			cmpopts.EquateEmpty(),
+		)
 	default:
 		wantSSH, err := want.SSHPolicy("https://unused", node.View())
 		if err != nil {
@@ -488,7 +553,12 @@ func userTokenUnchangedMismatch(check string, want, pm *PolicyManager, node *typ
 // userTokenOverlayMismatch reports what an overlay node got: it may reach
 // nothing, carry no attr, accept no SSH, take no tag and approve no route
 // the policy names.
-func userTokenOverlayMismatch(check string, pol *Policy, pm *PolicyManager, node *types.Node) string {
+func userTokenOverlayMismatch(
+	check string,
+	pol *Policy,
+	pm *PolicyManager,
+	node *types.Node,
+) string {
 	var got []string
 
 	switch check {

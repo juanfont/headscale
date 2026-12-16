@@ -385,23 +385,38 @@ func (c *Config) ToURL() (string, error) {
 
 	// Add pragma parameters only if they're set (non-zero/non-empty)
 	if c.BusyTimeout > 0 {
-		queryParts = append(queryParts, fmt.Sprintf("_pragma=busy_timeout=%d", c.BusyTimeout))
+		queryParts = append(
+			queryParts,
+			fmt.Sprintf("_pragma=busy_timeout=%d", c.BusyTimeout),
+		)
 	}
 
 	if c.JournalMode != "" {
-		queryParts = append(queryParts, fmt.Sprintf("_pragma=journal_mode=%s", c.JournalMode))
+		queryParts = append(
+			queryParts,
+			fmt.Sprintf("_pragma=journal_mode=%s", c.JournalMode),
+		)
 	}
 
 	if c.AutoVacuum != "" {
-		queryParts = append(queryParts, fmt.Sprintf("_pragma=auto_vacuum=%s", c.AutoVacuum))
+		queryParts = append(
+			queryParts,
+			fmt.Sprintf("_pragma=auto_vacuum=%s", c.AutoVacuum),
+		)
 	}
 
 	if c.WALAutocheckpoint >= 0 {
-		queryParts = append(queryParts, fmt.Sprintf("_pragma=wal_autocheckpoint=%d", c.WALAutocheckpoint))
+		queryParts = append(
+			queryParts,
+			fmt.Sprintf("_pragma=wal_autocheckpoint=%d", c.WALAutocheckpoint),
+		)
 	}
 
 	if c.Synchronous != "" {
-		queryParts = append(queryParts, fmt.Sprintf("_pragma=synchronous=%s", c.Synchronous))
+		queryParts = append(
+			queryParts,
+			fmt.Sprintf("_pragma=synchronous=%s", c.Synchronous),
+		)
 	}
 
 	if c.ForeignKeys {

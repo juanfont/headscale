@@ -36,7 +36,13 @@ func TestCredentialsEndAlike(t *testing.T) {
 			{
 				name: "auth key",
 				create: func() (func() error, func() error, uint64) {
-					made, err := db.CreatePreAuthKey(user.TypedID(), true, false, future, nil)
+					made, err := db.CreatePreAuthKey(
+						user.TypedID(),
+						true,
+						false,
+						future,
+						nil,
+					)
 					require.NoError(t, err)
 
 					return func() error { return db.RevokePreAuthKey(made.ID) },
@@ -69,7 +75,12 @@ func TestCredentialsEndAlike(t *testing.T) {
 			{
 				name: "OAuth client",
 				create: func() (func() error, func() error, uint64) {
-					secret, made, err := db.CreateOAuthClient([]string{"auth_keys"}, []string{"tag:ci"}, "", nil)
+					secret, made, err := db.CreateOAuthClient(
+						[]string{"auth_keys"},
+						[]string{"tag:ci"},
+						"",
+						nil,
+					)
 					require.NoError(t, err)
 
 					return func() error { return db.RevokeOAuthClient(made.ClientID) },
@@ -103,10 +114,20 @@ func TestCredentialsEndAlike(t *testing.T) {
 
 			first := revokedAt(id)
 			require.NotNil(t, first)
-			require.Zero(t, first.Nanosecond()%int(time.Microsecond), "%s: microseconds at most", k.name)
+			require.Zero(
+				t,
+				first.Nanosecond()%int(time.Microsecond),
+				"%s: microseconds at most",
+				k.name,
+			)
 
 			require.NoError(t, revoke(), "%s: a repeated revoke", k.name)
-			require.True(t, first.Equal(*revokedAt(id)), "%s: keeps its first time", k.name)
+			require.True(
+				t,
+				first.Equal(*revokedAt(id)),
+				"%s: keeps its first time",
+				k.name,
+			)
 
 			require.ErrorIs(t, k.notFound(), k.want, k.name)
 
@@ -115,9 +136,20 @@ func TestCredentialsEndAlike(t *testing.T) {
 		}
 
 		inUse, err := db.CreatePreAuthKey(user.TypedID(), true, false, future, nil)
-		require.NoError(t, err)
-		require.NoError(t, db.DB.Create(&types.Node{Hostname: "joined", UserID: &user.ID, AuthKeyID: &inUse.ID}).Error)
-		require.NoError(t, db.RevokePreAuthKey(inUse.ID))
+		require.NoError(
+			t,
+			err,
+		)
+		require.NoError(
+			t,
+			db.DB.Create(
+				&types.Node{Hostname: "joined", UserID: &user.ID, AuthKeyID: &inUse.ID},
+			).Error,
+		)
+		require.NoError(
+			t,
+			db.RevokePreAuthKey(inUse.ID),
+		)
 
 		removed, err := db.DestroyRevokedCredentialsBefore(time.Now().Add(-time.Hour))
 		require.NoError(t, err)
@@ -171,13 +203,23 @@ func makers(t *testing.T, db *HSDatabase) []struct {
 	_, client, err := db.CreateOAuthClient([]string{"all"}, nil, "", nil)
 	require.NoError(t, err)
 
-	_, token, err := db.MintAccessToken(client.ClientID, []string{"all"}, nil, new(time.Now().Add(time.Hour)))
+	_, token, err := db.MintAccessToken(
+		client.ClientID,
+		[]string{"all"},
+		nil,
+		new(time.Now().Add(time.Hour)),
+	)
 	require.NoError(t, err)
 
 	_, orphanClient, err := db.CreateOAuthClient([]string{"all"}, nil, "", nil)
 	require.NoError(t, err)
 
-	_, orphan, err := db.MintAccessToken(orphanClient.ClientID, []string{"all"}, nil, new(time.Now().Add(time.Hour)))
+	_, orphan, err := db.MintAccessToken(
+		orphanClient.ClientID,
+		[]string{"all"},
+		nil,
+		new(time.Now().Add(time.Hour)),
+	)
 	require.NoError(t, err)
 
 	return []struct {
@@ -185,17 +227,29 @@ func makers(t *testing.T, db *HSDatabase) []struct {
 		id   uint64
 		end  func() error
 	}{
-		{"API key", key.ID, func() error { return db.RevokeAPIKey(key.ID) }},
-		{"access token", token.ID, func() error { return db.RevokeOAuthClient(client.ClientID) }},
+		{
+			"API key",
+			key.ID,
+			func() error { return db.RevokeAPIKey(key.ID) },
+		},
+		{
+			"access token",
+			token.ID,
+			func() error { return db.RevokeOAuthClient(client.ClientID) },
+		},
 		// A token that its client's revoke did not delete, as a mint that
 		// raced the revoke once left: its client's end ends it.
-		{"access token left by its client's revoke", orphan.ID, func() error {
-			var row types.Credential
-			require.NoError(t, db.DB.Take(&row, "id = ?", orphan.ID).Error)
-			require.NoError(t, db.RevokeOAuthClient(orphanClient.ClientID))
+		{
+			"access token left by its client's revoke",
+			orphan.ID,
+			func() error {
+				var row types.Credential
+				require.NoError(t, db.DB.Take(&row, "id = ?", orphan.ID).Error)
+				require.NoError(t, db.RevokeOAuthClient(orphanClient.ClientID))
 
-			return db.DB.Create(&row).Error
-		}},
+				return db.DB.Create(&row).Error
+			},
+		},
 	}
 }
 
@@ -205,7 +259,10 @@ func creates(db *HSDatabase) map[string]func(maker uint64) error {
 	return map[string]func(uint64) error{
 		"auth key": func(maker uint64) error {
 			return db.Write(func(tx *gorm.DB) error {
-				_, _, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{Tags: []string{"tag:ci"}, Maker: maker})
+				_, _, err := CreatePreAuthKeyFrom(
+					tx,
+					NewPreAuthKey{Tags: []string{"tag:ci"}, Maker: maker},
+				)
 
 				return err
 			})
@@ -219,7 +276,14 @@ func creates(db *HSDatabase) map[string]func(maker uint64) error {
 		},
 		"OAuth client": func(maker uint64) error {
 			return db.Write(func(tx *gorm.DB) error {
-				_, _, err := CreateOAuthClientFrom(tx, NewOAuthClient{Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"}, Maker: maker})
+				_, _, err := CreateOAuthClientFrom(
+					tx,
+					NewOAuthClient{
+						Scopes: []string{"auth_keys"},
+						Tags:   []string{"tag:ci"},
+						Maker:  maker,
+					},
+				)
 
 				return err
 			})
@@ -245,7 +309,13 @@ func TestCredentialMadeByAnEndedCredential(t *testing.T) {
 
 		for _, m := range makers(t, db) {
 			for kind, create := range creates(db) {
-				require.NoError(t, create(m.id), "%s makes an %s while it is valid", m.name, kind)
+				require.NoError(
+					t,
+					create(m.id),
+					"%s makes an %s while it is valid",
+					m.name,
+					kind,
+				)
 			}
 
 			require.NoError(t, m.end())
@@ -253,7 +323,14 @@ func TestCredentialMadeByAnEndedCredential(t *testing.T) {
 			before := countCredentials(t, db)
 
 			for kind, create := range creates(db) {
-				require.ErrorIs(t, create(m.id), ErrCredentialEnded, "%s ended, then an %s", m.name, kind)
+				require.ErrorIs(
+					t,
+					create(m.id),
+					ErrCredentialEnded,
+					"%s ended, then an %s",
+					m.name,
+					kind,
+				)
 			}
 
 			require.Equal(t, before, countCredentials(t, db), "nothing was made")
@@ -285,12 +362,23 @@ func TestCredentialMakeWaitsForAnEnd(t *testing.T) {
 		_, client, err := db.CreateOAuthClient([]string{"all"}, nil, "", nil)
 		require.NoError(t, err)
 
-		_, token, err := db.MintAccessToken(client.ClientID, []string{"all"}, nil, new(time.Now().Add(time.Hour)))
+		_, token, err := db.MintAccessToken(
+			client.ClientID,
+			[]string{"all"},
+			nil,
+			new(time.Now().Add(time.Hour)),
+		)
 		require.NoError(t, err)
 
 		err = whileHeld(t, db,
 			func(tx *gorm.DB) error {
-				return revokeCredential(tx, types.CredentialAPIKey, "id = ?", key.ID, ErrAPIKeyNotFound)
+				return revokeCredential(
+					tx,
+					types.CredentialAPIKey,
+					"id = ?",
+					key.ID,
+					ErrAPIKeyNotFound,
+				)
 			},
 			func() error { return creates(db)["API key"](key.ID) })
 		require.ErrorIs(t, err, ErrCredentialEnded, "an API key")
@@ -323,14 +411,25 @@ func TestMintWaitsForARevoke(t *testing.T) {
 		err = whileHeld(t, db,
 			func(tx *gorm.DB) error { return revokeOAuthClient(tx, client.ClientID) },
 			func() error {
-				_, _, err := db.MintAccessToken(client.ClientID, []string{"all"}, nil, new(time.Now().Add(time.Hour)))
+				_, _, err := db.MintAccessToken(
+					client.ClientID,
+					[]string{"all"},
+					nil,
+					new(time.Now().Add(time.Hour)),
+				)
 
 				return err
 			})
 		require.ErrorIs(t, err, ErrOAuthClientRevoked)
 
 		var tokens int64
-		require.NoError(t, db.DB.Model(&types.Credential{}).Where("kind = ?", types.CredentialOAuthToken).Count(&tokens).Error)
+		require.NoError(
+			t,
+			db.DB.Model(&types.Credential{}).
+				Where("kind = ?", types.CredentialOAuthToken).
+				Count(&tokens).
+				Error,
+		)
 		require.Zero(t, tokens, "no token outlives the revoke")
 	}
 
@@ -346,7 +445,12 @@ func TestMintWaitsForARevoke(t *testing.T) {
 // what op answers once the transaction committed. op must wait for it: on
 // PostgreSQL for a row lock, on SQLite for its one connection. That is seen
 // in the database, not timed, and an op that answers before is a failure.
-func whileHeld(t *testing.T, db *HSDatabase, hold func(tx *gorm.DB) error, op func() error) error {
+func whileHeld(
+	t *testing.T,
+	db *HSDatabase,
+	hold func(tx *gorm.DB) error,
+	op func() error,
+) error {
 	t.Helper()
 
 	return whileHeldThen(t, db, hold, op, nil)
@@ -354,7 +458,13 @@ func whileHeld(t *testing.T, db *HSDatabase, hold func(tx *gorm.DB) error, op fu
 
 // whileHeldThen is [whileHeld] where then, when set, writes in the
 // transaction once op waits, before it commits.
-func whileHeldThen(t *testing.T, db *HSDatabase, hold func(tx *gorm.DB) error, op func() error, then func(tx *gorm.DB) error) error {
+func whileHeldThen(
+	t *testing.T,
+	db *HSDatabase,
+	hold func(tx *gorm.DB) error,
+	op func() error,
+	then func(tx *gorm.DB) error,
+) error {
 	t.Helper()
 
 	sqlDB, err := db.DB.DB()
@@ -442,7 +552,12 @@ func TestCredentialLockOrder(t *testing.T) {
 			ops = append(ops,
 				func() error { return creates(db)["OAuth client"](token.ID) },
 				func() error {
-					_, _, err := db.MintAccessToken(client.ClientID, []string{"all"}, nil, hour)
+					_, _, err := db.MintAccessToken(
+						client.ClientID,
+						[]string{"all"},
+						nil,
+						hour,
+					)
 
 					return err
 				})
@@ -512,12 +627,22 @@ func TestRevokedRemovalBesideAUserDelete(t *testing.T) {
 	require.NoError(t, db.Write(func(tx *gorm.DB) error {
 		var err error
 
-		tagged, _, err = CreatePreAuthKeyFrom(tx, NewPreAuthKey{Tags: []string{"tag:ci"}, CreatedBy: &uid})
+		tagged, _, err = CreatePreAuthKeyFrom(
+			tx,
+			NewPreAuthKey{Tags: []string{"tag:ci"}, CreatedBy: &uid},
+		)
 		if err != nil {
 			return err
 		}
 
-		client, _, err = CreateOAuthClientFrom(tx, NewOAuthClient{Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"}, CreatedBy: &uid})
+		client, _, err = CreateOAuthClientFrom(
+			tx,
+			NewOAuthClient{
+				Scopes:    []string{"auth_keys"},
+				Tags:      []string{"tag:ci"},
+				CreatedBy: &uid,
+			},
+		)
 		if err != nil {
 			return err
 		}
@@ -581,11 +706,22 @@ func TestRevokedRemovalBesideAUserDelete(t *testing.T) {
 
 	require.NoError(t, r.err, "the removal is not aborted")
 	require.False(t, waited, "the removal waited for a row")
-	require.Equal(t, int64(2), r.n, "the removal takes what the user made and leaves the held key")
+	require.Equal(
+		t,
+		int64(2),
+		r.n,
+		"the removal takes what the user made and leaves the held key",
+	)
 
 	var left int64
 
-	require.NoError(t, db.DB.Model(&types.Credential{}).Where("id IN ?", []uint64{tagged.ID, client.ID, key.ID}).Count(&left).Error)
+	require.NoError(
+		t,
+		db.DB.Model(&types.Credential{}).
+			Where("id IN ?", []uint64{tagged.ID, client.ID, key.ID}).
+			Count(&left).
+			Error,
+	)
 	require.Zero(t, left)
 }
 
@@ -608,7 +744,10 @@ func TestRevokedRemovalSkipsAHeldRow(t *testing.T) {
 	revokeLongAgo(t, db, ids...)
 
 	hold := db.DB.Begin()
-	require.NoError(t, hold.Exec("SELECT id FROM credentials WHERE id = ? FOR UPDATE", ids[0]).Error)
+	require.NoError(
+		t,
+		hold.Exec("SELECT id FROM credentials WHERE id = ? FOR UPDATE", ids[0]).Error,
+	)
 
 	n, err := db.DestroyRevokedCredentialsBefore(time.Now())
 	require.NoError(t, err)
@@ -662,7 +801,13 @@ func TestRevokedRemovalOfAnyOffset(t *testing.T) {
 			require.NoError(t, err)
 
 			revoked := time.Now().Add(-48 * time.Hour).Truncate(time.Microsecond).In(loc)
-			require.NoError(t, db.DB.Model(&types.Credential{}).Where("id = ?", key.ID).Update("revoked", revoked).Error)
+			require.NoError(
+				t,
+				db.DB.Model(&types.Credential{}).
+					Where("id = ?", key.ID).
+					Update("revoked", revoked).
+					Error,
+			)
 
 			for _, tc := range []struct {
 				cutoff time.Duration
@@ -673,7 +818,13 @@ func TestRevokedRemovalOfAnyOffset(t *testing.T) {
 
 				var left int64
 
-				require.NoError(t, db.DB.Model(&types.Credential{}).Where("id = ?", key.ID).Count(&left).Error)
+				require.NoError(
+					t,
+					db.DB.Model(&types.Credential{}).
+						Where("id = ?", key.ID).
+						Count(&left).
+						Error,
+				)
 				require.Equal(t, tc.left, left, "%s: cutoff revoked%+v", name, tc.cutoff)
 			}
 		}
@@ -683,7 +834,12 @@ func TestRevokedRemovalOfAnyOffset(t *testing.T) {
 
 		rows := make([]types.Credential, idsPerStatement+1)
 		for i := range rows {
-			rows[i] = types.Credential{Kind: types.CredentialAPIKey, Identifier: "piece" + strconv.Itoa(i), Hash: []byte("$x"), Revoked: &recent}
+			rows[i] = types.Credential{
+				Kind:       types.CredentialAPIKey,
+				Identifier: "piece" + strconv.Itoa(i),
+				Hash:       []byte("$x"),
+				Revoked:    &recent,
+			}
 		}
 
 		rows[idsPerStatement].Revoked = &old

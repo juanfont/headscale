@@ -83,8 +83,11 @@ func BenchmarkNodeDerivedRoutes(b *testing.B) {
 			ip = ip.Next()
 		}
 
-		announced = append(announced,
-			netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0"))
+		announced = append(
+			announced,
+			netip.MustParsePrefix("0.0.0.0/0"),
+			netip.MustParsePrefix("::/0"),
+		)
 
 		for _, approved := range []bool{false, true} {
 			name := fmt.Sprintf("approved=%t/routes=%d", approved, count)
@@ -105,8 +108,11 @@ func BenchmarkNodeDerivedRoutes(b *testing.B) {
 
 				if approved {
 					if len(subnets) != count || len(exits) != 2 {
-						b.Fatalf("unexpected derived routes: %d subnets, %d exits",
-							len(subnets), len(exits))
+						b.Fatalf(
+							"unexpected derived routes: %d subnets, %d exits",
+							len(subnets),
+							len(exits),
+						)
 					}
 				} else if len(subnets) != 0 || len(exits) != 0 {
 					b.Fatal("unapproved routes must not be served")

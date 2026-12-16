@@ -63,17 +63,19 @@ func TestFetch(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var calls atomic.Int32
 
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				n := int(calls.Add(1)) - 1
+			srv := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					n := int(calls.Add(1)) - 1
 
-				status := tt.statuses[min(n, len(tt.statuses)-1)]
-				if status == 0 {
-					panic(http.ErrAbortHandler)
-				}
+					status := tt.statuses[min(n, len(tt.statuses)-1)]
+					if status == 0 {
+						panic(http.ErrAbortHandler)
+					}
 
-				w.WriteHeader(status)
-				_, _ = w.Write([]byte("body"))
-			}))
+					w.WriteHeader(status)
+					_, _ = w.Write([]byte("body"))
+				}),
+			)
 			defer srv.Close()
 
 			body, err := fetch(t.Context(), srv.URL, "")

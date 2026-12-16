@@ -127,7 +127,9 @@ func readTree(tb testing.TB) *Tree {
 		return item{ID: "1", Name: string(b)}, err
 	}
 
-	tree, err := testBuild("prog", "A program",
+	tree, err := testBuild(
+		"prog",
+		"A program",
 		New(Spec[testS, fileIn, item]{
 			Name:    "read",
 			Short:   "S",
@@ -253,7 +255,11 @@ func TestReadFile(t *testing.T) {
 			"Error: (stdin) is larger than 16 MiB, more than a command reads.\n",
 			stderr.String(),
 		)
-		require.Equal(t, 1, code)
+		require.Equal(
+			t,
+			1,
+			code,
+		)
 	})
 }
 

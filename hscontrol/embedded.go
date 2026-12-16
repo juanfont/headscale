@@ -150,7 +150,12 @@ func warnStaleEmbeddedNodes(st *state.State, hostname, tag string) {
 
 // keepEmbeddedNodeJoined re-joins the node when control forgets it, such as
 // after an admin deletes it. tsnet does not re-login on its own.
-func keepEmbeddedNodeJoined(ctx context.Context, st *state.State, ts *tsnet.Server, tag string) {
+func keepEmbeddedNodeJoined(
+	ctx context.Context,
+	st *state.State,
+	ts *tsnet.Server,
+	tag string,
+) {
 	lc, err := ts.LocalClient()
 	if err != nil {
 		log.Error().Err(err).Msg("embedded node: local client")
@@ -178,7 +183,12 @@ func keepEmbeddedNodeJoined(ctx context.Context, st *state.State, ts *tsnet.Serv
 	}
 }
 
-func watchEmbeddedNode(ctx context.Context, lc *local.Client, bo *backoff.Backoff, rejoin func() error) error {
+func watchEmbeddedNode(
+	ctx context.Context,
+	lc *local.Client,
+	bo *backoff.Backoff,
+	rejoin func() error,
+) error {
 	w, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState)
 	if err != nil {
 		return err

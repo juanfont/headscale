@@ -71,9 +71,21 @@ func TestShuffleDERPMapDeterministic(t *testing.T) {
 						RegionCode: "sea",
 						RegionName: "Seattle",
 						Nodes: []*tailcfg.DERPNode{
-							{Name: "10b", RegionID: 10, HostName: "derp10b.tailscale.com"},
-							{Name: "10c", RegionID: 10, HostName: "derp10c.tailscale.com"},
-							{Name: "10d", RegionID: 10, HostName: "derp10d.tailscale.com"},
+							{
+								Name:     "10b",
+								RegionID: 10,
+								HostName: "derp10b.tailscale.com",
+							},
+							{
+								Name:     "10c",
+								RegionID: 10,
+								HostName: "derp10c.tailscale.com",
+							},
+							{
+								Name:     "10d",
+								RegionID: 10,
+								HostName: "derp10d.tailscale.com",
+							},
 						},
 					},
 					2: {
@@ -95,9 +107,21 @@ func TestShuffleDERPMapDeterministic(t *testing.T) {
 						RegionCode: "sea",
 						RegionName: "Seattle",
 						Nodes: []*tailcfg.DERPNode{
-							{Name: "10d", RegionID: 10, HostName: "derp10d.tailscale.com"},
-							{Name: "10c", RegionID: 10, HostName: "derp10c.tailscale.com"},
-							{Name: "10b", RegionID: 10, HostName: "derp10b.tailscale.com"},
+							{
+								Name:     "10d",
+								RegionID: 10,
+								HostName: "derp10d.tailscale.com",
+							},
+							{
+								Name:     "10c",
+								RegionID: 10,
+								HostName: "derp10c.tailscale.com",
+							},
+							{
+								Name:     "10b",
+								RegionID: 10,
+								HostName: "derp10b.tailscale.com",
+							},
 						},
 					},
 					2: {
@@ -259,7 +283,10 @@ func TestShuffleDERPMapDeterministic(t *testing.T) {
 			shuffleDERPMap(testMap, tt.baseDomain)
 
 			if diff := cmp.Diff(tt.expected, testMap); diff != "" {
-				t.Errorf("Shuffled DERP map doesn't match expected (-expected +actual):\n%s", diff)
+				t.Errorf(
+					"Shuffled DERP map doesn't match expected (-expected +actual):\n%s",
+					diff,
+				)
 			}
 		})
 	}
@@ -275,17 +302,28 @@ func TestGetDERPMapKeepsOrderAcrossRefreshes(t *testing.T) {
 	for id := range tailcfg.DERPRegionID(5) {
 		region := &tailcfg.DERPRegion{RegionID: id + 1}
 		for _, name := range []string{"a", "b", "c", "d", "e"} {
-			region.Nodes = append(region.Nodes, &tailcfg.DERPNode{Name: name, RegionID: id + 1})
+			region.Nodes = append(
+				region.Nodes,
+				&tailcfg.DERPNode{Name: name, RegionID: id + 1},
+			)
 		}
 
 		source.Regions[id+1] = region
 	}
 
-	first, err := GetDERPMap(t.Context(), types.DERPConfig{DERPMap: source}, "stable.example.com")
+	first, err := GetDERPMap(
+		t.Context(),
+		types.DERPConfig{DERPMap: source},
+		"stable.example.com",
+	)
 	require.NoError(t, err)
 
 	for range 5 {
-		next, err := GetDERPMap(t.Context(), types.DERPConfig{DERPMap: source}, "stable.example.com")
+		next, err := GetDERPMap(
+			t.Context(),
+			types.DERPConfig{DERPMap: source},
+			"stable.example.com",
+		)
 		require.NoError(t, err)
 
 		if diff := cmp.Diff(first, next); diff != "" {
@@ -396,7 +434,13 @@ func TestLoadDERPMapFromPath(t *testing.T) {
 				RegionID:   999,
 				RegionCode: "test",
 				Nodes: []*tailcfg.DERPNode{
-					{Name: "999a", RegionID: 999, HostName: "derp.test", DERPPort: 443, InsecureForTests: true},
+					{
+						Name:             "999a",
+						RegionID:         999,
+						HostName:         "derp.test",
+						DERPPort:         443,
+						InsecureForTests: true,
+					},
 				},
 			},
 		},
@@ -429,26 +473,99 @@ homeparams:
 		content string
 		wantErr bool
 	}{
-		{name: "yaml", file: "derp.yaml", content: yamlMap},
-		{name: "yml", file: "derp.yml", content: yamlMap},
+		{
+			name:    "yaml",
+			file:    "derp.yaml",
+			content: yamlMap,
+		},
+		{
+			name:    "yml",
+			file:    "derp.yml",
+			content: yamlMap,
+		},
 		{
 			name:    "flow-style yaml",
 			file:    "derp.yaml",
 			content: "{regions: {999: {regionid: 999, regioncode: test, nodes: [{name: 999a, regionid: 999, hostname: derp.test, derpport: 443, insecurefortests: true}]}}, homeparams: {regionscore: {999: 0.5}}}",
 		},
-		{name: "tailcfg json", file: "derp.json", content: string(tailcfgJSON)},
-		{name: "tailcfg json with comments and trailing comma", file: "derp.json", content: "// test map\n" + strings.TrimSuffix(string(tailcfgJSON), "}") + ",}"},
-		{name: "tailcfg hujson", file: "derp.hujson", content: "// test map\n" + string(tailcfgJSON)},
-		{name: "tailcfg json with unterminated comment", file: "derp.json", content: string(tailcfgJSON) + " /*", wantErr: true},
-		{name: "json as yaml decodes to nothing", file: "derp.yaml", content: string(tailcfgJSON), wantErr: true},
-		{name: "misspelt yaml key", file: "derp.yaml", content: "homeparams: {regionscores: {999: 0.5}}", wantErr: true},
-		{name: "unknown json key", file: "derp.json", content: `{"HomeParams": {"Bogus": 1}}`, wantErr: true},
-		{name: "region id not its key", file: "derp.json", content: `{"Regions": {"999": {"RegionID": 998, "Nodes": [{"Name": "a", "RegionID": 999}]}}}`, wantErr: true},
-		{name: "node in another region", file: "derp.json", content: `{"Regions": {"999": {"RegionID": 999, "Nodes": [{"Name": "a", "RegionID": 998}]}}}`, wantErr: true},
-		{name: "region without nodes", file: "derp.json", content: `{"Regions": {"999": {"RegionID": 999}}}`, wantErr: true},
-		{name: "null node", file: "derp.json", content: `{"Regions": {"999": {"RegionID": 999, "Nodes": [null]}}}`, wantErr: true},
-		{name: "empty", file: "derp.yaml", content: "", wantErr: true},
-		{name: "no extension", file: "derp", content: yamlMap, wantErr: true},
+		{
+			name:    "tailcfg json",
+			file:    "derp.json",
+			content: string(tailcfgJSON),
+		},
+		{
+			name: "tailcfg json with comments and trailing comma",
+			file: "derp.json",
+			content: "// test map\n" + strings.TrimSuffix(
+				string(tailcfgJSON),
+				"}",
+			) + ",}",
+		},
+		{
+			name:    "tailcfg hujson",
+			file:    "derp.hujson",
+			content: "// test map\n" + string(tailcfgJSON),
+		},
+		{
+			name:    "tailcfg json with unterminated comment",
+			file:    "derp.json",
+			content: string(tailcfgJSON) + " /*",
+			wantErr: true,
+		},
+		{
+			name:    "json as yaml decodes to nothing",
+			file:    "derp.yaml",
+			content: string(tailcfgJSON),
+			wantErr: true,
+		},
+		{
+			name:    "misspelt yaml key",
+			file:    "derp.yaml",
+			content: "homeparams: {regionscores: {999: 0.5}}",
+			wantErr: true,
+		},
+		{
+			name:    "unknown json key",
+			file:    "derp.json",
+			content: `{"HomeParams": {"Bogus": 1}}`,
+			wantErr: true,
+		},
+		{
+			name:    "region id not its key",
+			file:    "derp.json",
+			content: `{"Regions": {"999": {"RegionID": 998, "Nodes": [{"Name": "a", "RegionID": 999}]}}}`,
+			wantErr: true,
+		},
+		{
+			name:    "node in another region",
+			file:    "derp.json",
+			content: `{"Regions": {"999": {"RegionID": 999, "Nodes": [{"Name": "a", "RegionID": 998}]}}}`,
+			wantErr: true,
+		},
+		{
+			name:    "region without nodes",
+			file:    "derp.json",
+			content: `{"Regions": {"999": {"RegionID": 999}}}`,
+			wantErr: true,
+		},
+		{
+			name:    "null node",
+			file:    "derp.json",
+			content: `{"Regions": {"999": {"RegionID": 999, "Nodes": [null]}}}`,
+			wantErr: true,
+		},
+		{
+			name:    "empty",
+			file:    "derp.yaml",
+			content: "",
+			wantErr: true,
+		},
+		{
+			name:    "no extension",
+			file:    "derp",
+			content: yamlMap,
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -487,7 +604,16 @@ func TestLoadDERPMapFromPathNeedsARegularFile(t *testing.T) {
 	dir := t.TempDir()
 
 	file := filepath.Join(dir, "derp.json")
-	require.NoError(t, os.WriteFile(file, []byte(`{"Regions": {"1": {"RegionID": 1, "Nodes": [{"Name": "1a", "RegionID": 1}]}}}`), 0o600))
+	require.NoError(
+		t,
+		os.WriteFile(
+			file,
+			[]byte(
+				`{"Regions": {"1": {"RegionID": 1, "Nodes": [{"Name": "1a", "RegionID": 1}]}}}`,
+			),
+			0o600,
+		),
+	)
 
 	link := filepath.Join(dir, "link.json")
 	require.NoError(t, os.Symlink(file, link))
@@ -528,9 +654,15 @@ func TestLoadDERPMapFromPathNeedsARegularFile(t *testing.T) {
 // TestLoadDERPMapFromURLValidates pins that a fetched map meets the region
 // rules a derp.paths file does.
 func TestLoadDERPMapFromURLValidates(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"Regions": {"1": {"RegionID": 2, "Nodes": [{"Name": "a", "RegionID": 1}]}}}`))
-	}))
+	srv := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(
+				[]byte(
+					`{"Regions": {"1": {"RegionID": 2, "Nodes": [{"Name": "a", "RegionID": 1}]}}}`,
+				),
+			)
+		}),
+	)
 	defer srv.Close()
 
 	addr, err := url.Parse(srv.URL)
@@ -544,9 +676,15 @@ func TestLoadDERPMapFromURLValidates(t *testing.T) {
 // third party, so one failing source must not cost the regions of the others
 // (https://github.com/juanfont/headscale/issues/3142).
 func TestGetDERPMapSkipsFailedSources(t *testing.T) {
-	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"Regions": {"1": {"RegionID": 1, "Nodes": [{"Name": "1a", "RegionID": 1}]}}}`))
-	}))
+	good := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(
+				[]byte(
+					`{"Regions": {"1": {"RegionID": 1, "Nodes": [{"Name": "1a", "RegionID": 1}]}}}`,
+				),
+			)
+		}),
+	)
 	defer good.Close()
 
 	down := httptest.NewServer(http.NotFoundHandler())
@@ -559,22 +697,37 @@ func TestGetDERPMapSkipsFailedSources(t *testing.T) {
 	require.NoError(t, err)
 
 	goodPath := filepath.Join(t.TempDir(), "good.yaml")
-	require.NoError(t, os.WriteFile(goodPath, []byte(`
+	require.NoError(t, os.WriteFile(
+		goodPath,
+		[]byte(`
 regions:
   2:
     regionid: 2
     nodes:
       - name: 2a
         regionid: 2
-`), 0o600))
+`),
+		0o600,
+	))
 
 	brokenPath := filepath.Join(t.TempDir(), "broken.yaml")
 	require.NoError(t, os.WriteFile(brokenPath, []byte("regions: [\n"), 0o600))
 
-	dm, err := GetDERPMap(t.Context(), types.DERPConfig{
-		URLs:  []types.HTTPURL{types.HTTPURL(goodURL.String()), types.HTTPURL(downURL.String())},
-		Paths: []string{goodPath, brokenPath, filepath.Join(t.TempDir(), "missing.yaml")},
-	}, "")
+	dm, err := GetDERPMap(
+		t.Context(),
+		types.DERPConfig{
+			URLs: []types.HTTPURL{
+				types.HTTPURL(goodURL.String()),
+				types.HTTPURL(downURL.String()),
+			},
+			Paths: []string{
+				goodPath,
+				brokenPath,
+				filepath.Join(t.TempDir(), "missing.yaml"),
+			},
+		},
+		"",
+	)
 	require.ErrorIs(t, err, errDERPMapStatus)
 	require.ErrorContains(t, err, down.URL)
 	require.ErrorContains(t, err, brokenPath)
@@ -596,7 +749,11 @@ func TestGetDERPMapURLParseError(t *testing.T) {
 		"https://alice:" + marker,
 	} {
 		t.Run(u, func(t *testing.T) {
-			_, err := GetDERPMap(t.Context(), types.DERPConfig{URLs: []types.HTTPURL{types.HTTPURL(u)}}, "")
+			_, err := GetDERPMap(
+				t.Context(),
+				types.DERPConfig{URLs: []types.HTTPURL{types.HTTPURL(u)}},
+				"",
+			)
 			require.EqualError(t, err, "derp.urls[0]: invalid URL syntax")
 			require.NotContains(t, err.Error(), marker)
 		})
@@ -606,10 +763,12 @@ func TestGetDERPMapURLParseError(t *testing.T) {
 // TestLoadDERPMapFromURLRejectsHTTPError: an error page that happens to be
 // JSON must not pass as an empty map, or a refresh drops that URL's regions.
 func TestLoadDERPMapFromURLRejectsHTTPError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte(`{"message": "down for maintenance"}`))
-	}))
+	srv := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"message": "down for maintenance"}`))
+		}),
+	)
 	defer srv.Close()
 
 	addr, err := url.Parse(srv.URL)
@@ -625,15 +784,19 @@ func TestLoadDERPMapFromURLRejectsHTTPError(t *testing.T) {
 func TestGetDERPMapStopsWhenCancelled(t *testing.T) {
 	held := make(chan struct{})
 
-	first := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		close(held)
-		<-r.Context().Done()
-	}))
+	first := httptest.NewServer(
+		http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			close(held)
+			<-r.Context().Done()
+		}),
+	)
 	defer first.Close()
 
 	var requested atomic.Int32
 
-	second := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requested.Add(1) }))
+	second := httptest.NewServer(
+		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requested.Add(1) }),
+	)
 	defer second.Close()
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -643,7 +806,13 @@ func TestGetDERPMapStopsWhenCancelled(t *testing.T) {
 		cancel()
 	}()
 
-	_, err := GetDERPMap(ctx, types.DERPConfig{URLs: []types.HTTPURL{types.HTTPURL(first.URL), types.HTTPURL(second.URL)}}, "")
+	_, err := GetDERPMap(
+		ctx,
+		types.DERPConfig{
+			URLs: []types.HTTPURL{types.HTTPURL(first.URL), types.HTTPURL(second.URL)},
+		},
+		"",
+	)
 	require.ErrorIs(t, err, context.Canceled)
 	require.Zero(t, requested.Load(), "a source after the cancel was read")
 }

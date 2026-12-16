@@ -257,7 +257,9 @@ func TestBuildChecks(t *testing.T) {
 		{
 			"a short letter with two meanings",
 			[]Node{
-				New(Spec[testS, getIn, NoOutput]{Name: "get", Short: "Get", Long: "Get.", Example: []string{"prog get a"}, Local: true, Run: noop[getIn, NoOutput]}),
+				New(
+					Spec[testS, getIn, NoOutput]{Name: "get", Short: "Get", Long: "Get.", Example: []string{"prog get a"}, Local: true, Run: noop[getIn, NoOutput]},
+				),
 				New(Spec[testS, struct {
 					Number int `flag:"number" help:"A number" short:"n"`
 				}, NoOutput]{Name: "other", Short: "Other", Long: "Other.", Example: []string{"prog other"}, Local: true, Run: noop[struct {
@@ -283,7 +285,9 @@ func TestBuildChecks(t *testing.T) {
 		{
 			"an old name of two commands",
 			[]Node{
-				New(func() Spec[testS, NoInput, item] { s := spec(); s.OldNames = []string{"show"}; return s }()),
+				New(
+					func() Spec[testS, NoInput, item] { s := spec(); s.OldNames = []string{"show"}; return s }(),
+				),
 				New(func() Spec[testS, NoInput, item] {
 					s := spec()
 					s.Name = "other"
@@ -403,15 +407,19 @@ func TestDerivedFlags(t *testing.T) {
 		}
 	}
 
-	require.Equal(t, map[string][]string{
-		"local":  {"help"},
-		"object": {"output", "help"},
-		"config": {"config", "help"},
-		"server": {"output", "config", "help"},
-		"maybe":  {"output", "config", "help"},
-		"tool":   {"config", "help"},
-		"said":   {"help"},
-	}, flags)
+	require.Equal(
+		t,
+		map[string][]string{
+			"local":  {"help"},
+			"object": {"output", "help"},
+			"config": {"config", "help"},
+			"server": {"output", "config", "help"},
+			"maybe":  {"output", "config", "help"},
+			"tool":   {"config", "help"},
+			"said":   {"help"},
+		},
+		flags,
+	)
 
 	// What Said holds is printed by Done alone, and a test tool prints one
 	// sentence: a spec that would print another way does not build.
@@ -462,7 +470,11 @@ func TestSaid(t *testing.T) {
 		Run(tree, []string{"answer"}, Env{Stdout: &stdout, Stderr: &stderr}),
 		stderr.String(),
 	)
-	require.Equal(t, "Registration of \"newlaptop\" rejected.\n", stdout.String())
+	require.Equal(
+		t,
+		"Registration of \"newlaptop\" rejected.\n",
+		stdout.String(),
+	)
 
 	// It has no object to print, so a Local command has no --output.
 	stdout.Reset()

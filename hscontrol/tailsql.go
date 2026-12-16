@@ -61,7 +61,15 @@ func runTailSQLService(
 		return fmt.Errorf("tailsql database url: %w", err)
 	}
 
-	ts, wait, err := newEmbeddedNode(ctx, st, dial, controlURL, stateDir, tailsqlHostname, tailsqlTag)
+	ts, wait, err := newEmbeddedNode(
+		ctx,
+		st,
+		dial,
+		controlURL,
+		stateDir,
+		tailsqlHostname,
+		tailsqlTag,
+	)
 	if err != nil {
 		return err
 	}
@@ -153,7 +161,11 @@ func runTailSQLService(
 // startTailSQL runs tailsql as a node of headscale's own tailnet, reaching
 // control through srv on an in-memory listener. The returned stop cancels
 // it and waits until it has returned.
-func (h *Headscale) startTailSQL(ctx context.Context, eg *errgroup.Group, srv *http.Server) (func(), error) {
+func (h *Headscale) startTailSQL(
+	ctx context.Context,
+	eg *errgroup.Group,
+	srv *http.Server,
+) (func(), error) {
 	if !h.cfg.TailSQL.Enabled {
 		return func() {}, nil
 	}
@@ -184,7 +196,14 @@ func (h *Headscale) startTailSQL(ctx context.Context, eg *errgroup.Group, srv *h
 	eg.Go(func() error {
 		defer close(done)
 
-		err := runTailSQLService(ctx, h.state, dial, "http://"+embeddedControlAddr, h.cfg.AbsPath(h.cfg.TailSQL.StateDir), h.cfg.SQLitePath())
+		err := runTailSQLService(
+			ctx,
+			h.state,
+			dial,
+			"http://"+embeddedControlAddr,
+			h.cfg.AbsPath(h.cfg.TailSQL.StateDir),
+			h.cfg.SQLitePath(),
+		)
 		if err != nil {
 			log.Error().Err(err).Msg("tailsql stopped")
 		}

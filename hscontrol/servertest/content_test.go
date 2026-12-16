@@ -32,8 +32,11 @@ func TestContentVerification(t *testing.T) {
 			nm := h.Client(0).Netmap()
 			require.NotNil(t, nm)
 			require.True(t, nm.SelfNode.Valid())
-			assert.True(t, nm.SelfNode.MachineAuthorized(),
-				"self node should be machine-authorized")
+			assert.True(
+				t,
+				nm.SelfNode.MachineAuthorized(),
+				"self node should be machine-authorized",
+			)
 		})
 	})
 
@@ -69,9 +72,13 @@ func TestContentVerification(t *testing.T) {
 				require.NotNil(t, nm, "client %s has no netmap", c.Name)
 
 				for _, peer := range nm.Peers {
-					assert.Positive(t, peer.Addresses().Len(),
+					assert.Positive(
+						t,
+						peer.Addresses().Len(),
 						"client %s: peer %d should have addresses",
-						c.Name, peer.ID())
+						c.Name,
+						peer.ID(),
+					)
 				}
 			}
 		})
@@ -86,9 +93,13 @@ func TestContentVerification(t *testing.T) {
 
 				for _, peer := range nm.Peers {
 					// AllowedIPs should at least contain the peer's addresses.
-					assert.Positive(t, peer.AllowedIPs().Len(),
+					assert.Positive(
+						t,
+						peer.AllowedIPs().Len(),
 						"client %s: peer %d should have AllowedIPs",
-						c.Name, peer.ID())
+						c.Name,
+						peer.ID(),
+					)
 				}
 			}
 		})
@@ -126,8 +137,13 @@ func TestContentVerification(t *testing.T) {
 					}
 
 					peer, found := c.PeerByName(other.Name)
-					require.True(t, found,
-						"client %s should see peer %s", c.Name, other.Name)
+					require.True(
+						t,
+						found,
+						"client %s should see peer %s",
+						c.Name,
+						other.Name,
+					)
 
 					hi := peer.Hostinfo()
 					assert.True(t, hi.Valid())
@@ -160,8 +176,7 @@ func TestContentVerification(t *testing.T) {
 
 			// Verify update history is monotonically increasing in peer count.
 			history := c0.History()
-			require.Greater(t, len(history), 1,
-				"should have multiple netmap updates")
+			require.Greater(t, len(history), 1, "should have multiple netmap updates")
 
 			maxPeers := 0
 			for _, nm := range history {
@@ -170,8 +185,7 @@ func TestContentVerification(t *testing.T) {
 				}
 			}
 
-			assert.Equal(t, 2, maxPeers,
-				"max peer count should be 2 (for 3 total nodes)")
+			assert.Equal(t, 2, maxPeers, "max peer count should be 2 (for 3 total nodes)")
 		})
 
 		t.Run("self_node_consistent_across_updates", func(t *testing.T) {
@@ -184,8 +198,13 @@ func TestContentVerification(t *testing.T) {
 			// All updates should have the same self node key.
 			firstKey := history[0].NodeKey
 			for i, nm := range history {
-				assert.Equal(t, firstKey, nm.NodeKey,
-					"update %d: NodeKey should be consistent", i)
+				assert.Equal(
+					t,
+					firstKey,
+					nm.NodeKey,
+					"update %d: NodeKey should be consistent",
+					i,
+				)
 			}
 		})
 	})
@@ -208,8 +227,7 @@ func TestContentVerification(t *testing.T) {
 		if nm.SelfNode.Valid() {
 			userID := nm.SelfNode.User()
 			_, hasProfile := nm.UserProfiles[userID]
-			assert.True(t, hasProfile,
-				"UserProfiles should contain the self node's user")
+			assert.True(t, hasProfile, "UserProfiles should contain the self node's user")
 		}
 	})
 
@@ -221,8 +239,11 @@ func TestContentVerification(t *testing.T) {
 		nm := h.Client(0).Netmap()
 		require.NotNil(t, nm)
 		require.Len(t, nm.Peers, 1)
-		assert.False(t, nm.Peers[0].Key().IsZero(),
-			"peer should have a non-zero node key")
+		assert.False(
+			t,
+			nm.Peers[0].Key().IsZero(),
+			"peer should have a non-zero node key",
+		)
 	})
 
 	t.Run("endpoint_update_propagates", func(t *testing.T) {
@@ -242,8 +263,12 @@ func TestContentVerification(t *testing.T) {
 		// Wait for client 1 to receive an update after mesh formation.
 		// The initial mesh formation already delivered updates, but
 		// any future change should also propagate.
-		assert.GreaterOrEqual(t, h.Client(1).UpdateCount(), initialCount,
-			"client 1 should have received updates")
+		assert.GreaterOrEqual(
+			t,
+			h.Client(1).UpdateCount(),
+			initialCount,
+			"client 1 should have received updates",
+		)
 	})
 }
 
@@ -262,33 +287,48 @@ func TestLogTailDisabledOnEveryStream(t *testing.T) {
 		envknob.Setenv(knob, "")
 
 		h := servertest.NewHarness(t, 1)
-		assert.True(t, envknob.NoLogsNoSupport(),
-			"initial map must disable client log uploads")
+		assert.True(
+			t,
+			envknob.NoLogsNoSupport(),
+			"initial map must disable client log uploads",
+		)
 
 		envknob.Setenv(knob, "")
 
 		c := h.Client(0)
 		c.Reconnect(t)
 		c.WaitForUpdate(t, 10*time.Second)
-		assert.True(t, envknob.NoLogsNoSupport(),
-			"a reconnect's initial map must disable client log uploads")
+		assert.True(
+			t,
+			envknob.NoLogsNoSupport(),
+			"a reconnect's initial map must disable client log uploads",
+		)
 
 		envknob.Setenv(knob, "")
 		h.AddClient(t).WaitForPeers(t, 1, 10*time.Second)
-		assert.True(t, envknob.NoLogsNoSupport(),
-			"a new client's initial map must disable client log uploads")
+		assert.True(
+			t,
+			envknob.NoLogsNoSupport(),
+			"a new client's initial map must disable client log uploads",
+		)
 	})
 
 	t.Run("enabled", func(t *testing.T) {
 		envknob.Setenv(knob, "")
 
-		h := servertest.NewHarness(t, 1,
-			servertest.WithServerOptions(servertest.WithLogTailEnabled()))
+		h := servertest.NewHarness(
+			t,
+			1,
+			servertest.WithServerOptions(servertest.WithLogTailEnabled()),
+		)
 
 		c := h.Client(0)
 		c.Reconnect(t)
 		c.WaitForUpdate(t, 10*time.Second)
-		assert.False(t, envknob.NoLogsNoSupport(),
-			"logtail.enabled must leave client log uploads alone")
+		assert.False(
+			t,
+			envknob.NoLogsNoSupport(),
+			"logtail.enabled must leave client log uploads alone",
+		)
 	})
 }

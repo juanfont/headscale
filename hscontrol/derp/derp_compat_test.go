@@ -45,7 +45,9 @@ func policyDERPMap(t *testing.T, c *testcapture.Capture) json.RawMessage {
 // and that no SaaS client ever got HomeParams.
 func TestApplyPolicySaaSCompat(t *testing.T) {
 	// Its policy sets no regions, so its clients got the default map.
-	plain, err := testcapture.Read(derpCaptures + "nodeattrs-derpmap-homeparams-regionscore.hujson")
+	plain, err := testcapture.Read(
+		derpCaptures + "nodeattrs-derpmap-homeparams-regionscore.hujson",
+	)
 	require.NoError(t, err)
 
 	var base *tailcfg.DERPMap
@@ -54,7 +56,11 @@ func TestApplyPolicySaaSCompat(t *testing.T) {
 	}
 
 	require.NotEmpty(t, base.Regions)
-	require.NoError(t, validateRegions(base), "Tailscale's own map must pass the rules every DERP map does")
+	require.NoError(
+		t,
+		validateRegions(base),
+		"Tailscale's own map must pass the rules every DERP map does",
+	)
 
 	files, err := filepath.Glob(derpCaptures + "nodeattrs-derpmap-*.hujson")
 	require.NoError(t, err)
@@ -78,7 +84,10 @@ func TestApplyPolicySaaSCompat(t *testing.T) {
 				assert.Nil(t, got.HomeParams, "SaaS sent HomeParams to %s", name)
 
 				// A rejected policy leaves the default map in place.
-				if diff := cmp.Diff(ApplyPolicy(base, pol).Regions, got.Regions); diff != "" {
+				if diff := cmp.Diff(
+					ApplyPolicy(base, pol).Regions,
+					got.Regions,
+				); diff != "" {
 					t.Errorf("%s: regions mismatch (-headscale +SaaS):\n%s", name, diff)
 				}
 			}

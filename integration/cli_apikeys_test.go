@@ -38,7 +38,8 @@ func TestApiKeyCommand(t *testing.T) {
 	for idx := range count {
 		var key clientv0.CreatedAPIKey
 
-		err := executeAndUnmarshal(headscale,
+		err := executeAndUnmarshal(
+			headscale,
 			[]string{
 				"headscale",
 				"api",
@@ -140,7 +141,8 @@ func TestApiKeyCommand(t *testing.T) {
 			"delete",
 			deletedKeyID,
 			"--force",
-		})
+		},
+	)
 	require.NoError(t, err)
 
 	listedAfterDeleteByID := listAPIKeys(false)
@@ -150,7 +152,11 @@ func TestApiKeyCommand(t *testing.T) {
 	// get finds a revoked key too.
 	var got clientv0.APIKey
 
-	err = executeAndUnmarshal(headscale, []string{"headscale", "api", "keys", "get", deletedKeyID, "--output", "json"}, &got)
+	err = executeAndUnmarshal(
+		headscale,
+		[]string{"headscale", "api", "keys", "get", deletedKeyID, "--output", "json"},
+		&got,
+	)
 	require.NoError(t, err)
 	assert.Equal(t, clientv0.APIKeyStateRevoked, got.State)
 }
@@ -169,10 +175,26 @@ func TestApiKeyCommandValidation(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{name: "create invalid expiry", args: []string{"api", "keys", "create", "--expiry", "not-a-duration"}, wantErr: `"not-a-duration" is not a valid --expiry`},
-		{name: "delete missing key", args: []string{"api", "keys", "delete", "--force"}, wantErr: "`api keys delete` needs 1 argument, got 0."},
-		{name: "delete nonexistent prefix", args: []string{"api", "keys", "delete", "nonexistent", "--force"}, wantErr: `no API key matches "nonexistent"`},
-		{name: "delete nonexistent id", args: []string{"api", "keys", "delete", "99999", "--force"}, wantErr: `no API key matches "99999"`},
+		{
+			name:    "create invalid expiry",
+			args:    []string{"api", "keys", "create", "--expiry", "not-a-duration"},
+			wantErr: `"not-a-duration" is not a valid --expiry`,
+		},
+		{
+			name:    "delete missing key",
+			args:    []string{"api", "keys", "delete", "--force"},
+			wantErr: "`api keys delete` needs 1 argument, got 0.",
+		},
+		{
+			name:    "delete nonexistent prefix",
+			args:    []string{"api", "keys", "delete", "nonexistent", "--force"},
+			wantErr: `no API key matches "nonexistent"`,
+		},
+		{
+			name:    "delete nonexistent id",
+			args:    []string{"api", "keys", "delete", "99999", "--force"},
+			wantErr: `no API key matches "99999"`,
+		},
 	}
 
 	for _, tt := range tests {

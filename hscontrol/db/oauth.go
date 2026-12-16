@@ -16,15 +16,23 @@ import (
 )
 
 var (
-	ErrOAuthClientNotFound      = fmt.Errorf("oauth client not found: %w", gorm.ErrRecordNotFound)
+	ErrOAuthClientNotFound = fmt.Errorf(
+		"oauth client not found: %w",
+		gorm.ErrRecordNotFound,
+	)
 	ErrOAuthClientFailedToParse = errors.New("failed to parse oauth client secret")
 	ErrOAuthClientRevoked       = errors.New("oauth client revoked")
 	ErrOAuthClientScopeInvalid  = errors.New("oauth client scope invalid")
 
-	ErrAccessTokenNotFound      = fmt.Errorf("oauth access token not found: %w", gorm.ErrRecordNotFound)
+	ErrAccessTokenNotFound = fmt.Errorf(
+		"oauth access token not found: %w",
+		gorm.ErrRecordNotFound,
+	)
 	ErrAccessTokenFailedToParse = errors.New("failed to parse oauth access token")
 	ErrAccessTokenExpired       = errors.New("oauth access token expired")
-	ErrAccessTokenClientRevoked = errors.New("oauth access token issuing client revoked or deleted")
+	ErrAccessTokenClientRevoked = errors.New(
+		"oauth access token issuing client revoked or deleted",
+	)
 )
 
 // maxAccessTokensPerClient bounds the access tokens kept for one OAuth client.
@@ -93,7 +101,10 @@ type createdOAuthClient struct {
 // CreateOAuthClientFrom makes the client c describes: its tags spelled as
 // tags and its scopes known, each folded and sorted. It returns the client as
 // stored, with its maker, and once its secret.
-func CreateOAuthClientFrom(tx *gorm.DB, c NewOAuthClient) (*types.Credential, string, error) {
+func CreateOAuthClientFrom(
+	tx *gorm.DB,
+	c NewOAuthClient,
+) (*types.Credential, string, error) {
 	tags, err := validateACLTags(c.Tags)
 	if err != nil {
 		return nil, "", err
@@ -161,20 +172,38 @@ func CreateOAuthClientFrom(tx *gorm.DB, c NewOAuthClient) (*types.Credential, st
 
 // ListOAuthClientsPage is up to limit OAuth clients made after the one with
 // the row ID after, in the order they were made, revoked ones too.
-func (hsdb *HSDatabase) ListOAuthClientsPage(ctx context.Context, after uint64, limit int) ([]types.Credential, error) {
-	return hsdb.listCredentialsPage(ctx, types.CredentialOAuthClient, after, limit, func(q *gorm.DB) *gorm.DB { return q })
+func (hsdb *HSDatabase) ListOAuthClientsPage(
+	ctx context.Context,
+	after uint64,
+	limit int,
+) ([]types.Credential, error) {
+	return hsdb.listCredentialsPage(
+		ctx,
+		types.CredentialOAuthClient,
+		after,
+		limit,
+		func(q *gorm.DB) *gorm.DB { return q },
+	)
 }
 
 // GetOAuthClientCredential is the OAuth client with clientID, revoked or not,
 // with its maker.
-func (hsdb *HSDatabase) GetOAuthClientCredential(clientID string) (*types.Credential, error) {
+func (hsdb *HSDatabase) GetOAuthClientCredential(
+	clientID string,
+) (*types.Credential, error) {
 	return GetOAuthClientCredential(hsdb.DB, clientID)
 }
 
 // GetOAuthClientCredential is [HSDatabase.GetOAuthClientCredential] in rx,
 // which may carry a request's context.
 func GetOAuthClientCredential(rx *gorm.DB, clientID string) (*types.Credential, error) {
-	return getCredential(rx, types.CredentialOAuthClient, "identifier = ?", clientID, ErrOAuthClientNotFound)
+	return getCredential(
+		rx,
+		types.CredentialOAuthClient,
+		"identifier = ?",
+		clientID,
+		ErrOAuthClientNotFound,
+	)
 }
 
 // AuthenticateOAuthClient validates a presented client secret and returns the
@@ -182,7 +211,9 @@ func GetOAuthClientCredential(rx *gorm.DB, clientID string) (*types.Credential, 
 // secret (its middle segment), so any separately-supplied client_id is
 // redundant, matching Tailscale, where get-authkey passes a dummy id and the
 // server derives the real one from the secret.
-func (hsdb *HSDatabase) AuthenticateOAuthClient(secretStr string) (*types.OAuthClient, error) {
+func (hsdb *HSDatabase) AuthenticateOAuthClient(
+	secretStr string,
+) (*types.OAuthClient, error) {
 	if secretStr == "" {
 		return nil, ErrOAuthClientFailedToParse
 	}
@@ -203,7 +234,11 @@ func (hsdb *HSDatabase) AuthenticateOAuthClient(secretStr string) (*types.OAuthC
 	}
 
 	cred, err := authenticateCredential(
-		hsdb.DB, types.CredentialOAuthClient, clientID, secret, ErrOAuthClientNotFound,
+		hsdb.DB,
+		types.CredentialOAuthClient,
+		clientID,
+		secret,
+		ErrOAuthClientNotFound,
 	)
 	if err != nil {
 		return nil, err
@@ -217,9 +252,16 @@ func (hsdb *HSDatabase) AuthenticateOAuthClient(secretStr string) (*types.OAuthC
 }
 
 // GetOAuthClientByClientID returns a [types.OAuthClient] by its public client id.
-func (hsdb *HSDatabase) GetOAuthClientByClientID(clientID string) (*types.OAuthClient, error) {
+func (hsdb *HSDatabase) GetOAuthClientByClientID(
+	clientID string,
+) (*types.OAuthClient, error) {
 	var cred types.Credential
-	if result := hsdb.DB.First(&cred, "kind = ? AND identifier = ?", types.CredentialOAuthClient, clientID); result.Error != nil {
+	if result := hsdb.DB.First(
+		&cred,
+		"kind = ? AND identifier = ?",
+		types.CredentialOAuthClient,
+		clientID,
+	); result.Error != nil {
 		return nil, result.Error
 	}
 
@@ -256,7 +298,13 @@ func (hsdb *HSDatabase) RevokeOAuthClient(clientID string) error {
 // is locked first, then its tokens', the order of every write that holds a
 // client and a token.
 func revokeOAuthClient(tx *gorm.DB, clientID string) error {
-	err := revokeCredential(tx, types.CredentialOAuthClient, "identifier = ?", clientID, ErrOAuthClientNotFound)
+	err := revokeCredential(
+		tx,
+		types.CredentialOAuthClient,
+		"identifier = ?",
+		clientID,
+		ErrOAuthClientNotFound,
+	)
 	if err != nil {
 		return err
 	}
@@ -302,12 +350,18 @@ func (hsdb *HSDatabase) MintAccessToken(
 	// is open holds the mint until it commits, and the mint then refuses, so
 	// no token is minted after the revoke answered.
 	err := hsdb.Write(func(tx *gorm.DB) error {
-		err := holdRow(tx, "kind = ? AND identifier = ?", types.CredentialOAuthClient, clientID)
+		err := holdRow(
+			tx,
+			"kind = ? AND identifier = ?",
+			types.CredentialOAuthClient,
+			clientID,
+		)
 		if errors.Is(err, ErrCredentialEnded) {
 			var n int64
 
 			err = tx.Model(&types.Credential{}).
-				Where("kind = ? AND identifier = ?", types.CredentialOAuthClient, clientID).Count(&n).Error
+				Where("kind = ? AND identifier = ?", types.CredentialOAuthClient, clientID).
+				Count(&n).Error
 			if err != nil {
 				return err
 			}
@@ -333,8 +387,12 @@ func (hsdb *HSDatabase) MintAccessToken(
 			Where("kind = ? AND client_id = ?", types.CredentialOAuthToken, clientID).
 			Order("id DESC").Limit(1).Offset(maxAccessTokensPerClient)
 
-		return tx.Where("kind = ? AND client_id = ? AND id <= (?)",
-			types.CredentialOAuthToken, clientID, newestSurplus).
+		return tx.Where(
+			"kind = ? AND client_id = ? AND id <= (?)",
+			types.CredentialOAuthToken,
+			clientID,
+			newestSurplus,
+		).
 			Delete(&types.Credential{}).Error
 	})
 	if err != nil {
@@ -347,13 +405,18 @@ func (hsdb *HSDatabase) MintAccessToken(
 // AuthenticateAccessToken validates a presented bearer token and returns the
 // matching, unexpired [types.OAuthAccessToken] (carrying its granted scopes and
 // tags). A non-nil error means the token is missing, malformed, or expired.
-func (hsdb *HSDatabase) AuthenticateAccessToken(tokenStr string) (*types.OAuthAccessToken, error) {
+func (hsdb *HSDatabase) AuthenticateAccessToken(
+	tokenStr string,
+) (*types.OAuthAccessToken, error) {
 	return AuthenticateAccessToken(hsdb.DB, tokenStr)
 }
 
 // AuthenticateAccessToken is [HSDatabase.AuthenticateAccessToken] in rx,
 // which may carry a request's context.
-func AuthenticateAccessToken(rx *gorm.DB, tokenStr string) (*types.OAuthAccessToken, error) {
+func AuthenticateAccessToken(
+	rx *gorm.DB,
+	tokenStr string,
+) (*types.OAuthAccessToken, error) {
 	if tokenStr == "" {
 		return nil, ErrAccessTokenFailedToParse
 	}
@@ -369,7 +432,11 @@ func AuthenticateAccessToken(rx *gorm.DB, tokenStr string) (*types.OAuthAccessTo
 	}
 
 	token, err := authenticateCredential(
-		rx, types.CredentialOAuthToken, prefix, secret, ErrAccessTokenNotFound,
+		rx,
+		types.CredentialOAuthToken,
+		prefix,
+		secret,
+		ErrAccessTokenNotFound,
 	)
 	if err != nil {
 		return nil, err
@@ -385,13 +452,22 @@ func AuthenticateAccessToken(rx *gorm.DB, tokenStr string) (*types.OAuthAccessTo
 	// orphan left by manual deletion or a future soft-revoke path.
 	var client types.Credential
 
-	err = rx.First(&client, "kind = ? AND identifier = ?", types.CredentialOAuthClient, token.ClientID).Error
+	err = rx.First(
+		&client,
+		"kind = ? AND identifier = ?",
+		types.CredentialOAuthClient,
+		token.ClientID,
+	).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && client.Revoked != nil) {
 		return nil, ErrAccessTokenClientRevoked
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf("looking up issuing oauth client: %w: %w", ErrCredentialStore, err)
+		return nil, fmt.Errorf(
+			"looking up issuing oauth client: %w: %w",
+			ErrCredentialStore,
+			err,
+		)
 	}
 
 	return credentialToOAuthAccessToken(token), nil

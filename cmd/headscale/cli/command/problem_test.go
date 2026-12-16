@@ -315,13 +315,18 @@ func TestProblemSentence(t *testing.T) {
 		},
 		{
 			"a policy refused, each problem at its line, a control made visible",
-			policyRefused([]any{
-				map[string]any{"message": `unknown tag "tag:serverr"`, "line": 14, "column": 30},
-				map[string]any{"message": "no place\nError: fake", "line": nil, "column": nil},
-			}, 2, []any{
-				map[string]any{"kind": "acl", "index": 2, "src": "alice@", "dst": "10.0.0.1:22", "user": nil, "want": "accept", "got": "deny", "line": 30, "column": 5},
-				map[string]any{"kind": "ssh", "index": 0, "src": "bob@", "dst": "bob@", "user": "root", "want": "deny", "got": "check", "line": nil, "column": nil},
-			}, 2),
+			policyRefused(
+				[]any{
+					map[string]any{"message": `unknown tag "tag:serverr"`, "line": 14, "column": 30},
+					map[string]any{"message": "no place\nError: fake", "line": nil, "column": nil},
+				},
+				2,
+				[]any{
+					map[string]any{"kind": "acl", "index": 2, "src": "alice@", "dst": "10.0.0.1:22", "user": nil, "want": "accept", "got": "deny", "line": 30, "column": 5},
+					map[string]any{"kind": "ssh", "index": 0, "src": "bob@", "dst": "bob@", "user": "root", "want": "deny", "got": "check", "line": nil, "column": nil},
+				},
+				2,
+			),
 			"the policy is not valid.\n" +
 				"  line 14, column 30: unknown tag \"tag:serverr\"\n" +
 				"  line 30, column 5: test alice@ -> 10.0.0.1:22: expected accept, got deny\n" +
@@ -331,14 +336,19 @@ func TestProblemSentence(t *testing.T) {
 		{
 			"a policy refused, in the order of the file, a line with no column, and tests that did not run",
 			func() clientv0.Problem {
-				p := policyRefused([]any{
-					map[string]any{"message": "c", "line": 3, "column": 9},
-					map[string]any{"message": "a", "line": 1, "column": 57},
-					map[string]any{"message": "b", "line": 3, "column": 2},
-					map[string]any{"message": "only a line", "line": 2, "column": nil},
-				}, 4, []any{
-					map[string]any{"kind": "ssh", "index": 1, "src": "alice@", "dst": "alice@", "user": "root", "want": "accept", "got": "deny", "line": 2, "column": 5},
-				}, 1)
+				p := policyRefused(
+					[]any{
+						map[string]any{"message": "c", "line": 3, "column": 9},
+						map[string]any{"message": "a", "line": 1, "column": 57},
+						map[string]any{"message": "b", "line": 3, "column": 2},
+						map[string]any{"message": "only a line", "line": 2, "column": nil},
+					},
+					4,
+					[]any{
+						map[string]any{"kind": "ssh", "index": 1, "src": "alice@", "dst": "alice@", "user": "root", "want": "accept", "got": "deny", "line": 2, "column": 5},
+					},
+					1,
+				)
 				p.Details["testsNotRun"] = 3
 
 				return p
@@ -353,8 +363,12 @@ func TestProblemSentence(t *testing.T) {
 		},
 		{
 			"a policy refused with lists the server cut",
-			policyRefused([]any{map[string]any{"message": `unknown tag "tag:a"`, "line": 1, "column": 2}}, 150,
-				[]any{map[string]any{"kind": "acl", "index": 0, "src": "a@", "dst": "b@:1", "want": "deny", "got": "accept", "line": 3, "column": 1}}, 101),
+			policyRefused(
+				[]any{map[string]any{"message": `unknown tag "tag:a"`, "line": 1, "column": 2}},
+				150,
+				[]any{map[string]any{"kind": "acl", "index": 0, "src": "a@", "dst": "b@:1", "want": "deny", "got": "accept", "line": 3, "column": 1}},
+				101,
+			),
 			"the policy is not valid.\n" +
 				"  line 1, column 2: unknown tag \"tag:a\"\n" +
 				"  line 3, column 1: test a@ -> b@:1: expected deny, got accept\n" +
@@ -473,10 +487,17 @@ func TestFlagsOf(t *testing.T) {
 		},
 	}
 
-	require.Equal(t, "the server refused a value:\n"+
-		"  <name>: a\n  --display-name: b\n  --picture-url: c\n  body.other (as the server names it): d\n  query.pageSize (as the server names it): e\n  <owner>: f\n  <owner>: g",
-		sentence(flagsFor[in](fmt.Errorf("wrapped: %w", p))))
-	require.Equal(t, errBroken, flagsFor[in](errBroken))
+	require.Equal(
+		t,
+		"the server refused a value:\n"+
+			"  <name>: a\n  --display-name: b\n  --picture-url: c\n  body.other (as the server names it): d\n  query.pageSize (as the server names it): e\n  <owner>: f\n  <owner>: g",
+		sentence(flagsFor[in](fmt.Errorf("wrapped: %w", p))),
+	)
+	require.Equal(
+		t,
+		errBroken,
+		flagsFor[in](errBroken),
+	)
 
 	p = &ProblemError{
 		Problem: clientv0.Problem{

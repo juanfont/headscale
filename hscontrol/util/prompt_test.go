@@ -212,7 +212,12 @@ func TestYesNoCaseInsensitive(t *testing.T) {
 			stderrR.Close()
 
 			if result != tc.expected {
-				t.Errorf("Input %q: expected %v, got %v", strings.TrimSpace(tc.input), tc.expected, result)
+				t.Errorf(
+					"Input %q: expected %v, got %v",
+					strings.TrimSpace(tc.input),
+					tc.expected,
+					result,
+				)
 			}
 		})
 	}

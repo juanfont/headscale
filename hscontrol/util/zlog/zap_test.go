@@ -23,11 +23,15 @@ func TestZap(t *testing.T) {
 
 	var got map[string]any
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &got), buf.String())
-	assert.Equal(t, map[string]any{
-		"level":   "warn",
-		"logger":  "acme",
-		"issuer":  "letsencrypt",
-		"attempt": float64(2),
-		"message": "renewing",
-	}, got)
+	assert.Equal(
+		t,
+		map[string]any{
+			"level":   "warn",
+			"logger":  "acme",
+			"issuer":  "letsencrypt",
+			"attempt": float64(2),
+			"message": "renewing",
+		},
+		got,
+	)
 }

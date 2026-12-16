@@ -82,7 +82,12 @@ var errRebaseConflict = errors.New("hand-pushed commits do not rebase cleanly")
 // exception is an open pull request holding commits someone pushed by hand:
 // rebuilding would erase them, so the branch is rebased onto the base and the
 // run builds on top. It returns the subjects of the commits it carried.
-func startBranch(ctx context.Context, r *repo, remote, base, branch string, carry bool) ([]string, error) {
+func startBranch(
+	ctx context.Context,
+	r *repo,
+	remote, base, branch string,
+	carry bool,
+) ([]string, error) {
 	//nolint:noinlineerr
 	if _, err := r.run(ctx, "git", "fetch", remote, base); err != nil {
 		return nil, err
@@ -125,7 +130,11 @@ func startBranch(ctx context.Context, r *repo, remote, base, branch string, carr
 
 // handCommits lists, oldest first, the subjects of commits on the remote branch
 // authored by anyone but the configured committer.
-func handCommits(ctx context.Context, r *repo, remote, base, branch string) ([]string, error) {
+func handCommits(
+	ctx context.Context,
+	r *repo,
+	remote, base, branch string,
+) ([]string, error) {
 	//nolint:noinlineerr
 	if _, err := r.run(ctx, "git", "fetch", remote, branch); err != nil {
 		return nil, err
@@ -136,8 +145,14 @@ func handCommits(ctx context.Context, r *repo, remote, base, branch string) ([]s
 		return nil, err
 	}
 
-	out, err := r.run(ctx, "git", "log", "--reverse", "--format=%ae%x00%s",
-		remote+"/"+base+".."+remote+"/"+branch)
+	out, err := r.run(
+		ctx,
+		"git",
+		"log",
+		"--reverse",
+		"--format=%ae%x00%s",
+		remote+"/"+base+".."+remote+"/"+branch,
+	)
 	if err != nil {
 		return nil, err
 	}

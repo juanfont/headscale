@@ -148,7 +148,9 @@ func TestRootHelpSections(t *testing.T) {
 		})
 	}
 
-	tree, err := testBuild("prog", "A program",
+	tree, err := testBuild(
+		"prog",
+		"A program",
 		cmd("local", nil),
 		cmd("when-flipped", func(i in) bool { return i.Flip }),
 		cmd("unless-flipped", func(i in) bool { return !i.Flip }),

@@ -49,26 +49,57 @@ func TestRequestClientUpdate(t *testing.T) {
 	}
 
 	setHostinfo(nil)
-	require.Equal(t, UpdateNotConnected, reason(t, s.RequestClientUpdate(t.Context(), id, true, never)).Reason, "a node that never reported")
+	require.Equal(
+		t,
+		UpdateNotConnected,
+		reason(t, s.RequestClientUpdate(t.Context(), id, true, never)).Reason,
+		"a node that never reported",
+	)
 
 	setHostinfo(&tailcfg.Hostinfo{IPNVersion: "1.80.0"})
-	require.Equal(t, UpdateNotAllowed, reason(t, s.RequestClientUpdate(t.Context(), id, true, never)).Reason)
+	require.Equal(
+		t,
+		UpdateNotAllowed,
+		reason(t, s.RequestClientUpdate(t.Context(), id, true, never)).Reason,
+	)
 
 	setHostinfo(&tailcfg.Hostinfo{IPNVersion: "1.80.0", AllowsUpdate: true})
-	require.Equal(t, UpdateNotConnected, reason(t, s.RequestClientUpdate(t.Context(), id, false, never)).Reason)
+	require.Equal(
+		t,
+		UpdateNotConnected,
+		reason(t, s.RequestClientUpdate(t.Context(), id, false, never)).Reason,
+	)
 
-	refused := reason(t, s.RequestClientUpdate(t.Context(), id, true,
-		answer("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"Started\":false,\"Err\":\"not on a package manager\"}")))
+	refused := reason(t, s.RequestClientUpdate(
+		t.Context(),
+		id,
+		true,
+		answer(
+			"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"Started\":false,\"Err\":\"not on a package manager\"}",
+		),
+	))
 	require.Equal(t, UpdateRefusedByClient, refused.Reason)
 	require.Equal(t, "not on a package manager", refused.ClientError)
 
-	bad := reason(t, s.RequestClientUpdate(t.Context(), id, true, answer("HTTP/1.1 404 Not Found\r\n\r\n")))
+	bad := reason(
+		t,
+		s.RequestClientUpdate(
+			t.Context(),
+			id,
+			true,
+			answer("HTTP/1.1 404 Not Found\r\n\r\n"),
+		),
+	)
 	require.Equal(t, UpdateRefusedByClient, bad.Reason)
 	require.ErrorIs(t, bad, ErrC2NBadAnswer)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	require.Equal(t, UpdateAnswerNotInTime, reason(t, s.RequestClientUpdate(ctx, id, true, never)).Reason)
+	require.Equal(
+		t,
+		UpdateAnswerNotInTime,
+		reason(t, s.RequestClientUpdate(ctx, id, true, never)).Reason,
+	)
 
 	// The node's text is cleaned and clipped before an admin or a log
 	// sees it.
@@ -76,19 +107,38 @@ func TestRequestClientUpdate(t *testing.T) {
 	body, err := json.Marshal(tailcfg.C2NUpdateResponse{Err: hostile})
 	require.NoError(t, err)
 
-	clipped := reason(t, s.RequestClientUpdate(t.Context(), id, true,
-		answer("HTTP/1.1 200 OK\r\n\r\n"+string(body))))
+	clipped := reason(t, s.RequestClientUpdate(
+		t.Context(),
+		id,
+		true,
+		answer("HTTP/1.1 200 OK\r\n\r\n"+string(body)),
+	))
 	require.Equal(t, UpdateRefusedByClient, clipped.Reason)
 	require.NoError(t, types.ValidateUserText(clipped.ClientError))
 	require.True(t, utf8.ValidString(clipped.ClientError))
 	require.LessOrEqual(t, len(clipped.ClientError), maxClientText+len("…"))
-	require.True(t, strings.HasPrefix(clipped.ClientError, "\uFFFD]8;;https://evil\uFFFDclick\uFFFDexe.txt"), clipped.ClientError)
+	require.True(
+		t,
+		strings.HasPrefix(
+			clipped.ClientError,
+			"\uFFFD]8;;https://evil\uFFFDclick\uFFFDexe.txt",
+		),
+		clipped.ClientError,
+	)
 
-	require.NoError(t, s.RequestClientUpdate(t.Context(), id, true,
-		answer("HTTP/1.1 200 OK\r\n\r\n{\"Started\":true}")))
+	require.NoError(t, s.RequestClientUpdate(
+		t.Context(),
+		id,
+		true,
+		answer("HTTP/1.1 200 OK\r\n\r\n{\"Started\":true}"),
+	))
 	require.True(t, s.ClientUpdating(id, "1.80.0"))
 
-	require.ErrorIs(t, s.RequestClientUpdate(t.Context(), 999, true, never), ErrNodeNotInNodeStore)
+	require.ErrorIs(
+		t,
+		s.RequestClientUpdate(t.Context(), 999, true, never),
+		ErrNodeNotInNodeStore,
+	)
 }
 
 // TestRequestClientUpdateOneAtATime: callers that ask one node at once share
@@ -114,7 +164,10 @@ func TestRequestClientUpdateOneAtATime(t *testing.T) {
 
 		go func() {
 			<-release
-			s.CompleteC2N(u.Query().Get("id"), []byte("HTTP/1.1 200 OK\r\n\r\n{\"Started\":true}"))
+			s.CompleteC2N(
+				u.Query().Get("id"),
+				[]byte("HTTP/1.1 200 OK\r\n\r\n{\"Started\":true}"),
+			)
 		}()
 	}
 
@@ -131,7 +184,8 @@ func TestRequestClientUpdateOneAtATime(t *testing.T) {
 		waiting := 0
 
 		for g := range strings.SplitSeq(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
-			if strings.Contains(g, "[select") && strings.Contains(g, "(*State).RequestClientUpdate(") {
+			if strings.Contains(g, "[select") &&
+				strings.Contains(g, "(*State).RequestClientUpdate(") {
 				waiting++
 			}
 		}

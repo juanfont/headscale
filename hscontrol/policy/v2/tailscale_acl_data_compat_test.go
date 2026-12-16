@@ -137,14 +137,10 @@ func buildACLUsersAndNodes(
 		hostinfo := &tailcfg.Hostinfo{}
 
 		if len(nodeDef.RoutableIPs) > 0 {
-			routableIPs := make(
-				[]netip.Prefix, 0, len(nodeDef.RoutableIPs),
-			)
+			routableIPs := make([]netip.Prefix, 0, len(nodeDef.RoutableIPs))
 
 			for _, r := range nodeDef.RoutableIPs {
-				routableIPs = append(
-					routableIPs, netip.MustParsePrefix(r),
-				)
+				routableIPs = append(routableIPs, netip.MustParsePrefix(r))
 			}
 
 			hostinfo.RoutableIPs = routableIPs
@@ -153,14 +149,10 @@ func buildACLUsersAndNodes(
 		node.Hostinfo = hostinfo
 
 		if len(nodeDef.ApprovedRoutes) > 0 {
-			approved := make(
-				[]netip.Prefix, 0, len(nodeDef.ApprovedRoutes),
-			)
+			approved := make([]netip.Prefix, 0, len(nodeDef.ApprovedRoutes))
 
 			for _, r := range nodeDef.ApprovedRoutes {
-				approved = append(
-					approved, netip.MustParsePrefix(r),
-				)
+				approved = append(approved, netip.MustParsePrefix(r))
 			}
 
 			node.ApprovedRoutes = approved
@@ -286,7 +278,11 @@ func testCompatRefusal(t *testing.T, skips map[string]string, tf *testcapture.Ca
 			return ""
 		}
 
-		return fmt.Sprintf("want (tailscale): %q\ngot  (headscale): %q", want, err.Error())
+		return fmt.Sprintf(
+			"want (tailscale): %q\ngot  (headscale): %q",
+			want,
+			err.Error(),
+		)
 	})
 }
 
@@ -358,7 +354,10 @@ func testACLSuccess(
 					gotRules := compiled()
 
 					if diff := cmp.Diff(wantRules, gotRules, opts...); diff != "" {
-						diffs = append(diffs, "filter rules mismatch (-want +got):\n"+diff)
+						diffs = append(
+							diffs,
+							"filter rules mismatch (-want +got):\n"+diff,
+						)
 					}
 				}
 
@@ -368,7 +367,10 @@ func testACLSuccess(
 				}
 
 				if diff := cmp.Diff(wantRules, pmRules, opts...); diff != "" {
-					diffs = append(diffs, "policy manager filter rules mismatch (-want +got):\n"+diff)
+					diffs = append(
+						diffs,
+						"policy manager filter rules mismatch (-want +got):\n"+diff,
+					)
 				}
 
 				return strings.Join(diffs, "\n")

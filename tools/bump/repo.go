@@ -47,7 +47,15 @@ func openRepo(ctx context.Context) (*repo, error) {
 
 	r := &repo{Root: strings.TrimSpace(string(out))}
 
-	sys, err := r.run(ctx, "nix", "eval", "--impure", "--raw", "--expr", "builtins.currentSystem")
+	sys, err := r.run(
+		ctx,
+		"nix",
+		"eval",
+		"--impure",
+		"--raw",
+		"--expr",
+		"builtins.currentSystem",
+	)
 	if err != nil {
 		return nil, err
 	}

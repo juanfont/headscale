@@ -29,7 +29,10 @@ func (c zapCore) With(fields []zapcore.Field) zapcore.Core {
 	return zapCore{logger: c.logger, fields: slices.Concat(c.fields, fields)}
 }
 
-func (c zapCore) Check(entry zapcore.Entry, checked *zapcore.CheckedEntry) *zapcore.CheckedEntry {
+func (c zapCore) Check(
+	entry zapcore.Entry,
+	checked *zapcore.CheckedEntry,
+) *zapcore.CheckedEntry {
 	if c.Enabled(entry.Level) {
 		return checked.AddCore(entry, c)
 	}

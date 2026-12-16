@@ -706,14 +706,19 @@ func TestNoGoErrorTextInProblems(t *testing.T) {
 		)
 	}
 
-	probe, err := parser.ParseFile(fset, "probe.go", `package p
+	probe, err := parser.ParseFile(
+		fset,
+		"probe.go",
+		`package p
 func a(err error) {
 	newProblem(CodeInternal, "x: "+err.Error())
 	p.Detail = err.Error()
 	p.Details["why"] = err.Error()
 	_ = Problem{Detail: err.Error()}
 	newProblem(CodeInternal, "fine")
-}`, 0)
+}`,
+		0,
+	)
 	require.NoError(t, err)
 	require.Len(t, goErrorText(fset, probe), 4, "the scan must see each kind of place")
 }
@@ -813,9 +818,11 @@ func TestSpecIsCurrent(t *testing.T) {
 
 	served, err := NewAPI(chi.NewMux(), Backend{}, "0.30.1").OpenAPI().YAML()
 	require.NoError(t, err)
-	require.Equal(t,
+	require.Equal(
+		t,
 		strings.Replace(string(want), "\n  version: v0\n", "\n  version: 0.30.1\n", 1),
-		string(served))
+		string(served),
+	)
 }
 
 // TestProblemsPageIsCurrent fails when docs/ref/api/problems.md is stale.

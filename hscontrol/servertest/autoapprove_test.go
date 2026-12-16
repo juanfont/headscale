@@ -49,12 +49,16 @@ func testAutoApprove(t *testing.T, login, approver string, atLogin bool) {
 			routes = fmt.Sprintf(`{"10.42.0.0/16":[%q]}`, approver)
 		}
 
-		pol := fmt.Sprintf(`{
+		pol := fmt.Sprintf(
+			`{
 			"groups":{"group:routers":["router@"]},
 			"tagOwners":{"tag:router":["router@"]},
 			"autoApprovers":{"routes":%s,"exitNode":[%q]},
 			"acls":[{"action":"accept","src":["*"],"dst":["*:*"]}]
-		}`, routes, approver)
+		}`,
+			routes,
+			approver,
+		)
 		_, changes, err := st.UpdatePolicy([]byte(pol))
 		require.NoError(t, err)
 		srv.App.Change(changes...)

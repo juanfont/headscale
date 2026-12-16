@@ -82,7 +82,9 @@ func TestEphemeralNodeDeleteWithConcurrentUpdate(t *testing.T) {
 		t.Logf("UpdateNode returned ok=true, valid=%v", updatedNode.Valid())
 		// This is the bug scenario - UpdateNode thinks it succeeded but node is gone
 		if updatedNode.Valid() {
-			t.Logf("WARNING: UpdateNode returned valid node but node was deleted - this indicates the race condition bug")
+			t.Logf(
+				"WARNING: UpdateNode returned valid node but node was deleted - this indicates the race condition bug",
+			)
 		}
 	} else {
 		t.Logf("UpdateNode correctly returned ok=false (node deleted in same batch)")
@@ -144,7 +146,9 @@ func TestUpdateNodeReturnsInvalidWhenDeletedInSameBatch(t *testing.T) {
 	// This is the expected behavior - if node was deleted in same batch,
 	// UpdateNode should return invalid node
 	if result.ok && result.node.Valid() {
-		t.Error("BUG: UpdateNode returned valid node even though it was deleted in same batch")
+		t.Error(
+			"BUG: UpdateNode returned valid node even though it was deleted in same batch",
+		)
 	}
 }
 
@@ -185,14 +189,20 @@ func TestPersistNodeToDBPreventsRaceCondition(t *testing.T) {
 	// Simulate what persistNodeAndRefreshPolicy does - check if node still exists
 	_, exists := store.GetNode(updatedNode.ID())
 	if !exists {
-		t.Log("SUCCESS: persistNodeAndRefreshPolicy check would prevent re-insertion of deleted node")
+		t.Log(
+			"SUCCESS: persistNodeAndRefreshPolicy check would prevent re-insertion of deleted node",
+		)
 	} else {
 		t.Error("BUG: Node still exists in NodeStore after deletion")
 	}
 
 	// The key assertion: after deletion, attempting to persist the old updatedNode
 	// should fail because the node no longer exists in NodeStore
-	assert.False(t, exists, "persistNodeAndRefreshPolicy should detect node was deleted and refuse to persist")
+	assert.False(
+		t,
+		exists,
+		"persistNodeAndRefreshPolicy should detect node was deleted and refuse to persist",
+	)
 }
 
 // TestEphemeralNodeLogoutRaceCondition tests the specific race condition that occurs
@@ -260,14 +270,22 @@ func TestEphemeralNodeLogoutRaceCondition(t *testing.T) {
 	// This is the bug - UpdateNodeFromMapRequest would get a valid node,
 	// then try to persist it, re-inserting the deleted ephemeral node.
 	if updateOk && updatedNode.Valid() {
-		t.Log("UpdateNode returned valid node, but node is deleted - this is the race condition")
+		t.Log(
+			"UpdateNode returned valid node, but node is deleted - this is the race condition",
+		)
 
 		// In the real code, this would cause persistNodeAndRefreshPolicy to be called with updatedNode
 		// The fix in persistNodeAndRefreshPolicy checks if the node still exists:
 		_, stillExists := store.GetNode(updatedNode.ID())
-		assert.False(t, stillExists, "persistNodeAndRefreshPolicy should check NodeStore and find node deleted")
+		assert.False(
+			t,
+			stillExists,
+			"persistNodeAndRefreshPolicy should check NodeStore and find node deleted",
+		)
 	} else if !updateOk || !updatedNode.Valid() {
-		t.Log("UpdateNode correctly returned invalid/not-ok result (delete happened in same batch)")
+		t.Log(
+			"UpdateNode correctly returned invalid/not-ok result (delete happened in same batch)",
+		)
 	}
 }
 
@@ -341,12 +359,18 @@ func TestUpdateNodeFromMapRequestEphemeralLogoutSequence(t *testing.T) {
 		// The fix: persistNodeAndRefreshPolicy must check NodeStore before persisting
 		_, checkExists := store.GetNode(result.node.ID())
 		if checkExists {
-			t.Error("BUG: Node still exists in NodeStore after deletion - should be impossible")
+			t.Error(
+				"BUG: Node still exists in NodeStore after deletion - should be impossible",
+			)
 		} else {
-			t.Log("SUCCESS: persistNodeAndRefreshPolicy would detect node is deleted and refuse to persist")
+			t.Log(
+				"SUCCESS: persistNodeAndRefreshPolicy would detect node is deleted and refuse to persist",
+			)
 		}
 	} else {
-		t.Log("UpdateNode correctly indicated node was deleted (returned invalid or not-ok)")
+		t.Log(
+			"UpdateNode correctly indicated node was deleted (returned invalid or not-ok)",
+		)
 	}
 
 	// Final assertion: node must not exist
@@ -401,8 +425,16 @@ func TestUpdateNodeDeletedInSameBatchReturnsInvalid(t *testing.T) {
 	// After c6b09289988f34398eb3157e31ba092eb8721a9f, when UPDATE and DELETE
 	// are in the same batch with DELETE after UPDATE, UpdateNode returns
 	// the state after the batch is applied - which means the node doesn't exist
-	assert.False(t, result.ok, "UpdateNode should return ok=false when node deleted in same batch")
-	assert.False(t, result.node.Valid(), "UpdateNode should return invalid node when node deleted in same batch")
+	assert.False(
+		t,
+		result.ok,
+		"UpdateNode should return ok=false when node deleted in same batch",
+	)
+	assert.False(
+		t,
+		result.node.Valid(),
+		"UpdateNode should return invalid node when node deleted in same batch",
+	)
 }
 
 // TestPersistNodeToDBChecksNodeStoreBeforePersist verifies that persistNodeAndRefreshPolicy

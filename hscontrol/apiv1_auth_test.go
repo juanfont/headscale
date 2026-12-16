@@ -39,7 +39,10 @@ func seedAuthRequest(
 			Hostinfo:   &tailcfg.Hostinfo{Hostname: hostname},
 		}
 
-		require.NoError(t, app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(regData)))
+		require.NoError(
+			t,
+			app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(regData)),
+		)
 	}
 }
 
@@ -63,7 +66,8 @@ func TestAPIV1AuthRegister(t *testing.T) {
 
 		authID := types.MustAuthID()
 		seedAuthRequest(
-			"alice", authID,
+			"alice",
+			authID,
 			key.NewMachine().Public(),
 			key.NewNode().Public(),
 			key.NewDisco().Public(),
@@ -96,8 +100,12 @@ func TestAPIV1AuthRegister(t *testing.T) {
 	t.Run("invalid auth_id parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
 		seedUsers("alice")(t, h.app)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/auth/register",
-			[]byte(`{"user":"alice","authId":"not-a-valid-auth-id"}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/auth/register",
+			[]byte(`{"user":"alice","authId":"not-a-valid-auth-id"}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
@@ -128,13 +136,24 @@ func TestAPIV1AuthAnsweredOnce(t *testing.T) {
 	seedUsers("alice")(t, h.app)
 
 	authID := types.MustAuthID()
-	require.NoError(t, h.app.state.SetAuthCacheEntry(authID, types.NewSSHCheckAuthRequest(1, 2)))
+	require.NoError(
+		t,
+		h.app.state.SetAuthCacheEntry(authID, types.NewSSHCheckAuthRequest(1, 2)),
+	)
 
-	register := h.callHuma(http.MethodPost, "/api/v1/auth/register", fmt.Appendf(nil, `{"user":"alice","authId":%q}`, authID.Raw()))
+	register := h.callHuma(
+		http.MethodPost,
+		"/api/v1/auth/register",
+		fmt.Appendf(nil, `{"user":"alice","authId":%q}`, authID.Raw()),
+	)
 	assertStatus(t, register, http.StatusBadRequest)
 
 	body := fmt.Appendf(nil, `{"authId":%q}`, authID.Raw())
-	require.Equal(t, http.StatusOK, h.callHuma(http.MethodPost, "/api/v1/auth/reject", body).status)
+	require.Equal(
+		t,
+		http.StatusOK,
+		h.callHuma(http.MethodPost, "/api/v1/auth/reject", body).status,
+	)
 
 	for _, verb := range []string{"approve", "reject"} {
 		res := h.callHuma(http.MethodPost, "/api/v1/auth/"+verb, body)
@@ -158,7 +177,11 @@ func TestAPIV1AuthApprove(t *testing.T) {
 		assert.JSONEq(t, `{}`, string(res.body))
 
 		verdict := authReq.Verdict()
-		assert.True(t, verdict.Accept(), "approve must finish the session with a passing verdict")
+		assert.True(
+			t,
+			verdict.Accept(),
+			"approve must finish the session with a passing verdict",
+		)
 	})
 
 	// A registration is approved by auth register, which makes its node;
@@ -184,8 +207,12 @@ func TestAPIV1AuthApprove(t *testing.T) {
 	// Malformed auth_id: AuthApprove returns codes.InvalidArgument → 400.
 	t.Run("invalid auth_id parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/auth/approve",
-			[]byte(`{"authId":"not-a-valid-auth-id"}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/auth/approve",
+			[]byte(`{"authId":"not-a-valid-auth-id"}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
@@ -213,13 +240,21 @@ func TestAPIV1AuthReject(t *testing.T) {
 		assert.JSONEq(t, `{}`, string(res.body))
 
 		verdict := authReq.Verdict()
-		assert.False(t, verdict.Accept(), "reject must finish the session with a failing verdict")
+		assert.False(
+			t,
+			verdict.Accept(),
+			"reject must finish the session with a failing verdict",
+		)
 	})
 
 	t.Run("invalid auth_id parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
-		res := h.assertParity(t, http.MethodPost, "/api/v1/auth/reject",
-			[]byte(`{"authId":"not-a-valid-auth-id"}`))
+		res := h.assertParity(
+			t,
+			http.MethodPost,
+			"/api/v1/auth/reject",
+			[]byte(`{"authId":"not-a-valid-auth-id"}`),
+		)
 		assertStatus(t, res, http.StatusBadRequest)
 	})
 
@@ -258,7 +293,11 @@ func TestAPIV1AuthApproveRefusesARegistrationThatRejectRefuses(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.status)
 
 	verdict := reg.Verdict()
-	assert.False(t, verdict.Accept(), "reject must tell the waiting client its login was refused")
+	assert.False(
+		t,
+		verdict.Accept(),
+		"reject must tell the waiting client its login was refused",
+	)
 
 	_, pending := h.app.state.GetAuthCacheEntry(authID)
 	assert.False(t, pending, "the rejected session must be released")

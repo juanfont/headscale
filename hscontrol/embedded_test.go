@@ -49,7 +49,15 @@ func TestEmbeddedNode(t *testing.T) {
 		// The context bounds the node's whole life, rejoin watcher included.
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 
-		ts, err := hscontrol.NewEmbeddedNode(ctx, srv.State(), dial, srv.URL, dir, embeddedHostname, embeddedTag)
+		ts, err := hscontrol.NewEmbeddedNode(
+			ctx,
+			srv.State(),
+			dial,
+			srv.URL,
+			dir,
+			embeddedHostname,
+			embeddedTag,
+		)
 		require.NoError(t, err)
 
 		return ts, func() {
@@ -90,7 +98,11 @@ func TestEmbeddedNode(t *testing.T) {
 		assert.Equal(t, embeddedHostname, nodes[0].GivenName())
 		assert.True(t, nodes[0].IsTagged())
 		assert.False(t, nodes[0].UserID().Valid(), "an embedded node belongs to no user")
-		assert.True(t, nodes[0].Approved(), "headscale's own node must not wait for approval")
+		assert.True(
+			t,
+			nodes[0].Approved(),
+			"headscale's own node must not wait for approval",
+		)
 
 		firstID = nodes[0].ID()
 	})

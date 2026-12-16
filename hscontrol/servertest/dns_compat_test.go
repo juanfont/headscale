@@ -52,15 +52,30 @@ func dnsNetmap(t *testing.T, prefixV4 netip.Prefix, magicDNS bool) *netmap.Netwo
 	}
 
 	srv := servertest.NewServer(t, opts...)
-	client := servertest.NewClient(t, srv, "node", servertest.WithUser(srv.CreateUser(t, "dns")))
-	client.WaitForCondition(t, "dns config", 10*time.Second, func(nm *netmap.NetworkMap) bool {
-		return nm != nil && nm.SelfNode.Valid() && nm.DNS.Proxied == magicDNS
-	})
+	client := servertest.NewClient(
+		t,
+		srv,
+		"node",
+		servertest.WithUser(srv.CreateUser(t, "dns")),
+	)
+	client.WaitForCondition(
+		t,
+		"dns config",
+		10*time.Second,
+		func(nm *netmap.NetworkMap) bool {
+			return nm != nil && nm.SelfNode.Valid() && nm.DNS.Proxied == magicDNS
+		},
+	)
 
 	nm := client.Netmap()
-	require.True(t, slices.ContainsFunc(nm.GetAddresses().AsSlice(), func(p netip.Prefix) bool {
-		return prefixV4.Contains(p.Addr())
-	}), "node address outside prefixes.v4 %s", prefixV4)
+	require.True(
+		t,
+		slices.ContainsFunc(nm.GetAddresses().AsSlice(), func(p netip.Prefix) bool {
+			return prefixV4.Contains(p.Addr())
+		}),
+		"node address outside prefixes.v4 %s",
+		prefixV4,
+	)
 
 	return nm
 }
@@ -72,7 +87,16 @@ func dnsNetmap(t *testing.T, prefixV4 netip.Prefix, magicDNS bool) *netmap.Netwo
 func TestMagicDNSReverseRoutesCompat(t *testing.T) {
 	t.Parallel()
 
-	files, err := filepath.Glob(filepath.Join("..", "policy", "v2", "testdata", "dns_results", "dns-reverse-*.hujson"))
+	files, err := filepath.Glob(
+		filepath.Join(
+			"..",
+			"policy",
+			"v2",
+			"testdata",
+			"dns_results",
+			"dns-reverse-*.hujson",
+		),
+	)
 	require.NoError(t, err)
 	require.NotEmpty(t, files)
 
@@ -83,7 +107,12 @@ func TestMagicDNSReverseRoutesCompat(t *testing.T) {
 		// SaaS refuses an ipPool outside CGNAT, as headscale refuses such
 		// prefixes.
 		if c.Error {
-			assert.Contains(t, c.Input.APIResponseBody.Message, "must be within CGNAT range", c.TestID)
+			assert.Contains(
+				t,
+				c.Input.APIResponseBody.Message,
+				"must be within CGNAT range",
+				c.TestID,
+			)
 
 			continue
 		}

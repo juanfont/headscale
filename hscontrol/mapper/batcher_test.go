@@ -48,7 +48,12 @@ type testBatcherWrapper struct {
 	connectGens sync.Map // types.NodeID → uint64
 }
 
-func (t *testBatcherWrapper) AddNode(id types.NodeID, c chan<- *tailcfg.MapResponse, version tailcfg.CapabilityVersion, stop func()) error {
+func (t *testBatcherWrapper) AddNode(
+	id types.NodeID,
+	c chan<- *tailcfg.MapResponse,
+	version tailcfg.CapabilityVersion,
+	stop func(),
+) error {
 	// Mark node as online in state before AddNode to match production behavior
 	// This ensures the NodeStore has correct online status for change processing
 	if t.state != nil {
@@ -76,7 +81,10 @@ func (t *testBatcherWrapper) AddNode(id types.NodeID, c chan<- *tailcfg.MapRespo
 	return nil
 }
 
-func (t *testBatcherWrapper) RemoveNode(id types.NodeID, c chan<- *tailcfg.MapResponse) bool {
+func (t *testBatcherWrapper) RemoveNode(
+	id types.NodeID,
+	c chan<- *tailcfg.MapResponse,
+) bool {
 	// Mark node as offline in state BEFORE removing from batcher
 	// This ensures the NodeStore has correct offline status when the change is processed
 	if t.state != nil {
@@ -193,7 +201,11 @@ func setupBatcherWithTestData(
 				WriteAheadLog: true,
 			},
 		},
-		Prefixes:  types.PrefixesConfig{V4: &prefixV4, V6: &prefixV6, Allocation: types.IPAllocationStrategySequential},
+		Prefixes: types.PrefixesConfig{
+			V4:         &prefixV4,
+			V6:         &prefixV6,
+			Allocation: types.IPAllocationStrategySequential,
+		},
 		DNSConfig: types.DNSConfig{BaseDomain: "headscale.test"},
 		Policy: types.PolicyConfig{
 			Mode: types.PolicyModeDB,
@@ -398,8 +410,15 @@ func stopEach(t *testing.T, setup func(tb testing.TB, before func(part string)))
 			return left
 		}
 
-		if !assert.Eventually(t, func() bool { return len(left()) == 0 }, 5*time.Second, 10*time.Millisecond,
-			"stopped before part %d: still running: %v", n, left()) {
+		if !assert.Eventually(
+			t,
+			func() bool { return len(left()) == 0 },
+			5*time.Second,
+			10*time.Millisecond,
+			"stopped before part %d: still running: %v",
+			n,
+			left(),
+		) {
 			return nil
 		}
 
@@ -427,8 +446,12 @@ func TestSetupBatcherStoppedHalfWay(t *testing.T) {
 			before(part)
 		})
 	}))
-	assert.Equal(t, map[string]bool{"database": true, "state": true, "batcher": true}, made,
-		"the walk stopped before each part")
+	assert.Equal(
+		t,
+		map[string]bool{"database": true, "state": true, "batcher": true},
+		made,
+		"the walk stopped before each part",
+	)
 }
 
 // TestStopEachReportsTheSetup: a setup that fails for a reason of its own,
@@ -521,7 +544,12 @@ func TestStopEachReportsTheSetup(t *testing.T) {
 				tt.check(tb, openDB(tb, tt.fails))
 			})
 			require.ErrorContains(t, err, tt.want)
-			assert.Equal(t, registered, cleaned, "every run's cleanups ran, the failed one's too")
+			assert.Equal(
+				t,
+				registered,
+				cleaned,
+				"every run's cleanups ran, the failed one's too",
+			)
 		})
 	}
 
@@ -626,7 +654,12 @@ func assertDERPMapResponse(t *testing.T, resp *tailcfg.MapResponse) {
 
 	assert.NotNil(t, resp.DERPMap, "DERPMap should not be nil in response")
 	assert.Len(t, resp.DERPMap.Regions, 1, "Expected exactly one DERP region in response")
-	assert.Equal(t, tailcfg.DERPRegionID(999), resp.DERPMap.Regions[999].RegionID, "Expected DERP region ID to be 999")
+	assert.Equal(
+		t,
+		tailcfg.DERPRegionID(999),
+		resp.DERPMap.Regions[999].RegionID,
+		"Expected DERP region ID to be 999",
+	)
 }
 
 func assertOnlineMapResponse(t *testing.T, resp *tailcfg.MapResponse, expected bool) {
@@ -697,7 +730,10 @@ func (n *node) start() {
 								break
 							}
 
-							if n.maxPeersCount.CompareAndSwap(current, int64(info.PeerCount)) {
+							if n.maxPeersCount.CompareAndSwap(
+								current,
+								int64(info.PeerCount),
+							) {
 								break
 							}
 						}
@@ -712,7 +748,10 @@ func (n *node) start() {
 								break
 							}
 
-							if n.maxPeersCount.CompareAndSwap(current, int64(info.PatchCount)) {
+							if n.maxPeersCount.CompareAndSwap(
+								current,
+								int64(info.PatchCount),
+							) {
 								break
 							}
 						}
@@ -786,13 +825,23 @@ func TestEnhancedNodeTracking(t *testing.T) {
 
 	// Wait for tracking goroutine to process the update
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		assert.GreaterOrEqual(c, testNode.updateCount.Load(), int64(1), "should have processed the update")
+		assert.GreaterOrEqual(
+			c,
+			testNode.updateCount.Load(),
+			int64(1),
+			"should have processed the update",
+		)
 	}, time.Second, 10*time.Millisecond, "waiting for update to be processed")
 
 	// Check stats
 	stats := testNode.cleanup()
-	t.Logf("Enhanced tracking stats: Total=%d, Full=%d, Patch=%d, MaxPeers=%d",
-		stats.TotalUpdates, stats.FullUpdates, stats.PatchUpdates, stats.MaxPeersSeen)
+	t.Logf(
+		"Enhanced tracking stats: Total=%d, Full=%d, Patch=%d, MaxPeers=%d",
+		stats.TotalUpdates,
+		stats.FullUpdates,
+		stats.PatchUpdates,
+		stats.MaxPeersSeen,
+	)
 
 	require.Equal(t, int64(1), stats.TotalUpdates, "Expected 1 total update")
 	require.Equal(t, int64(1), stats.FullUpdates, "Expected 1 full update")
@@ -816,11 +865,20 @@ func TestEnhancedTrackingWithBatcher(t *testing.T) {
 			testNode.start()
 
 			// Connect the node to the batcher
-			_ = batcher.AddNode(testNode.n.ID, testNode.ch, tailcfg.CapabilityVersion(100), nil)
+			_ = batcher.AddNode(
+				testNode.n.ID,
+				testNode.ch,
+				tailcfg.CapabilityVersion(100),
+				nil,
+			)
 
 			// Wait for connection to be established
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assert.True(c, batcher.IsConnected(testNode.n.ID), "node should be connected")
+				assert.True(
+					c,
+					batcher.IsConnected(testNode.n.ID),
+					"node should be connected",
+				)
 			}, time.Second, 10*time.Millisecond, "waiting for node connection")
 
 			// Generate work and wait for updates to be processed
@@ -830,13 +888,23 @@ func TestEnhancedTrackingWithBatcher(t *testing.T) {
 
 			// Wait for updates to be processed (at least 1 update received)
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assert.GreaterOrEqual(c, testNode.updateCount.Load(), int64(1), "should have received updates")
+				assert.GreaterOrEqual(
+					c,
+					testNode.updateCount.Load(),
+					int64(1),
+					"should have received updates",
+				)
 			}, time.Second, 10*time.Millisecond, "waiting for updates to be processed")
 
 			// Check stats
 			stats := testNode.cleanup()
-			t.Logf("Enhanced tracking with batcher: Total=%d, Full=%d, Patch=%d, MaxPeers=%d",
-				stats.TotalUpdates, stats.FullUpdates, stats.PatchUpdates, stats.MaxPeersSeen)
+			t.Logf(
+				"Enhanced tracking with batcher: Total=%d, Full=%d, Patch=%d, MaxPeers=%d",
+				stats.TotalUpdates,
+				stats.FullUpdates,
+				stats.PatchUpdates,
+				stats.MaxPeersSeen,
+			)
 
 			if stats.TotalUpdates == 0 {
 				t.Error(
@@ -919,7 +987,12 @@ func TestBatcherScalabilityAllToAll(t *testing.T) {
 
 					for i := range allNodes {
 						node := &allNodes[i]
-						_ = batcher.AddNode(node.n.ID, node.ch, tailcfg.CapabilityVersion(100), nil)
+						_ = batcher.AddNode(
+							node.n.ID,
+							node.ch,
+							tailcfg.CapabilityVersion(100),
+							nil,
+						)
 
 						// Issue full update after each join to ensure connectivity
 						batcher.AddWork(change.FullUpdate())
@@ -931,7 +1004,10 @@ func TestBatcherScalabilityAllToAll(t *testing.T) {
 					}
 
 					joinTime := time.Since(startTime)
-					t.Logf("All nodes joined in %v, waiting for full connectivity...", joinTime)
+					t.Logf(
+						"All nodes joined in %v, waiting for full connectivity...",
+						joinTime,
+					)
 
 					// Wait for all updates to propagate until all nodes achieve connectivity
 					expectedPeers := tc.nodeCount - 1 // Each node should see all others except itself
@@ -949,10 +1025,20 @@ func TestBatcherScalabilityAllToAll(t *testing.T) {
 						}
 
 						progress := float64(connectedCount) / float64(len(allNodes)) * 100
-						t.Logf("Progress: %d/%d nodes (%.1f%%) have seen %d+ peers",
-							connectedCount, len(allNodes), progress, expectedPeers)
+						t.Logf(
+							"Progress: %d/%d nodes (%.1f%%) have seen %d+ peers",
+							connectedCount,
+							len(allNodes),
+							progress,
+							expectedPeers,
+						)
 
-						assert.Equal(c, len(allNodes), connectedCount, "all nodes should achieve full connectivity")
+						assert.Equal(
+							c,
+							len(allNodes),
+							connectedCount,
+							"all nodes should achieve full connectivity",
+						)
 					}, 5*time.Minute, 5*time.Second, "waiting for full connectivity")
 
 					t.Logf("All nodes achieved full connectivity")
@@ -968,7 +1054,11 @@ func TestBatcherScalabilityAllToAll(t *testing.T) {
 					// Wait for all nodes to be disconnected
 					assert.EventuallyWithT(t, func(c *assert.CollectT) {
 						for i := range allNodes {
-							assert.False(c, batcher.IsConnected(allNodes[i].n.ID), "node should be disconnected")
+							assert.False(
+								c,
+								batcher.IsConnected(allNodes[i].n.ID),
+								"node should be disconnected",
+							)
 						}
 					}, 5*time.Second, 50*time.Millisecond, "waiting for nodes to disconnect")
 
@@ -1002,29 +1092,43 @@ func TestBatcherScalabilityAllToAll(t *testing.T) {
 
 						// Collect details for first few nodes or failing nodes
 						if len(nodeDetails) < 10 || stats.MaxPeersSeen < expectedPeers {
-							nodeDetails = append(nodeDetails,
+							nodeDetails = append(
+								nodeDetails,
 								fmt.Sprintf(
 									"Node %d: %d updates (%d full), max %d peers",
 									node.n.ID,
 									stats.TotalUpdates,
 									stats.FullUpdates,
 									stats.MaxPeersSeen,
-								))
+								),
+							)
 						}
 					}
 
 					// Final results
-					t.Logf("ALL-TO-ALL RESULTS: %d nodes, %d total updates (%d full)",
-						len(allNodes), totalUpdates, totalFull)
+					t.Logf(
+						"ALL-TO-ALL RESULTS: %d nodes, %d total updates (%d full)",
+						len(allNodes),
+						totalUpdates,
+						totalFull,
+					)
 					t.Logf(
 						"  Connectivity: %d/%d nodes successful (%.1f%%)",
 						successfulNodes,
 						len(allNodes),
 						float64(successfulNodes)/float64(len(allNodes))*100,
 					)
-					t.Logf("  Peers seen: min=%d, max=%d, expected=%d",
-						minPeersSeen, maxPeersGlobal, expectedPeers)
-					t.Logf("  Timing: join=%v, total=%v", joinTime, totalTime)
+					t.Logf(
+						"  Peers seen: min=%d, max=%d, expected=%d",
+						minPeersSeen,
+						maxPeersGlobal,
+						expectedPeers,
+					)
+					t.Logf(
+						"  Timing: join=%v, total=%v",
+						joinTime,
+						totalTime,
+					)
 
 					// Show sample of node details
 					if len(nodeDetails) > 0 {
@@ -1049,15 +1153,24 @@ func TestBatcherScalabilityAllToAll(t *testing.T) {
 					} else {
 						// This should not happen since we loop until success, but handle it just in case
 						failedNodes := len(allNodes) - successfulNodes
-						t.Errorf("UNEXPECTED: %d/%d nodes still failed after waiting for connectivity (expected %d, some saw %d-%d)",
-							failedNodes, len(allNodes), expectedPeers, minPeersSeen, maxPeersGlobal)
+						t.Errorf(
+							"UNEXPECTED: %d/%d nodes still failed after waiting for connectivity (expected %d, some saw %d-%d)",
+							failedNodes,
+							len(allNodes),
+							expectedPeers,
+							minPeersSeen,
+							maxPeersGlobal,
+						)
 
 						// Show details of failed nodes for debugging
 						if len(nodeDetails) > 5 {
 							t.Logf("Failed nodes details:")
 
 							for _, detail := range nodeDetails[5:] {
-								if !strings.Contains(detail, fmt.Sprintf("max %d peers", expectedPeers)) {
+								if !strings.Contains(
+									detail,
+									fmt.Sprintf("max %d peers", expectedPeers),
+								) {
 									t.Logf("  %s", detail)
 								}
 							}
@@ -1310,7 +1423,12 @@ func TestBatcherWorkQueueBatching(t *testing.T) {
 			testNodes := testData.Nodes
 
 			ch := make(chan *tailcfg.MapResponse, 10)
-			_ = batcher.AddNode(testNodes[0].n.ID, ch, tailcfg.CapabilityVersion(100), nil)
+			_ = batcher.AddNode(
+				testNodes[0].n.ID,
+				ch,
+				tailcfg.CapabilityVersion(100),
+				nil,
+			)
 
 			// Track update content for validation
 			var receivedUpdates []*tailcfg.MapResponse
@@ -1350,8 +1468,12 @@ func TestBatcherWorkQueueBatching(t *testing.T) {
 					// The wrapper's NodeOnline is about this node itself, which is
 					// not among its peers, so it leaves nothing to send.
 					expectedUpdates := 6
-					t.Logf("Received %d updates from %d changes (expected %d)",
-						updateCount, 5, expectedUpdates)
+					t.Logf(
+						"Received %d updates from %d changes (expected %d)",
+						updateCount,
+						5,
+						expectedUpdates,
+					)
 
 					if updateCount != expectedUpdates {
 						t.Errorf(
@@ -1373,8 +1495,11 @@ func TestBatcherWorkQueueBatching(t *testing.T) {
 					}
 
 					if validUpdates != updateCount {
-						t.Errorf("Expected all %d updates to be valid, but only %d were valid",
-							updateCount, validUpdates)
+						t.Errorf(
+							"Expected all %d updates to be valid, but only %d were valid",
+							updateCount,
+							validUpdates,
+						)
 					}
 
 					return
@@ -1403,7 +1528,10 @@ func TestBatcherCoalescesPolicyRecomputesPerTick(t *testing.T) {
 			batcher := testData.Batcher
 			for i := range testData.Nodes {
 				n := &testData.Nodes[i]
-				require.NoError(t, batcher.AddNode(n.n.ID, n.ch, tailcfg.CapabilityVersion(100), nil))
+				require.NoError(
+					t,
+					batcher.AddNode(n.n.ID, n.ch, tailcfg.CapabilityVersion(100), nil),
+				)
 			}
 
 			// Separate AddWork calls can straddle a tick and legitimately produce two responses.
@@ -1450,9 +1578,14 @@ func TestBatcherCoalescesPolicyRecomputesPerTick(t *testing.T) {
 					}
 				}
 
-				assert.LessOrEqualf(t, policyResponses, 1,
+				assert.LessOrEqualf(
+					t,
+					policyResponses,
+					1,
 					"node %d received %d policy recomputes in one tick; identical recomputes must coalesce to one",
-					id, policyResponses)
+					id,
+					policyResponses,
+				)
 			}
 		})
 	}
@@ -1469,7 +1602,15 @@ func TestBatcherCoalescesPeerDeltasPerTick(t *testing.T) {
 			defer cleanup()
 
 			recv := &testData.Nodes[0]
-			require.NoError(t, testData.Batcher.Batcher.AddNode(recv.n.ID, recv.ch, tailcfg.CapabilityVersion(100), nil))
+			require.NoError(
+				t,
+				testData.Batcher.Batcher.AddNode(
+					recv.n.ID,
+					recv.ch,
+					tailcfg.CapabilityVersion(100),
+					nil,
+				),
+			)
 
 			initial := <-recv.ch
 			require.NotNil(t, initial.Node, "test sanity: initial map first")
@@ -1492,8 +1633,18 @@ func TestBatcherCoalescesPeerDeltasPerTick(t *testing.T) {
 				select {
 				case resp := <-recv.ch:
 					if resp.DERPMap != nil {
-						require.Len(t, frames, 1, "a tick of peer deltas must render as one frame")
-						assert.Len(t, frames[0].PeersChanged, len(storm)/2, "every added peer in the frame")
+						require.Len(
+							t,
+							frames,
+							1,
+							"a tick of peer deltas must render as one frame",
+						)
+						assert.Len(
+							t,
+							frames[0].PeersChanged,
+							len(storm)/2,
+							"every added peer in the frame",
+						)
 
 						return
 					}
@@ -1513,14 +1664,23 @@ func TestBatcherCoalescesPeerDeltasPerTick(t *testing.T) {
 func TestBatcherPingSurvivesFullUpdate(t *testing.T) {
 	for _, bf := range allBatcherFunctions {
 		t.Run(bf.name, func(t *testing.T) {
-			testData, cleanup := setupBatcherWithTestData(t, bf.fn, 1, 2, normalBufferSize)
+			testData, cleanup := setupBatcherWithTestData(
+				t,
+				bf.fn,
+				1,
+				2,
+				normalBufferSize,
+			)
 			defer cleanup()
 
 			batcher := testData.Batcher
 			target, other := &testData.Nodes[0], &testData.Nodes[1]
 
 			for _, n := range []*node{target, other} {
-				require.NoError(t, batcher.AddNode(n.n.ID, n.ch, tailcfg.CapabilityVersion(100), nil))
+				require.NoError(
+					t,
+					batcher.AddNode(n.n.ID, n.ch, tailcfg.CapabilityVersion(100), nil),
+				)
 			}
 
 			// Settle initial maps and online patches so only this call's
@@ -1622,7 +1782,12 @@ func TestBatcherWorkerChannelSafety(t *testing.T) {
 					ch := make(chan *tailcfg.MapResponse, 5)
 
 					// Add node and immediately queue real work
-					_ = batcher.AddNode(testNode.n.ID, ch, tailcfg.CapabilityVersion(100), nil)
+					_ = batcher.AddNode(
+						testNode.n.ID,
+						ch,
+						tailcfg.CapabilityVersion(100),
+						nil,
+					)
 					batcher.AddWork(change.DERPMap())
 
 					// Consumer goroutine to validate data and detect channel issues
@@ -1700,7 +1865,10 @@ func TestBatcherWorkerChannelSafety(t *testing.T) {
 			}
 
 			if invalidData > 0 {
-				t.Errorf("Data validation failed with %d invalid data packets", invalidData)
+				t.Errorf(
+					"Data validation failed with %d invalid data packets",
+					invalidData,
+				)
 			}
 		})
 	}
@@ -1766,7 +1934,11 @@ func TestBatcherConcurrentClients(t *testing.T) {
 									1,
 								) // Use 1 as update size since we have MapResponse
 							} else {
-								t.Errorf("Invalid update received for stable node %d: %s", nodeID, reason)
+								t.Errorf(
+									"Invalid update received for stable node %d: %s",
+									nodeID,
+									reason,
+								)
 							}
 						case <-time.After(testTimeout):
 							return
@@ -1824,7 +1996,12 @@ func TestBatcherConcurrentClients(t *testing.T) {
 
 							churningChannelsMutex.Unlock()
 
-							_ = batcher.AddNode(nodeID, ch, tailcfg.CapabilityVersion(100), nil)
+							_ = batcher.AddNode(
+								nodeID,
+								ch,
+								tailcfg.CapabilityVersion(100),
+								nil,
+							)
 
 							// Consume updates to prevent blocking
 							go func() {
@@ -1836,7 +2013,9 @@ func TestBatcherConcurrentClients(t *testing.T) {
 											return
 										}
 
-										if valid, _ := validateUpdateContent(data); valid {
+										if valid, _ := validateUpdateContent(
+											data,
+										); valid {
 											tracker.recordUpdate(
 												nodeID,
 												1,
@@ -1939,15 +2118,19 @@ func TestBatcherConcurrentClients(t *testing.T) {
 			expectedKeyUpdates := (numCycles + 6) / 7
 			totalGeneratedWork := expectedDerpUpdates + expectedFullUpdates + expectedKeyUpdates
 
-			t.Logf("Work generated: %d DERP + %d Full + %d KeyExpiry = %d total AddWork calls",
-				expectedDerpUpdates, expectedFullUpdates, expectedKeyUpdates, totalGeneratedWork)
+			t.Logf(
+				"Work generated: %d DERP + %d Full + %d KeyExpiry = %d total AddWork calls",
+				expectedDerpUpdates,
+				expectedFullUpdates,
+				expectedKeyUpdates,
+				totalGeneratedWork,
+			)
 
 			for i := range stableNodes {
 				node := &stableNodes[i]
 				if stats, exists := allStats[node.n.ID]; exists {
 					stableUpdateCount += stats.TotalUpdates
-					t.Logf("Stable node %d: %d updates",
-						node.n.ID, stats.TotalUpdates)
+					t.Logf("Stable node %d: %d updates", node.n.ID, stats.TotalUpdates)
 				}
 
 				// Verify stable clients are still connected
@@ -1963,13 +2146,19 @@ func TestBatcherConcurrentClients(t *testing.T) {
 				}
 			}
 
-			t.Logf("Total updates - Stable clients: %d, Churning clients: %d",
-				stableUpdateCount, churningUpdateCount)
+			t.Logf(
+				"Total updates - Stable clients: %d, Churning clients: %d",
+				stableUpdateCount,
+				churningUpdateCount,
+			)
 			t.Logf(
 				"Average per stable client: %.1f updates",
 				float64(stableUpdateCount)/float64(len(stableNodes)),
 			)
-			t.Logf("Panics during test: %d", finalPanicCount)
+			t.Logf(
+				"Panics during test: %d",
+				finalPanicCount,
+			)
 
 			// Validate test success criteria
 			if finalPanicCount > 0 {
@@ -2009,12 +2198,21 @@ func TestBatcherFullPeerUpdates(t *testing.T) {
 			// Connect nodes one at a time and wait for each to be connected
 			for i := range allNodes {
 				node := &allNodes[i]
-				_ = batcher.AddNode(node.n.ID, node.ch, tailcfg.CapabilityVersion(100), nil)
+				_ = batcher.AddNode(
+					node.n.ID,
+					node.ch,
+					tailcfg.CapabilityVersion(100),
+					nil,
+				)
 				t.Logf("Connected node %d (ID: %d)", i, node.n.ID)
 
 				// Wait for node to be connected
 				assert.EventuallyWithT(t, func(c *assert.CollectT) {
-					assert.True(c, batcher.IsConnected(node.n.ID), "node should be connected")
+					assert.True(
+						c,
+						batcher.IsConnected(node.n.ID),
+						"node should be connected",
+					)
 				}, time.Second, 10*time.Millisecond, "waiting for node connection")
 			}
 
@@ -2022,7 +2220,11 @@ func TestBatcherFullPeerUpdates(t *testing.T) {
 			t.Logf("Waiting for NodeCameOnline events to settle...")
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
 				for i := range allNodes {
-					assert.True(c, batcher.IsConnected(allNodes[i].n.ID), "all nodes should be connected")
+					assert.True(
+						c,
+						batcher.IsConnected(allNodes[i].n.ID),
+						"all nodes should be connected",
+					)
 				}
 			}, 5*time.Second, 50*time.Millisecond, "waiting for all nodes to connect")
 
@@ -2109,7 +2311,10 @@ func TestBatcherFullPeerUpdates(t *testing.T) {
 						}
 
 						if len(data.PeersChangedPatch) > 0 {
-							t.Logf("    Patch update with %d changes", len(data.PeersChangedPatch))
+							t.Logf(
+								"    Patch update with %d changes",
+								len(data.PeersChangedPatch),
+							)
 
 							for j, patch := range data.PeersChangedPatch[:min(3, len(data.PeersChangedPatch))] {
 								t.Logf(
@@ -2131,7 +2336,9 @@ func TestBatcherFullPeerUpdates(t *testing.T) {
 			t.Logf("Total updates received across all nodes: %d", totalUpdates)
 
 			if !foundFullUpdate {
-				t.Errorf("CRITICAL: No FULL updates received despite sending change.FullUpdateResponse()!")
+				t.Errorf(
+					"CRITICAL: No FULL updates received despite sending change.FullUpdateResponse()!",
+				)
 				t.Errorf(
 					"This confirms the bug - FullSet updates are not generating full peer responses",
 				)
@@ -2161,7 +2368,12 @@ func TestBatcherRapidReconnection(t *testing.T) {
 			for i := range allNodes {
 				node := &allNodes[i]
 
-				err := batcher.AddNode(node.n.ID, node.ch, tailcfg.CapabilityVersion(100), nil)
+				err := batcher.AddNode(
+					node.n.ID,
+					node.ch,
+					tailcfg.CapabilityVersion(100),
+					nil,
+				)
 				if err != nil {
 					t.Fatalf("Failed to add node %d: %v", i, err)
 				}
@@ -2170,7 +2382,11 @@ func TestBatcherRapidReconnection(t *testing.T) {
 			// Wait for all connections to settle
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
 				for i := range allNodes {
-					assert.True(c, batcher.IsConnected(allNodes[i].n.ID), "node should be connected")
+					assert.True(
+						c,
+						batcher.IsConnected(allNodes[i].n.ID),
+						"node should be connected",
+					)
 				}
 			}, 5*time.Second, 50*time.Millisecond, "waiting for connections to settle")
 
@@ -2191,7 +2407,12 @@ func TestBatcherRapidReconnection(t *testing.T) {
 				node := &allNodes[i]
 				newChannels[i] = make(chan *tailcfg.MapResponse, 10)
 
-				err := batcher.AddNode(node.n.ID, newChannels[i], tailcfg.CapabilityVersion(100), nil)
+				err := batcher.AddNode(
+					node.n.ID,
+					newChannels[i],
+					tailcfg.CapabilityVersion(100),
+					nil,
+				)
 				if err != nil {
 					t.Errorf("Failed to reconnect node %d: %v", i, err)
 				}
@@ -2200,7 +2421,11 @@ func TestBatcherRapidReconnection(t *testing.T) {
 			// Wait for all reconnections to settle
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
 				for i := range allNodes {
-					assert.True(c, batcher.IsConnected(allNodes[i].n.ID), "node should be reconnected")
+					assert.True(
+						c,
+						batcher.IsConnected(allNodes[i].n.ID),
+						"node should be reconnected",
+					)
 				}
 			}, 5*time.Second, 50*time.Millisecond, "waiting for reconnections to settle")
 
@@ -2218,7 +2443,10 @@ func TestBatcherRapidReconnection(t *testing.T) {
 					if !info.Connected {
 						disconnectedCount++
 
-						t.Logf("BUG REPRODUCED: Node %d shows as disconnected in debug but should be connected", i)
+						t.Logf(
+							"BUG REPRODUCED: Node %d shows as disconnected in debug but should be connected",
+							i,
+						)
 					}
 				} else {
 					disconnectedCount++
@@ -2233,7 +2461,11 @@ func TestBatcherRapidReconnection(t *testing.T) {
 			}
 
 			if disconnectedCount > 0 {
-				t.Logf("ISSUE REPRODUCED: %d/%d nodes show as disconnected in debug", disconnectedCount, len(allNodes))
+				t.Logf(
+					"ISSUE REPRODUCED: %d/%d nodes show as disconnected in debug",
+					disconnectedCount,
+					len(allNodes),
+				)
 			} else {
 				t.Logf("All nodes show as connected - working correctly")
 			}
@@ -2287,21 +2519,39 @@ func TestBatcherMultiConnection(t *testing.T) {
 			// Connect first node with initial connection.
 			t.Logf("Connecting node 1 with first connection...")
 
-			err := batcher.AddNode(node1.n.ID, node1.ch, tailcfg.CapabilityVersion(100), nil)
+			err := batcher.AddNode(
+				node1.n.ID,
+				node1.ch,
+				tailcfg.CapabilityVersion(100),
+				nil,
+			)
 			if err != nil {
 				t.Fatalf("Failed to add node1: %v", err)
 			}
 
 			// Connect second node for comparison
-			err = batcher.AddNode(node2.n.ID, node2.ch, tailcfg.CapabilityVersion(100), nil)
+			err = batcher.AddNode(
+				node2.n.ID,
+				node2.ch,
+				tailcfg.CapabilityVersion(100),
+				nil,
+			)
 			if err != nil {
 				t.Fatalf("Failed to add node2: %v", err)
 			}
 
 			// Wait for initial connections
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assert.True(c, batcher.IsConnected(node1.n.ID), "node1 should be connected")
-				assert.True(c, batcher.IsConnected(node2.n.ID), "node2 should be connected")
+				assert.True(
+					c,
+					batcher.IsConnected(node1.n.ID),
+					"node1 should be connected",
+				)
+				assert.True(
+					c,
+					batcher.IsConnected(node2.n.ID),
+					"node2 should be connected",
+				)
 			}, time.Second, 10*time.Millisecond, "waiting for initial connections")
 
 			// Add second connection for node1 (multi-connection scenario).
@@ -2309,7 +2559,12 @@ func TestBatcherMultiConnection(t *testing.T) {
 
 			secondChannel := make(chan *tailcfg.MapResponse, 10)
 
-			err = batcher.AddNode(node1.n.ID, secondChannel, tailcfg.CapabilityVersion(100), nil)
+			err = batcher.AddNode(
+				node1.n.ID,
+				secondChannel,
+				tailcfg.CapabilityVersion(100),
+				nil,
+			)
 			if err != nil {
 				t.Fatalf("Failed to add second connection for node1: %v", err)
 			}
@@ -2322,16 +2577,31 @@ func TestBatcherMultiConnection(t *testing.T) {
 
 			thirdChannel := make(chan *tailcfg.MapResponse, 10)
 
-			err = batcher.Batcher.AddNode(node1.n.ID, thirdChannel, tailcfg.CapabilityVersion(100), nil)
+			err = batcher.Batcher.AddNode(
+				node1.n.ID,
+				thirdChannel,
+				tailcfg.CapabilityVersion(100),
+				nil,
+			)
 			require.NoError(t, err)
 
 			fourthChannel := make(chan *tailcfg.MapResponse, 10)
-			err = batcher.Batcher.AddNode(node1.n.ID, fourthChannel, tailcfg.CapabilityVersion(100), nil)
+			err = batcher.Batcher.AddNode(
+				node1.n.ID,
+				fourthChannel,
+				tailcfg.CapabilityVersion(100),
+				nil,
+			)
 			require.NoError(t, err)
 
 			// The fifth connection replaces the oldest while preserving the cap.
 			fifthChannel := make(chan *tailcfg.MapResponse, 10)
-			err = batcher.Batcher.AddNode(node1.n.ID, fifthChannel, tailcfg.CapabilityVersion(100), nil)
+			err = batcher.Batcher.AddNode(
+				node1.n.ID,
+				fifthChannel,
+				tailcfg.CapabilityVersion(100),
+				nil,
+			)
 			require.NoError(t, err)
 
 			// Yield to allow connection to be processed
@@ -2346,19 +2616,28 @@ func TestBatcherMultiConnection(t *testing.T) {
 				t.Logf("Node1 debug info: %+v", info)
 
 				if info.ActiveConnections != maxConcurrentMapSessionsPerNode {
-					t.Errorf("Node1 should have %d active connections, got %d", maxConcurrentMapSessionsPerNode, info.ActiveConnections)
+					t.Errorf(
+						"Node1 should have %d active connections, got %d",
+						maxConcurrentMapSessionsPerNode,
+						info.ActiveConnections,
+					)
 				} else {
 					t.Logf("SUCCESS: Node1 correctly bounds overlapping connections")
 				}
 
 				if !info.Connected {
-					t.Errorf("Node1 should show as connected with overlapping connections")
+					t.Errorf(
+						"Node1 should show as connected with overlapping connections",
+					)
 				}
 			}
 
 			if info, exists := debugInfo[node2.n.ID]; exists {
 				if info.ActiveConnections != 1 {
-					t.Errorf("Node2 should have 1 active connection, got %d", info.ActiveConnections)
+					t.Errorf(
+						"Node2 should have 1 active connection, got %d",
+						info.ActiveConnections,
+					)
 				}
 			}
 
@@ -2391,7 +2670,11 @@ func TestBatcherMultiConnection(t *testing.T) {
 
 			// Wait for updates to propagate to at least one channel
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assert.Positive(c, len(node1.ch)+len(secondChannel)+len(thirdChannel), "should have received updates")
+				assert.Positive(
+					c,
+					len(node1.ch)+len(secondChannel)+len(thirdChannel),
+					"should have received updates",
+				)
 			}, 5*time.Second, 50*time.Millisecond, "waiting for updates to propagate")
 
 			// Verify the two newest connections receive the update.
@@ -2443,9 +2726,14 @@ func TestBatcherMultiConnection(t *testing.T) {
 				connection4Received && connection5Received {
 				t.Logf("SUCCESS: Only the four newest connections received the update")
 			} else {
-				t.Errorf("FAILURE: Bounded multi-connection broadcast failed - conn1: %t, conn2: %t, conn3: %t, conn4: %t, conn5: %t",
-					connection1Received, connection2Received, connection3Received,
-					connection4Received, connection5Received)
+				t.Errorf(
+					"FAILURE: Bounded multi-connection broadcast failed - conn1: %t, conn2: %t, conn3: %t, conn4: %t, conn5: %t",
+					connection1Received,
+					connection2Received,
+					connection3Received,
+					connection4Received,
+					connection5Received,
+				)
 			}
 
 			// Test connection removal and verify remaining connections still work.
@@ -2464,11 +2752,16 @@ func TestBatcherMultiConnection(t *testing.T) {
 			debugInfo2 := batcher.Debug()
 			if info, exists := debugInfo2[node1.n.ID]; exists {
 				if info.ActiveConnections != maxConcurrentMapSessionsPerNode-1 {
-					t.Errorf("Node1 should have %d active connections after removal, got %d",
-						maxConcurrentMapSessionsPerNode-1, info.ActiveConnections)
+					t.Errorf(
+						"Node1 should have %d active connections after removal, got %d",
+						maxConcurrentMapSessionsPerNode-1,
+						info.ActiveConnections,
+					)
 				} else {
-					t.Logf("SUCCESS: Node1 correctly shows %d active connections after removal",
-						maxConcurrentMapSessionsPerNode-1)
+					t.Logf(
+						"SUCCESS: Node1 correctly shows %d active connections after removal",
+						maxConcurrentMapSessionsPerNode-1,
+					)
 				}
 			}
 
@@ -2495,7 +2788,9 @@ func TestBatcherMultiConnection(t *testing.T) {
 			}
 
 			if remaining1Received {
-				t.Logf("SUCCESS: Remaining connection still receives updates after removal")
+				t.Logf(
+					"SUCCESS: Remaining connection still receives updates after removal",
+				)
 			} else {
 				t.Errorf("FAILURE: Remaining connection did not receive updates")
 			}
@@ -2507,7 +2802,9 @@ func TestBatcherMultiConnection(t *testing.T) {
 			// Verify second channel no longer receives new updates after being removed
 			select {
 			case <-secondChannel:
-				t.Errorf("Removed connection still received update - this should not happen")
+				t.Errorf(
+					"Removed connection still received update - this should not happen",
+				)
 			case <-time.After(100 * time.Millisecond):
 				t.Logf("SUCCESS: Removed connection correctly no longer receives updates")
 			}
@@ -2754,7 +3051,13 @@ func TestNodeDeletedWhileChangesPending(t *testing.T) {
 	for _, batcherFunc := range allBatcherFunctions {
 		t.Run(batcherFunc.name, func(t *testing.T) {
 			// Create test environment with 3 nodes
-			testData, cleanup := setupBatcherWithTestData(t, batcherFunc.fn, 1, 3, normalBufferSize)
+			testData, cleanup := setupBatcherWithTestData(
+				t,
+				batcherFunc.fn,
+				1,
+				3,
+				normalBufferSize,
+			)
 			defer cleanup()
 
 			batcher := testData.Batcher
@@ -2763,8 +3066,12 @@ func TestNodeDeletedWhileChangesPending(t *testing.T) {
 			node2 := &testData.Nodes[1]
 			node3 := &testData.Nodes[2]
 
-			t.Logf("Testing issue #2924: Node1=%d, Node2=%d, Node3=%d",
-				node1.n.ID, node2.n.ID, node3.n.ID)
+			t.Logf(
+				"Testing issue #2924: Node1=%d, Node2=%d, Node3=%d",
+				node1.n.ID,
+				node2.n.ID,
+				node3.n.ID,
+			)
 
 			// Helper to drain channels
 			drainCh := func(ch chan *tailcfg.MapResponse) {
@@ -2788,15 +3095,51 @@ func TestNodeDeletedWhileChangesPending(t *testing.T) {
 			defer node3.cleanup()
 
 			// Connect all nodes to the batcher
-			require.NoError(t, batcher.AddNode(node1.n.ID, node1.ch, tailcfg.CapabilityVersion(100), nil))
-			require.NoError(t, batcher.AddNode(node2.n.ID, node2.ch, tailcfg.CapabilityVersion(100), nil))
-			require.NoError(t, batcher.AddNode(node3.n.ID, node3.ch, tailcfg.CapabilityVersion(100), nil))
+			require.NoError(
+				t,
+				batcher.AddNode(
+					node1.n.ID,
+					node1.ch,
+					tailcfg.CapabilityVersion(100),
+					nil,
+				),
+			)
+			require.NoError(
+				t,
+				batcher.AddNode(
+					node2.n.ID,
+					node2.ch,
+					tailcfg.CapabilityVersion(100),
+					nil,
+				),
+			)
+			require.NoError(
+				t,
+				batcher.AddNode(
+					node3.n.ID,
+					node3.ch,
+					tailcfg.CapabilityVersion(100),
+					nil,
+				),
+			)
 
 			// Wait for all nodes to be connected
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assert.True(c, batcher.IsConnected(node1.n.ID), "node1 should be connected")
-				assert.True(c, batcher.IsConnected(node2.n.ID), "node2 should be connected")
-				assert.True(c, batcher.IsConnected(node3.n.ID), "node3 should be connected")
+				assert.True(
+					c,
+					batcher.IsConnected(node1.n.ID),
+					"node1 should be connected",
+				)
+				assert.True(
+					c,
+					batcher.IsConnected(node2.n.ID),
+					"node2 should be connected",
+				)
+				assert.True(
+					c,
+					batcher.IsConnected(node3.n.ID),
+					"node3 should be connected",
+				)
 			}, 5*time.Second, 50*time.Millisecond, "waiting for nodes to connect")
 
 			// Get initial work errors count
@@ -2828,10 +3171,18 @@ func TestNodeDeletedWhileChangesPending(t *testing.T) {
 
 			// Wait for the batcher to process the removal and clean up the node
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assert.False(c, batcher.IsConnected(node3.n.ID), "node3 should be disconnected from batcher")
+				assert.False(
+					c,
+					batcher.IsConnected(node3.n.ID),
+					"node3 should be disconnected from batcher",
+				)
 			}, 5*time.Second, 50*time.Millisecond, "waiting for node removal to be processed")
 
-			t.Logf("Node %d connected in batcher after NodeRemoved: %v", node3.n.ID, batcher.IsConnected(node3.n.ID))
+			t.Logf(
+				"Node %d connected in batcher after NodeRemoved: %v",
+				node3.n.ID,
+				batcher.IsConnected(node3.n.ID),
+			)
 
 			// Now queue changes that would have caused errors before the fix
 			// With the fix, these should NOT cause "node not found" errors
@@ -2845,7 +3196,11 @@ func TestNodeDeletedWhileChangesPending(t *testing.T) {
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
 				finalWorkErrors := lfb.WorkErrors()
 				newErrors := finalWorkErrors - initialWorkErrors
-				assert.Zero(c, newErrors, "Fix for #2924: should have no work errors after node deletion")
+				assert.Zero(
+					c,
+					newErrors,
+					"Fix for #2924: should have no work errors after node deletion",
+				)
 			}, 5*time.Second, 100*time.Millisecond, "waiting for work processing to complete without errors")
 
 			// Verify remaining nodes still work correctly
@@ -2857,8 +3212,16 @@ func TestNodeDeletedWhileChangesPending(t *testing.T) {
 				// Node 1 and 2 should receive updates
 				stats1 := NodeStats{TotalUpdates: node1.updateCount.Load()}
 				stats2 := NodeStats{TotalUpdates: node2.updateCount.Load()}
-				assert.Positive(c, stats1.TotalUpdates, "node1 should have received updates")
-				assert.Positive(c, stats2.TotalUpdates, "node2 should have received updates")
+				assert.Positive(
+					c,
+					stats1.TotalUpdates,
+					"node1 should have received updates",
+				)
+				assert.Positive(
+					c,
+					stats2.TotalUpdates,
+					"node2 should have received updates",
+				)
 			}, 5*time.Second, 100*time.Millisecond, "waiting for remaining nodes to receive updates")
 		})
 	}
@@ -2867,62 +3230,134 @@ func TestNodeDeletedWhileChangesPending(t *testing.T) {
 func TestRemoveNodeChannelAlreadyRemoved(t *testing.T) {
 	for _, batcherFunc := range allBatcherFunctions {
 		t.Run(batcherFunc.name, func(t *testing.T) {
-			t.Run("marks disconnected when removed channel was last active connection", func(t *testing.T) {
-				testData, cleanup := setupBatcherWithTestData(t, batcherFunc.fn, 1, 1, normalBufferSize)
-				defer cleanup()
+			t.Run(
+				"marks disconnected when removed channel was last active connection",
+				func(t *testing.T) {
+					testData, cleanup := setupBatcherWithTestData(
+						t,
+						batcherFunc.fn,
+						1,
+						1,
+						normalBufferSize,
+					)
+					defer cleanup()
 
-				lfb := unwrapBatcher(testData.Batcher)
+					lfb := unwrapBatcher(testData.Batcher)
 
-				nodeID := testData.Nodes[0].n.ID
-				ch := make(chan *tailcfg.MapResponse, normalBufferSize)
-				require.NoError(t, lfb.AddNode(nodeID, ch, tailcfg.CapabilityVersion(100), nil))
+					nodeID := testData.Nodes[0].n.ID
+					ch := make(chan *tailcfg.MapResponse, normalBufferSize)
+					require.NoError(
+						t,
+						lfb.AddNode(nodeID, ch, tailcfg.CapabilityVersion(100), nil),
+					)
 
-				assert.EventuallyWithT(t, func(c *assert.CollectT) {
-					assert.True(c, lfb.IsConnected(nodeID), "node should be connected after AddNode")
-				}, 5*time.Second, 50*time.Millisecond, "waiting for node to be connected")
+					assert.EventuallyWithT(t, func(c *assert.CollectT) {
+						assert.True(
+							c,
+							lfb.IsConnected(nodeID),
+							"node should be connected after AddNode",
+						)
+					}, 5*time.Second, 50*time.Millisecond, "waiting for node to be connected")
 
-				nodeConn, exists := lfb.nodes.Load(nodeID)
-				require.True(t, exists, "node connection should exist")
-				require.True(t, nodeConn.removeConnectionByChannel(ch), "manual channel removal should succeed")
+					nodeConn, exists := lfb.nodes.Load(nodeID)
+					require.True(
+						t,
+						exists,
+						"node connection should exist",
+					)
+					require.True(
+						t,
+						nodeConn.removeConnectionByChannel(ch),
+						"manual channel removal should succeed",
+					)
 
-				removed := lfb.RemoveNode(nodeID, ch)
-				assert.False(t, removed, "RemoveNode should report no remaining active connections")
+					removed := lfb.RemoveNode(nodeID, ch)
+					assert.False(
+						t,
+						removed,
+						"RemoveNode should report no remaining active connections",
+					)
 
-				assert.EventuallyWithT(t, func(c *assert.CollectT) {
-					assert.False(c, lfb.IsConnected(nodeID), "node should be disconnected after last connection is gone")
-				}, 5*time.Second, 50*time.Millisecond, "waiting for node to be disconnected")
+					assert.EventuallyWithT(t, func(c *assert.CollectT) {
+						assert.False(
+							c,
+							lfb.IsConnected(nodeID),
+							"node should be disconnected after last connection is gone",
+						)
+					}, 5*time.Second, 50*time.Millisecond, "waiting for node to be disconnected")
 
-				close(ch)
-			})
+					close(ch)
+				},
+			)
 
-			t.Run("keeps connected when another connection is still active", func(t *testing.T) {
-				testData, cleanup := setupBatcherWithTestData(t, batcherFunc.fn, 1, 1, normalBufferSize)
-				defer cleanup()
+			t.Run(
+				"keeps connected when another connection is still active",
+				func(t *testing.T) {
+					testData, cleanup := setupBatcherWithTestData(
+						t,
+						batcherFunc.fn,
+						1,
+						1,
+						normalBufferSize,
+					)
+					defer cleanup()
 
-				lfb := unwrapBatcher(testData.Batcher)
+					lfb := unwrapBatcher(testData.Batcher)
 
-				nodeID := testData.Nodes[0].n.ID
-				ch1 := make(chan *tailcfg.MapResponse, normalBufferSize)
-				ch2 := make(chan *tailcfg.MapResponse, normalBufferSize)
+					nodeID := testData.Nodes[0].n.ID
+					ch1 := make(chan *tailcfg.MapResponse, normalBufferSize)
+					ch2 := make(chan *tailcfg.MapResponse, normalBufferSize)
 
-				require.NoError(t, lfb.AddNode(nodeID, ch1, tailcfg.CapabilityVersion(100), nil))
-				require.NoError(t, lfb.AddNode(nodeID, ch2, tailcfg.CapabilityVersion(100), nil))
+					require.NoError(
+						t,
+						lfb.AddNode(nodeID, ch1, tailcfg.CapabilityVersion(100), nil),
+					)
+					require.NoError(
+						t,
+						lfb.AddNode(nodeID, ch2, tailcfg.CapabilityVersion(100), nil),
+					)
 
-				assert.EventuallyWithT(t, func(c *assert.CollectT) {
-					assert.True(c, lfb.IsConnected(nodeID), "node should be connected after AddNode")
-				}, 5*time.Second, 50*time.Millisecond, "waiting for node to be connected")
+					assert.EventuallyWithT(t, func(c *assert.CollectT) {
+						assert.True(
+							c,
+							lfb.IsConnected(nodeID),
+							"node should be connected after AddNode",
+						)
+					}, 5*time.Second, 50*time.Millisecond, "waiting for node to be connected")
 
-				nodeConn, exists := lfb.nodes.Load(nodeID)
-				require.True(t, exists, "node connection should exist")
-				require.True(t, nodeConn.removeConnectionByChannel(ch1), "manual channel removal should succeed")
+					nodeConn, exists := lfb.nodes.Load(nodeID)
+					require.True(
+						t,
+						exists,
+						"node connection should exist",
+					)
+					require.True(
+						t,
+						nodeConn.removeConnectionByChannel(ch1),
+						"manual channel removal should succeed",
+					)
 
-				removed := lfb.RemoveNode(nodeID, ch1)
-				assert.True(t, removed, "RemoveNode should report node still has active connections")
-				assert.True(t, lfb.IsConnected(nodeID), "node should still be connected while another connection exists")
-				assert.Equal(t, 1, nodeConn.getActiveConnectionCount(), "exactly one active connection should remain")
+					removed := lfb.RemoveNode(nodeID, ch1)
+					assert.True(
+						t,
+						removed,
+						"RemoveNode should report node still has active connections",
+					)
+					assert.True(
+						t,
+						lfb.IsConnected(nodeID),
+						"node should still be connected while another connection exists",
+					)
+					assert.Equal(
+						t,
+						1,
+						nodeConn.getActiveConnectionCount(),
+						"exactly one active connection should remain",
+					)
 
-				close(ch1)
-			})
+					close(ch1)
+				},
+			)
 		})
 	}
 }
@@ -2945,10 +3380,18 @@ func TestAddWorkDropsEmptyChanges(t *testing.T) {
 
 	lb.b.AddWork(empty)
 
-	require.Equal(t, 0, countTotalPending(lb.b),
-		"empty change must not create pending entries on any node")
-	require.Equal(t, 0, countNodesPending(lb.b),
-		"empty change must not mark any node as having pending work")
+	require.Equal(
+		t,
+		0,
+		countTotalPending(lb.b),
+		"empty change must not create pending entries on any node",
+	)
+	require.Equal(
+		t,
+		0,
+		countNodesPending(lb.b),
+		"empty change must not mark any node as having pending work",
+	)
 }
 
 // TestAddWorkEmptyMixedWithReal ensures empty changes dropped from a batch
@@ -2964,13 +3407,22 @@ func TestAddWorkEmptyMixedWithReal(t *testing.T) {
 
 	// The real change must land for every connected node; empties must not
 	// add anything.
-	require.Equal(t, 3, countNodesPending(lb.b),
-		"all 3 nodes should have the real change pending")
+	require.Equal(
+		t,
+		3,
+		countNodesPending(lb.b),
+		"all 3 nodes should have the real change pending",
+	)
 
 	for id := range lb.channels {
 		pending := getPendingForNode(lb.b, id)
-		require.Len(t, pending, 1,
-			"node %d must have exactly the one real change pending, no empties", id)
+		require.Len(
+			t,
+			pending,
+			1,
+			"node %d must have exactly the one real change pending, no empties",
+			id,
+		)
 	}
 }
 
@@ -2985,10 +3437,13 @@ func TestAddWorkFullUpdateUnaffectedByEmpty(t *testing.T) {
 
 	for id := range lb.channels {
 		pending := getPendingForNode(lb.b, id)
-		require.Len(t, pending, 1,
-			"node %d pending should be the single full update", id)
-		require.True(t, pending[0].IsFull(),
-			"node %d pending entry must be the full update", id)
+		require.Len(t, pending, 1, "node %d pending should be the single full update", id)
+		require.True(
+			t,
+			pending[0].IsFull(),
+			"node %d pending entry must be the full update",
+			id,
+		)
 	}
 }
 
@@ -2998,7 +3453,10 @@ type failingSSHPolicyManager struct {
 	policy.PolicyManager
 }
 
-func (failingSSHPolicyManager) SSHPolicy(string, types.NodeView) (*tailcfg.SSHPolicy, error) {
+func (failingSSHPolicyManager) SSHPolicy(
+	string,
+	types.NodeView,
+) (*tailcfg.SSHPolicy, error) {
 	return nil, errInjectedSSHPolicy
 }
 
@@ -3012,7 +3470,13 @@ func TestSSHPolicyEmptyOnWire(t *testing.T) {
 		"compile error": true,
 	} {
 		t.Run(name, func(t *testing.T) {
-			testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 2, normalBufferSize)
+			testData, cleanup := setupBatcherWithTestData(
+				t,
+				NewBatcherAndMapper,
+				1,
+				2,
+				normalBufferSize,
+			)
 			defer cleanup()
 
 			if failCompile {
@@ -3026,8 +3490,14 @@ func TestSSHPolicyEmptyOnWire(t *testing.T) {
 			self := testData.Nodes[0].n.ID
 			mc := newMockNodeConnection(self)
 
-			require.NoError(t, handleNodeChange(mc, testData.Batcher.mapper, change.PolicyChange()))
-			require.NoError(t, handleNodeChange(mc, testData.Batcher.mapper, change.FullSelf(self)))
+			require.NoError(
+				t,
+				handleNodeChange(mc, testData.Batcher.mapper, change.PolicyChange()),
+			)
+			require.NoError(
+				t,
+				handleNodeChange(mc, testData.Batcher.mapper, change.FullSelf(self)),
+			)
 
 			sent := mc.getSent()
 			require.Len(t, sent, 2)
@@ -3059,8 +3529,12 @@ func TestAddWorkDeletionNotTreatedAsEmpty(t *testing.T) {
 	require.False(t, exists, "removed node must be evicted from batcher")
 
 	// Only its peers have the removal pending.
-	require.Equal(t, 2, countNodesPending(lb.b),
-		"only the deleted node's 2 peers must have the removal pending")
+	require.Equal(
+		t,
+		2,
+		countNodesPending(lb.b),
+		"only the deleted node's 2 peers must have the removal pending",
+	)
 }
 
 // TestDeleteWhileInitialMapInFlight deletes a peer while a node's initial
@@ -3131,8 +3605,12 @@ func TestDeleteWhileInitialMapInFlight(t *testing.T) {
 				initialPeers = append(initialPeers, p.ID)
 			}
 
-			require.Contains(t, initialPeers, n3.n.ID.NodeID(),
-				"the initial map predates the delete")
+			require.Contains(
+				t,
+				initialPeers,
+				n3.n.ID.NodeID(),
+				"the initial map predates the delete",
+			)
 
 			deadline := time.After(3 * time.Second)
 
@@ -3174,7 +3652,13 @@ func TestHandleNodeChangeSendsRemovalsAsDelta(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, tt.nodes, normalBufferSize)
+			testData, cleanup := setupBatcherWithTestData(
+				t,
+				NewBatcherAndMapper,
+				1,
+				tt.nodes,
+				normalBufferSize,
+			)
 			defer cleanup()
 
 			gone := tailcfg.NodeID(999)
@@ -3195,7 +3679,11 @@ func TestHandleNodeChangeSendsRemovalsAsDelta(t *testing.T) {
 			_, ok := netmap.MutationsFromMapResponse(sent[0], time.Time{})
 			assert.True(t, ok, "removal must be applicable as a delta: %+v", sent[0])
 
-			assert.Empty(t, sent[1].PeersRemoved, "full-set response must not carry removals")
+			assert.Empty(
+				t,
+				sent[1].PeersRemoved,
+				"full-set response must not carry removals",
+			)
 
 			_, tracked := mc.peers.Load(gone)
 			assert.False(t, tracked, "removed peer must leave lastSentPeers")
@@ -3207,7 +3695,13 @@ func TestHandleNodeChangeSendsRemovalsAsDelta(t *testing.T) {
 // its removal was delivered but its content was not does not repeat the
 // removal.
 func TestHandleNodeChangeRetryAfterRemoval(t *testing.T) {
-	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 2, normalBufferSize)
+	testData, cleanup := setupBatcherWithTestData(
+		t,
+		NewBatcherAndMapper,
+		1,
+		2,
+		normalBufferSize,
+	)
 	defer cleanup()
 
 	gone := tailcfg.NodeID(999)
@@ -3230,7 +3724,10 @@ func TestHandleNodeChangeRetryAfterRemoval(t *testing.T) {
 
 	err := handleNodeChange(mc, testData.Batcher.mapper, change.PolicyChange())
 	require.ErrorIs(t, err, errNoReadyConnections)
-	require.NoError(t, handleNodeChange(mc, testData.Batcher.mapper, change.PolicyChange()))
+	require.NoError(
+		t,
+		handleNodeChange(mc, testData.Batcher.mapper, change.PolicyChange()),
+	)
 
 	sent := mc.getSent()
 	require.Len(t, sent, 2, "removal once, then the retried content")
@@ -3278,7 +3775,13 @@ func TestAddNodeRemovalSurvivesPendingLoss(t *testing.T) {
 	setup := func(t *testing.T, nodes int) (*Batcher, *multiChannelNodeConn, []tailcfg.NodeID) {
 		t.Helper()
 
-		testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, nodes, normalBufferSize)
+		testData, cleanup := setupBatcherWithTestData(
+			t,
+			NewBatcherAndMapper,
+			1,
+			nodes,
+			normalBufferSize,
+		)
 		t.Cleanup(cleanup)
 
 		b := NewBatcher(time.Hour, 1, testData.Batcher.mapper)
@@ -3345,8 +3848,13 @@ func TestAddNodeRemovalSurvivesPendingLoss(t *testing.T) {
 			assert.True(t, tracked(nc, id), "current peer %d must stay tracked", id)
 		}
 
-		require.Equal(t, wantGone, tracked(nc, gone),
-			"peer %d must stay tracked until its removal is delivered", gone)
+		require.Equal(
+			t,
+			wantGone,
+			tracked(nc, gone),
+			"peer %d must stay tracked until its removal is delivered",
+			gone,
+		)
 	}
 
 	assertRemoval := func(t *testing.T, resp *tailcfg.MapResponse) {
@@ -3413,14 +3921,26 @@ func TestAddNodeRemovalSurvivesPendingLoss(t *testing.T) {
 // node's DNS config derives from its own CapMap and Hostinfo, and a
 // DNSConfig forces clients into a full netmap rebuild.
 func TestDNSConfigOnlyWithSelfRefresh(t *testing.T) {
-	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 2, normalBufferSize)
+	testData, cleanup := setupBatcherWithTestData(
+		t,
+		NewBatcherAndMapper,
+		1,
+		2,
+		normalBufferSize,
+	)
 	defer cleanup()
 
 	self := testData.Nodes[0].n.ID
 	mc := newMockNodeConnection(self)
 
-	require.NoError(t, handleNodeChange(mc, testData.Batcher.mapper, change.PolicyChange()))
-	require.NoError(t, handleNodeChange(mc, testData.Batcher.mapper, change.SelfUpdate(self)))
+	require.NoError(
+		t,
+		handleNodeChange(mc, testData.Batcher.mapper, change.PolicyChange()),
+	)
+	require.NoError(
+		t,
+		handleNodeChange(mc, testData.Batcher.mapper, change.SelfUpdate(self)),
+	)
 
 	sent := mc.getSent()
 	require.Len(t, sent, 2)
@@ -3433,7 +3953,13 @@ func TestDNSConfigOnlyWithSelfRefresh(t *testing.T) {
 // from the same state as peers (issue #3502), and a Node forces a full client
 // netmap rebuild.
 func TestSelfSentOnlyWhenChanged(t *testing.T) {
-	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 2, normalBufferSize)
+	testData, cleanup := setupBatcherWithTestData(
+		t,
+		NewBatcherAndMapper,
+		1,
+		2,
+		normalBufferSize,
+	)
 	defer cleanup()
 
 	b := testData.Batcher.Batcher
@@ -3491,7 +4017,13 @@ func TestSelfSentOnlyWhenChanged(t *testing.T) {
 // netmap rebuild, while initial maps and real changes still carry it.
 // https://github.com/juanfont/headscale/issues/3508
 func TestSSHPolicySentOnlyWhenChanged(t *testing.T) {
-	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 2, normalBufferSize)
+	testData, cleanup := setupBatcherWithTestData(
+		t,
+		NewBatcherAndMapper,
+		1,
+		2,
+		normalBufferSize,
+	)
 	defer cleanup()
 
 	b := testData.Batcher.Batcher
@@ -3500,18 +4032,26 @@ func TestSSHPolicySentOnlyWhenChanged(t *testing.T) {
 	policy := func(sshUser, group string) []byte {
 		ssh := ""
 		if sshUser != "" {
-			ssh = fmt.Sprintf(`, "ssh": [{
+			ssh = fmt.Sprintf(
+				`, "ssh": [{
 				"action": "accept",
 				"src":    ["autogroup:member"],
 				"dst":    ["autogroup:self"],
 				"users":  [%q]
-			}]`, sshUser)
+			}]`,
+				sshUser,
+			)
 		}
 
-		return fmt.Appendf(nil, `{
+		return fmt.Appendf(
+			nil,
+			`{
 			"groups": {%q: []},
 			"acls":   [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]%s
-		}`, "group:"+group, ssh)
+		}`,
+			"group:"+group,
+			ssh,
+		)
 	}
 
 	_, err := testData.State.SetPolicy(policy("root", "a"))
@@ -3562,7 +4102,12 @@ func TestSSHPolicySentOnlyWhenChanged(t *testing.T) {
 		frame := policyFrame(self.ch)[0]
 
 		if !step.wantSent {
-			assert.Nil(t, frame.SSHPolicy, "%s: unchanged SSHPolicy must be dropped", step.name)
+			assert.Nil(
+				t,
+				frame.SSHPolicy,
+				"%s: unchanged SSHPolicy must be dropped",
+				step.name,
+			)
 
 			_, delta := netmap.MutationsFromMapResponse(frame, time.Now())
 			assert.True(t, delta, "%s: frame must apply as a delta", step.name)
@@ -3570,7 +4115,12 @@ func TestSSHPolicySentOnlyWhenChanged(t *testing.T) {
 			continue
 		}
 
-		require.NotNil(t, frame.SSHPolicy, "%s: changed SSHPolicy must be sent", step.name)
+		require.NotNil(
+			t,
+			frame.SSHPolicy,
+			"%s: changed SSHPolicy must be sent",
+			step.name,
+		)
 		assert.Equal(t, step.wantSSH, len(frame.SSHPolicy.Rules) > 0, step.name)
 	}
 
@@ -3592,7 +4142,13 @@ func TestSSHPolicySentOnlyWhenChanged(t *testing.T) {
 // the same change still reaches a recipient that sees the peer, and content
 // that does not depend on seeing the peer still reaches everyone.
 func TestInvisiblePeerChangeSendsNoFrame(t *testing.T) {
-	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 2, 2, normalBufferSize)
+	testData, cleanup := setupBatcherWithTestData(
+		t,
+		NewBatcherAndMapper,
+		2,
+		2,
+		normalBufferSize,
+	)
 	defer cleanup()
 
 	b := testData.Batcher.Batcher
@@ -3628,21 +4184,40 @@ func TestInvisiblePeerChangeSendsNoFrame(t *testing.T) {
 		c       change.Change
 		carries func(*tailcfg.MapResponse) bool
 	}{
-		{"changed", change.NodeAdded(sender.n.ID), func(r *tailcfg.MapResponse) bool {
-			return len(r.PeersChanged) == 1 && r.PeersChanged[0].ID == sender.n.ID.NodeID()
-		}},
-		{"patched", change.NodeOnline(sender.n.ID), func(r *tailcfg.MapResponse) bool {
-			return len(r.PeersChangedPatch) == 1 && r.PeersChangedPatch[0].NodeID == sender.n.ID.NodeID()
-		}},
+		{
+			"changed",
+			change.NodeAdded(sender.n.ID),
+			func(r *tailcfg.MapResponse) bool {
+				return len(r.PeersChanged) == 1 &&
+					r.PeersChanged[0].ID == sender.n.ID.NodeID()
+			},
+		},
+		{
+			"patched",
+			change.NodeOnline(sender.n.ID),
+			func(r *tailcfg.MapResponse) bool {
+				return len(r.PeersChangedPatch) == 1 &&
+					r.PeersChangedPatch[0].NodeID == sender.n.ID.NodeID()
+			},
+		},
 	}
 
 	for _, tt := range peerChanges {
 		deliver(other, tt.c)
-		expectNoReceive(t, other.ch, 20*time.Millisecond, tt.name+": other cannot see sender")
+		expectNoReceive(
+			t,
+			other.ch,
+			20*time.Millisecond,
+			tt.name+": other cannot see sender",
+		)
 
 		deliver(sibling, tt.c)
-		assert.True(t, tt.carries(expectReceive(t, sibling.ch, tt.name+": sibling sees sender")),
-			"%s: sibling must get the peer", tt.name)
+		assert.True(
+			t,
+			tt.carries(expectReceive(t, sibling.ch, tt.name+": sibling sees sender")),
+			"%s: sibling must get the peer",
+			tt.name,
+		)
 	}
 
 	deliver(other, change.PeersRemoved(sender.n.ID))
@@ -3656,7 +4231,10 @@ func TestInvisiblePeerChangeSendsNoFrame(t *testing.T) {
 	deliver(other, change.NodeAdded(other.n.ID))
 	assert.NotNil(t, expectReceive(t, other.ch, "self").Node)
 
-	deliver(other, change.PingNode(other.n.ID, &tailcfg.PingRequest{URL: "https://ping.test"}))
+	deliver(
+		other,
+		change.PingNode(other.n.ID, &tailcfg.PingRequest{URL: "https://ping.test"}),
+	)
 	assert.NotNil(t, expectReceive(t, other.ch, "ping").PingRequest)
 }
 
@@ -3725,15 +4303,27 @@ func TestWorkerDefersBundleOfSlowConnection(t *testing.T) {
 		assert.False(c, nc.inFlight.Load())
 	}, 5*time.Second, time.Millisecond, "worker should finish with the bundle")
 
-	assert.Less(t, time.Since(start), 10*connectionSendWait,
-		"the sends of one bundle should not each wait for the connection")
-	assert.Equal(t, 1, nc.getActiveConnectionCount(),
-		"a connection that keeps draining is not stale")
+	assert.Less(
+		t,
+		time.Since(start),
+		10*connectionSendWait,
+		"the sends of one bundle should not each wait for the connection",
+	)
+	assert.Equal(
+		t,
+		1,
+		nc.getActiveConnectionCount(),
+		"a connection that keeps draining is not stale",
+	)
 
 	pending := getPendingForNode(b, id)
 	sent := len(bundle) - len(pending)
 	assert.Positive(t, sent, "sends should go through until the wait is used up")
 	assert.NotEmpty(t, pending, "the rest of the bundle should be deferred")
-	assert.Equal(t, bundle[sent:], pending,
-		"what was not sent should be pending, in order")
+	assert.Equal(
+		t,
+		bundle[sent:],
+		pending,
+		"what was not sent should be pending, in order",
+	)
 }

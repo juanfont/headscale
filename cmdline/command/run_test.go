@@ -112,7 +112,11 @@ func TestReuseListColumns(t *testing.T) {
 		),
 		stderr.String(),
 	)
-	require.Equal(t, "ID\n2\n", stdout.String())
+	require.Equal(
+		t,
+		"ID\n2\n",
+		stdout.String(),
+	)
 }
 
 // TestReuseSheetColumns: the columns of a sheet changed after the build do
@@ -536,7 +540,11 @@ func TestVisibleText(t *testing.T) {
 			Env{Stdout: &stdout, Stderr: &stderr},
 		),
 	)
-	require.Equal(t, `Item 1 is a\x1b[31m\u202e.`+"\n", stdout.String())
+	require.Equal(
+		t,
+		`Item 1 is a\x1b[31m\u202e.`+"\n",
+		stdout.String(),
+	)
 
 	stdout.Reset()
 	require.Equal(
@@ -753,7 +761,11 @@ func TestValid(t *testing.T) {
 		1,
 		Run(tree, []string{"get", "b"}, Env{Stdout: io.Discard, Stderr: &stderr}),
 	)
-	require.Equal(t, "Error: \"b\" is not a.\n", stderr.String())
+	require.Equal(
+		t,
+		"Error: \"b\" is not a.\n",
+		stderr.String(),
+	)
 	require.False(t, ran)
 
 	require.Equal(
@@ -798,7 +810,13 @@ func TestVerbatim(t *testing.T) {
 				Env{Stdout: &stdout, Stderr: &stderr, StdoutTerminal: screen},
 			),
 		)
-		require.Equal(t, want, stdout.String(), "a terminal: %t", screen)
+		require.Equal(
+			t,
+			want,
+			stdout.String(),
+			"a terminal: %t",
+			screen,
+		)
 		require.Empty(t, stderr.String())
 	}
 

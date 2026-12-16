@@ -47,15 +47,36 @@ func Files(cfg *types.Config) []File {
 
 	if cfg.Policy.Mode == types.PolicyModeFile && cfg.Policy.Path != "" {
 		p := cfg.AbsPath(cfg.Policy.Path)
-		files = append(files, File{Key: "policy.path", Path: p, Check: func() error { return CheckPolicyFile(p) }})
+		files = append(
+			files,
+			File{
+				Key:   "policy.path",
+				Path:  p,
+				Check: func() error { return CheckPolicyFile(p) },
+			},
+		)
 	}
 
 	for _, p := range cfg.DERP.Paths {
-		files = append(files, File{Key: "derp.paths", Path: p, Check: func() error { return CheckDERPMapFile(p) }})
+		files = append(
+			files,
+			File{
+				Key:   "derp.paths",
+				Path:  p,
+				Check: func() error { return CheckDERPMapFile(p) },
+			},
+		)
 	}
 
 	if p := cfg.DNSConfig.ExtraRecordsPath; p != "" {
-		files = append(files, File{Key: "dns.extra_records_path", Path: p, Check: func() error { return CheckExtraRecordsFile(p) }})
+		files = append(
+			files,
+			File{
+				Key:   "dns.extra_records_path",
+				Path:  p,
+				Check: func() error { return CheckExtraRecordsFile(p) },
+			},
+		)
 	}
 
 	if c, k := cfg.AbsPath(cfg.TLS.CertPath), cfg.AbsPath(cfg.TLS.KeyPath); c != "" {
@@ -74,7 +95,10 @@ func Files(cfg *types.Config) []File {
 		})
 	}
 
-	if d := cfg.AbsPath(cfg.DERP.Server.PrivateKeyPath); cfg.DERP.Server.Enabled && d != "" {
+	if d := cfg.AbsPath(
+		cfg.DERP.Server.PrivateKeyPath,
+	); cfg.DERP.Server.Enabled &&
+		d != "" {
 		files = append(files, File{
 			Key: "derp.server.private_key_path", Path: d, CreatedAtStartup: true,
 			Check: func() error { return checkDERPKey(d, noise) },
@@ -107,16 +131,19 @@ func secretFiles(cfg *types.Config) []File {
 
 	// Startup builds the provider from its settings only without a Go-only
 	// one. Bad settings are the loader's to report; this only collects keys.
-	if cfg.DNSConfig.Challenge.Provider == nil && cfg.DNSConfig.Challenge.ProviderName() != "" {
-		_, _ = cfg.DNSConfig.Challenge.NewProvider(func(key, value string) (string, error) {
-			add(key, types.Secret(value))
+	if cfg.DNSConfig.Challenge.Provider == nil &&
+		cfg.DNSConfig.Challenge.ProviderName() != "" {
+		_, _ = cfg.DNSConfig.Challenge.NewProvider(
+			func(key, value string) (string, error) {
+				add(key, types.Secret(value))
 
-			if types.Secret(value).IsFile() {
-				return value, dns.ErrSecretUnread
-			}
+				if types.Secret(value).IsFile() {
+					return value, dns.ErrSecretUnread
+				}
 
-			return value, nil
-		})
+				return value, nil
+			},
+		)
 	}
 
 	slices.SortFunc(files, func(a, b File) int { return strings.Compare(a.Key, b.Key) })
@@ -158,7 +185,15 @@ func PolicyRefusal(pol []byte, err error) map[string]any {
 	tests := make([]any, 0, len(ex.FailedTests))
 
 	for _, f := range ex.FailedTests {
-		m := map[string]any{"kind": f.Kind, "index": f.Index, "src": f.Src, "dst": f.Dst, "user": nil, "want": f.Want, "got": f.Got}
+		m := map[string]any{
+			"kind":  f.Kind,
+			"index": f.Index,
+			"src":   f.Src,
+			"dst":   f.Dst,
+			"user":  nil,
+			"want":  f.Want,
+			"got":   f.Got,
+		}
 		if f.Kind == "ssh" {
 			m["user"] = f.User
 		}
@@ -166,12 +201,22 @@ func PolicyRefusal(pol []byte, err error) map[string]any {
 		tests = append(tests, place(m, f.Line, f.Column))
 	}
 
-	return map[string]any{"policyErrors": errs, "policyErrorCount": ex.ErrorCount, "failedTests": tests, "failedTestCount": ex.FailedTestCount, "testsNotRun": ex.TestsNotRun}
+	return map[string]any{
+		"policyErrors":     errs,
+		"policyErrorCount": ex.ErrorCount,
+		"failedTests":      tests,
+		"failedTestCount":  ex.FailedTestCount,
+		"testsNotRun":      ex.TestsNotRun,
+	}
 }
 
 // CheckDERPMapFile parses a DERP map file as startup loads derp.paths.
 func CheckDERPMapFile(path string) error {
-	_, err := derp.GetDERPMap(context.Background(), types.DERPConfig{Paths: []string{path}}, "")
+	_, err := derp.GetDERPMap(
+		context.Background(),
+		types.DERPConfig{Paths: []string{path}},
+		"",
+	)
 
 	return err
 }

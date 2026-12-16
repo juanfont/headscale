@@ -24,13 +24,17 @@ func TestAPIRateLimit(t *testing.T) {
 	newRouter := func(t *testing.T, requests int) http.Handler {
 		t.Helper()
 
-		realIP, err := trustedProxyRealIP([]netip.Prefix{netip.MustParsePrefix("10.0.0.1/32")})
+		realIP, err := trustedProxyRealIP(
+			[]netip.Prefix{netip.MustParsePrefix("10.0.0.1/32")},
+		)
 		require.NoError(t, err)
 
 		noise := key.NewMachine()
 		app := &Headscale{
 			cfg: &types.Config{API: types.APIConfig{
-				CORS:      types.CORSConfig{AllowedOrigins: []string{"https://admin.example.com"}},
+				CORS: types.CORSConfig{
+					AllowedOrigins: []string{"https://admin.example.com"},
+				},
 				RateLimit: types.APIRateLimit{Requests: requests, Window: time.Minute},
 			}},
 			authProvider:     NewAuthProviderWeb(""),
@@ -69,7 +73,12 @@ func TestAPIRateLimit(t *testing.T) {
 		assert.Equal(t, http.StatusTooManyRequests, rec.Code)
 		assert.Equal(t, "60", rec.Header().Get("Retry-After"))
 
-		assert.Equal(t, http.StatusOK, get(t, h, v0, "203.0.113.2:1", "").Code, "another address")
+		assert.Equal(
+			t,
+			http.StatusOK,
+			get(t, h, v0, "203.0.113.2:1", "").Code,
+			"another address",
+		)
 	})
 
 	t.Run("each API answers in its own shape", func(t *testing.T) {
@@ -85,12 +94,18 @@ func TestAPIRateLimit(t *testing.T) {
 
 		var v2Err struct{ Status int }
 
-		require.NoError(t, json.Unmarshal(get(t, h, v2, "203.0.113.1:1", "").Body.Bytes(), &v2Err))
+		require.NoError(
+			t,
+			json.Unmarshal(get(t, h, v2, "203.0.113.1:1", "").Body.Bytes(), &v2Err),
+		)
 		assert.Equal(t, http.StatusTooManyRequests, v2Err.Status)
 
 		var status struct{ Code int }
 
-		require.NoError(t, json.Unmarshal(get(t, h, v1, "203.0.113.1:1", "").Body.Bytes(), &status))
+		require.NoError(
+			t,
+			json.Unmarshal(get(t, h, v1, "203.0.113.1:1", "").Body.Bytes(), &status),
+		)
 		assert.Equal(t, 8, status.Code, "ResourceExhausted")
 	})
 
@@ -131,9 +146,21 @@ func TestAPIRateLimit(t *testing.T) {
 	t.Run("clients behind the trusted proxy count apart", func(t *testing.T) {
 		h := newRouter(t, 1)
 
-		assert.Equal(t, http.StatusOK, get(t, h, v0, "10.0.0.1:1", "198.51.100.1").Code)
-		assert.Equal(t, http.StatusOK, get(t, h, v0, "10.0.0.1:1", "198.51.100.2").Code)
-		assert.Equal(t, http.StatusTooManyRequests, get(t, h, v0, "10.0.0.1:1", "198.51.100.1").Code)
+		assert.Equal(
+			t,
+			http.StatusOK,
+			get(t, h, v0, "10.0.0.1:1", "198.51.100.1").Code,
+		)
+		assert.Equal(
+			t,
+			http.StatusOK,
+			get(t, h, v0, "10.0.0.1:1", "198.51.100.2").Code,
+		)
+		assert.Equal(
+			t,
+			http.StatusTooManyRequests,
+			get(t, h, v0, "10.0.0.1:1", "198.51.100.1").Code,
+		)
 		// What a client prepends does not move it to another count.
 		assert.Equal(
 			t,
@@ -145,16 +172,36 @@ func TestAPIRateLimit(t *testing.T) {
 	t.Run("an untrusted peer cannot pick its address", func(t *testing.T) {
 		h := newRouter(t, 1)
 
-		assert.Equal(t, http.StatusOK, get(t, h, v0, "203.0.113.1:1", "198.51.100.1").Code)
-		assert.Equal(t, http.StatusTooManyRequests, get(t, h, v0, "203.0.113.1:1", "198.51.100.2").Code)
+		assert.Equal(
+			t,
+			http.StatusOK,
+			get(t, h, v0, "203.0.113.1:1", "198.51.100.1").Code,
+		)
+		assert.Equal(
+			t,
+			http.StatusTooManyRequests,
+			get(t, h, v0, "203.0.113.1:1", "198.51.100.2").Code,
+		)
 	})
 
 	t.Run("an IPv6 /64 counts once", func(t *testing.T) {
 		h := newRouter(t, 1)
 
-		assert.Equal(t, http.StatusOK, get(t, h, v0, "[2001:db8::1]:1", "").Code)
-		assert.Equal(t, http.StatusTooManyRequests, get(t, h, v0, "[2001:db8::2]:1", "").Code)
-		assert.Equal(t, http.StatusOK, get(t, h, v0, "[2001:db8:0:1::1]:1", "").Code)
+		assert.Equal(
+			t,
+			http.StatusOK,
+			get(t, h, v0, "[2001:db8::1]:1", "").Code,
+		)
+		assert.Equal(
+			t,
+			http.StatusTooManyRequests,
+			get(t, h, v0, "[2001:db8::2]:1", "").Code,
+		)
+		assert.Equal(
+			t,
+			http.StatusOK,
+			get(t, h, v0, "[2001:db8:0:1::1]:1", "").Code,
+		)
 	})
 
 	t.Run("0 turns it off", func(t *testing.T) {

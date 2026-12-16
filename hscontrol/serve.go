@@ -139,7 +139,8 @@ func (h *Headscale) Serve(ctx context.Context) (err error) {
 				return fmt.Errorf("creating profiling directory: %w", err)
 			}
 
-			defer profile.Start(profile.ProfilePath(profilingPath), profile.NoShutdownHook).Stop()
+			defer profile.Start(profile.ProfilePath(profilingPath), profile.NoShutdownHook).
+				Stop()
 		} else {
 			defer profile.Start(profile.NoShutdownHook).Stop()
 		}
@@ -155,7 +156,10 @@ func (h *Headscale) Serve(ctx context.Context) (err error) {
 	}
 
 	versionInfo := types.GetVersionInfo()
-	log.Info().Str("version", versionInfo.Version).Str("commit", versionInfo.Commit).Msg("starting headscale")
+	log.Info().
+		Str("version", versionInfo.Version).
+		Str("commit", versionInfo.Commit).
+		Msg("starting headscale")
 	log.Info().
 		Str("minimum_version", capver.TailscaleVersion(capver.MinSupportedCapabilityVersion)).
 		Msg("Clients with a lower minimum version will be rejected")
@@ -364,7 +368,10 @@ func (l *httpListener) shutdown(ctx context.Context) {
 }
 
 // listenSocket serves the APIs over the unix socket; see [socketHandler].
-func (h *Headscale) listenSocket(ctx context.Context, legacyAPI, tailscaleAPI, headscaleAPI http.Handler) (*httpListener, error) {
+func (h *Headscale) listenSocket(
+	ctx context.Context,
+	legacyAPI, tailscaleAPI, headscaleAPI http.Handler,
+) (*httpListener, error) {
 	err := h.ensureUnixSocketIsAbsent(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("removing old socket file: %w", err)
@@ -384,7 +391,10 @@ func (h *Headscale) listenSocket(ctx context.Context, legacyAPI, tailscaleAPI, h
 
 	// Change socket permissions
 	//nolint:noinlineerr
-	if err := os.Chmod(h.cfg.UnixSocket, fs.FileMode(h.cfg.UnixSocketPermission)); err != nil {
+	if err := os.Chmod(
+		h.cfg.UnixSocket,
+		fs.FileMode(h.cfg.UnixSocketPermission),
+	); err != nil {
 		_ = socketListener.Close()
 
 		return nil, fmt.Errorf("changing socket permission: %w", err)
@@ -401,7 +411,11 @@ func (h *Headscale) listenSocket(ctx context.Context, legacyAPI, tailscaleAPI, h
 }
 
 // listenMain binds listen_addr, with TLS when tlsConfig is set.
-func (h *Headscale) listenMain(ctx context.Context, tlsConfig *tls.Config, router http.Handler) (*httpListener, error) {
+func (h *Headscale) listenMain(
+	ctx context.Context,
+	tlsConfig *tls.Config,
+	router http.Handler,
+) (*httpListener, error) {
 	httpServer := &http.Server{
 		Addr:        string(h.cfg.Addr),
 		Handler:     router,
@@ -485,7 +499,11 @@ func (h *Headscale) listenMetrics(ctx context.Context) (*httpListener, error) {
 		return nil, nil //nolint:nilnil // nil listener means off
 	}
 
-	debugHTTPListener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", string(h.cfg.MetricsAddr))
+	debugHTTPListener, err := (&net.ListenConfig{}).Listen(
+		ctx,
+		"tcp",
+		string(h.cfg.MetricsAddr),
+	)
 	if err != nil {
 		return nil, &types.ListenerBindError{
 			Listener: "metrics",
@@ -498,7 +516,11 @@ func (h *Headscale) listenMetrics(ctx context.Context) (*httpListener, error) {
 	log.Info().
 		Msgf("listening and serving debug and metrics on: %s", h.cfg.MetricsAddr)
 
-	return &httpListener{name: "debug http server", srv: h.debugHTTPServer(), ln: debugHTTPListener}, nil
+	return &httpListener{
+		name: "debug http server",
+		srv:  h.debugHTTPServer(),
+		ln:   debugHTTPListener,
+	}, nil
 }
 
 // startEphemeralGC starts the ephemeral node garbage collector and schedules
@@ -552,7 +574,9 @@ func (h *Headscale) reload(tlsBundle *tlsBundle) {
 	if tlsBundle.Reload != nil {
 		err := tlsBundle.Reload()
 		if err != nil {
-			log.Error().Err(err).Msg("reloading TLS certificate failed, still serving the previous one")
+			log.Error().
+				Err(err).
+				Msg("reloading TLS certificate failed, still serving the previous one")
 		}
 	}
 

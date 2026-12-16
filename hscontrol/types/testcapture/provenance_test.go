@@ -48,7 +48,8 @@ func TestCapturesNameTheirCommit(t *testing.T) {
 		}
 
 		rel = filepath.ToSlash(rel)
-		if d.IsDir() || filepath.Ext(path) != ".hujson" || !strings.Contains("/"+rel, "/testdata/") {
+		if d.IsDir() || filepath.Ext(path) != ".hujson" ||
+			!strings.Contains("/"+rel, "/testdata/") {
 			return nil
 		}
 
@@ -68,7 +69,11 @@ func TestCapturesNameTheirCommit(t *testing.T) {
 				t.Errorf("%s names a commit now; delete its untraceable entry", rel)
 			}
 		case !capturedAt.Before(traceableSince) && !toolCommit.MatchString(tool):
-			t.Errorf("%s: tool_version %q names no commit; capture it again with a build of a pushed tscap commit", rel, tool)
+			t.Errorf(
+				"%s: tool_version %q names no commit; capture it again with a build of a pushed tscap commit",
+				rel,
+				tool,
+			)
 		}
 
 		return nil
@@ -83,7 +88,10 @@ func TestCapturesNameTheirCommit(t *testing.T) {
 
 	for rel := range untraceable {
 		if !listed[rel] {
-			t.Errorf("%s is listed as untraceable but is no capture; delete its entry", rel)
+			t.Errorf(
+				"%s is listed as untraceable but is no capture; delete its entry",
+				rel,
+			)
 		}
 	}
 }
@@ -125,7 +133,11 @@ func provenance(t *testing.T, path string) (time.Time, string, bool) {
 	}
 
 	if haveAt != haveV {
-		t.Fatalf("%s: has only one of captured_at and tool_version (scan: %v)", path, s.Err())
+		t.Fatalf(
+			"%s: has only one of captured_at and tool_version (scan: %v)",
+			path,
+			s.Err(),
+		)
 	}
 
 	return capturedAt, tool, haveAt

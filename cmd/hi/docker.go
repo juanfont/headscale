@@ -143,7 +143,13 @@ func runTestContainer(ctx context.Context, config *RunConfig) error {
 
 	// Extract artifacts from test containers before cleanup
 	//nolint:noinlineerr
-	if err := extractArtifactsFromContainers(ctx, resp.ID, logsDir, config.Verbose); err != nil && config.Verbose {
+	if err := extractArtifactsFromContainers(
+		ctx,
+		resp.ID,
+		logsDir,
+		config.Verbose,
+	); err != nil &&
+		config.Verbose {
 		log.Printf("Warning: failed to extract artifacts from containers: %v", err)
 	}
 
@@ -152,17 +158,28 @@ func runTestContainer(ctx context.Context, config *RunConfig) error {
 
 	// Print stats summary and check memory limits if enabled
 	if config.Stats && statsCollector != nil {
-		violations := statsCollector.PrintSummaryAndCheckLimits(config.HSMemoryLimit, config.TSMemoryLimit)
+		violations := statsCollector.PrintSummaryAndCheckLimits(
+			config.HSMemoryLimit,
+			config.TSMemoryLimit,
+		)
 		if len(violations) > 0 {
 			log.Printf("MEMORY LIMIT VIOLATIONS DETECTED:")
 			log.Printf("=================================")
 
 			for _, violation := range violations {
-				log.Printf("Container %s exceeded memory limit: %.1f MB > %.1f MB",
-					violation.ContainerName, violation.MaxMemoryMB, violation.LimitMB)
+				log.Printf(
+					"Container %s exceeded memory limit: %.1f MB > %.1f MB",
+					violation.ContainerName,
+					violation.MaxMemoryMB,
+					violation.LimitMB,
+				)
 			}
 
-			return fmt.Errorf("test failed: %d %w", len(violations), ErrMemoryLimitViolations)
+			return fmt.Errorf(
+				"test failed: %d %w",
+				len(violations),
+				ErrMemoryLimitViolations,
+			)
 		}
 	}
 
@@ -242,10 +259,19 @@ func buildTestCommand(config *RunConfig) []string {
 }
 
 // createTestContainer creates a Docker container configured for running integration tests.
-func createTestContainer(ctx context.Context, cli *client.Client, config *RunConfig, containerName, logsDir string, testCmd []string) (container.CreateResponse, error) {
+func createTestContainer(
+	ctx context.Context,
+	cli *client.Client,
+	config *RunConfig,
+	containerName, logsDir string,
+	testCmd []string,
+) (container.CreateResponse, error) {
 	pwd, err := os.Getwd()
 	if err != nil {
-		return container.CreateResponse{}, fmt.Errorf("getting working directory: %w", err)
+		return container.CreateResponse{}, fmt.Errorf(
+			"getting working directory: %w",
+			err,
+		)
 	}
 
 	projectRoot := findProjectRoot(pwd)
@@ -357,7 +383,11 @@ func createTestContainer(ctx context.Context, cli *client.Client, config *RunCon
 }
 
 // streamAndWait streams container output and waits for completion.
-func streamAndWait(ctx context.Context, cli *client.Client, containerID string) (int, error) {
+func streamAndWait(
+	ctx context.Context,
+	cli *client.Client,
+	containerID string,
+) (int, error) {
 	out, err := cli.ContainerLogs(ctx, containerID, container.LogsOptions{
 		ShowStdout: true,
 		ShowStderr: true,
@@ -376,7 +406,11 @@ func streamAndWait(ctx context.Context, cli *client.Client, containerID string) 
 		close(logsDone)
 	}()
 
-	statusCh, errCh := cli.ContainerWait(ctx, containerID, container.WaitConditionNotRunning)
+	statusCh, errCh := cli.ContainerWait(
+		ctx,
+		containerID,
+		container.WaitConditionNotRunning,
+	)
 	select {
 	case err := <-errCh:
 		if err != nil {
@@ -388,7 +422,12 @@ func streamAndWait(ctx context.Context, cli *client.Client, containerID string) 
 		select {
 		case <-logsDone:
 		case <-ctx.Done():
-			return int(status.StatusCode), fmt.Errorf("waiting for container logs: %w", ctx.Err())
+			return int(
+					status.StatusCode,
+				), fmt.Errorf(
+					"waiting for container logs: %w",
+					ctx.Err(),
+				)
 		}
 
 		return int(status.StatusCode), nil
@@ -398,7 +437,12 @@ func streamAndWait(ctx context.Context, cli *client.Client, containerID string) 
 }
 
 // waitForContainerFinalization ensures all test containers have properly finished and flushed their output.
-func waitForContainerFinalization(ctx context.Context, cli *client.Client, testContainerID string, verbose bool) error {
+func waitForContainerFinalization(
+	ctx context.Context,
+	cli *client.Client,
+	testContainerID string,
+	verbose bool,
+) error {
 	// First, get all related test containers
 	containers, err := cli.ContainerList(ctx, container.ListOptions{All: true})
 	if err != nil {
@@ -419,7 +463,9 @@ func waitForContainerFinalization(ctx context.Context, cli *client.Client, testC
 		select {
 		case <-timeout:
 			if verbose {
-				log.Printf("Timeout waiting for container finalization, proceeding with artifact extraction")
+				log.Printf(
+					"Timeout waiting for container finalization, proceeding with artifact extraction",
+				)
 			}
 
 			return nil
@@ -430,7 +476,11 @@ func waitForContainerFinalization(ctx context.Context, cli *client.Client, testC
 				inspect, err := cli.ContainerInspect(ctx, testCont.ID)
 				if err != nil {
 					if verbose {
-						log.Printf("Warning: failed to inspect container %s: %v", testCont.name, err)
+						log.Printf(
+							"Warning: failed to inspect container %s: %v",
+							testCont.name,
+							err,
+						)
 					}
 
 					continue
@@ -441,7 +491,11 @@ func waitForContainerFinalization(ctx context.Context, cli *client.Client, testC
 					allFinalized = false
 
 					if verbose {
-						log.Printf("Container %s still finalizing (state: %s)", testCont.name, inspect.State.Status)
+						log.Printf(
+							"Container %s still finalizing (state: %s)",
+							testCont.name,
+							inspect.State.Status,
+						)
 					}
 
 					break
@@ -450,7 +504,9 @@ func waitForContainerFinalization(ctx context.Context, cli *client.Client, testC
 
 			if allFinalized {
 				if verbose {
-					log.Printf("All test containers finalized, ready for artifact extraction")
+					log.Printf(
+						"All test containers finalized, ready for artifact extraction",
+					)
 				}
 
 				return nil
@@ -504,7 +560,10 @@ type DockerContext struct {
 func createDockerClient(ctx context.Context) (*client.Client, error) {
 	contextInfo, err := getCurrentDockerContext(ctx)
 	if err != nil {
-		return client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+		return client.NewClientWithOpts(
+			client.FromEnv,
+			client.WithAPIVersionNegotiation(),
+		)
 	}
 
 	var clientOpts []client.Opt
@@ -516,7 +575,11 @@ func createDockerClient(ctx context.Context) (*client.Client, error) {
 			if endpointMap, ok := endpoints.(map[string]any); ok {
 				if host, ok := endpointMap["Host"].(string); ok {
 					if runConfig.Verbose {
-						log.Printf("Using Docker host from context '%s': %s", contextInfo.Name, host)
+						log.Printf(
+							"Using Docker host from context '%s': %s",
+							contextInfo.Name,
+							host,
+						)
 					}
 
 					clientOpts = append(clientOpts, client.WithHost(host))
@@ -561,7 +624,11 @@ func getDockerSocketPath() string {
 }
 
 // checkImageAvailableLocally checks if the specified Docker image is available locally.
-func checkImageAvailableLocally(ctx context.Context, cli *client.Client, imageName string) (bool, error) {
+func checkImageAvailableLocally(
+	ctx context.Context,
+	cli *client.Client,
+	imageName string,
+) (bool, error) {
 	//nolint:staticcheck // SA1019: deprecated but functional
 	_, _, err := cli.ImageInspectWithRaw(ctx, imageName)
 	if err != nil {
@@ -578,7 +645,12 @@ func checkImageAvailableLocally(ctx context.Context, cli *client.Client, imageNa
 
 // ensureImageAvailable pulls imageName if missing, using Docker Hub
 // credentials and retrying transient errors.
-func ensureImageAvailable(ctx context.Context, cli *client.Client, imageName string, verbose bool) error {
+func ensureImageAvailable(
+	ctx context.Context,
+	cli *client.Client,
+	imageName string,
+	verbose bool,
+) error {
 	available, err := checkImageAvailableLocally(ctx, cli, imageName)
 	if err != nil {
 		return fmt.Errorf("checking local image availability: %w", err)
@@ -604,7 +676,11 @@ func ensureImageAvailable(ctx context.Context, cli *client.Client, imageName str
 	_, err = backoff.Retry(
 		ctx,
 		func() (struct{}, error) {
-			reader, pullErr := cli.ImagePull(ctx, imageName, image.PullOptions{RegistryAuth: registryAuth})
+			reader, pullErr := cli.ImagePull(
+				ctx,
+				imageName,
+				image.PullOptions{RegistryAuth: registryAuth},
+			)
 			if pullErr != nil {
 				if isPermanentDockerPullError(pullErr) {
 					return struct{}{}, backoff.Permanent(pullErr)
@@ -673,7 +749,8 @@ func listControlFiles(logsDir string) {
 
 		if entry.IsDir() {
 			// Include directories (pprof, mapresponses)
-			if strings.Contains(name, "-pprof") || strings.Contains(name, "-mapresponses") {
+			if strings.Contains(name, "-pprof") ||
+				strings.Contains(name, "-mapresponses") {
 				dataDirs = append(dataDirs, name)
 			}
 		} else {
@@ -711,7 +788,11 @@ func listControlFiles(logsDir string) {
 }
 
 // extractArtifactsFromContainers collects container logs and files from the specific test run.
-func extractArtifactsFromContainers(ctx context.Context, testContainerID, logsDir string, verbose bool) error {
+func extractArtifactsFromContainers(
+	ctx context.Context,
+	testContainerID, logsDir string,
+	verbose bool,
+) error {
 	cli, err := createDockerClient(ctx)
 	if err != nil {
 		return fmt.Errorf("creating Docker client: %w", err)
@@ -725,7 +806,11 @@ func extractArtifactsFromContainers(ctx context.Context, testContainerID, logsDi
 	}
 
 	// Get containers from the specific test run
-	currentTestContainers := getCurrentTestContainers(containers, testContainerID, verbose)
+	currentTestContainers := getCurrentTestContainers(
+		containers,
+		testContainerID,
+		verbose,
+	)
 
 	extractedCount := 0
 
@@ -734,11 +819,20 @@ func extractArtifactsFromContainers(ctx context.Context, testContainerID, logsDi
 		err := extractContainerArtifacts(ctx, cli, cont.ID, cont.name, logsDir, verbose)
 		if err != nil {
 			if verbose {
-				log.Printf("Warning: failed to extract artifacts from container %s (%s): %v", cont.name, cont.ID[:12], err)
+				log.Printf(
+					"Warning: failed to extract artifacts from container %s (%s): %v",
+					cont.name,
+					cont.ID[:12],
+					err,
+				)
 			}
 		} else {
 			if verbose {
-				log.Printf("Extracted artifacts from container %s (%s)", cont.name, cont.ID[:12])
+				log.Printf(
+					"Extracted artifacts from container %s (%s)",
+					cont.name,
+					cont.ID[:12],
+				)
 			}
 
 			extractedCount++
@@ -759,7 +853,11 @@ type testContainer struct {
 }
 
 // getCurrentTestContainers filters containers to only include those from the current test run.
-func getCurrentTestContainers(containers []container.Summary, testContainerID string, verbose bool) []testContainer {
+func getCurrentTestContainers(
+	containers []container.Summary,
+	testContainerID string,
+	verbose bool,
+) []testContainer {
 	var testRunContainers []testContainer
 
 	// Find the test container to get its run ID label
@@ -776,7 +874,11 @@ func getCurrentTestContainers(containers []container.Summary, testContainerID st
 	}
 
 	if runID == "" {
-		log.Printf("Error: test container %s missing required hi.run-id label", testContainerID[:12])
+		log.Printf(
+			"Error: test container %s missing required hi.run-id label",
+			testContainerID[:12],
+		)
+
 		return testRunContainers
 	}
 
@@ -796,7 +898,11 @@ func getCurrentTestContainers(containers []container.Summary, testContainerID st
 						name: containerName,
 					})
 					if verbose {
-						log.Printf("Including container %s (run ID: %s)", containerName, runID)
+						log.Printf(
+							"Including container %s (run ID: %s)",
+							containerName,
+							runID,
+						)
 					}
 				}
 
@@ -809,7 +915,12 @@ func getCurrentTestContainers(containers []container.Summary, testContainerID st
 }
 
 // extractContainerArtifacts saves logs and tar files from a container.
-func extractContainerArtifacts(ctx context.Context, cli *client.Client, containerID, containerName, logsDir string, verbose bool) error {
+func extractContainerArtifacts(
+	ctx context.Context,
+	cli *client.Client,
+	containerID, containerName, logsDir string,
+	verbose bool,
+) error {
 	// Ensure the logs directory exists
 	err := os.MkdirAll(logsDir, defaultDirPerm)
 	if err != nil {
@@ -826,7 +937,12 @@ func extractContainerArtifacts(ctx context.Context, cli *client.Client, containe
 }
 
 // extractContainerLogs saves the stdout and stderr logs from a container to files.
-func extractContainerLogs(ctx context.Context, cli *client.Client, containerID, containerName, logsDir string, verbose bool) error {
+func extractContainerLogs(
+	ctx context.Context,
+	cli *client.Client,
+	containerID, containerName, logsDir string,
+	verbose bool,
+) error {
 	// Get container logs
 	logReader, err := cli.ContainerLogs(ctx, containerID, container.LogsOptions{
 		ShowStdout: true,
@@ -857,13 +973,21 @@ func extractContainerLogs(ctx context.Context, cli *client.Client, containerID, 
 	// prints, such as tailscaled's AuthURL with an auth ID.
 	// Write stdout logs
 	//nolint:gosec,noinlineerr // log files should be readable
-	if err := os.WriteFile(stdoutPath, []byte(dockertestutil.Redact(stdoutBuf.String())), 0o644); err != nil {
+	if err := os.WriteFile(
+		stdoutPath,
+		[]byte(dockertestutil.Redact(stdoutBuf.String())),
+		0o644,
+	); err != nil {
 		return fmt.Errorf("writing stdout log: %w", err)
 	}
 
 	// Write stderr logs
 	//nolint:gosec,noinlineerr // log files should be readable
-	if err := os.WriteFile(stderrPath, []byte(dockertestutil.Redact(stderrBuf.String())), 0o644); err != nil {
+	if err := os.WriteFile(
+		stderrPath,
+		[]byte(dockertestutil.Redact(stderrBuf.String())),
+		0o644,
+	); err != nil {
 		return fmt.Errorf("writing stderr log: %w", err)
 	}
 

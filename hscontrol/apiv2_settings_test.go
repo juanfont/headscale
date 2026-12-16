@@ -20,7 +20,10 @@ func settingsAPIWithConfig(t *testing.T, cfg *types.Config) humatest.TestAPI {
 	t.Helper()
 
 	_, api := humatest.New(t, apiv2.Config())
-	app := createTestApp(t, func(c *types.Config) { c.Node.DeviceApproval = cfg.Node.DeviceApproval })
+	app := createTestApp(
+		t,
+		func(c *types.Config) { c.Node.DeviceApproval = cfg.Node.DeviceApproval },
+	)
 	apiv2.Register(api, apiv2.Backend{Cfg: cfg, State: app.state})
 
 	return api
@@ -57,7 +60,9 @@ func TestAPIv2SettingsComputedFields(t *testing.T) {
 		{
 			name: "https via node certificates",
 			cfg: types.Config{
-				DNSConfig: types.DNSConfig{Certificates: types.CertificatesConfig{Enabled: true}},
+				DNSConfig: types.DNSConfig{
+					Certificates: types.CertificatesConfig{Enabled: true},
+				},
 			},
 			wantHTTPS: true,
 		},
@@ -68,23 +73,31 @@ func TestAPIv2SettingsComputedFields(t *testing.T) {
 			cfg:  types.Config{TLS: types.TLSConfig{CertPath: "/x/cert.pem"}},
 		},
 		{
-			name:                "key duration 7d",
-			cfg:                 types.Config{Node: types.NodeConfig{Expiry: 7 * 24 * time.Hour}},
+			name: "key duration 7d",
+			cfg: types.Config{
+				Node: types.NodeConfig{Expiry: 7 * 24 * time.Hour},
+			},
 			wantKeyDurationDays: 7,
 		},
 		{
-			name:                "key duration 90d",
-			cfg:                 types.Config{Node: types.NodeConfig{Expiry: 90 * 24 * time.Hour}},
+			name: "key duration 90d",
+			cfg: types.Config{
+				Node: types.NodeConfig{Expiry: 90 * 24 * time.Hour},
+			},
 			wantKeyDurationDays: 90,
 		},
 		{
-			name:                "key duration truncates",
-			cfg:                 types.Config{Node: types.NodeConfig{Expiry: 36 * time.Hour}},
+			name: "key duration truncates",
+			cfg: types.Config{
+				Node: types.NodeConfig{Expiry: 36 * time.Hour},
+			},
 			wantKeyDurationDays: 1,
 		},
 		{
-			name:               "acls externally managed in file mode",
-			cfg:                types.Config{Policy: types.PolicyConfig{Mode: types.PolicyModeFile}},
+			name: "acls externally managed in file mode",
+			cfg: types.Config{
+				Policy: types.PolicyConfig{Mode: types.PolicyModeFile},
+			},
 			wantACLsExtManaged: true,
 		},
 		{
@@ -174,7 +187,14 @@ func TestAPIv2SettingsPatchUnsupported(t *testing.T) {
 func TestAPIv2SettingsNonDefaultTailnet404(t *testing.T) {
 	api := settingsAPIWithConfig(t, &types.Config{})
 
-	assert.Equal(t, http.StatusNotFound, api.Get("/api/v2/tailnet/example.com/settings").Code)
-	assert.Equal(t, http.StatusNotFound,
-		api.Patch("/api/v2/tailnet/example.com/settings", map[string]any{}).Code)
+	assert.Equal(
+		t,
+		http.StatusNotFound,
+		api.Get("/api/v2/tailnet/example.com/settings").Code,
+	)
+	assert.Equal(
+		t,
+		http.StatusNotFound,
+		api.Patch("/api/v2/tailnet/example.com/settings", map[string]any{}).Code,
+	)
 }

@@ -43,14 +43,26 @@ const watchLatest = 3 * time.Second
 // nearest ancestor, and an event counts when it names one of those names or
 // a directory above one. changed runs on one goroutine, never twice at once.
 // The returned wait returns once that goroutine has ended, after ctx.
-func WatchFile(ctx context.Context, path string, last []byte, changed func()) (func(), error) {
+func WatchFile(
+	ctx context.Context,
+	path string,
+	last []byte,
+	changed func(),
+) (func(), error) {
 	return watchFile(ctx, path, last, changed, time.After, func() {})
 }
 
 // watchFile is [WatchFile] with its timers from after: the settle time,
 // which every event that counts arms anew, and the latest time, armed by the
 // first event of a burst. read runs after each read of the file.
-func watchFile(ctx context.Context, path string, last []byte, changed func(), after func(time.Duration) <-chan time.Time, read func()) (func(), error) {
+func watchFile(
+	ctx context.Context,
+	path string,
+	last []byte,
+	changed func(),
+	after func(time.Duration) <-chan time.Time,
+	read func(),
+) (func(), error) {
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
 		return nil, fmt.Errorf("creating watcher: %w", err)
@@ -251,7 +263,9 @@ func linkChain(path string) []string {
 			target = filepath.Join(cur, target)
 		}
 
-		rest = append(strings.Split(strings.TrimPrefix(filepath.Clean(target), "/"), "/"), rest...)
+		rest = append(
+			strings.Split(strings.TrimPrefix(filepath.Clean(target), "/"), "/"),
+			rest...)
 		cur = "/"
 	}
 

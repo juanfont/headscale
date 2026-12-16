@@ -32,9 +32,18 @@ func TestExtraRecordsConcurrentUpdateNoRace(t *testing.T) {
 	// Writer: the extra-records update path.
 	wg.Go(func() {
 		for i := range iterations {
-			recs := []tailcfg.DNSRecord{{Name: "a.example.com", Type: "A", Value: "100.64.0.2"}}
+			recs := []tailcfg.DNSRecord{
+				{Name: "a.example.com", Type: "A", Value: "100.64.0.2"},
+			}
 			if i%2 == 0 {
-				recs = append(recs, tailcfg.DNSRecord{Name: "b.example.com", Type: "A", Value: "100.64.0.3"})
+				recs = append(
+					recs,
+					tailcfg.DNSRecord{
+						Name:  "b.example.com",
+						Type:  "A",
+						Value: "100.64.0.3",
+					},
+				)
 			}
 
 			cfg.SetExtraRecords(recs)

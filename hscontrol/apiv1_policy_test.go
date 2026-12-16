@@ -76,7 +76,11 @@ func TestAPIV1PolicyGet(t *testing.T) {
 
 		res := callHandler(newHumaTestHandler(app), http.MethodGet, "/api/v1/policy", nil)
 		require.Equal(t, http.StatusOK, res.status, "body: %s", res.body)
-		assert.JSONEq(t, `{"policy":`+strconv.Quote(validPolicy)+`,"updatedAt":null}`, string(res.body))
+		assert.JSONEq(
+			t,
+			`{"policy":`+strconv.Quote(validPolicy)+`,"updatedAt":null}`,
+			string(res.body),
+		)
 	})
 }
 
@@ -120,8 +124,11 @@ func TestAPIV1PolicySet(t *testing.T) {
 
 		body, err := json.Marshal(map[string]string{"policy": `{"acls":[]}`})
 		require.NoError(t, err)
-		require.Equal(t, http.StatusOK,
-			h.callHuma(http.MethodPut, "/api/v1/policy", body).status)
+		require.Equal(
+			t,
+			http.StatusOK,
+			h.callHuma(http.MethodPut, "/api/v1/policy", body).status,
+		)
 
 		before, _ := h.app.state.Filter()
 
@@ -143,8 +150,11 @@ func TestAPIV1PolicySet(t *testing.T) {
 
 		body, err := json.Marshal(map[string]string{"policy": validPolicy})
 		require.NoError(t, err)
-		require.Equal(t, http.StatusOK,
-			h.callHuma(http.MethodPut, "/api/v1/policy", body).status)
+		require.Equal(
+			t,
+			http.StatusOK,
+			h.callHuma(http.MethodPut, "/api/v1/policy", body).status,
+		)
 
 		for _, body := range []string{`{"policy":""}`, `{}`} {
 			res := h.callHuma(http.MethodPut, "/api/v1/policy", []byte(body))
@@ -164,10 +174,14 @@ func TestAPIV1PolicySet(t *testing.T) {
 		body, err := json.Marshal(map[string]string{"policy": validPolicy})
 		require.NoError(t, err)
 
-		hum := callHandler(newHumaTestHandler(humaApp), http.MethodPut, "/api/v1/policy", body)
+		hum := callHandler(
+			newHumaTestHandler(humaApp),
+			http.MethodPut,
+			"/api/v1/policy",
+			body,
+		)
 
-		assert.Equal(t, http.StatusBadRequest, hum.status,
-			"huma body: %s", hum.body)
+		assert.Equal(t, http.StatusBadRequest, hum.status, "huma body: %s", hum.body)
 	})
 }
 
@@ -224,7 +238,10 @@ func TestAPIV1PolicyCheck(t *testing.T) {
 func createFilePolicyApp(t *testing.T) *Headscale {
 	t.Helper()
 
-	return createTestApp(t, func(cfg *types.Config) { cfg.Policy.Mode = types.PolicyModeFile })
+	return createTestApp(
+		t,
+		func(cfg *types.Config) { cfg.Policy.Mode = types.PolicyModeFile },
+	)
 }
 
 // TestAPIV1PolicySetNull: /api/v1 keeps taking the text null, which installs

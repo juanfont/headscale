@@ -24,8 +24,13 @@ type ListenerBindError struct {
 }
 
 func (e *ListenerBindError) Error() string {
-	return fmt.Sprintf("binding %s listener (%s=%q): %v",
-		e.Listener, e.YAMLKey, e.Addr, e.Err)
+	return fmt.Sprintf(
+		"binding %s listener (%s=%q): %v",
+		e.Listener,
+		e.YAMLKey,
+		e.Addr,
+		e.Err,
+	)
 }
 
 func (e *ListenerBindError) Unwrap() error { return e.Err }
@@ -76,13 +81,16 @@ func ExplainBindError(err error) error {
 			return fmt.Errorf(
 				"%w\n\nHint: another process on this host is bound to the same address. "+
 					"Find it with: sudo ss -tlnp",
-				err)
+				err,
+			)
 		}
 
 		return fmt.Errorf(
 			"%w\n\nHint: another process on this host is bound to the same address. "+
 				"Find it with: sudo ss -tlnp 'sport = :%d'",
-			err, port)
+			err,
+			port,
+		)
 
 	case errors.Is(err, syscall.EACCES):
 		return fmt.Errorf(
@@ -90,7 +98,8 @@ func ExplainBindError(err error) error {
 				"CAP_NET_BIND_SERVICE. The shipped systemd unit grants this capability; "+
 				"if running manually, use sudo or "+
 				"`setcap cap_net_bind_service=+ep ./headscale`",
-			err)
+			err,
+		)
 	}
 
 	return err

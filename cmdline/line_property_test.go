@@ -108,7 +108,10 @@ func TestRapidLateFields(t *testing.T) {
 					wantCalls,
 					lookup{target, target, target, "", "target", len(argv)},
 				)
-				argv = append(argv, target)
+				argv = append(
+					argv,
+					target,
+				)
 			}
 
 			if i == len(lists) {

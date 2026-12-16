@@ -71,11 +71,14 @@ func pendingSSHCheck(
 		)
 		require.NoError(t, err)
 
-		nodes[i], _, err = b.State.HandleNodeFromPreAuthKey(tailcfg.RegisterRequest{
-			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
-			NodeKey:  key.NewNode().Public(),
-			Hostinfo: &tailcfg.Hostinfo{Hostname: name},
-		}, key.NewMachine().Public())
+		nodes[i], _, err = b.State.HandleNodeFromPreAuthKey(
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
+				NodeKey:  key.NewNode().Public(),
+				Hostinfo: &tailcfg.Hostinfo{Hostname: name},
+			},
+			key.NewMachine().Public(),
+		)
 		require.NoError(t, err)
 	}
 
@@ -184,9 +187,13 @@ func TestGetAuthRequest(t *testing.T) {
 
 		rec := api.Get(authRequestPath(id, ""), auth)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-		requireAnswer(t, `{"id": "`+string(id)+`", "kind": "sshCheck", "hostname": "",
+		requireAnswer(
+			t,
+			`{"id": "`+string(id)+`", "kind": "sshCheck", "hostname": "",
 			"source": {"id": "`+nodes[0].StringID()+`", "name": "src"},
-			"destination": {"id": "`+nodes[1].StringID()+`", "name": "dst"}}`, rec.Body.Bytes())
+			"destination": {"id": "`+nodes[1].StringID()+`", "name": "dst"}}`,
+			rec.Body.Bytes(),
+		)
 	})
 
 	t.Run("an ID no request has", func(t *testing.T) {
@@ -268,7 +275,11 @@ func TestRegisterAuthRequest(t *testing.T) {
 				p.Details["rule"],
 				sent,
 			)
-			require.Equal(t, []any{}, p.Details["scopes"])
+			require.Equal(
+				t,
+				[]any{},
+				p.Details["scopes"],
+			)
 		}
 
 		require.False(t, req.IsFinished())
@@ -384,7 +395,11 @@ func TestRegisterAnswersWhatCommitted(t *testing.T) {
 				&UserReference{ID: userIDOf(alice), LoginName: "alice"},
 				n.CreatedBy,
 			)
-			require.Equal(t, tagged, n.Owner.User == nil)
+			require.Equal(
+				t,
+				tagged,
+				n.Owner.User == nil,
+			)
 		})
 	}
 }
@@ -422,7 +437,11 @@ func TestAnswerAuthRequest(t *testing.T) {
 			CodeAuthRequestKind,
 			id,
 		)
-		require.Equal(t, "registration", p.Details["kind"])
+		require.Equal(
+			t,
+			"registration",
+			p.Details["kind"],
+		)
 		require.Equal(
 			t,
 			&ProblemObject{Kind: "authRequest", Name: "newlaptop"},
@@ -1211,7 +1230,12 @@ func TestRegisterFailureMeetsAnotherAnswer(t *testing.T) {
 			CodeTagsNotPermitted,
 			id,
 		)
-		secretProblem(t, within(t, other), CodeNotFound, id)
+		secretProblem(
+			t,
+			within(t, other),
+			CodeNotFound,
+			id,
+		)
 		require.ErrorIs(t, verdictOf(t, req).Err, state.ErrRegistrationExpired)
 		require.Equal(t, before, b.State.ListNodes().Len(), "no node")
 	})

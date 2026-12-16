@@ -24,7 +24,12 @@ func TestPingTracker_RegisterComplete(t *testing.T) {
 
 	select {
 	case latency := <-ch:
-		assert.GreaterOrEqual(t, latency, time.Duration(0), "latency should be non-negative")
+		assert.GreaterOrEqual(
+			t,
+			latency,
+			time.Duration(0),
+			"latency should be non-negative",
+		)
 		assert.Less(t, latency, 5*time.Second, "latency should be reasonable")
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for ping response")
@@ -166,7 +171,12 @@ func TestPingTracker_LatencyNonNegative(t *testing.T) {
 
 	select {
 	case latency := <-ch:
-		assert.GreaterOrEqual(t, latency, time.Duration(0), "latency should be non-negative")
+		assert.GreaterOrEqual(
+			t,
+			latency,
+			time.Duration(0),
+			"latency should be non-negative",
+		)
 		assert.Less(t, latency, 5*time.Second, "latency should be reasonable")
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out")
@@ -223,8 +233,16 @@ func TestPingTracker_C2NSeparateFromPings(t *testing.T) {
 	pingID, _ := pt.register(types.NodeID(1))
 	c2nID, _ := pt.registerC2N(types.NodeID(1))
 
-	assert.False(t, pt.completeC2N(pingID, nil), "ping ID must not complete a c2n request")
-	assert.False(t, pt.complete(c2nID), "c2n ID must not complete a ping")
+	assert.False(
+		t,
+		pt.completeC2N(pingID, nil),
+		"ping ID must not complete a c2n request",
+	)
+	assert.False(
+		t,
+		pt.complete(c2nID),
+		"c2n ID must not complete a ping",
+	)
 }
 
 func TestPingTracker_DrainC2N(t *testing.T) {
@@ -251,12 +269,28 @@ func TestPingTracker_ClientUpdate(t *testing.T) {
 	assert.False(t, pt.updating(types.NodeID(1), "1.0.0", start), "no update started")
 
 	pt.updateStarted(types.NodeID(1), "1.0.0", start)
-	assert.True(t, pt.updating(types.NodeID(1), "1.0.0", start.Add(time.Minute)), "still on the old version")
+	assert.True(
+		t,
+		pt.updating(types.NodeID(1), "1.0.0", start.Add(time.Minute)),
+		"still on the old version",
+	)
 	assert.False(t, pt.updating(types.NodeID(2), "1.0.0", start), "another node")
 
-	assert.False(t, pt.updating(types.NodeID(1), "1.2.0", start.Add(time.Minute)), "on a new version")
-	assert.False(t, pt.updating(types.NodeID(1), "1.0.0", start.Add(time.Minute)), "an ended update is forgotten")
+	assert.False(
+		t,
+		pt.updating(types.NodeID(1), "1.2.0", start.Add(time.Minute)),
+		"on a new version",
+	)
+	assert.False(
+		t,
+		pt.updating(types.NodeID(1), "1.0.0", start.Add(time.Minute)),
+		"an ended update is forgotten",
+	)
 
 	pt.updateStarted(types.NodeID(1), "1.0.0", start)
-	assert.False(t, pt.updating(types.NodeID(1), "1.0.0", start.Add(clientUpdateWindow)), "past the window")
+	assert.False(
+		t,
+		pt.updating(types.NodeID(1), "1.0.0", start.Add(clientUpdateWindow)),
+		"past the window",
+	)
 }

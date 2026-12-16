@@ -41,14 +41,40 @@ var (
 	errNoNixType = errors.New("no NixOS type")
 
 	// ErrNotRelease is a binary that cannot stamp a release.
-	ErrNotRelease = errors.New("--release needs a binary built from a clean, known commit")
+	ErrNotRelease = errors.New(
+		"--release needs a binary built from a clean, known commit",
+	)
 
 	recordsType = reflect.TypeFor[[]tailcfg.DNSRecord]()
 	secretType  = reflect.TypeFor[types.Secret]()
 	nixIdent    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_'-]*$`)
-	nixKeywords = []string{"assert", "else", "if", "in", "inherit", "let", "or", "rec", "then", "with"}
+	nixKeywords = []string{
+		"assert",
+		"else",
+		"if",
+		"in",
+		"inherit",
+		"let",
+		"or",
+		"rec",
+		"then",
+		"with",
+	}
 
-	nixQuoted = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "${", `\${`, "\n", `\n`, "\r", `\r`, "\t", `\t`)
+	nixQuoted = strings.NewReplacer(
+		`\`,
+		`\\`,
+		`"`,
+		`\"`,
+		"${",
+		`\${`,
+		"\n",
+		`\n`,
+		"\r",
+		`\r`,
+		"\t",
+		`\t`,
+	)
 	// A ' before an escape starting with '' would join it, so it is
 	// escaped itself.
 	nixIndented = strings.NewReplacer("'${", `''\'''${`, "''", "'''", "${", "''${")
@@ -58,7 +84,12 @@ var (
 // without local changes.
 func ReleaseStamp(v *types.VersionInfo) (*types.VersionInfo, error) {
 	if v.Dirty || v.Commit == "unknown" {
-		return nil, fmt.Errorf("%w: commit %s, dirty %t", ErrNotRelease, v.Commit, v.Dirty)
+		return nil, fmt.Errorf(
+			"%w: commit %s, dirty %t",
+			ErrNotRelease,
+			v.Commit,
+			v.Dirty,
+		)
 	}
 
 	return v, nil
@@ -84,7 +115,9 @@ func GenerateNixOptions(release *types.VersionInfo) ([]byte, error) {
 		fmt.Fprintf(&b, "# headscale %s, commit %s\n", release.Version, release.Commit)
 	}
 
-	b.WriteString("# Options for services.headscale.settings, not a module: import ./options.generated.nix { inherit lib; }\n{ lib, ... }:\n" + nixTypes + "{\n")
+	b.WriteString(
+		"# Options for services.headscale.settings, not a module: import ./options.generated.nix { inherit lib; }\n{ lib, ... }:\n" + nixTypes + "{\n",
+	)
 
 	var open []string // the sections around the key, outermost first
 
@@ -164,7 +197,8 @@ func nixOption(k keyInfo, indent int) (string, error) {
 				attrs = append(attrs, [2]string{"default", nixLiteral(f.Default, in+8)})
 			}
 
-			attrs = append(attrs,
+			attrs = append(
+				attrs,
 				[2]string{"description", nixLiteral(f.Doc+"\n", in+8)},
 				[2]string{"example", nixLiteral(first[f.Name], in+8)},
 			)
@@ -174,8 +208,11 @@ func nixOption(k keyInfo, indent int) (string, error) {
 
 		// Freeform, so an unknown field reaches headscale, whose check names
 		// it, instead of failing evaluation.
-		typ = fmt.Sprintf("lib.types.listOf (\n%[1]s  lib.types.submodule {\n%[1]s    freeformType = lib.types.attrsOf lib.types.anything;\n%[1]s    options = {\n%[2]s%[1]s    };\n%[1]s  }\n%[1]s)",
-			strings.Repeat(" ", in), fields.String())
+		typ = fmt.Sprintf(
+			"lib.types.listOf (\n%[1]s  lib.types.submodule {\n%[1]s    freeformType = lib.types.attrsOf lib.types.anything;\n%[1]s    options = {\n%[2]s%[1]s    };\n%[1]s  }\n%[1]s)",
+			strings.Repeat(" ", in),
+			fields.String(),
+		)
 	default:
 		return "", fmt.Errorf("%w for %s", errNoNixType, k.Field.Type)
 	}
@@ -187,10 +224,14 @@ func nixOption(k keyInfo, indent int) (string, error) {
 	}
 
 	if k.DefaultText != "" {
-		attrs = append(attrs, [2]string{"defaultText", "lib.literalMD " + nixLiteral(k.DefaultText, in)})
+		attrs = append(
+			attrs,
+			[2]string{"defaultText", "lib.literalMD " + nixLiteral(k.DefaultText, in)},
+		)
 	}
 
-	attrs = append(attrs,
+	attrs = append(
+		attrs,
 		[2]string{"description", nixLiteral(nixDescription(k)+"\n", in)},
 		[2]string{"example", nixLiteral(k.Example, in)},
 	)
@@ -243,13 +284,32 @@ func nixDescription(k keyInfo) string {
 
 	switch {
 	case k.Field.Type == secretType:
-		parts = append(parts, nixCredential("the value must be `\"\"` or `file:<path>`", credentialName(k.Path), "the secret", "this option"))
+		parts = append(
+			parts,
+			nixCredential(
+				"the value must be `\"\"` or `file:<path>`",
+				credentialName(k.Path),
+				"the secret",
+				"this option",
+			),
+		)
 	case k.Path == providerKey:
-		parts = append(parts, nixCredential("keep a secret setting out of the Nix store", credentialName(k.Path+".<setting>"), "it", "the setting")+" `name` is not a secret.")
+		parts = append(
+			parts,
+			nixCredential(
+				"keep a secret setting out of the Nix store",
+				credentialName(k.Path+".<setting>"),
+				"it",
+				"the setting",
+			)+" `name` is not a secret.",
+		)
 	case k.Field.Tag.Get("nix") == "path":
 		parts = append(parts, "On NixOS, paths must be absolute.")
 	case k.Field.Tag.Get("nix") == "external":
-		parts = append(parts, "On NixOS, paths must be absolute and outside the Nix store.")
+		parts = append(
+			parts,
+			"On NixOS, paths must be absolute and outside the Nix store.",
+		)
 	}
 
 	return strings.Join(parts, "\n\n")
@@ -348,7 +408,10 @@ func indentable(s string) bool {
 	lines := strings.Split(strings.TrimSuffix(s, "\n"), "\n")
 
 	return strings.HasSuffix(s, "\n") && !strings.Contains(s, "\r") &&
-		!slices.ContainsFunc(lines, func(l string) bool { return strings.TrimRight(l, " \t") != l }) &&
+		!slices.ContainsFunc(
+			lines,
+			func(l string) bool { return strings.TrimRight(l, " \t") != l },
+		) &&
 		slices.ContainsFunc(lines, func(l string) bool { return l != "" && l[0] != ' ' })
 }
 

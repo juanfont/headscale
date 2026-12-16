@@ -25,7 +25,12 @@ import (
 const hujson = "application/hujson"
 
 // putPolicy writes pol as the policy file through the generated client.
-func putPolicy(t *testing.T, c *clientv0.ClientWithResponses, dryRun bool, ifMatch, pol string) *clientv0.SetPolicyResponse {
+func putPolicy(
+	t *testing.T,
+	c *clientv0.ClientWithResponses,
+	dryRun bool,
+	ifMatch, pol string,
+) *clientv0.SetPolicyResponse {
 	t.Helper()
 
 	params := &clientv0.SetPolicyParams{DryRun: &dryRun}
@@ -33,7 +38,12 @@ func putPolicy(t *testing.T, c *clientv0.ClientWithResponses, dryRun bool, ifMat
 		params.IfMatch = &ifMatch
 	}
 
-	resp, err := c.SetPolicyWithBodyWithResponse(t.Context(), params, hujson, strings.NewReader(pol))
+	resp, err := c.SetPolicyWithBodyWithResponse(
+		t.Context(),
+		params,
+		hujson,
+		strings.NewReader(pol),
+	)
 	require.NoError(t, err)
 
 	return resp
@@ -86,12 +96,25 @@ func TestAPIv0Policy(t *testing.T) { //nolint:tparallel // the steps build on ea
 
 	got, err := c.GetPolicyWithResponse(ctx)
 	require.NoError(t, err)
-	require.Equal(t, resp.JSON200, got.JSON200)
-	require.Equal(t, resp.HTTPResponse.Header.Get("ETag"), got.HTTPResponse.Header.Get("ETag"))
+	require.Equal(
+		t,
+		resp.JSON200,
+		got.JSON200,
+	)
+	require.Equal(
+		t,
+		resp.HTTPResponse.Header.Get("ETag"),
+		got.HTTPResponse.Header.Get("ETag"),
+	)
 
 	etag := got.HTTPResponse.Header.Get("ETag")
 
-	na.WaitForCondition(t, "the open policy", 10*time.Second, func(nm *netmap.NetworkMap) bool { return len(nm.PacketFilter) > 0 })
+	na.WaitForCondition(
+		t,
+		"the open policy",
+		10*time.Second,
+		func(nm *netmap.NetworkMap) bool { return len(nm.PacketFilter) > 0 },
+	)
 	filter := filterOf(na.Netmap())
 
 	unchanged := func(t *testing.T) {
@@ -109,8 +132,12 @@ func TestAPIv0Policy(t *testing.T) { //nolint:tparallel // the steps build on ea
 	}
 
 	other, _, err := srv.State().CreateUser(types.User{
-		Name: "alice", Provider: util.RegisterMethodOIDC,
-		ProviderIdentifier: sql.NullString{String: "https://idp.example.com/alice", Valid: true},
+		Name:     "alice",
+		Provider: util.RegisterMethodOIDC,
+		ProviderIdentifier: sql.NullString{
+			String: "https://idp.example.com/alice",
+			Valid:  true,
+		},
 	})
 	require.NoError(t, err)
 
@@ -122,31 +149,56 @@ func TestAPIv0Policy(t *testing.T) { //nolint:tparallel // the steps build on ea
 		testsNotRun float64
 	}{
 		{
-			name:        "does not parse",
-			pol:         "{\n  \"acls\": [\n    {\"action\": \"accept\",, }\n  ]\n}",
-			errors:      []any{map[string]any{"message": "invalid character ',' at start of value", "line": 3.0, "column": 25.0}},
+			name: "does not parse",
+			pol:  "{\n  \"acls\": [\n    {\"action\": \"accept\",, }\n  ]\n}",
+			errors: []any{
+				map[string]any{
+					"message": "invalid character ',' at start of value",
+					"line":    3.0,
+					"column":  25.0,
+				},
+			},
 			failedTests: []any{},
 		},
 		{
-			name:        "does not validate",
-			pol:         `{"acls": [{"action": "accept", "src": ["group:none"], "dst": ["*:*"]}]}`,
-			errors:      []any{map[string]any{"message": `unknown group "group:none"`, "line": 1.0, "column": 40.0}},
+			name: "does not validate",
+			pol:  `{"acls": [{"action": "accept", "src": ["group:none"], "dst": ["*:*"]}]}`,
+			errors: []any{
+				map[string]any{
+					"message": `unknown group "group:none"`,
+					"line":    1.0,
+					"column":  40.0,
+				},
+			},
 			failedTests: []any{},
 		},
 		{
-			name:        "does not validate, and its test does not run",
-			pol:         `{"acls": [{"action": "accept", "src": ["group:none"], "dst": ["*:*"]}], "tests": [{"src": "bob@", "accept": ["bob@:22"]}]}`,
-			errors:      []any{map[string]any{"message": `unknown group "group:none"`, "line": 1.0, "column": 40.0}},
+			name: "does not validate, and its test does not run",
+			pol:  `{"acls": [{"action": "accept", "src": ["group:none"], "dst": ["*:*"]}], "tests": [{"src": "bob@", "accept": ["bob@:22"]}]}`,
+			errors: []any{
+				map[string]any{
+					"message": `unknown group "group:none"`,
+					"line":    1.0,
+					"column":  40.0,
+				},
+			},
 			failedTests: []any{},
 			testsNotRun: 1,
 		},
 		{
 			name: "a name two users have",
 			pol:  "{\n  \"acls\": [{\"action\": \"accept\", \"src\": [\"alice@\"], \"dst\": [\"*:*\"]}]\n}",
-			errors: []any{map[string]any{
-				"message": fmt.Sprintf(`"alice@" matches more than one user, so it matches none: %d (alice), %d (alice); give the users different names or emails, or name one by its provider identifier`, alice.ID, other.ID),
-				"line":    2.0, "column": 41.0,
-			}},
+			errors: []any{
+				map[string]any{
+					"message": fmt.Sprintf(
+						`"alice@" matches more than one user, so it matches none: %d (alice), %d (alice); give the users different names or emails, or name one by its provider identifier`,
+						alice.ID,
+						other.ID,
+					),
+					"line":   2.0,
+					"column": 41.0,
+				},
+			},
 			failedTests: []any{},
 		},
 		{
@@ -165,12 +217,72 @@ func TestAPIv0Policy(t *testing.T) { //nolint:tparallel // the steps build on ea
 }`,
 			errors: []any{},
 			failedTests: []any{
-				map[string]any{"kind": "acl", "index": 0.0, "src": "bob@", "dst": "bob@:80", "user": nil, "want": "accept", "got": "deny", "line": 7.0, "column": 13.0},
-				map[string]any{"kind": "acl", "index": 0.0, "src": "bob@", "dst": "bob@:22", "user": nil, "want": "deny", "got": "accept", "line": 7.0, "column": 13.0},
-				map[string]any{"kind": "ssh", "index": 0.0, "src": "bob@", "dst": "bob@", "user": "ubuntu", "want": "deny", "got": "check", "line": 9.0, "column": 5.0},
-				map[string]any{"kind": "ssh", "index": 0.0, "src": "bob@", "dst": "bob@", "user": "root", "want": "check", "got": "accept", "line": 9.0, "column": 5.0},
-				map[string]any{"kind": "ssh", "index": 1.0, "src": "bob@", "dst": "bob@", "user": "admin", "want": "accept", "got": "deny", "line": 10.0, "column": 5.0},
-				map[string]any{"kind": "ssh", "index": 1.0, "src": "bob@", "dst": "bob@", "user": "admin", "want": "check", "got": "deny", "line": 10.0, "column": 5.0},
+				map[string]any{
+					"kind":   "acl",
+					"index":  0.0,
+					"src":    "bob@",
+					"dst":    "bob@:80",
+					"user":   nil,
+					"want":   "accept",
+					"got":    "deny",
+					"line":   7.0,
+					"column": 13.0,
+				},
+				map[string]any{
+					"kind":   "acl",
+					"index":  0.0,
+					"src":    "bob@",
+					"dst":    "bob@:22",
+					"user":   nil,
+					"want":   "deny",
+					"got":    "accept",
+					"line":   7.0,
+					"column": 13.0,
+				},
+				map[string]any{
+					"kind":   "ssh",
+					"index":  0.0,
+					"src":    "bob@",
+					"dst":    "bob@",
+					"user":   "ubuntu",
+					"want":   "deny",
+					"got":    "check",
+					"line":   9.0,
+					"column": 5.0,
+				},
+				map[string]any{
+					"kind":   "ssh",
+					"index":  0.0,
+					"src":    "bob@",
+					"dst":    "bob@",
+					"user":   "root",
+					"want":   "check",
+					"got":    "accept",
+					"line":   9.0,
+					"column": 5.0,
+				},
+				map[string]any{
+					"kind":   "ssh",
+					"index":  1.0,
+					"src":    "bob@",
+					"dst":    "bob@",
+					"user":   "admin",
+					"want":   "accept",
+					"got":    "deny",
+					"line":   10.0,
+					"column": 5.0,
+				},
+				map[string]any{
+					"kind":   "ssh",
+					"index":  1.0,
+					"src":    "bob@",
+					"dst":    "bob@",
+					"user":   "admin",
+					"want":   "check",
+					"got":    "deny",
+					"line":   10.0,
+					"column": 5.0,
+				},
 			},
 		},
 	}
@@ -178,16 +290,27 @@ func TestAPIv0Policy(t *testing.T) { //nolint:tparallel // the steps build on ea
 	for _, tt := range refused {
 		t.Run(tt.name, func(t *testing.T) {
 			dry := putPolicy(t, c, true, "", tt.pol)
-			require.Equal(t, http.StatusUnprocessableEntity, dry.StatusCode(), string(dry.Body))
-			require.Equal(t, "policy_invalid", string(dry.ApplicationproblemJSON422.Code))
+			require.Equal(
+				t,
+				http.StatusUnprocessableEntity,
+				dry.StatusCode(),
+				string(dry.Body),
+			)
+			require.Equal(
+				t,
+				"policy_invalid",
+				string(dry.ApplicationproblemJSON422.Code),
+			)
 
 			//nolint:forcetypeassert // checked by the diff below
 			details := answer(t, dry.Body)["details"].(map[string]any)
 
 			want := map[string]any{
-				"policyErrors": tt.errors, "policyErrorCount": float64(len(tt.errors)),
-				"failedTests": tt.failedTests, "failedTestCount": float64(len(tt.failedTests)),
-				"testsNotRun": tt.testsNotRun,
+				"policyErrors":     tt.errors,
+				"policyErrorCount": float64(len(tt.errors)),
+				"failedTests":      tt.failedTests,
+				"failedTestCount":  float64(len(tt.failedTests)),
+				"testsNotRun":      tt.testsNotRun,
 			}
 			if diff := cmp.Diff(want, details); diff != "" {
 				t.Errorf("details (-want +got):\n%s", diff)
@@ -197,7 +320,10 @@ func TestAPIv0Policy(t *testing.T) { //nolint:tparallel // the steps build on ea
 
 			write := putPolicy(t, c, false, "", tt.pol)
 			if diff := cmp.Diff(answer(t, write.Body), answer(t, dry.Body)); diff != "" {
-				t.Errorf("the dry run answers what the write does (-write +dry run):\n%s", diff)
+				t.Errorf(
+					"the dry run answers what the write does (-write +dry run):\n%s",
+					diff,
+				)
 			}
 
 			unchanged(t)
@@ -215,23 +341,53 @@ func TestAPIv0Policy(t *testing.T) { //nolint:tparallel // the steps build on ea
 		unchanged(t)
 
 		stale := putPolicy(t, c, false, `"0000"`, pol)
-		require.Equal(t, http.StatusPreconditionFailed, stale.StatusCode(), string(stale.Body))
-		require.Equal(t, http.StatusPreconditionFailed, putPolicy(t, c, true, `"0000"`, pol).StatusCode())
+		require.Equal(
+			t,
+			http.StatusPreconditionFailed,
+			stale.StatusCode(),
+			string(stale.Body),
+		)
+		require.Equal(
+			t,
+			http.StatusPreconditionFailed,
+			putPolicy(t, c, true, `"0000"`, pol).StatusCode(),
+		)
 
 		unchanged(t)
 
 		write := putPolicy(t, c, false, etag, pol)
 		require.Equal(t, http.StatusOK, write.StatusCode(), string(write.Body))
 
-		if diff := cmp.Diff(write.JSON200, dry.JSON200, cmpopts.IgnoreFields(clientv0.Policy{}, "Updated")); diff != "" {
-			t.Errorf("the dry run answers what the write does (-write +dry run):\n%s", diff)
+		if diff := cmp.Diff(
+			write.JSON200,
+			dry.JSON200,
+			cmpopts.IgnoreFields(clientv0.Policy{}, "Updated"),
+		); diff != "" {
+			t.Errorf(
+				"the dry run answers what the write does (-write +dry run):\n%s",
+				diff,
+			)
 		}
 
-		na.WaitForCondition(t, "alice loses her access", 10*time.Second, func(nm *netmap.NetworkMap) bool { return filterOf(nm) != filter })
+		na.WaitForCondition(
+			t,
+			"alice loses her access",
+			10*time.Second,
+			func(nm *netmap.NetworkMap) bool { return filterOf(nm) != filter },
+		)
 
 		again := putPolicy(t, c, false, etag, open)
-		require.Equal(t, http.StatusPreconditionFailed, again.StatusCode(), "the ETag read before the write")
-		require.Equal(t, "precondition_failed", string(again.ApplicationproblemJSON412.Code))
+		require.Equal(
+			t,
+			http.StatusPreconditionFailed,
+			again.StatusCode(),
+			"the ETag read before the write",
+		)
+		require.Equal(
+			t,
+			"precondition_failed",
+			string(again.ApplicationproblemJSON412.Code),
+		)
 
 		none := putPolicy(t, c, false, "", open)
 		require.Equal(t, http.StatusOK, none.StatusCode(), "no If-Match, no guard")
@@ -303,7 +459,12 @@ func TestAPIv0PolicyFile(t *testing.T) {
 	require.Equal(t, map[string]any{"path": path}, resp.ApplicationproblemJSON409.Details)
 
 	dry := putPolicy(t, c, true, "", `{"acls": [`)
-	require.Equal(t, http.StatusUnprocessableEntity, dry.StatusCode(), "a dry run checks in file mode")
+	require.Equal(
+		t,
+		http.StatusUnprocessableEntity,
+		dry.StatusCode(),
+		"a dry run checks in file mode",
+	)
 
 	bobOnly := `{"acls": [{"action": "accept", "src": ["bob@"], "dst": ["*:*"]}]}`
 
@@ -315,7 +476,12 @@ func TestAPIv0PolicyFile(t *testing.T) {
 
 		require.NoError(t, os.WriteFile(path, []byte(bobOnly), 0o600))
 		inForce(t, bobOnly)
-		na.WaitForCondition(t, "the nodes are told", 10*time.Second, func(nm *netmap.NetworkMap) bool { return filterOf(nm) != filter })
+		na.WaitForCondition(
+			t,
+			"the nodes are told",
+			10*time.Second,
+			func(nm *netmap.NetworkMap) bool { return filterOf(nm) != filter },
+		)
 	})
 
 	t.Run("a save the server refuses", func(t *testing.T) {
@@ -325,7 +491,12 @@ func TestAPIv0PolicyFile(t *testing.T) {
 
 		reload, err := c.ReloadPolicyWithResponse(ctx)
 		require.NoError(t, err)
-		require.Equal(t, http.StatusUnprocessableEntity, reload.StatusCode(), "reload says why")
+		require.Equal(
+			t,
+			http.StatusUnprocessableEntity,
+			reload.StatusCode(),
+			"reload says why",
+		)
 	})
 
 	t.Run("a file renamed over it clears the warning", func(t *testing.T) {
@@ -348,8 +519,12 @@ func TestAPIv0PolicyFile(t *testing.T) {
 
 	t.Run("refused for the users, in force once they change", func(t *testing.T) {
 		other, _, err := srv.State().CreateUser(types.User{
-			Name: "bob", Provider: util.RegisterMethodOIDC,
-			ProviderIdentifier: sql.NullString{String: "https://idp.example.com/bob", Valid: true},
+			Name:     "bob",
+			Provider: util.RegisterMethodOIDC,
+			ProviderIdentifier: sql.NullString{
+				String: "https://idp.example.com/bob",
+				Valid:  true,
+			},
 		})
 		require.NoError(t, err)
 		warnings(t, "policy_user_ambiguous")

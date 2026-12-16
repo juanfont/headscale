@@ -24,7 +24,13 @@ func revokedNow() time.Time {
 // [HSDatabase.DestroyRevokedCredentialsBefore] removes it. A credential that is
 // revoked already keeps its first time, so a repeated revoke changes nothing.
 // No match is notFound.
-func revokeCredential(tx *gorm.DB, kind types.CredentialKind, cond string, arg any, notFound error) error {
+func revokeCredential(
+	tx *gorm.DB,
+	kind types.CredentialKind,
+	cond string,
+	arg any,
+	notFound error,
+) error {
 	res := tx.Model(&types.Credential{}).Where("kind = ?", kind).Where(cond, arg).
 		Update("revoked", gorm.Expr("COALESCE(revoked, ?)", revokedNow()))
 	if res.Error != nil {
@@ -209,7 +215,12 @@ func holdCredential(tx *gorm.DB, id uint64) error {
 	}
 
 	if maker.Kind == types.CredentialOAuthToken {
-		err = holdRow(tx, "kind = ? AND identifier = ?", types.CredentialOAuthClient, maker.ClientID)
+		err = holdRow(
+			tx,
+			"kind = ? AND identifier = ?",
+			types.CredentialOAuthClient,
+			maker.ClientID,
+		)
 		if err != nil {
 			return err
 		}
@@ -245,13 +256,26 @@ func (hsdb *HSDatabase) listCredentialsPage(
 	where func(*gorm.DB) *gorm.DB,
 ) ([]types.Credential, error) {
 	return Read(hsdb.DB.WithContext(ctx), func(rx *gorm.DB) ([]types.Credential, error) {
-		return pageCredentials(rx, kind, after, limit, where, func(*types.Credential) bool { return true })
+		return pageCredentials(
+			rx,
+			kind,
+			after,
+			limit,
+			where,
+			func(*types.Credential) bool { return true },
+		)
 	})
 }
 
 // getCredential is the credential of kind that cond matches, revoked or not,
 // with its user; none is notFound.
-func getCredential(rx *gorm.DB, kind types.CredentialKind, cond string, arg any, notFound error) (*types.Credential, error) {
+func getCredential(
+	rx *gorm.DB,
+	kind types.CredentialKind,
+	cond string,
+	arg any,
+	notFound error,
+) (*types.Credential, error) {
 	var c types.Credential
 
 	err := rx.Preload("User").Where("kind = ?", kind).Where(cond, arg).First(&c).Error

@@ -103,8 +103,12 @@ func TestRunTests(t *testing.T) {
 					"accept": ["tag:server:22"]
 				}]
 			}`,
-			wantPass:    false,
-			wantErrSub:  []string{"bob@headscale.net", "tag:server:22", "expected ALLOWED"},
+			wantPass: false,
+			wantErrSub: []string{
+				"bob@headscale.net",
+				"tag:server:22",
+				"expected ALLOWED",
+			},
 			wantNoErrIs: errPolicyTestsFailed,
 		},
 		{
@@ -170,8 +174,12 @@ func TestRunTests(t *testing.T) {
 					"deny": ["tag:server:22"]
 				}]
 			}`,
-			wantPass:    false,
-			wantErrSub:  []string{"alice@headscale.net", "tag:server:22", "expected DENIED"},
+			wantPass: false,
+			wantErrSub: []string{
+				"alice@headscale.net",
+				"tag:server:22",
+				"expected DENIED",
+			},
 			wantNoErrIs: errPolicyTestsFailed,
 		},
 		{
@@ -373,10 +381,21 @@ func TestRunTests(t *testing.T) {
 			}
 
 			require.Error(t, runErr, "tests should fail")
-			require.ErrorIs(t, runErr, tt.wantNoErrIs, "error should wrap errPolicyTestsFailed")
+			require.ErrorIs(
+				t,
+				runErr,
+				tt.wantNoErrIs,
+				"error should wrap errPolicyTestsFailed",
+			)
 
 			for _, sub := range tt.wantErrSub {
-				assert.Contains(t, runErr.Error(), sub, "rendered error should mention %q", sub)
+				assert.Contains(
+					t,
+					runErr.Error(),
+					sub,
+					"rendered error should mention %q",
+					sub,
+				)
 			}
 		})
 	}
@@ -431,10 +450,15 @@ func TestRunTestsManyAssertionsAndDestinations(t *testing.T) {
 	accept := slices.Repeat([]string{`"192.0.2.1:1"`}, count)
 	deny := slices.Repeat([]string{`"192.0.2.1:2"`}, count)
 
-	policy := fmt.Sprintf(`{
+	policy := fmt.Sprintf(
+		`{
 		"acls": [{"action": "accept", "src": ["*"], "dst": [%s]}],
 		"tests": [{"src": "alice@headscale.net", "accept": [%s], "deny": [%s]}]
-	}`, strings.Join(dsts, ","), strings.Join(accept, ","), strings.Join(deny, ","))
+	}`,
+		strings.Join(dsts, ","),
+		strings.Join(accept, ","),
+		strings.Join(deny, ","),
+	)
 
 	pol, err := unmarshalPolicy([]byte(policy))
 	require.NoError(t, err)
@@ -529,7 +553,12 @@ func TestSetPolicyRejectsFailingTests(t *testing.T) {
 	require.Contains(t, err.Error(), "expected ALLOWED")
 
 	afterFilter, _ := pm.Filter()
-	require.Len(t, afterFilter, len(beforeFilter), "live filter must not change after a rejected SetPolicy")
+	require.Len(
+		t,
+		afterFilter,
+		len(beforeFilter),
+		"live filter must not change after a rejected SetPolicy",
+	)
 }
 
 // TestNewPolicyManagerSkipsTests asserts the boot path does not evaluate
@@ -615,8 +644,11 @@ func TestRunTestsEmptyProtoMatchesDefaultProtocols(t *testing.T) {
 	pm, err := NewPolicyManager([]byte(policy), users, nodes.ViewSlice())
 	require.NoError(t, err, "policy must parse and compile")
 
-	require.NoError(t, pm.RunTests(),
-		"empty-proto test must match a tcp-only grant rule (TCP is in the client default set)")
+	require.NoError(
+		t,
+		pm.RunTests(),
+		"empty-proto test must match a tcp-only grant rule (TCP is in the client default set)",
+	)
 }
 
 // TestPolicyTestResultsErrorsRendering checks the multi-line render layout
@@ -646,7 +678,12 @@ func TestPolicyTestResultsErrorsRendering(t *testing.T) {
 	}
 
 	// Lines should be newline-separated, not space-joined.
-	assert.Equal(t, 2, strings.Count(rendered, "\n")+1, "expected one line per failing assertion")
+	assert.Equal(
+		t,
+		2,
+		strings.Count(rendered, "\n")+1,
+		"expected one line per failing assertion",
+	)
 }
 
 // TestFailureBreakdownIsBounded pins that the rendered breakdown of
@@ -705,9 +742,14 @@ func TestFailureBreakdownIsBounded(t *testing.T) {
 			_, err = pm.SetPolicy([]byte(`{"acls": [], ` + hosts + tt.block + `}`))
 			require.ErrorIs(t, err, tt.sentinel)
 			require.Less(t, len(err.Error()), 100<<10)
-			require.True(t, strings.HasSuffix(err.Error(), fmt.Sprintf(
-				"... and %d more", failures-maxTestFailureLines,
-			)), "error ends with the count")
+			require.True(
+				t,
+				strings.HasSuffix(err.Error(), fmt.Sprintf(
+					"... and %d more",
+					failures-maxTestFailureLines,
+				)),
+				"error ends with the count",
+			)
 		})
 	}
 }
@@ -741,11 +783,20 @@ func TestStandIns(t *testing.T) {
 		names = append(names, u.Name)
 	}
 
-	require.Equal(t, []string{
-		"*@example.com", "ad", "as", "e@example.com", "g", "gd", "gs", "na", "o",
-		"r", "ss", "td", "tn", "ts", "xs",
-	}, names, "one user per user token and per user:*@ domain, sorted")
-	require.Equal(t, "e@example.com", users[3].Email)
+	require.Equal(
+		t,
+		[]string{
+			"*@example.com", "ad", "as", "e@example.com", "g", "gd", "gs", "na", "o",
+			"r", "ss", "td", "tn", "ts", "xs",
+		},
+		names,
+		"one user per user token and per user:*@ domain, sorted",
+	)
+	require.Equal(
+		t,
+		"e@example.com",
+		users[3].Email,
+	)
 	require.Empty(t, users[1].Email)
 
 	require.Len(t, nodes, len(users)+2, "one node per user and per tag")
@@ -764,7 +815,11 @@ func TestStandIns(t *testing.T) {
 			require.Equal(t, users[i].ID, *n.UserID)
 			require.Equal(t, &users[i], n.User)
 		} else {
-			require.Equal(t, []string{[]string{"tag:t", "tag:u"}[i-len(users)]}, []string(n.Tags))
+			require.Equal(
+				t,
+				[]string{[]string{"tag:t", "tag:u"}[i-len(users)]},
+				[]string(n.Tags),
+			)
 			require.Nil(t, n.UserID, "tags own a tagged node")
 		}
 
@@ -821,14 +876,42 @@ func TestCheckPolicy(t *testing.T) {
 		policy  string
 		wantErr error
 	}{
-		{"empty", ``, ErrPolicyEmpty},
-		{"no tests", `{` + acl + `}`, nil},
-		{"tests pass", `{` + acl + `, "tests": [{"src": "alice@", "accept": ["tag:web:22"], "deny": ["tag:web:80"]}]}`, nil},
-		{"tests fail", `{` + acl + `, "tests": [{"src": "bob@", "accept": ["tag:web:22"]}]}`, errPolicyTestsFailed},
-		{"sshTests pass", `{` + acl + `, "ssh": [{"action": "accept", "src": ["alice@"], "dst": ["tag:web"], "users": ["root"]}],
-			"sshTests": [{"src": "alice@", "dst": ["tag:web"], "accept": ["root"]}]}`, nil},
-		{"sshTests fail", `{` + acl + `, "sshTests": [{"src": "alice@", "dst": ["tag:web"], "accept": ["root"]}]}`, errSSHPolicyTestsFailed},
-		{"undefined group", `{"acls": [{"action": "accept", "src": ["group:x"], "dst": ["*:*"]}]}`, ErrGroupNotDefined},
+		{
+			"empty",
+			``,
+			ErrPolicyEmpty,
+		},
+		{
+			"no tests",
+			`{` + acl + `}`,
+			nil,
+		},
+		{
+			"tests pass",
+			`{` + acl + `, "tests": [{"src": "alice@", "accept": ["tag:web:22"], "deny": ["tag:web:80"]}]}`,
+			nil,
+		},
+		{
+			"tests fail",
+			`{` + acl + `, "tests": [{"src": "bob@", "accept": ["tag:web:22"]}]}`,
+			errPolicyTestsFailed,
+		},
+		{
+			"sshTests pass",
+			`{` + acl + `, "ssh": [{"action": "accept", "src": ["alice@"], "dst": ["tag:web"], "users": ["root"]}],
+			"sshTests": [{"src": "alice@", "dst": ["tag:web"], "accept": ["root"]}]}`,
+			nil,
+		},
+		{
+			"sshTests fail",
+			`{` + acl + `, "sshTests": [{"src": "alice@", "dst": ["tag:web"], "accept": ["root"]}]}`,
+			errSSHPolicyTestsFailed,
+		},
+		{
+			"undefined group",
+			`{"acls": [{"action": "accept", "src": ["group:x"], "dst": ["*:*"]}]}`,
+			ErrGroupNotDefined,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			err := CheckPolicy([]byte(tt.policy))

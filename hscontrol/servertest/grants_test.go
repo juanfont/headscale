@@ -31,10 +31,8 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 		srv := servertest.NewServer(t)
 		user := srv.CreateUser(t, "grant-user")
 
-		c1 := servertest.NewClient(t, srv, "grant-node1",
-			servertest.WithUser(user))
-		c2 := servertest.NewClient(t, srv, "grant-node2",
-			servertest.WithUser(user))
+		c1 := servertest.NewClient(t, srv, "grant-node1", servertest.WithUser(user))
+		c2 := servertest.NewClient(t, srv, "grant-node2", servertest.WithUser(user))
 
 		c1.WaitForPeers(t, 1, 10*time.Second)
 		c2.WaitForPeers(t, 1, 10*time.Second)
@@ -74,23 +72,33 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 		// Verify [netmap.NetworkMap.PacketFilter] is populated with real rules from the grant.
 		nm1 := c1.Netmap()
 		require.NotNil(t, nm1)
-		assert.NotNil(t, nm1.PacketFilter,
-			"c1 PacketFilter should not be nil after grant-only policy")
-		assert.NotEmpty(t, nm1.PacketFilter,
-			"c1 PacketFilter should have rules from grant-only policy")
+		assert.NotNil(
+			t,
+			nm1.PacketFilter,
+			"c1 PacketFilter should not be nil after grant-only policy",
+		)
+		assert.NotEmpty(
+			t,
+			nm1.PacketFilter,
+			"c1 PacketFilter should have rules from grant-only policy",
+		)
 
 		nm2 := c2.Netmap()
 		require.NotNil(t, nm2)
-		assert.NotNil(t, nm2.PacketFilter,
-			"c2 PacketFilter should not be nil after grant-only policy")
-		assert.NotEmpty(t, nm2.PacketFilter,
-			"c2 PacketFilter should have rules from grant-only policy")
+		assert.NotNil(
+			t,
+			nm2.PacketFilter,
+			"c2 PacketFilter should not be nil after grant-only policy",
+		)
+		assert.NotEmpty(
+			t,
+			nm2.PacketFilter,
+			"c2 PacketFilter should have rules from grant-only policy",
+		)
 
 		// Verify both clients still see each other as peers.
-		assert.Len(t, nm1.Peers, 1,
-			"c1 should still see 1 peer after grant-only policy")
-		assert.Len(t, nm2.Peers, 1,
-			"c2 should still see 1 peer after grant-only policy")
+		assert.Len(t, nm1.Peers, 1, "c1 should still see 1 peer after grant-only policy")
+		assert.Len(t, nm2.Peers, 1, "c2 should still see 1 peer after grant-only policy")
 	})
 
 	t.Run("grant_cap_compilation", func(t *testing.T) {
@@ -99,10 +107,8 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 		srv := servertest.NewServer(t)
 		user := srv.CreateUser(t, "cap-user")
 
-		c1 := servertest.NewClient(t, srv, "cap-node1",
-			servertest.WithUser(user))
-		c2 := servertest.NewClient(t, srv, "cap-node2",
-			servertest.WithUser(user))
+		c1 := servertest.NewClient(t, srv, "cap-node1", servertest.WithUser(user))
+		c2 := servertest.NewClient(t, srv, "cap-node2", servertest.WithUser(user))
 
 		// Wait for mesh to form with default allow-all policy.
 		c1.WaitForPeers(t, 1, 10*time.Second)
@@ -174,10 +180,16 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 			}
 		}
 
-		assert.True(t, foundDrive || foundDriveSharer,
-			"packet filter should contain cap/drive or cap/drive-sharer")
-		assert.True(t, foundRelay || foundRelayTarget,
-			"packet filter should contain cap/relay or cap/relay-target")
+		assert.True(
+			t,
+			foundDrive || foundDriveSharer,
+			"packet filter should contain cap/drive or cap/drive-sharer",
+		)
+		assert.True(
+			t,
+			foundRelay || foundRelayTarget,
+			"packet filter should contain cap/relay or cap/relay-target",
+		)
 
 		// Verify c2 also has cap grants. Wait for c2 to receive
 		// the policy update with cap matches.
@@ -189,8 +201,11 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 
 		nm2 := c2.Netmap()
 		require.NotNil(t, nm2)
-		assert.True(t, hasCapMatches(nm2.PacketFilter),
-			"c2 should also have cap match rules in PacketFilter")
+		assert.True(
+			t,
+			hasCapMatches(nm2.PacketFilter),
+			"c2 should also have cap match rules in PacketFilter",
+		)
 	})
 
 	t.Run("grant_policy_update_propagation", func(t *testing.T) {
@@ -199,10 +214,8 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 		srv := servertest.NewServer(t)
 		user := srv.CreateUser(t, "propagation-user")
 
-		c1 := servertest.NewClient(t, srv, "prop-node1",
-			servertest.WithUser(user))
-		c2 := servertest.NewClient(t, srv, "prop-node2",
-			servertest.WithUser(user))
+		c1 := servertest.NewClient(t, srv, "prop-node1", servertest.WithUser(user))
+		c2 := servertest.NewClient(t, srv, "prop-node2", servertest.WithUser(user))
 
 		c1.WaitForPeers(t, 1, 10*time.Second)
 		c2.WaitForPeers(t, 1, 10*time.Second)
@@ -236,8 +249,11 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 		// Keep the first policy's netmap to compare against.
 		nm1Before := c1.Netmap()
 		require.NotNil(t, nm1Before)
-		require.NotEmpty(t, nm1Before.PacketFilter,
-			"PacketFilter should have rules from first grant policy")
+		require.NotEmpty(
+			t,
+			nm1Before.PacketFilter,
+			"PacketFilter should have rules from first grant policy",
+		)
 
 		// Phase 2: Change to a grant policy with app capability
 		// (structurally different from IP-only grant).
@@ -278,16 +294,25 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 		// in the first (IP-only) policy.
 		nm1After := c1.Netmap()
 		require.NotNil(t, nm1After)
-		require.NotEmpty(t, nm1After.PacketFilter,
-			"PacketFilter should have rules from second grant policy")
+		require.NotEmpty(
+			t,
+			nm1After.PacketFilter,
+			"PacketFilter should have rules from second grant policy",
+		)
 
 		hadCapsBefore := hasCapMatches(nm1Before.PacketFilter)
 		hasCapsAfter := hasCapMatches(nm1After.PacketFilter)
 
-		assert.False(t, hadCapsBefore,
-			"first policy (IP-only) should not have cap matches")
-		assert.True(t, hasCapsAfter,
-			"second policy (with app grant) should have cap matches")
+		assert.False(
+			t,
+			hadCapsBefore,
+			"first policy (IP-only) should not have cap matches",
+		)
+		assert.True(
+			t,
+			hasCapsAfter,
+			"second policy (with app grant) should have cap matches",
+		)
 	})
 
 	t.Run("grant_per_user_isolation", func(t *testing.T) {
@@ -298,14 +323,10 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 		user2 := srv.CreateUser(t, "iso-user2")
 
 		// Create all nodes first with default allow-all policy.
-		u1n1 := servertest.NewClient(t, srv, "u1n1",
-			servertest.WithUser(user1))
-		u1n2 := servertest.NewClient(t, srv, "u1n2",
-			servertest.WithUser(user1))
-		u2n1 := servertest.NewClient(t, srv, "u2n1",
-			servertest.WithUser(user2))
-		u2n2 := servertest.NewClient(t, srv, "u2n2",
-			servertest.WithUser(user2))
+		u1n1 := servertest.NewClient(t, srv, "u1n1", servertest.WithUser(user1))
+		u1n2 := servertest.NewClient(t, srv, "u1n2", servertest.WithUser(user1))
+		u2n1 := servertest.NewClient(t, srv, "u2n1", servertest.WithUser(user2))
+		u2n2 := servertest.NewClient(t, srv, "u2n2", servertest.WithUser(user2))
 
 		// Wait for full mesh with default allow-all.
 		u1n1.WaitForPeers(t, 3, 15*time.Second)
@@ -344,54 +365,50 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 
 		// Verify user1's nodes see each other.
 		_, u1n1SeesU1n2 := u1n1.PeerByName("u1n2")
-		assert.True(t, u1n1SeesU1n2,
-			"u1n1 should see u1n2 (same user)")
+		assert.True(t, u1n1SeesU1n2, "u1n1 should see u1n2 (same user)")
 
 		_, u1n2SeesU1n1 := u1n2.PeerByName("u1n1")
-		assert.True(t, u1n2SeesU1n1,
-			"u1n2 should see u1n1 (same user)")
+		assert.True(t, u1n2SeesU1n1, "u1n2 should see u1n1 (same user)")
 
 		// Verify user2's nodes see each other.
 		_, u2n1SeesU2n2 := u2n1.PeerByName("u2n2")
-		assert.True(t, u2n1SeesU2n2,
-			"u2n1 should see u2n2 (same user)")
+		assert.True(t, u2n1SeesU2n2, "u2n1 should see u2n2 (same user)")
 
 		_, u2n2SeesU2n1 := u2n2.PeerByName("u2n1")
-		assert.True(t, u2n2SeesU2n1,
-			"u2n2 should see u2n1 (same user)")
+		assert.True(t, u2n2SeesU2n1, "u2n2 should see u2n1 (same user)")
 
 		// Verify cross-user isolation: user1 nodes should NOT
 		// see user2 nodes.
 		_, u1n1SeesU2n1 := u1n1.PeerByName("u2n1")
-		assert.False(t, u1n1SeesU2n1,
-			"u1n1 should not see u2n1 (different user)")
+		assert.False(t, u1n1SeesU2n1, "u1n1 should not see u2n1 (different user)")
 
 		_, u1n1SeesU2n2 := u1n1.PeerByName("u2n2")
-		assert.False(t, u1n1SeesU2n2,
-			"u1n1 should not see u2n2 (different user)")
+		assert.False(t, u1n1SeesU2n2, "u1n1 should not see u2n2 (different user)")
 
 		_, u2n1SeesU1n1 := u2n1.PeerByName("u1n1")
-		assert.False(t, u2n1SeesU1n1,
-			"u2n1 should not see u1n1 (different user)")
+		assert.False(t, u2n1SeesU1n1, "u2n1 should not see u1n1 (different user)")
 
 		_, u2n1SeesU1n2 := u2n1.PeerByName("u1n2")
-		assert.False(t, u2n1SeesU1n2,
-			"u2n1 should not see u1n2 (different user)")
+		assert.False(t, u2n1SeesU1n2, "u2n1 should not see u1n2 (different user)")
 
 		// Verify packet filters exist for each user.
 		nm1 := u1n1.Netmap()
 		require.NotNil(t, nm1)
-		assert.NotNil(t, nm1.PacketFilter,
-			"u1n1 should have PacketFilter rules from per-user grant")
-		assert.NotEmpty(t, nm1.PacketFilter,
-			"u1n1 PacketFilter should not be empty")
+		assert.NotNil(
+			t,
+			nm1.PacketFilter,
+			"u1n1 should have PacketFilter rules from per-user grant",
+		)
+		assert.NotEmpty(t, nm1.PacketFilter, "u1n1 PacketFilter should not be empty")
 
 		nm2 := u2n1.Netmap()
 		require.NotNil(t, nm2)
-		assert.NotNil(t, nm2.PacketFilter,
-			"u2n1 should have PacketFilter rules from per-user grant")
-		assert.NotEmpty(t, nm2.PacketFilter,
-			"u2n1 PacketFilter should not be empty")
+		assert.NotNil(
+			t,
+			nm2.PacketFilter,
+			"u2n1 should have PacketFilter rules from per-user grant",
+		)
+		assert.NotEmpty(t, nm2.PacketFilter, "u2n1 PacketFilter should not be empty")
 	})
 
 	t.Run("mixed_grants_and_acls", func(t *testing.T) {
@@ -421,10 +438,8 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 			srv.App.Change(changes...)
 		}
 
-		c1 := servertest.NewClient(t, srv, "mixed-node1",
-			servertest.WithUser(user))
-		c2 := servertest.NewClient(t, srv, "mixed-node2",
-			servertest.WithUser(user))
+		c1 := servertest.NewClient(t, srv, "mixed-node1", servertest.WithUser(user))
+		c2 := servertest.NewClient(t, srv, "mixed-node2", servertest.WithUser(user))
 
 		c1.WaitForPeers(t, 1, 10*time.Second)
 		c2.WaitForPeers(t, 1, 10*time.Second)
@@ -452,8 +467,11 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 			}
 		}
 
-		assert.True(t, foundPort22,
-			"PacketFilter should contain Dsts rule for port 22 from ACL")
+		assert.True(
+			t,
+			foundPort22,
+			"PacketFilter should contain Dsts rule for port 22 from ACL",
+		)
 
 		// Verify CapMatch rules are present (from the grant for cap/drive).
 		var foundDriveOrSharer bool
@@ -467,16 +485,25 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 			}
 		}
 
-		assert.True(t, foundDriveOrSharer,
-			"PacketFilter should contain CapMatch with cap/drive or cap/drive-sharer from grant")
+		assert.True(
+			t,
+			foundDriveOrSharer,
+			"PacketFilter should contain CapMatch with cap/drive or cap/drive-sharer from grant",
+		)
 
 		// Verify c2 also has both kinds of rules.
 		nm2 := c2.Netmap()
 		require.NotNil(t, nm2)
-		assert.True(t, hasDstRules(nm2.PacketFilter),
-			"c2 should have Dsts rules from ACL")
-		assert.True(t, hasCapMatches(nm2.PacketFilter),
-			"c2 should have CapMatch rules from grant")
+		assert.True(
+			t,
+			hasDstRules(nm2.PacketFilter),
+			"c2 should have Dsts rules from ACL",
+		)
+		assert.True(
+			t,
+			hasCapMatches(nm2.PacketFilter),
+			"c2 should have CapMatch rules from grant",
+		)
 	})
 
 	t.Run("grant_via_subnet_steering", func(t *testing.T) {
@@ -531,18 +558,34 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 		}
 
 		// Create routers and clients with tags.
-		routerA := servertest.NewClient(t, srv, "router-a",
+		routerA := servertest.NewClient(
+			t,
+			srv,
+			"router-a",
 			servertest.WithUser(routerUser),
-			servertest.WithTags("tag:router-a"))
-		routerB := servertest.NewClient(t, srv, "router-b",
+			servertest.WithTags("tag:router-a"),
+		)
+		routerB := servertest.NewClient(
+			t,
+			srv,
+			"router-b",
 			servertest.WithUser(routerUser),
-			servertest.WithTags("tag:router-b"))
-		clientA := servertest.NewClient(t, srv, "client-a",
+			servertest.WithTags("tag:router-b"),
+		)
+		clientA := servertest.NewClient(
+			t,
+			srv,
+			"client-a",
 			servertest.WithUser(clientUser),
-			servertest.WithTags("tag:group-a"))
-		clientB := servertest.NewClient(t, srv, "client-b",
+			servertest.WithTags("tag:group-a"),
+		)
+		clientB := servertest.NewClient(
+			t,
+			srv,
+			"client-b",
 			servertest.WithUser(clientUser),
-			servertest.WithTags("tag:group-b"))
+			servertest.WithTags("tag:group-b"),
+		)
 
 		// Wait for all nodes to see each other.
 		routerA.WaitForPeers(t, 3, 15*time.Second)
@@ -576,13 +619,17 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 		// Approve routes on both routers.
 		routerAID := findNodeID(t, srv, "router-a")
 		_, routeChangeA, err := srv.State().SetApprovedRoutes(
-			routerAID, []netip.Prefix{route})
+			routerAID,
+			[]netip.Prefix{route},
+		)
 		require.NoError(t, err)
 		srv.App.Change(routeChangeA)
 
 		routerBID := findNodeID(t, srv, "router-b")
 		_, routeChangeB, err := srv.State().SetApprovedRoutes(
-			routerBID, []netip.Prefix{route})
+			routerBID,
+			[]netip.Prefix{route},
+		)
 		require.NoError(t, err)
 		srv.App.Change(routeChangeB)
 
@@ -612,8 +659,12 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 			hi := p.Hostinfo()
 			if hi.Valid() && hi.Hostname() == "router-b" {
 				for i := range p.AllowedIPs().Len() {
-					assert.NotEqual(t, route, p.AllowedIPs().At(i),
-						"clientA should NOT see 10.0.0.0/24 via router-b")
+					assert.NotEqual(
+						t,
+						route,
+						p.AllowedIPs().At(i),
+						"clientA should NOT see 10.0.0.0/24 via router-b",
+					)
 				}
 			}
 		}
@@ -644,8 +695,12 @@ func TestGrantPolicies(t *testing.T) { //nolint:gocyclo
 			hi := p.Hostinfo()
 			if hi.Valid() && hi.Hostname() == "router-a" {
 				for i := range p.AllowedIPs().Len() {
-					assert.NotEqual(t, route, p.AllowedIPs().At(i),
-						"clientB should NOT see 10.0.0.0/24 via router-a")
+					assert.NotEqual(
+						t,
+						route,
+						p.AllowedIPs().At(i),
+						"clientB should NOT see 10.0.0.0/24 via router-a",
+					)
 				}
 			}
 		}
@@ -698,12 +753,20 @@ func TestGrantViaSubnetFilterRules(t *testing.T) {
 		srv.App.Change(changes...)
 	}
 
-	routerA := servertest.NewClient(t, srv, "router-a",
+	routerA := servertest.NewClient(
+		t,
+		srv,
+		"router-a",
 		servertest.WithUser(routerUser),
-		servertest.WithTags("tag:router-a"))
-	clientA := servertest.NewClient(t, srv, "client-a",
+		servertest.WithTags("tag:router-a"),
+	)
+	clientA := servertest.NewClient(
+		t,
+		srv,
+		"client-a",
 		servertest.WithUser(clientUser),
-		servertest.WithTags("tag:group-a"))
+		servertest.WithTags("tag:group-a"),
+	)
 
 	routerA.WaitForPeers(t, 1, 15*time.Second)
 	clientA.WaitForPeers(t, 1, 15*time.Second)
@@ -721,8 +784,7 @@ func TestGrantViaSubnetFilterRules(t *testing.T) {
 	_ = routerA.Direct().SendUpdate(ctx)
 
 	routerAID := findNodeID(t, srv, "router-a")
-	_, routeChange, err := srv.State().SetApprovedRoutes(
-		routerAID, []netip.Prefix{route})
+	_, routeChange, err := srv.State().SetApprovedRoutes(routerAID, []netip.Prefix{route})
 	require.NoError(t, err)
 	srv.App.Change(routeChange)
 
@@ -749,8 +811,7 @@ func TestGrantViaSubnetFilterRules(t *testing.T) {
 	// Without this, the router drops traffic forwarded through it.
 	routerNM := routerA.Netmap()
 	require.NotNil(t, routerNM)
-	require.NotNil(t, routerNM.PacketFilter,
-		"router PacketFilter should not be nil")
+	require.NotNil(t, routerNM.PacketFilter, "router PacketFilter should not be nil")
 
 	var foundSubnetDst bool
 
@@ -763,9 +824,12 @@ func TestGrantViaSubnetFilterRules(t *testing.T) {
 		}
 	}
 
-	assert.True(t, foundSubnetDst,
+	assert.True(
+		t,
+		foundSubnetDst,
 		"router PacketFilter should contain destination rules for via-steered subnet 10.0.0.0/24; "+
-			"without per-node filter compilation for via grants, these rules are missing")
+			"without per-node filter compilation for via grants, these rules are missing",
+	)
 }
 
 // TestGrantViaSubnetBroaderDstFilterRules verifies that a via grant
@@ -817,12 +881,20 @@ func TestGrantViaSubnetBroaderDstFilterRules(t *testing.T) {
 		srv.App.Change(changes...)
 	}
 
-	routerA := servertest.NewClient(t, srv, "router-a",
+	routerA := servertest.NewClient(
+		t,
+		srv,
+		"router-a",
 		servertest.WithUser(routerUser),
-		servertest.WithTags("tag:router-a"))
-	clientA := servertest.NewClient(t, srv, "client-a",
+		servertest.WithTags("tag:router-a"),
+	)
+	clientA := servertest.NewClient(
+		t,
+		srv,
+		"client-a",
 		servertest.WithUser(clientUser),
-		servertest.WithTags("tag:group-a"))
+		servertest.WithTags("tag:group-a"),
+	)
 
 	routerA.WaitForPeers(t, 1, 15*time.Second)
 	clientA.WaitForPeers(t, 1, 15*time.Second)
@@ -840,7 +912,9 @@ func TestGrantViaSubnetBroaderDstFilterRules(t *testing.T) {
 
 	routerAID := findNodeID(t, srv, "router-a")
 	_, routeChange, err := srv.State().SetApprovedRoutes(
-		routerAID, []netip.Prefix{advertised})
+		routerAID,
+		[]netip.Prefix{advertised},
+	)
 	require.NoError(t, err)
 	srv.App.Change(routeChange)
 
@@ -866,8 +940,7 @@ func TestGrantViaSubnetBroaderDstFilterRules(t *testing.T) {
 	// destination — that is what Tailscale SaaS emits for via grants.
 	routerNM := routerA.Netmap()
 	require.NotNil(t, routerNM)
-	require.NotNil(t, routerNM.PacketFilter,
-		"router PacketFilter should not be nil")
+	require.NotNil(t, routerNM.PacketFilter, "router PacketFilter should not be nil")
 
 	var foundBroaderDst bool
 
@@ -880,9 +953,12 @@ func TestGrantViaSubnetBroaderDstFilterRules(t *testing.T) {
 		}
 	}
 
-	assert.True(t, foundBroaderDst,
+	assert.True(
+		t,
+		foundBroaderDst,
 		"router PacketFilter should contain destination rules for the broader grant dst 10.0.0.0/8; "+
-			"the via gate requires advertised-route overlap, and the emitted prefix is the dst")
+			"the via gate requires advertised-route overlap, and the emitted prefix is the dst",
+	)
 }
 
 // TestGrantViaExitNodeNoFilterRules verifies wire-format SaaS compat:
@@ -931,12 +1007,20 @@ func TestGrantViaExitNodeNoFilterRules(t *testing.T) {
 		srv.App.Change(changes...)
 	}
 
-	exitA := servertest.NewClient(t, srv, "exit-a",
+	exitA := servertest.NewClient(
+		t,
+		srv,
+		"exit-a",
 		servertest.WithUser(exitUser),
-		servertest.WithTags("tag:exit-a"))
-	clientA := servertest.NewClient(t, srv, "client-a",
+		servertest.WithTags("tag:exit-a"),
+	)
+	clientA := servertest.NewClient(
+		t,
+		srv,
+		"client-a",
 		servertest.WithUser(clientUser),
-		servertest.WithTags("tag:group-a"))
+		servertest.WithTags("tag:group-a"),
+	)
 
 	exitA.WaitForPeers(t, 1, 15*time.Second)
 	clientA.WaitForPeers(t, 1, 15*time.Second)
@@ -955,7 +1039,9 @@ func TestGrantViaExitNodeNoFilterRules(t *testing.T) {
 
 	exitAID := findNodeID(t, srv, "exit-a")
 	_, routeChange, err := srv.State().SetApprovedRoutes(
-		exitAID, []netip.Prefix{exitRouteV4, exitRouteV6})
+		exitAID,
+		[]netip.Prefix{exitRouteV4, exitRouteV6},
+	)
 	require.NoError(t, err)
 	srv.App.Change(routeChange)
 
@@ -977,9 +1063,12 @@ func TestGrantViaExitNodeNoFilterRules(t *testing.T) {
 	for _, m := range exitNM.PacketFilter {
 		for _, dst := range m.Dsts {
 			dstPrefix := netip.PrefixFrom(dst.Net.Addr(), dst.Net.Bits())
-			assert.Falsef(t, dstPrefix == exitRouteV4 || dstPrefix == exitRouteV6,
+			assert.Falsef(
+				t,
+				dstPrefix == exitRouteV4 || dstPrefix == exitRouteV6,
 				"exit node PacketFilter must not contain literal 0.0.0.0/0 or ::/0; "+
-					"autogroup:internet via rules use util.TheInternet() prefixes")
+					"autogroup:internet via rules use util.TheInternet() prefixes",
+			)
 		}
 	}
 }
@@ -1029,12 +1118,20 @@ func TestGrantViaExitNodeInternetVisibility(t *testing.T) {
 		srv.App.Change(changes...)
 	}
 
-	exitA := servertest.NewClient(t, srv, "exit-a",
+	exitA := servertest.NewClient(
+		t,
+		srv,
+		"exit-a",
 		servertest.WithUser(exitUser),
-		servertest.WithTags("tag:exit-a"))
-	clientA := servertest.NewClient(t, srv, "client-a",
+		servertest.WithTags("tag:exit-a"),
+	)
+	clientA := servertest.NewClient(
+		t,
+		srv,
+		"client-a",
 		servertest.WithUser(clientUser),
-		servertest.WithTags("tag:group-a"))
+		servertest.WithTags("tag:group-a"),
+	)
 
 	exitA.WaitForPeers(t, 1, 15*time.Second)
 	clientA.WaitForPeers(t, 1, 15*time.Second)
@@ -1052,7 +1149,9 @@ func TestGrantViaExitNodeInternetVisibility(t *testing.T) {
 
 	exitAID := findNodeID(t, srv, "exit-a")
 	_, routeChange, err := srv.State().SetApprovedRoutes(
-		exitAID, []netip.Prefix{exitRouteV4, exitRouteV6})
+		exitAID,
+		[]netip.Prefix{exitRouteV4, exitRouteV6},
+	)
 	require.NoError(t, err)
 	srv.App.Change(routeChange)
 
@@ -1126,30 +1225,38 @@ func TestGrantViaTwoExitGrantsWithACL(t *testing.T) {
 		srv.App.Change(changes...)
 	}
 
-	laptop := servertest.NewClient(t, srv, "alice-laptop",
-		servertest.WithUser(alice))
+	laptop := servertest.NewClient(t, srv, "alice-laptop", servertest.WithUser(alice))
 
 	// exit-c first, so its routes are out before the condition can hold.
 	for _, name := range []string{"exit-c", "exit-a", "exit-b"} {
-		exit := servertest.NewClient(t, srv, name,
+		exit := servertest.NewClient(
+			t,
+			srv,
+			name,
 			servertest.WithUser(alice),
-			servertest.WithTags("tag:"+name))
+			servertest.WithTags("tag:"+name),
+		)
 		advertiseRoutes(t, exit, tsaddr.ExitRoutes())
 
 		_, routeChange, err := srv.State().SetApprovedRoutes(
-			findNodeID(t, srv, name), tsaddr.ExitRoutes())
+			findNodeID(t, srv, name),
+			tsaddr.ExitRoutes(),
+		)
 		require.NoError(t, err)
 		srv.App.Change(routeChange)
 	}
 
-	laptop.WaitForCondition(t, "alice-laptop sees exit-a and exit-b as exit nodes, not exit-c",
+	laptop.WaitForCondition(
+		t,
+		"alice-laptop sees exit-a and exit-b as exit nodes, not exit-c",
 		15*time.Second,
 		func(nm *netmap.NetworkMap) bool {
 			_, seesC := peerByHostname(nm, "exit-c")
 
 			return peerOffersExit("exit-a")(nm) && peerOffersExit("exit-b")(nm) &&
 				seesC && !peerOffersExit("exit-c")(nm)
-		})
+		},
+	)
 }
 
 // hasCapMatches returns true if any Match in the slice contains a
@@ -1236,8 +1343,13 @@ func TestGrantViaSubnetFailover(t *testing.T) {
 			{"router-2", "tag:router"},
 			{"client", "tag:client"},
 		} {
-			clients[c.name] = servertest.NewClient(t, srv, c.name,
-				servertest.WithUser(user), servertest.WithTags(c.tag))
+			clients[c.name] = servertest.NewClient(
+				t,
+				srv,
+				c.name,
+				servertest.WithUser(user),
+				servertest.WithTags(c.tag),
+			)
 		}
 
 		for _, name := range []string{"other", "router-1", "router-2"} {
@@ -1283,8 +1395,12 @@ func TestGrantViaSubnetFailover(t *testing.T) {
 			t.Parallel()
 
 			srv, clients := setup(t)
-			clients["client"].WaitForCondition(t, "route on router-1",
-				15*time.Second, onlyHolder("router-1"))
+			clients["client"].WaitForCondition(
+				t,
+				"route on router-1",
+				15*time.Second,
+				onlyHolder("router-1"),
+			)
 			otherID := findNodeID(t, srv, "other")
 			router1ID := findNodeID(t, srv, "router-1")
 			require.Contains(t, srv.State().GetNodePrimaryRoutes(otherID), route)
@@ -1298,13 +1414,18 @@ func TestGrantViaSubnetFailover(t *testing.T) {
 				srv.App.Change(change.PolicyChange())
 			case "expired":
 				// The routers are tagged, so expiry is turned on with it.
-				_, c, err := srv.State().ExpireNodeAt(router1ID, time.Now().Add(-time.Minute))
+				_, c, err := srv.State().
+					ExpireNodeAt(router1ID, time.Now().Add(-time.Minute))
 				require.NoError(t, err)
 				srv.App.Change(c)
 			}
 
-			clients["client"].WaitForCondition(t, "route moves to router-2",
-				30*time.Second, onlyHolder("router-2"))
+			clients["client"].WaitForCondition(
+				t,
+				"route moves to router-2",
+				30*time.Second,
+				onlyHolder("router-2"),
+			)
 			assert.Contains(t, srv.State().GetNodePrimaryRoutes(otherID), route)
 
 			switch mode {
@@ -1328,9 +1449,13 @@ func TestGrantViaSubnetFailover(t *testing.T) {
 
 			clients["client"].WaitForCondition(t, "route settles on "+want,
 				30*time.Second, func(nm *netmap.NetworkMap) bool {
-					router1Online := slices.ContainsFunc(nm.Peers, func(p tailcfg.NodeView) bool {
-						return p.Hostinfo().Hostname() == "router-1" && p.Online().Get()
-					})
+					router1Online := slices.ContainsFunc(
+						nm.Peers,
+						func(p tailcfg.NodeView) bool {
+							return p.Hostinfo().Hostname() == "router-1" &&
+								p.Online().Get()
+						},
+					)
 
 					return router1Online && onlyHolder(want)(nm)
 				})

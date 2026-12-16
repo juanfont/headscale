@@ -290,7 +290,9 @@ func kitTree(nodesList Node) []Node {
 			false,
 			false,
 		),
-		group("nodes", "Manage nodes",
+		group(
+			"nodes",
+			"Manage nodes",
 			nodesList,
 			asking[nodesDeleteIn]("delete", "Delete a node", "rm"),
 			cmd[nodesSetIn]("set", "Change the name or expiry of a node", true, true),
@@ -353,7 +355,9 @@ var testTrees = map[string][]Node{
 	"": kitTree(list[NoInput]("list", "List the nodes", nodeColumns, "ls")),
 	"pf": {
 		cmd[pfIn]("run", "Run", true, true, "r", "go"),
-		group("grp", "A group",
+		group(
+			"grp",
+			"A group",
 			cmd[pfSubIn]("sub", "Sub", false, false, "s"),
 			cmd[pfSubIn]("grp", "Grp", false, false),
 			cmd[NoInput]("other", "Other", false, false, "sub2"),
@@ -890,7 +894,9 @@ func TestCorpus(t *testing.T) { //nolint:tparallel // the cases are counted in o
 func TestTestTreesUseTheBuilder(t *testing.T) {
 	t.Parallel()
 
-	tree, err := testBuild("prog", "Prog",
+	tree, err := testBuild(
+		"prog",
+		"Prog",
 		NewList(ListSpec[testS, NoInput, item]{
 			Name:    "list",
 			Short:   "List items",

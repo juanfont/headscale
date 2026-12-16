@@ -85,7 +85,11 @@ func ReduceFilterRules(
 // its addresses, or a route it serves. Every node reduces every entry on
 // every policy change, so the entry is parsed as one range rather than an
 // IPSet. Unparseable entries fail closed.
-func destReachesNode(dst string, nodeIPs []netip.Addr, subnetRoutes, exitRoutes []netip.Prefix) bool {
+func destReachesNode(
+	dst string,
+	nodeIPs []netip.Addr,
+	subnetRoutes, exitRoutes []netip.Prefix,
+) bool {
 	// Spans both families, so it is the one form that is not a range.
 	if dst == "*" {
 		return len(nodeIPs) > 0 || len(subnetRoutes) > 0 || len(exitRoutes) > 0
@@ -140,7 +144,10 @@ func reduceCapGrantRule(
 				// Broad prefix — narrow to node's specific IPs.
 				for _, ip := range nodeIPs {
 					if dst.Contains(ip) {
-						matchingDsts = append(matchingDsts, netip.PrefixFrom(ip, ip.BitLen()))
+						matchingDsts = append(
+							matchingDsts,
+							netip.PrefixFrom(ip, ip.BitLen()),
+						)
 					}
 				}
 			}

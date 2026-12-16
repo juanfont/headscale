@@ -66,7 +66,11 @@ func TestRapidGrantsInvariants(t *testing.T) {
 		after := Grants(append(slices.Clone(granted), extra), want)
 
 		if before && !after {
-			rt.Fatalf("monotonicity broken: adding %q withdrew the grant of %q", extra, want)
+			rt.Fatalf(
+				"monotonicity broken: adding %q withdrew the grant of %q",
+				extra,
+				want,
+			)
 		}
 	})
 }
@@ -83,8 +87,12 @@ func TestRapidSuperScope(t *testing.T) {
 
 		// all:read grants exactly the read scopes.
 		if Grants([]Scope{AllRead}, want) != want.IsRead() {
-			rt.Fatalf("all:read grant of %q = %v, want IsRead = %v",
-				want, Grants([]Scope{AllRead}, want), want.IsRead())
+			rt.Fatalf(
+				"all:read grant of %q = %v, want IsRead = %v",
+				want,
+				Grants([]Scope{AllRead}, want),
+				want.IsRead(),
+			)
 		}
 	})
 }

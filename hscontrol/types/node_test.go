@@ -389,8 +389,11 @@ func TestNodeFQDN(t *testing.T) {
 			node: Node{
 				GivenName: strings.Repeat("a", 256),
 			},
-			domain:  "example.com",
-			wantErr: fmt.Sprintf("creating valid FQDN (%s.example.com.): hostname too long, cannot accept more than 255 ASCII chars", strings.Repeat("a", 256)),
+			domain: "example.com",
+			wantErr: fmt.Sprintf(
+				"creating valid FQDN (%s.example.com.): hostname too long, cannot accept more than 255 ASCII chars",
+				strings.Repeat("a", 256),
+			),
 		},
 		{
 			name: "no-dnsconfig",
@@ -431,21 +434,51 @@ func TestValidateGivenName(t *testing.T) {
 		baseDomain string
 		wantErr    bool
 	}{
-		{"valid", "test", "example.com", false},
-		{"empty", "", "example.com", true},
-		{"invalid label chars", "not valid", "example.com", true},
-		{"label too long", strings.Repeat("a", 64), "example.com", true},
+		{
+			"valid",
+			"test",
+			"example.com",
+			false,
+		},
+		{
+			"empty",
+			"",
+			"example.com",
+			true,
+		},
+		{
+			"invalid label chars",
+			"not valid",
+			"example.com",
+			true,
+		},
+		{
+			"label too long",
+			strings.Repeat("a", 64),
+			"example.com",
+			true,
+		},
 		// A valid 63-char label whose FQDN overflows only because the base
 		// domain is long: ValidLabel passes, the FQDN-length bound rejects it.
-		{"fqdn too long under long base domain", strings.Repeat("a", 63), strings.Repeat("b", 200) + ".example.com", true},
+		{
+			"fqdn too long under long base domain",
+			strings.Repeat("a", 63),
+			strings.Repeat("b", 200) + ".example.com",
+			true,
+		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			err := ValidateGivenName(tc.givenName, tc.baseDomain)
 			if (err != nil) != tc.wantErr {
-				t.Errorf("ValidateGivenName(%q, %q) error = %v, wantErr %v",
-					tc.givenName, tc.baseDomain, err, tc.wantErr)
+				t.Errorf(
+					"ValidateGivenName(%q, %q) error = %v, wantErr %v",
+					tc.givenName,
+					tc.baseDomain,
+					err,
+					tc.wantErr,
+				)
 			}
 		})
 	}
@@ -576,7 +609,11 @@ func TestPeerChangeFromMapRequest(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := tc.node.PeerChangeFromMapRequest(tc.mapReq)
 
-			if diff := cmp.Diff(tc.want, got, cmpopts.IgnoreFields(tailcfg.PeerChange{}, "LastSeen")); diff != "" {
+			if diff := cmp.Diff(
+				tc.want,
+				got,
+				cmpopts.IgnoreFields(tailcfg.PeerChange{}, "LastSeen"),
+			); diff != "" {
 				t.Errorf("Patch unexpected result (-want +got):\n%s", diff)
 			}
 		})
@@ -707,17 +744,21 @@ func TestHasPolicyChangeAddressesAndRoutes(t *testing.T) {
 		{
 			name: "no changes",
 			old: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				IPv6:           mustIPPtr("fd7a:115c:a1e0::1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				IPv6: mustIPPtr("fd7a:115c:a1e0::1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")},
+				},
 				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
 			},
 			new: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				IPv6:           mustIPPtr("fd7a:115c:a1e0::1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				IPv6: mustIPPtr("fd7a:115c:a1e0::1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")},
+				},
 				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
 			},
 			changed: false,
@@ -758,18 +799,22 @@ func TestHasPolicyChangeAddressesAndRoutes(t *testing.T) {
 				Hostinfo: &tailcfg.Hostinfo{},
 			},
 			new: &Node{
-				ID:       1,
-				IPv4:     mustIPPtr("100.64.0.1"),
-				Hostinfo: &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")},
+				},
 			},
 			changed: false,
 		},
 		{
 			name: "RoutableIPs removed",
 			old: &Node{
-				ID:       1,
-				IPv4:     mustIPPtr("100.64.0.1"),
-				Hostinfo: &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")},
+				},
 			},
 			new: &Node{
 				ID:       1,
@@ -781,29 +826,37 @@ func TestHasPolicyChangeAddressesAndRoutes(t *testing.T) {
 		{
 			name: "RoutableIPs changed",
 			old: &Node{
-				ID:       1,
-				IPv4:     mustIPPtr("100.64.0.1"),
-				Hostinfo: &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")},
+				},
 			},
 			new: &Node{
-				ID:       1,
-				IPv4:     mustIPPtr("100.64.0.1"),
-				Hostinfo: &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
+				},
 			},
 			changed: false,
 		},
 		{
 			name: "SubnetRoutes added",
 			old: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
+				},
 				ApprovedRoutes: []netip.Prefix{},
 			},
 			new: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
+				},
 				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
 			},
 			changed: true,
@@ -811,15 +864,19 @@ func TestHasPolicyChangeAddressesAndRoutes(t *testing.T) {
 		{
 			name: "SubnetRoutes removed",
 			old: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
+				},
 				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
 			},
 			new: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
+				},
 				ApprovedRoutes: []netip.Prefix{},
 			},
 			changed: true,
@@ -827,15 +884,25 @@ func TestHasPolicyChangeAddressesAndRoutes(t *testing.T) {
 		{
 			name: "SubnetRoutes changed",
 			old: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24"), netip.MustParsePrefix("192.168.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{
+						netip.MustParsePrefix("10.0.0.0/24"),
+						netip.MustParsePrefix("192.168.0.0/24"),
+					},
+				},
 				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24")},
 			},
 			new: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/24"), netip.MustParsePrefix("192.168.0.0/24")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{
+						netip.MustParsePrefix("10.0.0.0/24"),
+						netip.MustParsePrefix("192.168.0.0/24"),
+					},
+				},
 				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("192.168.0.0/24")},
 			},
 			changed: true,
@@ -857,31 +924,63 @@ func TestHasPolicyChangeAddressesAndRoutes(t *testing.T) {
 		{
 			name: "ExitRoutes approved",
 			old: &Node{
-				ID:       1,
-				IPv4:     mustIPPtr("100.64.0.1"),
-				Hostinfo: &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0")}},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{
+						netip.MustParsePrefix("0.0.0.0/0"),
+						netip.MustParsePrefix("::/0"),
+					},
+				},
 			},
 			new: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0")}},
-				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0")},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{
+						netip.MustParsePrefix("0.0.0.0/0"),
+						netip.MustParsePrefix("::/0"),
+					},
+				},
+				ApprovedRoutes: []netip.Prefix{
+					netip.MustParsePrefix("0.0.0.0/0"),
+					netip.MustParsePrefix("::/0"),
+				},
 			},
 			changed: true,
 		},
 		{
 			name: "ExitRoutes unchanged when SubnetRoutes change",
 			old: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0"), netip.MustParsePrefix("10.0.0.0/24")}},
-				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0")},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{
+						netip.MustParsePrefix("0.0.0.0/0"),
+						netip.MustParsePrefix("::/0"),
+						netip.MustParsePrefix("10.0.0.0/24"),
+					},
+				},
+				ApprovedRoutes: []netip.Prefix{
+					netip.MustParsePrefix("0.0.0.0/0"),
+					netip.MustParsePrefix("::/0"),
+				},
 			},
 			new: &Node{
-				ID:             1,
-				IPv4:           mustIPPtr("100.64.0.1"),
-				Hostinfo:       &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0"), netip.MustParsePrefix("10.0.0.0/24")}},
-				ApprovedRoutes: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0"), netip.MustParsePrefix("10.0.0.0/24")},
+				ID:   1,
+				IPv4: mustIPPtr("100.64.0.1"),
+				Hostinfo: &tailcfg.Hostinfo{
+					RoutableIPs: []netip.Prefix{
+						netip.MustParsePrefix("0.0.0.0/0"),
+						netip.MustParsePrefix("::/0"),
+						netip.MustParsePrefix("10.0.0.0/24"),
+					},
+				},
+				ApprovedRoutes: []netip.Prefix{
+					netip.MustParsePrefix("0.0.0.0/0"),
+					netip.MustParsePrefix("::/0"),
+					netip.MustParsePrefix("10.0.0.0/24"),
+				},
 			},
 			changed: true,
 		},
@@ -930,15 +1029,21 @@ func TestHasPolicyChangeUserIDPointerIdentity(t *testing.T) {
 
 	// Different pointers, same value.
 	require.NotSame(t, a.UserID, b.UserID)
-	require.False(t, a.View().HasPolicyChange(b.View()),
-		"same UserID value via distinct pointers must not register as policy change")
+	require.False(
+		t,
+		a.View().HasPolicyChange(b.View()),
+		"same UserID value via distinct pointers must not register as policy change",
+	)
 
 	// And a real change must register.
 	c := policyChangeTestNode()
 	otherVal := uint(8)
 	c.UserID = &otherVal
-	require.True(t, a.View().HasPolicyChange(c.View()),
-		"different UserID value must register as policy change")
+	require.True(
+		t,
+		a.View().HasPolicyChange(c.View()),
+		"different UserID value must register as policy change",
+	)
 }
 
 // TestHasPolicyChangeUserIDValidity covers the nil vs non-nil transition.
@@ -949,8 +1054,11 @@ func TestHasPolicyChangeUserIDValidity(t *testing.T) {
 	v := uint(1)
 	b.UserID = &v
 
-	require.True(t, a.View().HasPolicyChange(b.View()),
-		"nil -> non-nil UserID must register as policy change")
+	require.True(
+		t,
+		a.View().HasPolicyChange(b.View()),
+		"nil -> non-nil UserID must register as policy change",
+	)
 }
 
 // TestHasPolicyChangeExitRoutes covers the missing ExitRoutes comparison.
@@ -966,16 +1074,22 @@ func TestHasPolicyChangeExitRoutes(t *testing.T) {
 	b.Hostinfo.RoutableIPs = []netip.Prefix{exitV4, exitV6}
 	b.ApprovedRoutes = []netip.Prefix{exitV4, exitV6} // approved -> exit routes live
 
-	require.True(t, base.View().HasPolicyChange(b.View()),
-		"enabling exit routes must register as policy change")
+	require.True(
+		t,
+		base.View().HasPolicyChange(b.View()),
+		"enabling exit routes must register as policy change",
+	)
 
 	// Reverse: approved on both, no change.
 	c := policyChangeTestNode()
 	c.Hostinfo.RoutableIPs = []netip.Prefix{exitV4, exitV6}
 	c.ApprovedRoutes = []netip.Prefix{exitV4, exitV6}
 
-	require.False(t, b.View().HasPolicyChange(c.View()),
-		"identical exit-route state must not register as policy change")
+	require.False(
+		t,
+		b.View().HasPolicyChange(c.View()),
+		"identical exit-route state must not register as policy change",
+	)
 }
 
 func TestHasPolicyChangeFields(t *testing.T) {
@@ -987,11 +1101,31 @@ func TestHasPolicyChangeFields(t *testing.T) {
 		mutate func(*Node)
 		want   bool
 	}{
-		{name: "no change", mutate: func(*Node) {}, want: false},
-		{name: "last seen", mutate: func(n *Node) { n.LastSeen = new(time.Now()) }, want: false},
-		{name: "expiry", mutate: func(n *Node) { n.Expiry = new(time.Now()) }, want: false},
-		{name: "hostname", mutate: func(n *Node) { n.Hostname = "other" }, want: false},
-		{name: "tags", mutate: func(n *Node) { n.Tags = []string{"tag:x"} }, want: true},
+		{
+			name:   "no change",
+			mutate: func(*Node) {},
+			want:   false,
+		},
+		{
+			name:   "last seen",
+			mutate: func(n *Node) { n.LastSeen = new(time.Now()) },
+			want:   false,
+		},
+		{
+			name:   "expiry",
+			mutate: func(n *Node) { n.Expiry = new(time.Now()) },
+			want:   false,
+		},
+		{
+			name:   "hostname",
+			mutate: func(n *Node) { n.Hostname = "other" },
+			want:   false,
+		},
+		{
+			name:   "tags",
+			mutate: func(n *Node) { n.Tags = []string{"tag:x"} },
+			want:   true,
+		},
 		{
 			name: "ipv4",
 			mutate: func(n *Node) {
@@ -1074,8 +1208,11 @@ func TestNodeIsExpiredAt(t *testing.T) {
 	}
 
 	t.Run("invalid view", func(t *testing.T) {
-		require.True(t, NodeView{}.IsExpiredAt(now),
-			"an invalid view counts as expired, like IsExpired")
+		require.True(
+			t,
+			NodeView{}.IsExpiredAt(now),
+			"an invalid view counts as expired, like IsExpired",
+		)
 	})
 }
 
@@ -1092,21 +1229,38 @@ func TestHasPolicyChangeSharedRouteInputs(t *testing.T) {
 		mutate func(*Node)
 		want   bool
 	}{
-		{name: "shared slices", mutate: func(*Node) {}},
-		{name: "equal slices", mutate: func(n *Node) {
-			n.Hostinfo = n.Hostinfo.Clone()
-			n.ApprovedRoutes = []netip.Prefix{subnet, exit}
-		}},
-		{name: "reordered slices", mutate: func(n *Node) {
-			n.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{exit, subnet}}
-			n.ApprovedRoutes = []netip.Prefix{exit, subnet}
-		}},
-		{name: "approval removed", mutate: func(n *Node) {
-			n.ApprovedRoutes = []netip.Prefix{subnet}
-		}, want: true},
-		{name: "announcement removed", mutate: func(n *Node) {
-			n.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{subnet}}
-		}, want: true},
+		{
+			name:   "shared slices",
+			mutate: func(*Node) {},
+		},
+		{
+			name: "equal slices",
+			mutate: func(n *Node) {
+				n.Hostinfo = n.Hostinfo.Clone()
+				n.ApprovedRoutes = []netip.Prefix{subnet, exit}
+			},
+		},
+		{
+			name: "reordered slices",
+			mutate: func(n *Node) {
+				n.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{exit, subnet}}
+				n.ApprovedRoutes = []netip.Prefix{exit, subnet}
+			},
+		},
+		{
+			name: "approval removed",
+			mutate: func(n *Node) {
+				n.ApprovedRoutes = []netip.Prefix{subnet}
+			},
+			want: true,
+		},
+		{
+			name: "announcement removed",
+			mutate: func(n *Node) {
+				n.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{subnet}}
+			},
+			want: true,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			other := base
@@ -1157,13 +1311,19 @@ func TestNodeDerivedRoutes(t *testing.T) {
 			subnets:   []netip.Prefix{b, a},
 			exits:     []netip.Prefix{exit6, exit4},
 		},
-		{name: "nothing approved", announced: []netip.Prefix{b, exit6, a, exit4}},
+		{
+			name:      "nothing approved",
+			announced: []netip.Prefix{b, exit6, a, exit4},
+		},
 		{
 			name:      "empty approvals",
 			announced: []netip.Prefix{a, exit4},
 			approved:  []netip.Prefix{},
 		},
-		{name: "nothing announced", approved: []netip.Prefix{a, exit4}},
+		{
+			name:     "nothing announced",
+			approved: []netip.Prefix{a, exit4},
+		},
 		{
 			name:      "unannounced approvals",
 			announced: []netip.Prefix{a},
@@ -1183,12 +1343,28 @@ func TestNodeDerivedRoutes(t *testing.T) {
 				ApprovedRoutes: tt.approved,
 			}
 
-			require.Equal(t, tt.subnets, n.SubnetRoutes())
-			require.Equal(t, tt.exits, n.ExitRoutes())
-			require.Equal(t, announced, n.AnnouncedRoutes(),
-				"announcements must remain immutable")
-			require.Equal(t, Prefixes(approved), n.ApprovedRoutes,
-				"approvals must remain immutable")
+			require.Equal(
+				t,
+				tt.subnets,
+				n.SubnetRoutes(),
+			)
+			require.Equal(
+				t,
+				tt.exits,
+				n.ExitRoutes(),
+			)
+			require.Equal(
+				t,
+				announced,
+				n.AnnouncedRoutes(),
+				"announcements must remain immutable",
+			)
+			require.Equal(
+				t,
+				Prefixes(approved),
+				n.ApprovedRoutes,
+				"approvals must remain immutable",
+			)
 		})
 	}
 
@@ -1232,11 +1408,18 @@ func TestIsExitNodeSubnetRouterAllocs(t *testing.T) {
 // any rule whose destination overlaps /0.
 func TestCanAccessRoutesExitNeedsInternet(t *testing.T) {
 	viewer := Node{IPv4: new(netip.MustParseAddr("100.64.0.1"))}
-	routes := []netip.Prefix{tsaddr.AllIPv4(), tsaddr.AllIPv6(), netip.MustParsePrefix("10.40.7.0/24")}
+	routes := []netip.Prefix{
+		tsaddr.AllIPv4(),
+		tsaddr.AllIPv6(),
+		netip.MustParsePrefix("10.40.7.0/24"),
+	}
 	rule := func(src string, dsts ...string) []matcher.Match {
 		r := tailcfg.FilterRule{SrcIPs: []string{src}}
 		for _, dst := range dsts {
-			r.DstPorts = append(r.DstPorts, tailcfg.NetPortRange{IP: dst, Ports: tailcfg.PortRangeAny})
+			r.DstPorts = append(
+				r.DstPorts,
+				tailcfg.NetPortRange{IP: dst, Ports: tailcfg.PortRangeAny},
+			)
 		}
 
 		return matcher.MatchesFromFilterRules([]tailcfg.FilterRule{r})
@@ -1272,17 +1455,31 @@ func TestCanAccessRoutesPartialAccessGetsWholeRoute(t *testing.T) {
 	// {"src": ["group:admins"], "dst": ["8.8.8.0/24:*"]}
 	matchers := matcher.MatchesFromFilterRules([]tailcfg.FilterRule{
 		{
-			SrcIPs:   []string{"*"},
-			DstPorts: []tailcfg.NetPortRange{{IP: "8.8.8.8/32", Ports: tailcfg.PortRange{First: 80, Last: 80}}},
+			SrcIPs: []string{"*"},
+			DstPorts: []tailcfg.NetPortRange{
+				{IP: "8.8.8.8/32", Ports: tailcfg.PortRange{First: 80, Last: 80}},
+			},
 		},
 		{
-			SrcIPs:   []string{"100.64.0.2/32"},
-			DstPorts: []tailcfg.NetPortRange{{IP: "8.8.8.0/24", Ports: tailcfg.PortRangeAny}},
+			SrcIPs: []string{"100.64.0.2/32"},
+			DstPorts: []tailcfg.NetPortRange{
+				{IP: "8.8.8.0/24", Ports: tailcfg.PortRangeAny},
+			},
 		},
 	})
 
-	assert.Equal(t, []netip.Prefix{route}, member.CanAccessRoutes(matchers, []netip.Prefix{route}), "member")
-	assert.Equal(t, []netip.Prefix{route}, admin.CanAccessRoutes(matchers, []netip.Prefix{route}), "admin")
+	assert.Equal(
+		t,
+		[]netip.Prefix{route},
+		member.CanAccessRoutes(matchers, []netip.Prefix{route}),
+		"member",
+	)
+	assert.Equal(
+		t,
+		[]netip.Prefix{route},
+		admin.CanAccessRoutes(matchers, []netip.Prefix{route}),
+		"admin",
+	)
 }
 
 func TestRapidCanAccessRoutesMatchesReference(t *testing.T) {
@@ -1326,10 +1523,12 @@ func TestRapidCanAccessRoutesMatchesReference(t *testing.T) {
 
 		for i := range count {
 			sources := rapid.SliceOfN(matchGen, 0, 4).Draw(
-				rt, fmt.Sprintf("sources-%d", i),
+				rt,
+				fmt.Sprintf("sources-%d", i),
 			)
 			destinations := rapid.SliceOfN(matchGen, 0, 4).Draw(
-				rt, fmt.Sprintf("destinations-%d", i),
+				rt,
+				fmt.Sprintf("destinations-%d", i),
 			)
 
 			rule := tailcfg.FilterRule{SrcIPs: sources}
@@ -1362,7 +1561,8 @@ func TestRapidCanAccessRoutesMatchesReference(t *testing.T) {
 	var invalid NodeView
 
 	require.Nil(t, invalid.CanAccessRoutes(
-		matcher.MatchesFromFilterRules(tailcfg.FilterAllowAll), prefixes,
+		matcher.MatchesFromFilterRules(tailcfg.FilterAllowAll),
+		prefixes,
 	))
 }
 
@@ -1397,7 +1597,8 @@ func canAccessRouteReference(
 
 		// An exit node serves the rule's internet destinations, so traffic
 		// from the route's subnet may leave through it.
-		if matcher.SrcsOverlapsPrefixes(route) && node.IsExitNode() && matcher.DestsIsTheInternet() {
+		if matcher.SrcsOverlapsPrefixes(route) && node.IsExitNode() &&
+			matcher.DestsIsTheInternet() {
 			return true
 		}
 
@@ -1429,7 +1630,10 @@ func TestValidateHostinfo(t *testing.T) {
 
 	routes := make([]netip.Prefix, MaxRoutableIPs)
 	for i := range routes {
-		routes[i] = netip.PrefixFrom(netip.AddrFrom16([16]byte{0xfd, byte(i >> 8), byte(i)}), 64)
+		routes[i] = netip.PrefixFrom(
+			netip.AddrFrom16([16]byte{0xfd, byte(i >> 8), byte(i)}),
+			64,
+		)
 	}
 
 	latencies := make(map[string]float64, 300)
@@ -1447,24 +1651,68 @@ func TestValidateHostinfo(t *testing.T) {
 		hostinfo *tailcfg.Hostinfo
 		wantErr  bool
 	}{
-		{name: "nil"},
-		{name: "hostname at limit", hostinfo: &tailcfg.Hostinfo{Hostname: strings.Repeat("h", 255)}},
-		{name: "hostname over limit", hostinfo: &tailcfg.Hostinfo{Hostname: strings.Repeat("h", 256)}, wantErr: true},
-		{name: "hostname bytes", hostinfo: &tailcfg.Hostinfo{Hostname: strings.Repeat("é", 128)}, wantErr: true},
-		{name: "routes at limit", hostinfo: &tailcfg.Hostinfo{RoutableIPs: routes}},
-		{name: "routes over limit", hostinfo: &tailcfg.Hostinfo{RoutableIPs: append(slices.Clone(routes), routes[0])}, wantErr: true},
-		{name: "tags at limit", hostinfo: &tailcfg.Hostinfo{RequestTags: make([]string, 256)}},
-		{name: "tags over limit", hostinfo: &tailcfg.Hostinfo{RequestTags: make([]string, 257)}, wantErr: true},
-		{name: "metadata at byte limit", hostinfo: &tailcfg.Hostinfo{OSVersion: exact}},
-		{name: "metadata over byte limit", hostinfo: &tailcfg.Hostinfo{OSVersion: exact + "x"}, wantErr: true},
-		{name: "NetInfo over byte limit", hostinfo: &tailcfg.Hostinfo{NetInfo: &tailcfg.NetInfo{LinkType: strings.Repeat("n", MaxHostinfoSize)}}, wantErr: true},
-		{name: "budgets compose", hostinfo: &tailcfg.Hostinfo{OSVersion: strings.Repeat("o", 60<<10), NetInfo: &tailcfg.NetInfo{LinkType: strings.Repeat("n", 60<<10)}}},
-		{name: "small entries need no field-specific truncation", hostinfo: &tailcfg.Hostinfo{
-			Services:     make([]tailcfg.Service, 300),
-			WoLMACs:      make([]string, 300),
-			SSH_HostKeys: make([]string, 300),
-			NetInfo:      &tailcfg.NetInfo{DERPLatency: latencies},
-		}},
+		{
+			name: "nil",
+		},
+		{
+			name:     "hostname at limit",
+			hostinfo: &tailcfg.Hostinfo{Hostname: strings.Repeat("h", 255)},
+		},
+		{
+			name:     "hostname over limit",
+			hostinfo: &tailcfg.Hostinfo{Hostname: strings.Repeat("h", 256)},
+			wantErr:  true,
+		},
+		{
+			name:     "hostname bytes",
+			hostinfo: &tailcfg.Hostinfo{Hostname: strings.Repeat("é", 128)},
+			wantErr:  true,
+		},
+		{
+			name:     "routes at limit",
+			hostinfo: &tailcfg.Hostinfo{RoutableIPs: routes},
+		},
+		{
+			name:     "routes over limit",
+			hostinfo: &tailcfg.Hostinfo{RoutableIPs: append(slices.Clone(routes), routes[0])},
+			wantErr:  true,
+		},
+		{
+			name:     "tags at limit",
+			hostinfo: &tailcfg.Hostinfo{RequestTags: make([]string, 256)},
+		},
+		{
+			name:     "tags over limit",
+			hostinfo: &tailcfg.Hostinfo{RequestTags: make([]string, 257)},
+			wantErr:  true,
+		},
+		{
+			name:     "metadata at byte limit",
+			hostinfo: &tailcfg.Hostinfo{OSVersion: exact},
+		},
+		{
+			name:     "metadata over byte limit",
+			hostinfo: &tailcfg.Hostinfo{OSVersion: exact + "x"},
+			wantErr:  true,
+		},
+		{
+			name:     "NetInfo over byte limit",
+			hostinfo: &tailcfg.Hostinfo{NetInfo: &tailcfg.NetInfo{LinkType: strings.Repeat("n", MaxHostinfoSize)}},
+			wantErr:  true,
+		},
+		{
+			name:     "budgets compose",
+			hostinfo: &tailcfg.Hostinfo{OSVersion: strings.Repeat("o", 60<<10), NetInfo: &tailcfg.NetInfo{LinkType: strings.Repeat("n", 60<<10)}},
+		},
+		{
+			name: "small entries need no field-specific truncation",
+			hostinfo: &tailcfg.Hostinfo{
+				Services:     make([]tailcfg.Service, 300),
+				WoLMACs:      make([]string, 300),
+				SSH_HostKeys: make([]string, 300),
+				NetInfo:      &tailcfg.NetInfo{DERPLatency: latencies},
+			},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -1478,7 +1726,11 @@ func TestValidateHostinfo(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			require.True(t, want.Equal(tt.hostinfo), "validation must not change the report")
+			require.True(
+				t,
+				want.Equal(tt.hostinfo),
+				"validation must not change the report",
+			)
 		})
 	}
 }
@@ -1541,7 +1793,12 @@ func TestNodeRevision(t *testing.T) {
 
 		return n.View().Revision()
 	}
-	assert.Equal(t, twoRoutes("10.0.0.0/8", "192.168.0.0/24"), twoRoutes("192.168.0.0/24", "10.0.0.0/8"), "route order")
+	assert.Equal(
+		t,
+		twoRoutes("10.0.0.0/8", "192.168.0.0/24"),
+		twoRoutes("192.168.0.0/24", "10.0.0.0/8"),
+		"route order",
+	)
 
 	// The time behind the switch is not what clients are sent.
 	off := base()
@@ -1557,7 +1814,12 @@ func TestNodeRevision(t *testing.T) {
 	noTimeOff := base()
 	noTimeOff.Expiry = nil
 	noTimeOff.KeyExpiryDisabled = true
-	assert.NotEqual(t, noTime.View().Revision(), noTimeOff.View().Revision(), "switch with no time")
+	assert.NotEqual(
+		t,
+		noTime.View().Revision(),
+		noTimeOff.View().Revision(),
+		"switch with no time",
+	)
 
 	// What a database keeps: below a microsecond does not count.
 	fine := base()
@@ -1578,51 +1840,103 @@ func TestNodeClaimableBy(t *testing.T) {
 		claims []UserID
 	}{
 		{
-			name:   "legacy key names its owner",
-			node:   Node{Tags: []string{"tag:a"}, RegisterMethod: util.RegisterMethodAuthKey, AuthKey: &Credential{UserID: uid(alice)}},
+			name: "legacy key names its owner",
+			node: Node{
+				Tags:           []string{"tag:a"},
+				RegisterMethod: util.RegisterMethodAuthKey,
+				AuthKey:        &Credential{UserID: uid(alice)},
+			},
 			claims: []UserID{alice},
 		},
 		{
-			name:   "v0 key for tags records its maker",
-			node:   Node{Tags: []string{"tag:a"}, RegisterMethod: util.RegisterMethodAuthKey, AuthKey: &Credential{Tags: []string{"tag:a"}, CreatedByUserID: uid(alice)}},
+			name: "v0 key for tags records its maker",
+			node: Node{
+				Tags:           []string{"tag:a"},
+				RegisterMethod: util.RegisterMethodAuthKey,
+				AuthKey: &Credential{
+					Tags:            []string{"tag:a"},
+					CreatedByUserID: uid(alice),
+				},
+			},
 			claims: []UserID{alice},
 		},
 		{
-			name:   "user's key another user made, node tagged later: the owner only",
-			node:   Node{Tags: []string{"tag:a"}, RegisterMethod: util.RegisterMethodAuthKey, AuthKey: &Credential{UserID: uid(alice), CreatedByUserID: uid(bob)}},
+			name: "user's key another user made, node tagged later: the owner only",
+			node: Node{
+				Tags:           []string{"tag:a"},
+				RegisterMethod: util.RegisterMethodAuthKey,
+				AuthKey: &Credential{
+					UserID:          uid(alice),
+					CreatedByUserID: uid(bob),
+				},
+			},
 			claims: []UserID{alice},
 		},
 		{
-			name:   "legacy tagged key that names a user: that user, not the maker",
-			node:   Node{Tags: []string{"tag:a"}, RegisterMethod: util.RegisterMethodAuthKey, AuthKey: &Credential{UserID: uid(alice), Tags: []string{"tag:a"}, CreatedByUserID: uid(bob)}},
+			name: "legacy tagged key that names a user: that user, not the maker",
+			node: Node{
+				Tags:           []string{"tag:a"},
+				RegisterMethod: util.RegisterMethodAuthKey,
+				AuthKey: &Credential{
+					UserID:          uid(alice),
+					Tags:            []string{"tag:a"},
+					CreatedByUserID: uid(bob),
+				},
+			},
 			claims: []UserID{alice},
 		},
 		{
 			name: "user's key whose owner was deleted, made by another user",
-			node: Node{Tags: []string{"tag:a"}, RegisterMethod: util.RegisterMethodAuthKey, AuthKey: &Credential{CreatedByUserID: uid(bob)}},
+			node: Node{
+				Tags:           []string{"tag:a"},
+				RegisterMethod: util.RegisterMethodAuthKey,
+				AuthKey:        &Credential{CreatedByUserID: uid(bob)},
+			},
 		},
 		{
 			name: "key for tags over the socket or by a token: no maker",
-			node: Node{Tags: []string{"tag:a"}, RegisterMethod: util.RegisterMethodAuthKey, AuthKey: &Credential{Tags: []string{"tag:a"}}},
+			node: Node{
+				Tags:           []string{"tag:a"},
+				RegisterMethod: util.RegisterMethodAuthKey,
+				AuthKey:        &Credential{Tags: []string{"tag:a"}},
+			},
 		},
 		{
 			name: "key with no user",
-			node: Node{Tags: []string{"tag:a"}, RegisterMethod: util.RegisterMethodAuthKey, AuthKey: &Credential{}},
+			node: Node{
+				Tags:           []string{"tag:a"},
+				RegisterMethod: util.RegisterMethodAuthKey,
+				AuthKey:        &Credential{},
+			},
 		},
 		{
 			name: "joined by login",
-			node: Node{Tags: []string{"tag:a"}, RegisterMethod: util.RegisterMethodOIDC, AuthKey: &Credential{CreatedByUserID: uid(alice)}},
+			node: Node{
+				Tags:           []string{"tag:a"},
+				RegisterMethod: util.RegisterMethodOIDC,
+				AuthKey:        &Credential{CreatedByUserID: uid(alice)},
+			},
 		},
 		{
 			name: "not tagged",
-			node: Node{UserID: uid(alice), RegisterMethod: util.RegisterMethodAuthKey, AuthKey: &Credential{CreatedByUserID: uid(alice)}},
+			node: Node{
+				UserID:         uid(alice),
+				RegisterMethod: util.RegisterMethodAuthKey,
+				AuthKey:        &Credential{CreatedByUserID: uid(alice)},
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, u := range []UserID{alice, bob} {
-				assert.Equal(t, slices.Contains(tt.claims, u), tt.node.View().ClaimableBy(u), "user %d", u)
+				assert.Equal(
+					t,
+					slices.Contains(tt.claims, u),
+					tt.node.View().ClaimableBy(u),
+					"user %d",
+					u,
+				)
 			}
 		})
 	}

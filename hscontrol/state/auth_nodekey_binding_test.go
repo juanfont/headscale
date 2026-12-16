@@ -33,10 +33,18 @@ func TestPreAuthKeyReauthRejectsVictimNodeKey(t *testing.T) {
 	victimNode := database.CreateRegisteredNodeForTest(victim, "victim-node")
 	victimNodeKey := victimNode.NodeKey
 
-	require.NotEqual(t, attackerNode.NodeKey, victimNodeKey,
-		"precondition: attacker and victim must have distinct NodeKeys")
-	require.NotEqual(t, attackerNode.MachineKey, victimNode.MachineKey,
-		"precondition: attacker and victim must have distinct MachineKeys")
+	require.NotEqual(
+		t,
+		attackerNode.NodeKey,
+		victimNodeKey,
+		"precondition: attacker and victim must have distinct NodeKeys",
+	)
+	require.NotEqual(
+		t,
+		attackerNode.MachineKey,
+		victimNode.MachineKey,
+		"precondition: attacker and victim must have distinct MachineKeys",
+	)
 
 	require.NoError(t, database.Close())
 
@@ -63,12 +71,20 @@ func TestPreAuthKeyReauthRejectsVictimNodeKey(t *testing.T) {
 	}
 
 	_, _, err = s.HandleNodeFromPreAuthKey(regReq, attackerMachineKey)
-	require.ErrorIs(t, err, ErrNodeKeyInUse,
-		"attacker must not be able to claim the victim's NodeKey via PAK re-registration")
+	require.ErrorIs(
+		t,
+		err,
+		ErrNodeKeyInUse,
+		"attacker must not be able to claim the victim's NodeKey via PAK re-registration",
+	)
 
 	// The victim's NodeKey index must still resolve to the victim's node.
 	resolved, ok := s.nodeStore.GetNodeByNodeKey(victimNodeKey)
 	require.True(t, ok, "victim NodeKey must still be present in the index")
-	require.Equal(t, victimNode.MachineKey, resolved.MachineKey(),
-		"victim NodeKey must remain bound to the victim's MachineKey")
+	require.Equal(
+		t,
+		victimNode.MachineKey,
+		resolved.MachineKey(),
+		"victim NodeKey must remain bound to the victim's MachineKey",
+	)
 }

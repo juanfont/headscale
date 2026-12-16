@@ -18,7 +18,9 @@ const actionsLock = ".github/workflows/actions.lock"
 
 // actionRef matches a remote action and the ref it names. Local `./` and `$/`
 // actions never match: they run from this repository's own commit.
-var actionRef = regexp.MustCompile(`(?m)(uses:\s+)([\w.-]+)/([\w.-]+)((?:/[\w./-]+)?)@([\w.-]+)`)
+var actionRef = regexp.MustCompile(
+	`(?m)(uses:\s+)([\w.-]+)/([\w.-]+)((?:/[\w./-]+)?)@([\w.-]+)`,
+)
 
 // isVersionRef reports whether a ref names a release rather than a branch. A
 // branch ref is deliberate; the lockfile advances it on --relock.
@@ -141,7 +143,11 @@ func applyActions(ctx context.Context, r *repo) (change, error) {
 
 // rewriteActions moves every release ref in one file to the newest release,
 // recording what moved.
-func rewriteActions(ctx context.Context, content string, latest, moved map[string]string) (string, error) {
+func rewriteActions(
+	ctx context.Context,
+	content string,
+	latest, moved map[string]string,
+) (string, error) {
 	var failure error
 
 	updated := actionRef.ReplaceAllStringFunc(content, func(match string) string {
@@ -204,7 +210,10 @@ func lockMoves(before, after string) ([]string, error) {
 
 	for ref, commit := range post {
 		if old, ok := pre[ref]; ok && old != commit {
-			moves = append(moves, fmt.Sprintf("%s %s -> %s", ref, short(old), short(commit)))
+			moves = append(
+				moves,
+				fmt.Sprintf("%s %s -> %s", ref, short(old), short(commit)),
+			)
 		}
 	}
 

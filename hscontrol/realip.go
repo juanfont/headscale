@@ -30,7 +30,10 @@ func trustedProxyRealIP(trusted []netip.Prefix) (func(http.Handler) http.Handler
 		ranges = append(ranges, prefixToIPNet(p))
 	}
 
-	xForwardedFor, err := realclientip.NewRightmostTrustedRangeStrategy(headerXForwardedFor, ranges)
+	xForwardedFor, err := realclientip.NewRightmostTrustedRangeStrategy(
+		headerXForwardedFor,
+		ranges,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("%s strategy: %w", headerXForwardedFor, err)
 	}

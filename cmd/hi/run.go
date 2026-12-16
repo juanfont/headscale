@@ -13,9 +13,15 @@ import (
 )
 
 var (
-	ErrTestPatternRequired     = errors.New("test pattern is required as first argument or use --test flag")
-	ErrUnexpectedTestArguments = errors.New("expected a single test pattern; check flag spelling and shell quoting")
-	ErrInvalidTestBinary       = errors.New("test binary must be an executable regular file")
+	ErrTestPatternRequired = errors.New(
+		"test pattern is required as first argument or use --test flag",
+	)
+	ErrUnexpectedTestArguments = errors.New(
+		"expected a single test pattern; check flag spelling and shell quoting",
+	)
+	ErrInvalidTestBinary = errors.New(
+		"test binary must be an executable regular file",
+	)
 )
 
 type RunConfig struct {

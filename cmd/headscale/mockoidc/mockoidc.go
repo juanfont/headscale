@@ -118,7 +118,9 @@ func run(ctx context.Context, environ []string) error {
 		return err
 	}
 
-	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", fmt.Sprintf("%s:%d", addrStr, port))
+	listener, err := new(
+		net.ListenConfig,
+	).Listen(ctx, "tcp", fmt.Sprintf("%s:%d", addrStr, port))
 	if err != nil {
 		return err
 	}
@@ -136,7 +138,12 @@ func run(ctx context.Context, environ []string) error {
 	return mock.Shutdown()
 }
 
-func getMockOIDC(clientID string, clientSecret string, accessTTL time.Duration, users []mockoidc.MockUser) (*mockoidc.MockOIDC, error) {
+func getMockOIDC(
+	clientID string,
+	clientSecret string,
+	accessTTL time.Duration,
+	users []mockoidc.MockUser,
+) (*mockoidc.MockOIDC, error) {
 	keypair, err := mockoidc.NewKeypair(nil)
 	if err != nil {
 		return nil, err

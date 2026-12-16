@@ -11,14 +11,30 @@ import (
 )
 
 func TestUpdateAvailable(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"Version":"1.90.0","TarballsVersion":"1.90.2","MSIsVersion":"1.90.1","MacZipsVersion":"1.90.0","SPKsVersion":"1.88.0","GAFsVersion":"1.89.0"}`))
-	}))
+	srv := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(
+				[]byte(
+					`{"Version":"1.90.0","TarballsVersion":"1.90.2","MSIsVersion":"1.90.1","MacZipsVersion":"1.90.0","SPKsVersion":"1.88.0","GAFsVersion":"1.89.0"}`,
+				),
+			)
+		}),
+	)
 	t.Cleanup(srv.Close)
 
 	v, err := FetchClientVersions(t.Context(), srv.Client(), srv.URL)
 	require.NoError(t, err)
-	require.Equal(t, ClientVersions{Tarballs: "1.90.2", MSIs: "1.90.1", MacZips: "1.90.0", SPKs: "1.88.0", GAFs: "1.89.0"}, v)
+	require.Equal(
+		t,
+		ClientVersions{
+			Tarballs: "1.90.2",
+			MSIs:     "1.90.1",
+			MacZips:  "1.90.0",
+			SPKs:     "1.88.0",
+			GAFs:     "1.89.0",
+		},
+		v,
+	)
 
 	s := &State{}
 	node := func(hi *tailcfg.Hostinfo) types.NodeView { return (&types.Node{Hostinfo: hi}).View() }
@@ -28,7 +44,11 @@ func TestUpdateAvailable(t *testing.T) {
 	require.False(t, before(linux), "no list read yet")
 
 	s.SetClientVersions(v)
-	require.False(t, before(linux), "a page is judged against the list read when it began")
+	require.False(
+		t,
+		before(linux),
+		"a page is judged against the list read when it began",
+	)
 	require.True(t, s.UpdateAvailable()(linux))
 
 	for _, tt := range []struct {

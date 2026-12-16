@@ -56,7 +56,9 @@ func TestTagOwnerChainCompat(t *testing.T) {
 func runTagOwnerCompat(t *testing.T, id string) {
 	t.Helper()
 
-	c, err := testcapture.Read(filepath.Join("..", "..", "servertest", "testdata", "steps", id+".hujson"))
+	c, err := testcapture.Read(
+		filepath.Join("..", "..", "servertest", "testdata", "steps", id+".hujson"),
+	)
 	require.NoError(t, err)
 	require.NotEmpty(t, c.Steps, "%s: not a step capture", id)
 
@@ -114,7 +116,12 @@ func runTagOwnerCompat(t *testing.T, id string) {
 						} `json:"devices"`
 					} `json:"capabilities"`
 				}
-				require.NoError(t, json.Unmarshal(a.Body, &body), "%s: mint body", step.Name)
+				require.NoError(
+					t,
+					json.Unmarshal(a.Body, &body),
+					"%s: mint body",
+					step.Name,
+				)
 
 				tags := body.Capabilities.Devices.Create.Tags
 				client, byToken := strings.CutPrefix(a.Principal, "token:")
@@ -125,9 +132,17 @@ func runTagOwnerCompat(t *testing.T, id string) {
 				case byToken:
 					owners := credentialTags[client]
 
-					rows = append(rows, row{step.Name, "TagOwnedByTags", a.Status == http.StatusOK, func() bool {
-						return ownedByTags(pm, tags, owners)
-					}})
+					rows = append(
+						rows,
+						row{
+							step.Name,
+							"TagOwnedByTags",
+							a.Status == http.StatusOK,
+							func() bool {
+								return ownedByTags(pm, tags, owners)
+							},
+						},
+					)
 				case len(tags) > 0:
 					credentialTags[a.Key] = tags
 				default:
@@ -144,9 +159,12 @@ func runTagOwnerCompat(t *testing.T, id string) {
 				want := tagsGranted(t, step, a.Node, tags)
 
 				if held, tagged := credentialTags[a.Key]; tagged {
-					rows = append(rows, row{step.Name, "TagOwnedByTags", want, func() bool {
-						return ownedByTags(pm, tags, held)
-					}})
+					rows = append(
+						rows,
+						row{step.Name, "TagOwnedByTags", want, func() bool {
+							return ownedByTags(pm, tags, held)
+						}},
+					)
 
 					continue
 				}
@@ -154,7 +172,10 @@ func runTagOwnerCompat(t *testing.T, id string) {
 				user := keyUsers[a.Key]
 				require.NotNil(t, user, "%s: unknown key %s", step.Name, a.Key)
 				rows = append(rows, row{step.Name, "UserCanHaveTag", want, func() bool {
-					return allTags(tags, func(tag string) bool { return pm.UserCanHaveTag(user.View(), tag) })
+					return allTags(
+						tags,
+						func(tag string) bool { return pm.UserCanHaveTag(user.View(), tag) },
+					)
 				}})
 
 				// A forced login with a user key cannot borrow the device's tags.
@@ -168,7 +189,13 @@ func runTagOwnerCompat(t *testing.T, id string) {
 						IPv4:   ptrAddr("100.64.255.254"),
 					}
 				} else {
-					require.NotNil(t, node, "%s: %s is not in the topology", step.Name, a.Node)
+					require.NotNil(
+						t,
+						node,
+						"%s: %s is not in the topology",
+						step.Name,
+						a.Node,
+					)
 
 					if a.Force && node.IsTagged() {
 						continue
@@ -176,7 +203,10 @@ func runTagOwnerCompat(t *testing.T, id string) {
 				}
 
 				rows = append(rows, row{step.Name, "NodeCanHaveTag", want, func() bool {
-					return allTags(tags, func(tag string) bool { return pm.NodeCanHaveTag(node.View(), tag) })
+					return allTags(
+						tags,
+						func(tag string) bool { return pm.NodeCanHaveTag(node.View(), tag) },
+					)
 				}})
 			}
 		}
@@ -187,7 +217,10 @@ func runTagOwnerCompat(t *testing.T, id string) {
 	evaluated := map[string]bool{}
 
 	for _, step := range c.Steps {
-		stepRows := slices.DeleteFunc(slices.Clone(rows), func(r row) bool { return r.step != step.Name })
+		stepRows := slices.DeleteFunc(
+			slices.Clone(rows),
+			func(r row) bool { return r.step != step.Name },
+		)
 		if len(stepRows) == 0 {
 			continue
 		}
@@ -200,13 +233,22 @@ func runTagOwnerCompat(t *testing.T, id string) {
 			t.Parallel()
 
 			for _, r := range stepRows {
-				compatCheck(t, tagOwnerSkipReasons, id+"/"+r.step+"/"+r.function, func() string {
-					if got := r.got(); got != r.want {
-						return fmt.Sprintf("SaaS allowed %t, headscale %t", r.want, got)
-					}
+				compatCheck(
+					t,
+					tagOwnerSkipReasons,
+					id+"/"+r.step+"/"+r.function,
+					func() string {
+						if got := r.got(); got != r.want {
+							return fmt.Sprintf(
+								"SaaS allowed %t, headscale %t",
+								r.want,
+								got,
+							)
+						}
 
-					return ""
-				})
+						return ""
+					},
+				)
 			}
 		})
 	}
@@ -224,7 +266,8 @@ func tagsGranted(t *testing.T, step testcapture.Step, node string, tags []string
 	t.Helper()
 
 	for _, a := range slices.Backward(step.Actions) {
-		if a.Kind != "api" || a.Method != http.MethodGet || !strings.HasPrefix(a.Path, "/tailnet/-/devices") {
+		if a.Kind != "api" || a.Method != http.MethodGet ||
+			!strings.HasPrefix(a.Path, "/tailnet/-/devices") {
 			continue
 		}
 
@@ -242,7 +285,10 @@ func tagsGranted(t *testing.T, step testcapture.Step, node string, tags []string
 		},
 		) bool {
 			return d.MachineKey == "{machine:"+node+"}" &&
-				allTags(tags, func(tag string) bool { return slices.Contains(d.Tags, tag) })
+				allTags(
+					tags,
+					func(tag string) bool { return slices.Contains(d.Tags, tag) },
+				)
 		})
 	}
 
@@ -252,11 +298,15 @@ func tagsGranted(t *testing.T, step testcapture.Step, node string, tags []string
 }
 
 func ownedByTags(pm *PolicyManager, tags, ownerTags []string) bool {
-	return allTags(tags, func(tag string) bool { return pm.TagOwnedByTags(tag, ownerTags) })
+	return allTags(
+		tags,
+		func(tag string) bool { return pm.TagOwnedByTags(tag, ownerTags) },
+	)
 }
 
 func allTags(tags []string, ok func(string) bool) bool {
-	return len(tags) > 0 && !slices.ContainsFunc(tags, func(tag string) bool { return !ok(tag) })
+	return len(tags) > 0 &&
+		!slices.ContainsFunc(tags, func(tag string) bool { return !ok(tag) })
 }
 
 // TestTagOwnerWildcardCompat holds headscale to the policies SaaS refused
@@ -264,7 +314,16 @@ func allTags(tags []string, ok func(string) bool) bool {
 func TestTagOwnerWildcardCompat(t *testing.T) {
 	t.Parallel()
 
-	c, err := testcapture.Read(filepath.Join("..", "..", "servertest", "testdata", "steps", "tag-wildcard.hujson"))
+	c, err := testcapture.Read(
+		filepath.Join(
+			"..",
+			"..",
+			"servertest",
+			"testdata",
+			"steps",
+			"tag-wildcard.hujson",
+		),
+	)
 	require.NoError(t, err)
 
 	refused := 0
@@ -280,7 +339,12 @@ func TestTagOwnerWildcardCompat(t *testing.T) {
 			var resp struct {
 				Message string `json:"message"`
 			}
-			require.NoError(t, json.Unmarshal(a.Response, &resp), "%s: response", step.Name)
+			require.NoError(
+				t,
+				json.Unmarshal(a.Response, &resp),
+				"%s: response",
+				step.Name,
+			)
 
 			pol, err := unmarshalPolicy(a.Body)
 			if err == nil {

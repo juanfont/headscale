@@ -43,7 +43,12 @@ func pendingSSHCheck(t *testing.T, s *State) (types.AuthID, *types.AuthRequest) 
 }
 
 func register(s *State, id types.AuthID, user *types.User) (types.NodeView, error) {
-	nv, _, err := s.HandleNodeFromAuthPath(id, types.UserID(user.ID), nil, util.RegisterMethodCLI)
+	nv, _, err := s.HandleNodeFromAuthPath(
+		id,
+		types.UserID(user.ID),
+		nil,
+		util.RegisterMethodCLI,
+	)
 
 	return nv, err
 }
@@ -79,7 +84,11 @@ func within[T any](t *testing.T, done <-chan T) T {
 
 // waitingAnswer starts answer and returns once it waits for the claim
 // another holds on req.
-func waitingAnswer(t *testing.T, req *types.AuthRequest, answer func() error) <-chan error {
+func waitingAnswer(
+	t *testing.T,
+	req *types.AuthRequest,
+	answer func() error,
+) <-chan error {
 	t.Helper()
 
 	waiting := make(chan struct{})
@@ -118,8 +127,16 @@ func requireGone(t *testing.T, s *State, id types.AuthID, user *types.User) {
 
 	_, ok := s.AuthRequest(id)
 	require.False(t, ok)
-	require.ErrorIs(t, s.AnswerAuthRequest(t.Context(), id, nil, true), hsdb.ErrNodeNotFoundRegistrationCache)
-	require.ErrorIs(t, s.AnswerAuthRequest(t.Context(), id, nil, false), hsdb.ErrNodeNotFoundRegistrationCache)
+	require.ErrorIs(
+		t,
+		s.AnswerAuthRequest(t.Context(), id, nil, true),
+		hsdb.ErrNodeNotFoundRegistrationCache,
+	)
+	require.ErrorIs(
+		t,
+		s.AnswerAuthRequest(t.Context(), id, nil, false),
+		hsdb.ErrNodeNotFoundRegistrationCache,
+	)
 	_, err := register(s, id, user)
 	require.ErrorIs(t, err, hsdb.ErrNodeNotFoundRegistrationCache)
 }
@@ -134,7 +151,11 @@ func TestAuthRequestAnswers(t *testing.T) {
 			regID, reg := pendingRegistration(t, s)
 			sshID, ssh := pendingSSHCheck(t, s)
 
-			require.ErrorIs(t, s.AnswerAuthRequest(t.Context(), regID, nil, true), ErrAuthRequestKind)
+			require.ErrorIs(
+				t,
+				s.AnswerAuthRequest(t.Context(), regID, nil, true),
+				ErrAuthRequestKind,
+			)
 			_, err := register(s, sshID, user)
 			require.ErrorIs(t, err, ErrAuthRequestKind)
 
@@ -237,10 +258,23 @@ func TestAuthRequestAnsweredOnce(t *testing.T) {
 			s.SetNodeInsertedHookForTesting(func() {
 				s.SetNodeInsertedHookForTesting(nil)
 
-				others = append(others,
-					waitingAnswer(t, req, func() error { return s.AnswerAuthRequest(t.Context(), id, nil, false) }),
-					waitingAnswer(t, req, func() error { return s.AnswerAuthRequest(t.Context(), id, nil, true) }),
-					waitingAnswer(t, req, func() error { _, err := register(s, id, bob); return err }),
+				others = append(
+					others,
+					waitingAnswer(
+						t,
+						req,
+						func() error { return s.AnswerAuthRequest(t.Context(), id, nil, false) },
+					),
+					waitingAnswer(
+						t,
+						req,
+						func() error { return s.AnswerAuthRequest(t.Context(), id, nil, true) },
+					),
+					waitingAnswer(
+						t,
+						req,
+						func() error { _, err := register(s, id, bob); return err },
+					),
 				)
 			})
 
@@ -249,7 +283,11 @@ func TestAuthRequestAnsweredOnce(t *testing.T) {
 			require.Len(t, others, 3)
 
 			for _, other := range others {
-				require.ErrorIs(t, within(t, other), hsdb.ErrNodeNotFoundRegistrationCache)
+				require.ErrorIs(
+					t,
+					within(t, other),
+					hsdb.ErrNodeNotFoundRegistrationCache,
+				)
 			}
 
 			require.Equal(t, nv.ID(), verdict(t, req).Node.ID())
@@ -283,18 +321,28 @@ func TestAuthRequestAnsweredOnce(t *testing.T) {
 							return
 						}
 
-						if !errors.Is(err, hsdb.ErrNodeNotFoundRegistrationCache) && !errors.Is(err, ErrAuthRequestKind) {
+						if !errors.Is(err, hsdb.ErrNodeNotFoundRegistrationCache) &&
+							!errors.Is(err, ErrAuthRequestKind) {
 							t.Errorf("unexpected error: %v", err)
 						}
 					})
 				}
 
 				for _, u := range []*types.User{alice, bob} {
-					answer("register", func() error { _, err := register(s, id, u); return err })
+					answer(
+						"register",
+						func() error { _, err := register(s, id, u); return err },
+					)
 				}
 
-				answer("reject", func() error { return s.AnswerAuthRequest(t.Context(), id, nil, false) })
-				answer("approve", func() error { return s.AnswerAuthRequest(t.Context(), id, nil, true) })
+				answer(
+					"reject",
+					func() error { return s.AnswerAuthRequest(t.Context(), id, nil, false) },
+				)
+				answer(
+					"approve",
+					func() error { return s.AnswerAuthRequest(t.Context(), id, nil, true) },
+				)
 				wg.Go(func() {
 					<-start
 					s.authCache.Remove(id) // the timeout
@@ -398,7 +446,12 @@ func TestAuthRequestTimesOutWhileHeld(t *testing.T) {
 
 			nv, err := register(s, id, user)
 			require.NoError(t, err)
-			require.Equal(t, nv.ID(), verdict(t, req).Node.ID(), "the machine is told the node")
+			require.Equal(
+				t,
+				nv.ID(),
+				verdict(t, req).Node.ID(),
+				"the machine is told the node",
+			)
 		})
 	})
 }
@@ -430,7 +483,11 @@ func TestAuthRequestFailedHoldHandsOn(t *testing.T) {
 				s.SetAuthRequestClaimedHookForTesting(func() {
 					s.SetAuthRequestClaimedHookForTesting(nil)
 
-					reject = waitingAnswer(t, req, func() error { return s.AnswerAuthRequest(t.Context(), id, nil, false) })
+					reject = waitingAnswer(
+						t,
+						req,
+						func() error { return s.AnswerAuthRequest(t.Context(), id, nil, false) },
+					)
 
 					if timesOut {
 						s.authCache.Remove(id)
@@ -441,8 +498,16 @@ func TestAuthRequestFailedHoldHandsOn(t *testing.T) {
 				require.ErrorContains(t, err, "finding user")
 
 				if timesOut {
-					require.ErrorIs(t, within(t, reject), hsdb.ErrNodeNotFoundRegistrationCache)
-					require.ErrorIs(t, verdict(t, req).Err, ErrRegistrationExpired)
+					require.ErrorIs(
+						t,
+						within(t, reject),
+						hsdb.ErrNodeNotFoundRegistrationCache,
+					)
+					require.ErrorIs(
+						t,
+						verdict(t, req).Err,
+						ErrRegistrationExpired,
+					)
 
 					return
 				}
@@ -462,7 +527,11 @@ func TestAuthRequestFailedHoldHandsOn(t *testing.T) {
 				s.SetAuthRequestClaimedHookForTesting(nil)
 
 				ctx, cancel := context.WithCancel(t.Context())
-				reject := waitingAnswer(t, req, func() error { return s.AnswerAuthRequest(ctx, id, nil, false) })
+				reject := waitingAnswer(
+					t,
+					req,
+					func() error { return s.AnswerAuthRequest(ctx, id, nil, false) },
+				)
 
 				cancel()
 				require.ErrorIs(t, within(t, reject), context.Canceled)
@@ -544,7 +613,14 @@ func TestAuthRequestDueBeforeEviction(t *testing.T) {
 			})
 			require.NoError(t, s.SetAuthCacheEntry(id, again))
 
-			_, _, _, err := s.HandleNodeFromAuthPathBy(t.Context(), id, req, types.UserID(alice.ID), nil, util.RegisterMethodCLI)
+			_, _, _, err := s.HandleNodeFromAuthPathBy(
+				t.Context(),
+				id,
+				req,
+				types.UserID(alice.ID),
+				nil,
+				util.RegisterMethodCLI,
+			)
 			require.ErrorIs(t, err, hsdb.ErrNodeNotFoundRegistrationCache)
 			require.ErrorIs(t, verdict(t, req).Err, ErrRegistrationExpired)
 			requireOpen(t, s, id, again)
@@ -557,7 +633,14 @@ func TestAuthRequestDueBeforeEviction(t *testing.T) {
 
 			due(t, id, req)
 
-			_, _, _, err := s.HandleNodeFromAuthPathBy(t.Context(), id, req, types.UserID(alice.ID), nil, util.RegisterMethodCLI)
+			_, _, _, err := s.HandleNodeFromAuthPathBy(
+				t.Context(),
+				id,
+				req,
+				types.UserID(alice.ID),
+				nil,
+				util.RegisterMethodCLI,
+			)
 			require.ErrorIs(t, err, hsdb.ErrNodeNotFoundRegistrationCache)
 			require.ErrorIs(t, verdict(t, req).Err, ErrRegistrationExpired)
 			require.Equal(t, before, s.ListNodes().Len(), "no node")
@@ -587,7 +670,15 @@ func TestAuthRequestDueBeforeEviction(t *testing.T) {
 				s.SetAuthRequestClaimedHookForTesting(nil)
 
 				other = waitingAnswer(t, req, func() error {
-					_, _, _, err := s.HandleNodeFromAuthPathBy(t.Context(), id, req, types.UserID(alice.ID), nil, util.RegisterMethodCLI)
+					_, _, _, err := s.HandleNodeFromAuthPathBy(
+						t.Context(),
+						id,
+						req,
+						types.UserID(alice.ID),
+						nil,
+						util.RegisterMethodCLI,
+					)
+
 					return err
 				})
 
@@ -629,7 +720,12 @@ func TestAuthRequestPanicInTheHold(t *testing.T) {
 
 			nv, err := register(s, id, user)
 			require.NoError(t, err)
-			require.Equal(t, nv.ID(), verdict(t, req).Node.ID(), "a second answer is the one")
+			require.Equal(
+				t,
+				nv.ID(),
+				verdict(t, req).Node.ID(),
+				"a second answer is the one",
+			)
 		})
 
 		t.Run("a timeout meanwhile reaches the machine", func(t *testing.T) {
@@ -668,7 +764,10 @@ func TestAuthRequestFailsAfterCommit(t *testing.T) {
 
 		s.SetNodeInsertedHookForTesting(func() {
 			s.SetNodeInsertedHookForTesting(nil)
-			require.NoError(t, s.db.DB.Exec("ALTER TABLE nodes RENAME TO nodes_away").Error)
+			require.NoError(
+				t,
+				s.db.DB.Exec("ALTER TABLE nodes RENAME TO nodes_away").Error,
+			)
 		})
 
 		nv, err := register(s, id, user)
@@ -676,7 +775,12 @@ func TestAuthRequestFailsAfterCommit(t *testing.T) {
 
 		require.Error(t, err)
 		require.True(t, nv.Valid(), "the node is handed back with the error")
-		require.Equal(t, nv.ID(), verdict(t, req).Node.ID(), "the machine is told its node")
+		require.Equal(
+			t,
+			nv.ID(),
+			verdict(t, req).Node.ID(),
+			"the machine is told its node",
+		)
 		requireGone(t, s, id, user)
 	})
 }
@@ -693,9 +797,18 @@ func TestFailedReloginLeavesTheNode(t *testing.T) {
 		oldKey := key.NewNode().Public()
 
 		first := types.MustAuthID()
-		require.NoError(t, s.SetAuthCacheEntry(first, types.NewRegisterAuthRequest(&types.RegistrationData{
-			MachineKey: mk, NodeKey: oldKey, Hostname: "old-host", Hostinfo: &tailcfg.Hostinfo{Hostname: "old-host"},
-		})))
+		require.NoError(
+			t,
+			s.SetAuthCacheEntry(
+				first,
+				types.NewRegisterAuthRequest(&types.RegistrationData{
+					MachineKey: mk,
+					NodeKey:    oldKey,
+					Hostname:   "old-host",
+					Hostinfo:   &tailcfg.Hostinfo{Hostname: "old-host"},
+				}),
+			),
+		)
 		nv, err := register(s, first, user)
 		require.NoError(t, err)
 
@@ -705,13 +818,19 @@ func TestFailedReloginLeavesTheNode(t *testing.T) {
 
 		id := types.MustAuthID()
 		req := types.NewRegisterAuthRequest(&types.RegistrationData{
-			MachineKey: mk, NodeKey: key.NewNode().Public(), Hostname: "new-host", Hostinfo: &tailcfg.Hostinfo{Hostname: "new-host"},
+			MachineKey: mk,
+			NodeKey:    key.NewNode().Public(),
+			Hostname:   "new-host",
+			Hostinfo:   &tailcfg.Hostinfo{Hostname: "new-host"},
 		})
 		require.NoError(t, s.SetAuthCacheEntry(id, req))
 
 		s.SetAuthRequestClaimedHookForTesting(func() {
 			s.SetAuthRequestClaimedHookForTesting(nil)
-			require.NoError(t, s.db.DB.Exec("ALTER TABLE nodes RENAME TO nodes_away").Error)
+			require.NoError(
+				t,
+				s.db.DB.Exec("ALTER TABLE nodes RENAME TO nodes_away").Error,
+			)
 		})
 
 		_, err = register(s, id, user)
@@ -757,7 +876,11 @@ func TestAuthRequestReplacementSurvivesRegister(t *testing.T) {
 		s.SetNodeInsertedHookForTesting(func() {
 			s.SetNodeInsertedHookForTesting(nil)
 			s.authCache.Remove(id) // what the timeout does
-			require.NoError(t, s.SetAuthCacheEntry(id, repl), "same ID admitted again, as debug create-node may")
+			require.NoError(
+				t,
+				s.SetAuthCacheEntry(id, repl),
+				"same ID admitted again, as debug create-node may",
+			)
 		})
 
 		nv, err := register(s, id, user)

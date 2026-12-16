@@ -72,7 +72,12 @@ func TestViaGrantHACompat(t *testing.T) {
 			t.Parallel()
 
 			path := filepath.Join(
-				"..", "policy", "v2", "testdata", "grant_results", tc.id+".hujson",
+				"..",
+				"policy",
+				"v2",
+				"testdata",
+				"grant_results",
+				tc.id+".hujson",
 			)
 
 			c, err := testcapture.Read(path)
@@ -122,7 +127,10 @@ func runViaHACompat(t *testing.T, c *testcapture.Capture) {
 			continue
 		}
 
-		clients[name] = servertest.NewClient(t, srv, name,
+		clients[name] = servertest.NewClient(
+			t,
+			srv,
+			name,
 			servertest.WithUser(tagUser),
 			servertest.WithTags(topoNode.Tags...),
 		)
@@ -155,8 +163,12 @@ func runViaHACompat(t *testing.T, c *testcapture.Capture) {
 		})
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		require.NoError(t, cl.Direct().SendUpdate(ctx),
-			"route advertisement for %s should succeed", name)
+		require.NoError(
+			t,
+			cl.Direct().SendUpdate(ctx),
+			"route advertisement for %s should succeed",
+			name,
+		)
 
 		cancel()
 
@@ -215,7 +227,14 @@ func runViaHACompat(t *testing.T, c *testcapture.Capture) {
 
 		t.Run(viewerName, func(t *testing.T) {
 			requireNetmapHolds(t, func(tt require.TestingT) {
-				compareCaptureNetmap(tt, cl, capture, clients, saasAddrs, c.TestID+"/"+viewerName)
+				compareCaptureNetmap(
+					tt,
+					cl,
+					capture,
+					clients,
+					saasAddrs,
+					c.TestID+"/"+viewerName,
+				)
 			})
 		})
 	}
@@ -256,7 +275,13 @@ func runViaHAFailoverCompat(t *testing.T, id string) {
 	evaluated := map[string]bool{}
 
 	for _, step := range c.Steps {
-		require.Equal(t, "observed", step.Result, "%s: the replay follows every step", step.Name)
+		require.Equal(
+			t,
+			"observed",
+			step.Result,
+			"%s: the replay follows every step",
+			step.Name,
+		)
 
 		// The probe let each action land before the next, and which router
 		// wins depends on that order.
@@ -274,13 +299,22 @@ func runViaHAFailoverCompat(t *testing.T, id string) {
 			require.NotNil(t, saas, "%s: no capture of %s", step.Name, viewer)
 
 			cl := r.clients[viewer]
-			checks = append(checks,
-				stepCheck{viewer + "/route-owner", routeOwners(saas, r.saasAlias), func() string {
-					return routeOwners(cl.Netmap(), r.hsAlias)
-				}},
-				stepCheck{viewer + "/peers", peerAliases(saas, r.saasAlias), func() string {
-					return peerAliases(cl.Netmap(), r.hsAlias)
-				}},
+			checks = append(
+				checks,
+				stepCheck{
+					viewer + "/route-owner",
+					routeOwners(saas, r.saasAlias),
+					func() string {
+						return routeOwners(cl.Netmap(), r.hsAlias)
+					},
+				},
+				stepCheck{
+					viewer + "/peers",
+					peerAliases(saas, r.saasAlias),
+					func() string {
+						return peerAliases(cl.Netmap(), r.hsAlias)
+					},
+				},
 			)
 		}
 
@@ -300,7 +334,10 @@ func runViaHAFailoverCompat(t *testing.T, id string) {
 
 // routeOwners says, per subnet route among the peers in nm that alias
 // names, which of them carry it in AllowedIPs and which in PrimaryRoutes.
-func routeOwners(nm *netmap.NetworkMap, alias func(tailcfg.NodeID) (string, bool)) string {
+func routeOwners(
+	nm *netmap.NetworkMap,
+	alias func(tailcfg.NodeID) (string, bool),
+) string {
 	if nm == nil {
 		return "no netmap"
 	}
@@ -339,7 +376,15 @@ func routeOwners(nm *netmap.NetworkMap, alias func(tailcfg.NodeID) (string, bool
 
 	out := make([]string, 0, len(routes))
 	for _, pfx := range routes {
-		out = append(out, fmt.Sprintf("%s allowed %s primary %s", pfx, sortedStrings(allowed[pfx]), sortedStrings(primary[pfx])))
+		out = append(
+			out,
+			fmt.Sprintf(
+				"%s allowed %s primary %s",
+				pfx,
+				sortedStrings(allowed[pfx]),
+				sortedStrings(primary[pfx]),
+			),
+		)
 	}
 
 	return strings.Join(out, "; ")
@@ -448,20 +493,38 @@ func compareCaptureNetmap(
 	for name, wantPeer := range wantPeers {
 		gotPeer, visible := gotPeers[name]
 		if !visible {
-			t.Errorf("peer %s: visible in SaaS, missing in headscale (routes=%v)",
-				name, wantPeer.RoutePrefixes)
+			t.Errorf(
+				"peer %s: visible in SaaS, missing in headscale (routes=%v)",
+				name,
+				wantPeer.RoutePrefixes,
+			)
 
 			continue
 		}
 
-		assert.Equalf(t, wantPeer.RoutePrefixes, gotPeer.RoutePrefixes,
-			"peer %s: route prefixes in AllowedIPs mismatch", name)
+		assert.Equalf(
+			t,
+			wantPeer.RoutePrefixes,
+			gotPeer.RoutePrefixes,
+			"peer %s: route prefixes in AllowedIPs mismatch",
+			name,
+		)
 
-		assert.Lenf(t, gotPeer.TailscaleIPs, len(wantPeer.TailscaleIPs),
-			"peer %s: Tailscale IP count mismatch", name)
+		assert.Lenf(
+			t,
+			gotPeer.TailscaleIPs,
+			len(wantPeer.TailscaleIPs),
+			"peer %s: Tailscale IP count mismatch",
+			name,
+		)
 
-		assert.ElementsMatchf(t, wantPeer.PrimaryRoutes, gotPeer.PrimaryRoutes,
-			"peer %s: PrimaryRoutes mismatch", name)
+		assert.ElementsMatchf(
+			t,
+			wantPeer.PrimaryRoutes,
+			gotPeer.PrimaryRoutes,
+			"peer %s: PrimaryRoutes mismatch",
+			name,
+		)
 	}
 
 	// Check for extra peers.
@@ -474,15 +537,27 @@ func compareCaptureNetmap(
 	// The triples below drop multiplicity; the count keeps it.
 	if len(want.PacketFilterRules) > 0 {
 		gotLen := nm.PacketFilterRules.Len()
-		assert.Equalf(t, len(want.PacketFilterRules), gotLen,
+		assert.Equalf(
+			t,
+			len(want.PacketFilterRules),
+			gotLen,
 			"PacketFilter rule count mismatch (SaaS=%d, headscale=%d)",
-			len(want.PacketFilterRules), gotLen,
+			len(want.PacketFilterRules),
+			gotLen,
 		)
 	}
 
 	// By address: the policy layer compares wire form, which differs when
 	// SaaS lists contiguous addresses one by one.
-	comparePacketFilter(t, nm, want, clients, saasAddrs, key+"/packet-filter", viaCompatSkipReasons)
+	comparePacketFilter(
+		t,
+		nm,
+		want,
+		clients,
+		saasAddrs,
+		key+"/packet-filter",
+		viaCompatSkipReasons,
+	)
 
 	compareUserProfiles(t, nm, want.Netmap, clients)
 }
@@ -615,8 +690,12 @@ func requireSkipCaptures(t *testing.T, skips map[string]string, ids ...string) {
 
 	for k := range skips {
 		id, rest, _ := strings.Cut(k, "/")
-		assert.True(t, slices.Contains(ids, id) && strings.Contains(rest, "/"),
-			"skip entry %q names no replayed capture and step", k)
+		assert.True(
+			t,
+			slices.Contains(ids, id) && strings.Contains(rest, "/"),
+			"skip entry %q names no replayed capture and step",
+			k,
+		)
 	}
 }
 
@@ -674,7 +753,11 @@ type stepReplay struct {
 	interactive func(step testcapture.Step, a testcapture.Action) bool
 }
 
-func newStepReplay(t *testing.T, c *testcapture.Capture, opts ...servertest.ServerOption) *stepReplay {
+func newStepReplay(
+	t *testing.T,
+	c *testcapture.Capture,
+	opts ...servertest.ServerOption,
+) *stepReplay {
 	t.Helper()
 
 	srv := servertest.NewServer(t, opts...)
@@ -685,12 +768,14 @@ func newStepReplay(t *testing.T, c *testcapture.Capture, opts ...servertest.Serv
 	require.True(t, ok, "%s: tailnet %q is not a capture user", c.TestID, c.Tailnet)
 
 	return &stepReplay{
-		c:        c,
-		srv:      srv,
-		admin:    admin,
-		users:    users,
-		apiKey:   srv.CreateAPIKey(t, admin),
-		http:     &http.Client{Transport: &http.Transport{DialContext: srv.MemNet().Dial}},
+		c:      c,
+		srv:    srv,
+		admin:  admin,
+		users:  users,
+		apiKey: srv.CreateAPIKey(t, admin),
+		http: &http.Client{
+			Transport: &http.Transport{DialContext: srv.MemNet().Dial},
+		},
 		keys:     map[string]string{},
 		clients:  map[string]*servertest.TestClient{},
 		hostinfo: map[string]*tailcfg.Hostinfo{},
@@ -737,7 +822,13 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 	for i, a := range step.Actions {
 		switch a.Kind {
 		case "policy":
-			require.Equal(t, http.StatusOK, a.Status, "%s: replay of a refused policy", step.Name)
+			require.Equal(
+				t,
+				http.StatusOK,
+				a.Status,
+				"%s: replay of a refused policy",
+				step.Name,
+			)
 
 			// HuJSON bodies are stored as a JSON string.
 			policy := string(a.Body)
@@ -782,7 +873,14 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 			case "new":
 				r.profiles[a.Node] = cl.Persist()
 			case "back":
-				err := cl.Login(ctx, r.profiles[a.Node], "", controlclient.LoginDefault, r.hostinfo[a.Node].Clone(), nil)
+				err := cl.Login(
+					ctx,
+					r.profiles[a.Node],
+					"",
+					controlclient.LoginDefault,
+					r.hostinfo[a.Node].Clone(),
+					nil,
+				)
 				if err != nil {
 					refused[a.Node] = err
 				}
@@ -800,10 +898,30 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 
 			var err error
 			if r.interactive != nil && r.interactive(step, a) {
-				err = cl.Login(ctx, persist.Persist{}, "", controlclient.LoginInteractive, hi, r.approver(ctx, t, a.Key))
+				err = cl.Login(
+					ctx,
+					persist.Persist{},
+					"",
+					controlclient.LoginInteractive,
+					hi,
+					r.approver(ctx, t, a.Key),
+				)
 			} else {
-				require.Contains(t, r.keys, a.Key, "%s: login with unknown key", step.Name)
-				err = cl.Login(ctx, persist.Persist{}, r.keys[a.Key], controlclient.LoginDefault, hi, nil)
+				require.Contains(
+					t,
+					r.keys,
+					a.Key,
+					"%s: login with unknown key",
+					step.Name,
+				)
+				err = cl.Login(
+					ctx,
+					persist.Persist{},
+					r.keys[a.Key],
+					controlclient.LoginDefault,
+					hi,
+					nil,
+				)
 			}
 
 			if err != nil {
@@ -845,7 +963,12 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 // join replays a join, the step's action a, as an interactive login approve
 // completes when it is set, and returns the error of a join headscale
 // refused.
-func (r *stepReplay) join(t *testing.T, step testcapture.Step, a testcapture.Action, approve func(string) error) error {
+func (r *stepReplay) join(
+	t *testing.T,
+	step testcapture.Step,
+	a testcapture.Action,
+	approve func(string) error,
+) error {
 	t.Helper()
 
 	// The probe joins with its routes, as `tailscale up
@@ -876,7 +999,10 @@ func (r *stepReplay) join(t *testing.T, step testcapture.Step, a testcapture.Act
 
 		opts = append(opts, servertest.WithEndpoints(tailcfg.Endpoint{
 			//nolint:gosec // a handful of clients
-			Addr: netip.AddrPortFrom(netip.MustParseAddr("192.0.2.1"), uint16(41641+len(r.clients))),
+			Addr: netip.AddrPortFrom(
+				netip.MustParseAddr("192.0.2.1"),
+				uint16(41641+len(r.clients)),
+			),
 			Type: tailcfg.EndpointExplicitConf,
 		}))
 	}
@@ -905,7 +1031,12 @@ func (r *stepReplay) join(t *testing.T, step testcapture.Step, a testcapture.Act
 // relogin replays a login on a node's current login: `tailscale up`, or a
 // restart of a tsnet program, which hands TS_AUTHKEY to its backend on
 // every start.
-func (r *stepReplay) relogin(ctx context.Context, t *testing.T, step testcapture.Step, a testcapture.Action) error {
+func (r *stepReplay) relogin(
+	ctx context.Context,
+	t *testing.T,
+	step testcapture.Step,
+	a testcapture.Action,
+) error {
 	t.Helper()
 
 	cl := r.clients[a.Node]
@@ -931,7 +1062,14 @@ func (r *stepReplay) relogin(ctx context.Context, t *testing.T, step testcapture
 	r.hostinfo[a.Node] = hi
 
 	if r.interactive != nil && r.interactive(step, a) {
-		return cl.Login(ctx, cl.Persist(), "", controlclient.LoginInteractive, hi.Clone(), r.approver(ctx, t, a.Key))
+		return cl.Login(
+			ctx,
+			cl.Persist(),
+			"",
+			controlclient.LoginInteractive,
+			hi.Clone(),
+			r.approver(ctx, t, a.Key),
+		)
 	}
 
 	// No key: `tailscale up --advertise-tags` on a running node.
@@ -943,7 +1081,12 @@ func (r *stepReplay) relogin(ctx context.Context, t *testing.T, step testcapture
 }
 
 // daemon replays what a node's tailscaled or its CLI did.
-func (r *stepReplay) daemon(ctx context.Context, t *testing.T, stepName string, a testcapture.Action) {
+func (r *stepReplay) daemon(
+	ctx context.Context,
+	t *testing.T,
+	stepName string,
+	a testcapture.Action,
+) {
 	t.Helper()
 
 	cl := r.clients[a.Node]
@@ -952,7 +1095,13 @@ func (r *stepReplay) daemon(ctx context.Context, t *testing.T, stepName string, 
 	switch {
 	case a.Kind == "restart" || a.Kind == "start":
 		// start follows a kill: the daemon comes back on its state.
-		require.NoError(t, cl.Restart(ctx, r.hostinfo[a.Node].Clone()), "%s: %s", stepName, a.Kind)
+		require.NoError(
+			t,
+			cl.Restart(ctx, r.hostinfo[a.Node].Clone()),
+			"%s: %s",
+			stepName,
+			a.Kind,
+		)
 
 	case a.Kind == "kill", a.Kind == "disconnect_control",
 		a.Kind == "shutdown" && !r.memState[a.Node]:
@@ -1020,7 +1169,12 @@ func (r *stepReplay) expireDueKeys(t *testing.T, at time.Time) {
 
 	for label, exp := range r.keyExpires {
 		if exp.Before(at) {
-			require.NoError(t, r.srv.State().ExpirePreAuthKey(r.keyIDs[label]), "expire key %s", label)
+			require.NoError(
+				t,
+				r.srv.State().ExpirePreAuthKey(r.keyIDs[label]),
+				"expire key %s",
+				label,
+			)
 			delete(r.keyExpires, label)
 		}
 	}
@@ -1071,7 +1225,11 @@ func requestTags(a testcapture.Action, last []string) []string {
 }
 
 // approver completes an interactive login as the user who owns key.
-func (r *stepReplay) approver(ctx context.Context, t *testing.T, key string) func(string) error {
+func (r *stepReplay) approver(
+	ctx context.Context,
+	t *testing.T,
+	key string,
+) func(string) error {
 	t.Helper()
 
 	user, ok := r.keyUsers[key]
@@ -1121,11 +1279,24 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 		// TestAPIv2ACLCompat in .. lists that difference.
 
 	case a.Method == http.MethodPost && a.Path == "/tailnet/-/acl":
-		require.Equal(t, http.StatusOK, a.Status, "%s: replay of a refused policy", stepName)
+		require.Equal(
+			t,
+			http.StatusOK,
+			a.Status,
+			"%s: replay of a refused policy",
+			stepName,
+		)
 		r.setPolicy(t, stepName, string(a.Body))
 
 	case a.Method == http.MethodPost && a.Path == "/tailnet/-/keys":
-		require.Equal(t, http.StatusOK, a.Status, "%s: replay of a refused mint %s", stepName, a.Key)
+		require.Equal(
+			t,
+			http.StatusOK,
+			a.Status,
+			"%s: replay of a refused mint %s",
+			stepName,
+			a.Key,
+		)
 
 		var body struct {
 			Capabilities struct {
@@ -1161,7 +1332,11 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 		user := r.admin
 		if strings.HasPrefix(a.Principal, "token:") {
 			_, pak, err = r.srv.State().CreateAuthKeyIf(hsdb.NewPreAuthKey{
-				Tags: create.Tags, Reusable: create.Reusable, Ephemeral: create.Ephemeral, Expiration: &expiry, ByToken: true,
+				Tags:       create.Tags,
+				Reusable:   create.Reusable,
+				Ephemeral:  create.Ephemeral,
+				Expiration: &expiry,
+				ByToken:    true,
 			}, func(state.TagPolicy) error { return nil })
 		} else {
 			if name, ok := strings.CutPrefix(a.Principal, "user:"); ok {
@@ -1170,7 +1345,8 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 			}
 
 			uid := types.UserID(user.ID)
-			pak, err = r.srv.State().CreatePreAuthKey(&uid, create.Reusable, create.Ephemeral, &expiry, create.Tags)
+			pak, err = r.srv.State().
+				CreatePreAuthKey(&uid, create.Reusable, create.Ephemeral, &expiry, create.Tags)
 			r.keyUsers[a.Key] = user
 		}
 
@@ -1210,7 +1386,13 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 
 // exchange sends a's request to headscale at path. With readAPI the answer
 // is kept for the consumer; otherwise its status must be SaaS's.
-func (r *stepReplay) exchange(t *testing.T, stepName string, i int, a testcapture.Action, path string) {
+func (r *stepReplay) exchange(
+	t *testing.T,
+	stepName string,
+	i int,
+	a testcapture.Action,
+	path string,
+) {
 	t.Helper()
 
 	status, resp := r.call(t, a.Method, path, a.Body)
@@ -1227,7 +1409,12 @@ func (r *stepReplay) exchange(t *testing.T, stepName string, i int, a testcaptur
 func (r *stepReplay) call(t *testing.T, method, path string, body []byte) (int, []byte) {
 	t.Helper()
 
-	req, err := http.NewRequestWithContext(context.Background(), method, r.srv.URL+path, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(
+		context.Background(),
+		method,
+		r.srv.URL+path,
+		bytes.NewReader(body),
+	)
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+r.apiKey)
 	req.Header.Set("Content-Type", "application/json")
@@ -1289,7 +1476,10 @@ func (r *stepReplay) waitSession(t *testing.T, stepName string, a testcapture.Ac
 		approved := nodes[0].AllApprovedRoutes()
 
 		return online.Valid() && online.Get() == want &&
-			!slices.ContainsFunc(routes, func(p netip.Prefix) bool { return !slices.Contains(approved, p) })
+			!slices.ContainsFunc(
+				routes,
+				func(p netip.Prefix) bool { return !slices.Contains(approved, p) },
+			)
 	}, 30*time.Second, 50*time.Millisecond, "%s: %s %s", stepName, a.Kind, a.Node)
 }
 
@@ -1325,7 +1515,10 @@ func (r *stepReplay) hsAlias(id tailcfg.NodeID) (string, bool) {
 }
 
 // peerAliases names the peers in nm that alias resolves.
-func peerAliases(nm *netmap.NetworkMap, alias func(tailcfg.NodeID) (string, bool)) string {
+func peerAliases(
+	nm *netmap.NetworkMap,
+	alias func(tailcfg.NodeID) (string, bool),
+) string {
 	if nm == nil {
 		return "no netmap"
 	}
@@ -1341,7 +1534,12 @@ func peerAliases(nm *netmap.NetworkMap, alias func(tailcfg.NodeID) (string, bool
 	return sortedStrings(out)
 }
 
-func (r *stepReplay) announce(ctx context.Context, t *testing.T, alias string, routes []string) {
+func (r *stepReplay) announce(
+	ctx context.Context,
+	t *testing.T,
+	alias string,
+	routes []string,
+) {
 	t.Helper()
 
 	r.hostinfo[alias].RoutableIPs = prefixes(t, routes)

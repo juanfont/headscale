@@ -115,16 +115,27 @@ func (dsic *DERPServerInContainer) buildEntrypoint(derperArgs string) []string {
 	var commands []string
 
 	// Wait for network to be ready
-	commands = append(commands, "while ! ip route show default >/dev/null 2>&1; do sleep 0.1; done")
+	commands = append(
+		commands,
+		"while ! ip route show default >/dev/null 2>&1; do sleep 0.1; done",
+	)
 
 	// Wait for TLS cert to be written (always written after container start)
-	commands = append(commands,
-		fmt.Sprintf("while [ ! -f %s/%s.crt ]; do sleep 0.1; done", DERPerCertRoot, dsic.hostname))
+	commands = append(
+		commands,
+		fmt.Sprintf(
+			"while [ ! -f %s/%s.crt ]; do sleep 0.1; done",
+			DERPerCertRoot,
+			dsic.hostname,
+		),
+	)
 
 	// If CA certs are configured, wait for them to be written
 	if len(dsic.caCerts) > 0 {
-		commands = append(commands,
-			fmt.Sprintf("while [ ! -f %s/user-0.crt ]; do sleep 0.1; done", caCertRoot))
+		commands = append(
+			commands,
+			fmt.Sprintf("while [ ! -f %s/user-0.crt ]; do sleep 0.1; done", caCertRoot),
+		)
 	}
 
 	// Update CA certificates
@@ -153,7 +164,12 @@ func New(
 	if runID != "" {
 		// Use last 6 chars of run ID (the random hash part) for brevity
 		runIDShort := runID[len(runID)-6:]
-		hostname = fmt.Sprintf("derp-%s-%s-%s", runIDShort, strings.ReplaceAll(version, ".", "-"), hash)
+		hostname = fmt.Sprintf(
+			"derp-%s-%s-%s",
+			runIDShort,
+			strings.ReplaceAll(version, ".", "-"),
+			hash,
+		)
 	} else {
 		hostname = fmt.Sprintf("derp-%s-%s", strings.ReplaceAll(version, ".", "-"), hash)
 	}
@@ -270,14 +286,20 @@ func New(
 	}
 
 	if len(dsic.tlsCert) != 0 {
-		err = dsic.WriteFile(fmt.Sprintf("%s/%s.crt", DERPerCertRoot, dsic.hostname), dsic.tlsCert)
+		err = dsic.WriteFile(
+			fmt.Sprintf("%s/%s.crt", DERPerCertRoot, dsic.hostname),
+			dsic.tlsCert,
+		)
 		if err != nil {
 			return nil, fmt.Errorf("writing TLS certificate to container: %w", err)
 		}
 	}
 
 	if len(dsic.tlsKey) != 0 {
-		err = dsic.WriteFile(fmt.Sprintf("%s/%s.key", DERPerCertRoot, dsic.hostname), dsic.tlsKey)
+		err = dsic.WriteFile(
+			fmt.Sprintf("%s/%s.key", DERPerCertRoot, dsic.hostname),
+			dsic.tlsKey,
+		)
 		if err != nil {
 			return nil, fmt.Errorf("writing TLS key to container: %w", err)
 		}
@@ -338,7 +360,10 @@ func (t *DERPServerInContainer) GetDERPPort() int {
 
 // WaitForRunning blocks until the DERPer instance is ready to be used.
 func (t *DERPServerInContainer) WaitForRunning() error {
-	url := "https://" + net.JoinHostPort(t.GetHostname(), strconv.Itoa(t.GetDERPPort())) + "/"
+	url := "https://" + net.JoinHostPort(
+		t.GetHostname(),
+		strconv.Itoa(t.GetDERPPort()),
+	) + "/"
 	log.Printf("waiting for DERPer to be ready at %s", url)
 
 	insecureTransport := http.DefaultTransport.(*http.Transport).Clone()      //nolint

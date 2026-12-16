@@ -24,7 +24,11 @@ type fileWatch struct {
 func watch(t *testing.T, path, last string) *fileWatch {
 	t.Helper()
 
-	fw := &fileWatch{quiet: make(chan time.Time), latest: make(chan time.Time), read: make(chan struct{})}
+	fw := &fileWatch{
+		quiet:  make(chan time.Time),
+		latest: make(chan time.Time),
+		read:   make(chan struct{}),
+	}
 	after := func(d time.Duration) <-chan time.Time {
 		if d == watchLatest {
 			return fw.latest
@@ -35,7 +39,14 @@ func watch(t *testing.T, path, last string) *fileWatch {
 		return fw.quiet
 	}
 
-	wait, err := watchFile(t.Context(), path, []byte(last), func() { fw.changes.Add(1) }, after, func() { fw.read <- struct{}{} })
+	wait, err := watchFile(
+		t.Context(),
+		path,
+		[]byte(last),
+		func() { fw.changes.Add(1) },
+		after,
+		func() { fw.read <- struct{}{} },
+	)
 	require.NoError(t, err)
 
 	// t's context ends before its cleanups, which ends the watch.
@@ -126,7 +137,12 @@ func TestWatchFileReadAtStart(t *testing.T) {
 
 	fw := watch(t, path, "old")
 	fw.settle(t)
-	require.Equal(t, int64(1), fw.changes.Load(), "a change between the caller's read and the watch")
+	require.Equal(
+		t,
+		int64(1),
+		fw.changes.Load(),
+		"a change between the caller's read and the watch",
+	)
 }
 
 // TestWatchFileBurst: saves that arrive together are one change, read when
@@ -166,7 +182,12 @@ func TestWatchFileDirectoryBack(t *testing.T) {
 	fw.settle(t)
 
 	fw.after(t, write(t, path, "B"), 1, "a write")
-	fw.after(t, func() { require.NoError(t, os.RemoveAll(conf)) }, 2, "the directory removed")
+	fw.after(
+		t,
+		func() { require.NoError(t, os.RemoveAll(conf)) },
+		2,
+		"the directory removed",
+	)
 	fw.after(t, func() {
 		require.NoError(t, os.Mkdir(conf, 0o700))
 		write(t, path, "C")()
@@ -186,18 +207,35 @@ func TestWatchFileSymlinkSwap(t *testing.T) {
 			write(t, filepath.Join(dir, name, "policy.hujson"), text)()
 		}
 
-		require.NoError(t, os.Symlink("..v1", filepath.Join(dir, "..data")))
-		require.NoError(t, os.Symlink("..data/policy.hujson", filepath.Join(dir, "policy.hujson")))
+		require.NoError(
+			t,
+			os.Symlink("..v1", filepath.Join(dir, "..data")),
+		)
+		require.NoError(
+			t,
+			os.Symlink("..data/policy.hujson", filepath.Join(dir, "policy.hujson")),
+		)
 
 		fw := watch(t, filepath.Join(dir, "policy.hujson"), "one")
 		fw.settle(t)
 
 		fw.after(t, func() {
-			require.NoError(t, os.Symlink("..v2", filepath.Join(dir, "..data_tmp")))
-			require.NoError(t, os.Rename(filepath.Join(dir, "..data_tmp"), filepath.Join(dir, "..data")))
+			require.NoError(
+				t,
+				os.Symlink("..v2", filepath.Join(dir, "..data_tmp")),
+			)
+			require.NoError(
+				t,
+				os.Rename(filepath.Join(dir, "..data_tmp"), filepath.Join(dir, "..data")),
+			)
 		}, 1, "the swap of ..data")
 
-		fw.after(t, write(t, filepath.Join(dir, "..v2", "policy.hujson"), "three"), 2, "a write in the new target is watched")
+		fw.after(
+			t,
+			write(t, filepath.Join(dir, "..v2", "policy.hujson"), "three"),
+			2,
+			"a write in the new target is watched",
+		)
 	}
 
 	t.Run("config map", func(t *testing.T) {
@@ -223,16 +261,40 @@ func TestWatchFileSymlinkSwap(t *testing.T) {
 		}
 
 		etc := filepath.Join(root, "etc")
-		require.NoError(t, os.MkdirAll(filepath.Join(etc, "headscale"), 0o700))
-		require.NoError(t, os.Symlink(filepath.Join(root, "gen1"), filepath.Join(etc, "static")))
-		require.NoError(t, os.Symlink(filepath.Join(etc, "static", "headscale", "policy.hujson"), filepath.Join(etc, "headscale", "policy.hujson")))
+		require.NoError(
+			t,
+			os.MkdirAll(filepath.Join(etc, "headscale"), 0o700),
+		)
+		require.NoError(
+			t,
+			os.Symlink(filepath.Join(root, "gen1"), filepath.Join(etc, "static")),
+		)
+		require.NoError(
+			t,
+			os.Symlink(
+				filepath.Join(etc, "static", "headscale", "policy.hujson"),
+				filepath.Join(etc, "headscale", "policy.hujson"),
+			),
+		)
 
 		fw := watch(t, filepath.Join(etc, "headscale", "policy.hujson"), "one")
 		fw.settle(t)
 
 		fw.after(t, func() {
-			require.NoError(t, os.Symlink(filepath.Join(root, "gen2"), filepath.Join(etc, ".static.tmp")))
-			require.NoError(t, os.Rename(filepath.Join(etc, ".static.tmp"), filepath.Join(etc, "static")))
+			require.NoError(
+				t,
+				os.Symlink(
+					filepath.Join(root, "gen2"),
+					filepath.Join(etc, ".static.tmp"),
+				),
+			)
+			require.NoError(
+				t,
+				os.Rename(
+					filepath.Join(etc, ".static.tmp"),
+					filepath.Join(etc, "static"),
+				),
+			)
 		}, 1, "the swap of /etc/static")
 	})
 }

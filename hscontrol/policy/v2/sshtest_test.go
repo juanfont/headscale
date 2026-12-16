@@ -804,8 +804,13 @@ func TestRunSSHTests(t *testing.T) {
 			require.ErrorIs(t, runErr, errSSHPolicyTestsFailed)
 
 			for _, sub := range tt.wantErrSub {
-				assert.Contains(t, runErr.Error(), sub,
-					"rendered error should mention %q", sub)
+				assert.Contains(
+					t,
+					runErr.Error(),
+					sub,
+					"rendered error should mention %q",
+					sub,
+				)
 			}
 		})
 	}
@@ -870,8 +875,12 @@ func TestRunSSHTestsBothTestsPassSSHTestsFail(t *testing.T) {
 	sshErr := pm.RunSSHTests()
 	require.Error(t, sshErr)
 	require.ErrorIs(t, sshErr, errSSHPolicyTestsFailed)
-	require.NotErrorIs(t, sshErr, errPolicyTestsFailed,
-		"ACL test sentinel must not appear on SSH-only failure")
+	require.NotErrorIs(
+		t,
+		sshErr,
+		errPolicyTestsFailed,
+		"ACL test sentinel must not appear on SSH-only failure",
+	)
 }
 
 // TestSetPolicyRejectsFailingSSHTests asserts SetPolicy is the user-write
@@ -942,8 +951,12 @@ func TestSetPolicyRejectsFailingSSHTests(t *testing.T) {
 	afterJSON, err := json.Marshal(afterPol)
 	require.NoError(t, err)
 
-	require.JSONEq(t, string(beforeJSON), string(afterJSON),
-		"live SSH policy must not change after a rejected SetPolicy")
+	require.JSONEq(
+		t,
+		string(beforeJSON),
+		string(afterJSON),
+		"live SSH policy must not change after a rejected SetPolicy",
+	)
 }
 
 // TestSetPolicyAggregatesACLAndSSHTestFailures exercises the multierr
@@ -1008,22 +1021,42 @@ func TestSetPolicyAggregatesACLAndSSHTestFailures(t *testing.T) {
 
 	_, err = pm.SetPolicy([]byte(bad))
 	require.Error(t, err)
-	require.ErrorIs(t, err, errPolicyTestsFailed,
-		"aggregated error must wrap the ACL test sentinel")
-	require.ErrorIs(t, err, errSSHPolicyTestsFailed,
-		"aggregated error must wrap the SSH test sentinel")
+	require.ErrorIs(
+		t,
+		err,
+		errPolicyTestsFailed,
+		"aggregated error must wrap the ACL test sentinel",
+	)
+	require.ErrorIs(
+		t,
+		err,
+		errSSHPolicyTestsFailed,
+		"aggregated error must wrap the SSH test sentinel",
+	)
 
 	body := err.Error()
-	assert.Contains(t, body, "tag:server:22",
-		"aggregated error must include the ACL failure message")
-	assert.Contains(t, body, "bob@headscale.net",
-		"aggregated error must include the bob src")
+	assert.Contains(
+		t,
+		body,
+		"tag:server:22",
+		"aggregated error must include the ACL failure message",
+	)
+	assert.Contains(
+		t,
+		body,
+		"bob@headscale.net",
+		"aggregated error must include the bob src",
+	)
 	// The SSH renderer emits "src/user -> dst" form; the ACL renderer
 	// emits "src -> dst". Substring "/root -> " is unique to the SSH
 	// body, so finding it inside the aggregated error proves the SSH
 	// failure rendering was concatenated alongside the ACL body.
-	assert.Contains(t, body, "/root -> ",
-		"aggregated error must include the SSH-shape src/user -> dst rendering")
+	assert.Contains(
+		t,
+		body,
+		"/root -> ",
+		"aggregated error must include the SSH-shape src/user -> dst rendering",
+	)
 }
 
 // TestNewPolicyManagerWarnsOnSSHTestsFailure asserts the boot path does
@@ -1096,8 +1129,12 @@ func TestSSHPolicyTestResultsErrorsRendering(t *testing.T) {
 		assert.Contains(t, rendered, sub)
 	}
 
-	assert.Equal(t, 4, strings.Count(rendered, "\n")+1,
-		"expected one line per failing assertion")
+	assert.Equal(
+		t,
+		4,
+		strings.Count(rendered, "\n")+1,
+		"expected one line per failing assertion",
+	)
 }
 
 // TestSSHTestsReportNamesAliasNotNode: the report goes back to the policy
@@ -1180,7 +1217,9 @@ func TestRunSSHTestsManyNamesAndPrincipals(t *testing.T) {
 		names[i] = fmt.Sprintf(`"user%d"`, i)
 	}
 
-	pol, err := unmarshalPolicy(fmt.Appendf(nil, `{
+	pol, err := unmarshalPolicy(fmt.Appendf(
+		nil,
+		`{
 		"tagOwners": {"tag:server": ["alice@headscale.net"]},
 		"ssh": [{
 			"action": "accept",
@@ -1189,7 +1228,9 @@ func TestRunSSHTestsManyNamesAndPrincipals(t *testing.T) {
 			"users":  ["autogroup:nonroot"]
 		}],
 		"sshTests": [{"src": "100.64.3.250", "dst": ["tag:server"], "accept": [%s]}]
-	}`, strings.Join(names, ",")))
+	}`,
+		strings.Join(names, ","),
+	))
 	require.NoError(t, err)
 
 	done := make(chan error, 1)

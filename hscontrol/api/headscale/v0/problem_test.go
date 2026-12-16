@@ -69,12 +69,19 @@ func TestMapError(t *testing.T) {
 		)
 	}
 
-	answer("/text", errors.New(`pq: relation "users" does not exist`)) //nolint:err113
+	//nolint:err113
+	answer(
+		"/text",
+		errors.New(`pq: relation "users" does not exist`),
+	)
 	answer(
 		"/undeclared",
 		newProblem(CodeUnhealthy, "the operation does not state this"),
 	)
-	answer("/unknown", newProblem("made_up", "x"))
+	answer(
+		"/unknown",
+		newProblem("made_up", "x"),
+	)
 
 	for _, path := range []string{"/text", "/undeclared", "/unknown"} {
 		rec := api.Get(Prefix + path)
@@ -146,7 +153,11 @@ func TestFromHumaError(t *testing.T) {
 		"query."+strings.Repeat("A", maxLocation-len("query.")),
 		long.Errors[0].Location,
 	)
-	require.Equal(t, "body.a?b??", long.Errors[1].Location)
+	require.Equal(
+		t,
+		"body.a?b??",
+		long.Errors[1].Location,
+	)
 
 	for status, want := range map[int]Code{
 		http.StatusBadRequest:     CodeInvalidRequest,

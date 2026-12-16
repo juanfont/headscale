@@ -72,12 +72,18 @@ func TestTS2021WebSocketGET(t *testing.T) {
 	requireNoErrGetHeadscale(t, err)
 
 	conn, err := dialTS2021WebSocket(t, headscale.GetEndpoint(), headscale.GetCert())
-	require.NoError(t, err,
-		"WebSocket GET to /ts2021 must reach NoiseUpgradeHandler, not be rejected by the router with 405")
+	require.NoError(
+		t,
+		err,
+		"WebSocket GET to /ts2021 must reach NoiseUpgradeHandler, not be rejected by the router with 405",
+	)
 	require.NotNil(t, conn)
 	t.Cleanup(func() { _ = conn.Close() })
 
-	t.Logf("noise established over websocket, protocol version %d", conn.ProtocolVersion())
+	t.Logf(
+		"noise established over websocket, protocol version %d",
+		conn.ProtocolVersion(),
+	)
 }
 
 // TestTS2021WASMClientUnderNode runs the real tailscale.com js/wasm control dial
@@ -149,7 +155,11 @@ func TestTS2021WASMClientUnderNode(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	controlKey, err := fetchServerNoiseKey(ctx, &http.Client{Timeout: 15 * time.Second}, controlURL)
+	controlKey, err := fetchServerNoiseKey(
+		ctx,
+		&http.Client{Timeout: 15 * time.Second},
+		controlURL,
+	)
 	require.NoError(t, err)
 	controlKeyText, err := controlKey.MarshalText()
 	require.NoError(t, err)
@@ -158,17 +168,30 @@ func TestTS2021WASMClientUnderNode(t *testing.T) {
 	// WebSocket GET; success means the Noise handshake completed.
 	stdout, stderr, err := dockertestutil.ExecuteCommand(
 		wasm,
-		[]string{"node", "/app/wasm_exec_node.js", "/app/client.wasm", controlURL, string(controlKeyText)},
+		[]string{
+			"node",
+			"/app/wasm_exec_node.js",
+			"/app/client.wasm",
+			controlURL,
+			string(controlKeyText),
+		},
 		[]string{},
 		dockertestutil.ExecuteCommandTimeout(60*time.Second),
 	)
 	t.Logf("wasm client stdout:\n%s", stdout)
 	t.Logf("wasm client stderr:\n%s", stderr)
 
-	require.NoError(t, err,
-		"wasm control client must connect to /ts2021 over websocket (405 means the router rejected the GET)")
-	require.Contains(t, stdout, "WASM_TS2021_OK",
-		"wasm control client should report a completed Noise handshake")
+	require.NoError(
+		t,
+		err,
+		"wasm control client must connect to /ts2021 over websocket (405 means the router rejected the GET)",
+	)
+	require.Contains(
+		t,
+		stdout,
+		"WASM_TS2021_OK",
+		"wasm control client should report a completed Noise handshake",
+	)
 }
 
 // wasmClientService builds and starts the Node + js/wasm control-client
@@ -212,7 +235,11 @@ func wasmClientService(s *Scenario, networkName string) (*dockertest.Resource, e
 // tailscale.com/control/controlhttp/client_js.go does in a browser. It returns
 // the established Noise connection, or an error (a router that only allows POST
 // returns 405 here).
-func dialTS2021WebSocket(t *testing.T, endpoint string, caCert []byte) (*controlbase.Conn, error) {
+func dialTS2021WebSocket(
+	t *testing.T,
+	endpoint string,
+	caCert []byte,
+) (*controlbase.Conn, error) {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -251,7 +278,9 @@ func dialTS2021WebSocket(t *testing.T, endpoint string, caCert []byte) (*control
 		Host:   u.Host,
 		Path:   "/ts2021",
 		RawQuery: url.Values{
-			controlhttpcommon.HandshakeHeaderName: []string{base64.StdEncoding.EncodeToString(init)},
+			controlhttpcommon.HandshakeHeaderName: []string{
+				base64.StdEncoding.EncodeToString(init),
+			},
 		}.Encode(),
 	}
 

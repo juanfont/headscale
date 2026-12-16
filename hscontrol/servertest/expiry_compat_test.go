@@ -110,7 +110,13 @@ func runNodeExpiryCompat(t *testing.T, id, observer string) {
 	evaluated := map[string]bool{}
 
 	for _, step := range c.Steps {
-		require.Equal(t, "observed", step.Result, "%s: the replay follows every step", step.Name)
+		require.Equal(
+			t,
+			"observed",
+			step.Result,
+			"%s: the replay follows every step",
+			step.Name,
+		)
 
 		start := map[string]*netmap.NetworkMap{}
 		historyStart, attempts, streams := map[string]int{}, map[string]int{}, map[string]int{}
@@ -129,8 +135,15 @@ func runNodeExpiryCompat(t *testing.T, id, observer string) {
 		r.apply(t, step)
 
 		e := &expiryStep{
-			r: r, c: c, step: step, at: stepCaptureTime(step), saasNames: r.saasAddrNames(step),
-			prevCaps: prevCaps, start: start, historyStart: historyStart, streams: streams,
+			r:            r,
+			c:            c,
+			step:         step,
+			at:           stepCaptureTime(step),
+			saasNames:    r.saasAddrNames(step),
+			prevCaps:     prevCaps,
+			start:        start,
+			historyStart: historyStart,
+			streams:      streams,
 		}
 
 		var checks []stepCheck
@@ -152,9 +165,16 @@ func runNodeExpiryCompat(t *testing.T, id, observer string) {
 
 		for _, node := range slices.Sorted(maps.Keys(step.Register)) {
 			if cl, ok := r.clients[node]; ok {
-				checks = append(checks, stepCheck{node + "/outcome", registerFlags(step.Register[node]), func() string {
-					return registerFlags(cl.RegisterAttempts()[attempts[node]:])
-				}})
+				checks = append(
+					checks,
+					stepCheck{
+						node + "/outcome",
+						registerFlags(step.Register[node]),
+						func() string {
+							return registerFlags(cl.RegisterAttempts()[attempts[node]:])
+						},
+					},
+				)
 			}
 		}
 
@@ -215,31 +235,56 @@ func (e *expiryStep) selfChecks(t *testing.T, x string) []stepCheck {
 	cl := e.r.clients[x]
 
 	checks := []stepCheck{
-		{x + "/self", renderSelfExpiry(saas, e.at), func() string { return renderSelfExpiry(cl.Netmap(), time.Now()) }},
-		{x + "/peers", peerAliases(saas, e.r.saasAlias), func() string { return peerAliases(cl.Netmap(), e.r.hsAlias) }},
-		{x + "/filter-rules", strings.Join(saasFilterTriples(t, e.step.Captures[x].PacketFilterRules, e.saasNames), "\n"), func() string {
-			nm := cl.Netmap()
-			if nm == nil {
-				return "no netmap"
-			}
+		{
+			x + "/self",
+			renderSelfExpiry(saas, e.at),
+			func() string { return renderSelfExpiry(cl.Netmap(), time.Now()) },
+		},
+		{
+			x + "/peers",
+			peerAliases(saas, e.r.saasAlias),
+			func() string { return peerAliases(cl.Netmap(), e.r.hsAlias) },
+		},
+		{
+			x + "/filter-rules",
+			strings.Join(
+				saasFilterTriples(t, e.step.Captures[x].PacketFilterRules, e.saasNames),
+				"\n",
+			),
+			func() string {
+				nm := cl.Netmap()
+				if nm == nil {
+					return "no netmap"
+				}
 
-			return strings.Join(hsFilterTriples(nm.PacketFilter, e.r.addrNames()), "\n")
-		}},
-		{x + "/ssh-rules", renderSSHRules(saas, e.saasNames), func() string { return renderSSHRules(cl.Netmap(), e.r.addrNames()) }},
+				return strings.Join(
+					hsFilterTriples(nm.PacketFilter, e.r.addrNames()),
+					"\n",
+				)
+			},
+		},
+		{
+			x + "/ssh-rules",
+			renderSSHRules(saas, e.saasNames),
+			func() string { return renderSSHRules(cl.Netmap(), e.r.addrNames()) },
+		},
 	}
 
 	// Only nodes whose stream SaaS recorded; opening one logs its request.
 	if opensStream(e.step, x) && len(e.step.Frames[x]) > 0 {
-		checks = append(checks, stepCheck{x + "/stream", saasStreamAnswer(e.step.Frames[x]), func() string {
-			switch opened, maps := cl.Stream(); {
-			case opened == e.streams[x]:
-				return "not opened"
-			case maps == 0:
-				return "unanswered"
-			default:
-				return "answered"
-			}
-		}})
+		checks = append(
+			checks,
+			stepCheck{x + "/stream", saasStreamAnswer(e.step.Frames[x]), func() string {
+				switch opened, maps := cl.Stream(); {
+				case opened == e.streams[x]:
+					return "not opened"
+				case maps == 0:
+					return "unanswered"
+				default:
+					return "answered"
+				}
+			}},
+		)
 	}
 
 	prev := e.prevCaps[x].Netmap
@@ -248,9 +293,12 @@ func (e *expiryStep) selfChecks(t *testing.T, x string) []stepCheck {
 	}
 
 	if frames := e.step.Frames[x]; len(frames) > 0 {
-		checks = append(checks, stepCheck{x + "/removed", e.saasRemovedPeers(prev, frames), func() string {
-			return e.hsRemovedPeers(x)
-		}})
+		checks = append(
+			checks,
+			stepCheck{x + "/removed", e.saasRemovedPeers(prev, frames), func() string {
+				return e.hsRemovedPeers(x)
+			}},
+		)
 	}
 
 	for _, part := range []struct {
@@ -261,9 +309,16 @@ func (e *expiryStep) selfChecks(t *testing.T, x string) []stepCheck {
 		{"filter", renderFilterRules},
 		{"ssh", renderSSHPolicy},
 	} {
-		checks = append(checks, stepCheck{x + "/" + part.name, changed(part.render(prev), part.render(saas)), func() string {
-			return changed(part.render(e.start[x]), part.render(cl.Netmap()))
-		}})
+		checks = append(
+			checks,
+			stepCheck{
+				x + "/" + part.name,
+				changed(part.render(prev), part.render(saas)),
+				func() string {
+					return changed(part.render(e.start[x]), part.render(cl.Netmap()))
+				},
+			},
+		)
 	}
 
 	return checks
@@ -287,12 +342,33 @@ func (e *expiryStep) viewChecks(x, v string) []stepCheck {
 	}
 
 	checks := make([]stepCheck, 0, 6)
-	checks = append(checks,
-		stepCheck{x + "/expired-" + v, peerExpired(saasPeer, saasMissing), func() string { return peerExpired(hsPeer()) }},
-		stepCheck{x + "/online-" + v, peerOnline(saasPeer, saasMissing), func() string { return peerOnline(hsPeer()) }},
-		stepCheck{x + "/paths-" + v, peerPaths(saasPeer, saasMissing), func() string { return peerPaths(hsPeer()) }},
-		stepCheck{x + "/routes-" + v, servedRoutes(saasPeer, saasMissing), func() string { return servedRoutes(hsPeer()) }},
-		stepCheck{x + "/name-" + v, peerName(saasPeer, saasMissing), func() string { return peerName(hsPeer()) }},
+	checks = append(
+		checks,
+		stepCheck{
+			x + "/expired-" + v,
+			peerExpired(saasPeer, saasMissing),
+			func() string { return peerExpired(hsPeer()) },
+		},
+		stepCheck{
+			x + "/online-" + v,
+			peerOnline(saasPeer, saasMissing),
+			func() string { return peerOnline(hsPeer()) },
+		},
+		stepCheck{
+			x + "/paths-" + v,
+			peerPaths(saasPeer, saasMissing),
+			func() string { return peerPaths(hsPeer()) },
+		},
+		stepCheck{
+			x + "/routes-" + v,
+			servedRoutes(saasPeer, saasMissing),
+			func() string { return servedRoutes(hsPeer()) },
+		},
+		stepCheck{
+			x + "/name-" + v,
+			peerName(saasPeer, saasMissing),
+			func() string { return peerName(hsPeer()) },
+		},
 	)
 
 	prev := e.prevCaps[v].Netmap
@@ -304,28 +380,39 @@ func (e *expiryStep) viewChecks(x, v string) []stepCheck {
 
 	hsBefore := peerDisco(e.start[v], nodes[0].ID().NodeID())
 
-	return append(checks, stepCheck{x + "/disco-" + v, discoState(peerDisco(prev, saasID), peerDisco(saasView, saasID)), func() string {
-		p, missing := hsPeer()
-		if missing != "" {
-			return discoState(hsBefore, missing)
-		}
+	return append(
+		checks,
+		stepCheck{
+			x + "/disco-" + v,
+			discoState(peerDisco(prev, saasID), peerDisco(saasView, saasID)),
+			func() string {
+				p, missing := hsPeer()
+				if missing != "" {
+					return discoState(hsBefore, missing)
+				}
 
-		return discoState(hsBefore, p.DiscoKey().String())
-	}})
+				return discoState(hsBefore, p.DiscoKey().String())
+			},
+		},
+	)
 }
 
 // apiChecks compares the step's last routes read and last device read of
 // each device: advertised and enabled routes, whether it is connected, and
 // the key expiry, which for a future expiry also says whether the step moved
 // it.
-func (e *expiryStep) apiChecks(t *testing.T, saasPrev, hsPrev map[string]deviceView) []stepCheck {
+func (e *expiryStep) apiChecks(
+	t *testing.T,
+	saasPrev, hsPrev map[string]deviceView,
+) []stepCheck {
 	t.Helper()
 
 	routes := map[string]testcapture.Action{}
 	device := map[string]testcapture.Action{}
 
 	for _, a := range e.step.Actions {
-		if a.Kind != "api" || a.Method != http.MethodGet || !strings.HasPrefix(a.Path, "/device/{device:") {
+		if a.Kind != "api" || a.Method != http.MethodGet ||
+			!strings.HasPrefix(a.Path, "/device/{device:") {
 			continue
 		}
 
@@ -343,7 +430,10 @@ func (e *expiryStep) apiChecks(t *testing.T, saasPrev, hsPrev map[string]deviceV
 	// logged-out device connected for at least the ten seconds to the
 	// recorded read, while Headscale reports it disconnected once its poll
 	// ends. A known difference, left for its own change.
-	loggedOut := slices.ContainsFunc(e.step.Actions, func(a testcapture.Action) bool { return a.Kind == "logout" })
+	loggedOut := slices.ContainsFunc(
+		e.step.Actions,
+		func(a testcapture.Action) bool { return a.Kind == "logout" },
+	)
 
 	var checks []stepCheck
 
@@ -352,7 +442,13 @@ func (e *expiryStep) apiChecks(t *testing.T, saasPrev, hsPrev map[string]deviceV
 		require.Equal(t, http.StatusOK, a.Status, "%s: %s", e.step.Name, a.Path)
 
 		var want deviceRoutes
-		require.NoError(t, json.Unmarshal(a.Response, &want), "%s: %s", e.step.Name, a.Path)
+		require.NoError(
+			t,
+			json.Unmarshal(a.Response, &want),
+			"%s: %s",
+			e.step.Name,
+			a.Path,
+		)
 
 		got := func() (deviceRoutes, bool) {
 			path, ok := e.r.v2Path(a.Path)
@@ -367,15 +463,20 @@ func (e *expiryStep) apiChecks(t *testing.T, saasPrev, hsPrev map[string]deviceV
 			return out, status == http.StatusOK && json.Unmarshal(body, &out) == nil
 		}
 
-		checks = append(checks,
-			stepCheck{alias + "/advertised", sortedStrings(want.Advertised), func() string {
-				out, ok := got()
-				if !ok {
-					return "no device"
-				}
+		checks = append(
+			checks,
+			stepCheck{
+				alias + "/advertised",
+				sortedStrings(want.Advertised),
+				func() string {
+					out, ok := got()
+					if !ok {
+						return "no device"
+					}
 
-				return sortedStrings(out.Advertised)
-			}},
+					return sortedStrings(out.Advertised)
+				},
+			},
 			stepCheck{alias + "/enabled", sortedStrings(want.Enabled), func() string {
 				out, ok := got()
 				if !ok {
@@ -394,20 +495,31 @@ func (e *expiryStep) apiChecks(t *testing.T, saasPrev, hsPrev map[string]deviceV
 		var d saasDevice
 		require.NoError(t, json.Unmarshal(a.Response, &d), "%s: %s", e.step.Name, a.Path)
 
-		want := saasDeviceView(e.c, d, e.step.At.Add(time.Duration(a.OffsetMS)*time.Millisecond))
+		want := saasDeviceView(
+			e.c,
+			d,
+			e.step.At.Add(time.Duration(a.OffsetMS)*time.Millisecond),
+		)
 		prevWant, hadWant := saasPrev[alias]
 		prevGot, hadGot := hsPrev[alias]
 		saasPrev[alias] = want
 
-		checks = append(checks, stepCheck{alias + "/key-expiry", renderKeyExpiry(want, prevWant, hadWant), func() string {
-			views := e.r.hsViews(alias)
-			if len(views) != 1 {
-				return fmt.Sprintf("devices %d", len(views))
-			}
+		checks = append(
+			checks,
+			stepCheck{
+				alias + "/key-expiry",
+				renderKeyExpiry(want, prevWant, hadWant),
+				func() string {
+					views := e.r.hsViews(alias)
+					if len(views) != 1 {
+						return fmt.Sprintf("devices %d", len(views))
+					}
 
-			// Judged against an earlier reading only where SaaS has one.
-			return renderKeyExpiry(views[0], prevGot, hadGot && hadWant)
-		}})
+					// Judged against an earlier reading only where SaaS has one.
+					return renderKeyExpiry(views[0], prevGot, hadGot && hadWant)
+				},
+			},
+		)
 
 		if loggedOut {
 			continue
@@ -416,24 +528,37 @@ func (e *expiryStep) apiChecks(t *testing.T, saasPrev, hsPrev map[string]deviceV
 		// The raw key, not the decoded bool: a field left out when false
 		// must not pass as false.
 		var recorded map[string]json.RawMessage
-		require.NoError(t, json.Unmarshal(a.Response, &recorded), "%s: %s", e.step.Name, a.Path)
+		require.NoError(
+			t,
+			json.Unmarshal(a.Response, &recorded),
+			"%s: %s",
+			e.step.Name,
+			a.Path,
+		)
 
-		checks = append(checks, stepCheck{alias + "/device-connected", rawField(recorded, "connectedToControl"), func() string {
-			// An expired device that still polls is connected (step X4).
-			path, ok := e.r.v2Path(a.Path)
-			if !ok {
-				return "no device"
-			}
+		checks = append(
+			checks,
+			stepCheck{
+				alias + "/device-connected",
+				rawField(recorded, "connectedToControl"),
+				func() string {
+					// An expired device that still polls is connected (step X4).
+					path, ok := e.r.v2Path(a.Path)
+					if !ok {
+						return "no device"
+					}
 
-			status, body := e.r.call(t, http.MethodGet, path, nil)
+					status, body := e.r.call(t, http.MethodGet, path, nil)
 
-			var got map[string]json.RawMessage
-			if status != http.StatusOK || json.Unmarshal(body, &got) != nil {
-				return fmt.Sprintf("status %d", status)
-			}
+					var got map[string]json.RawMessage
+					if status != http.StatusOK || json.Unmarshal(body, &got) != nil {
+						return fmt.Sprintf("status %d", status)
+					}
 
-			return rawField(got, "connectedToControl")
-		}})
+					return rawField(got, "connectedToControl")
+				},
+			},
+		)
 	}
 
 	return checks
@@ -441,11 +566,18 @@ func (e *expiryStep) apiChecks(t *testing.T, saasPrev, hsPrev map[string]deviceV
 
 // saasRemovedPeers lists the capture's nodes x had as peers before the step
 // and lost during it, or "none".
-func (e *expiryStep) saasRemovedPeers(prev *netmap.NetworkMap, frames []testcapture.Frame) string {
+func (e *expiryStep) saasRemovedPeers(
+	prev *netmap.NetworkMap,
+	frames []testcapture.Frame,
+) string {
 	var out []string
 
 	for alias, id := range e.c.NodeIDs {
-		if _, missing := peerByID(prev, id); missing == "" && saasRemoved(prev, frames, id) == "removed" {
+		if _, missing := peerByID(
+			prev,
+			id,
+		); missing == "" &&
+			saasRemoved(prev, frames, id) == "removed" {
 			out = append(out, alias)
 		}
 	}
@@ -461,7 +593,10 @@ func (e *expiryStep) hsRemovedPeers(x string) string {
 
 	if before := e.start[x]; before != nil {
 		for _, p := range before.Peers {
-			if alias, ok := e.r.hsAlias(p.ID()); ok && hsRemoved(history, p.ID()) == "removed" {
+			if alias, ok := e.r.hsAlias(
+				p.ID(),
+			); ok &&
+				hsRemoved(history, p.ID()) == "removed" {
 				out = append(out, alias)
 			}
 		}
@@ -508,7 +643,9 @@ func captureKeyDuration(t *testing.T, c *testcapture.Capture) time.Duration {
 
 	for _, step := range c.Steps {
 		for _, a := range step.Actions {
-			if a.Kind != "api" || a.Method != http.MethodGet || !strings.HasSuffix(a.Path, "?fields=all") || a.Status != http.StatusOK {
+			if a.Kind != "api" || a.Method != http.MethodGet ||
+				!strings.HasSuffix(a.Path, "?fields=all") ||
+				a.Status != http.StatusOK {
 				continue
 			}
 
@@ -519,7 +656,9 @@ func captureKeyDuration(t *testing.T, c *testcapture.Capture) time.Duration {
 				Tags              []string  `json:"tags"`
 			}
 			// A device list decodes to all zero fields.
-			if json.Unmarshal(a.Response, &d) == nil && !d.Created.IsZero() && !d.KeyExpiryDisabled && len(d.Tags) == 0 {
+			if json.Unmarshal(a.Response, &d) == nil && !d.Created.IsZero() &&
+				!d.KeyExpiryDisabled &&
+				len(d.Tags) == 0 {
 				return d.Expires.Sub(d.Created)
 			}
 		}
@@ -547,7 +686,12 @@ func renderSelfExpiry(nm *netmap.NetworkMap, now time.Time) string {
 		}
 	}
 
-	return fmt.Sprintf("key expiry %s, authorized %t, expired %t", expiry, self.MachineAuthorized(), self.Expired())
+	return fmt.Sprintf(
+		"key expiry %s, authorized %t, expired %t",
+		expiry,
+		self.MachineAuthorized(),
+		self.Expired(),
+	)
 }
 
 // renderKeyExpiry gives a device's key expiry class; a future expiry also
@@ -568,7 +712,11 @@ func peerPaths(p tailcfg.NodeView, missing string) string {
 		return missing
 	}
 
-	return fmt.Sprintf("endpoints %t, derp %t", p.Endpoints().Len() > 0, p.HomeDERP() != 0)
+	return fmt.Sprintf(
+		"endpoints %t, derp %t",
+		p.Endpoints().Len() > 0,
+		p.HomeDERP() != 0,
+	)
 }
 
 // peerName is the first label of the peer's MagicDNS name.
@@ -673,10 +821,18 @@ func renderSSHRules(nm *netmap.NetworkMap, names map[netip.Addr]string) string {
 
 		action := "no action"
 		if a := rule.Action; a != nil {
-			action = fmt.Sprintf("accept %t, reject %t, check %t", a.Accept, a.Reject, a.HoldAndDelegate != "")
+			action = fmt.Sprintf(
+				"accept %t, reject %t, check %t",
+				a.Accept,
+				a.Reject,
+				a.HoldAndDelegate != "",
+			)
 		}
 
-		out = append(out, fmt.Sprintf("%s as %s: %s", sortedStrings(who), sortedStrings(users), action))
+		out = append(
+			out,
+			fmt.Sprintf("%s as %s: %s", sortedStrings(who), sortedStrings(users), action),
+		)
 	}
 
 	if len(out) == 0 {
@@ -690,9 +846,18 @@ func renderSSHRules(nm *netmap.NetworkMap, names map[netip.Addr]string) string {
 // x: a login, a restart or a reconnect.
 func opensStream(step testcapture.Step, x string) bool {
 	return slices.ContainsFunc(step.Actions, func(a testcapture.Action) bool {
-		return a.Node == x && slices.Contains([]string{
-			"join", "relogin", "login", "restart", "start", "break_tcp_conns", "rotate_disco_key",
-		}, a.Kind)
+		return a.Node == x && slices.Contains(
+			[]string{
+				"join",
+				"relogin",
+				"login",
+				"restart",
+				"start",
+				"break_tcp_conns",
+				"rotate_disco_key",
+			},
+			a.Kind,
+		)
 	})
 }
 

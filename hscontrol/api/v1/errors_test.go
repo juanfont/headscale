@@ -17,7 +17,10 @@ import (
 func TestMapErrorPolicyCheckBusy(t *testing.T) {
 	t.Parallel()
 
-	err := mapError("setting policy", fmt.Errorf("checking: %w", state.ErrPolicyCheckBusy))
+	err := mapError(
+		"setting policy",
+		fmt.Errorf("checking: %w", state.ErrPolicyCheckBusy),
+	)
 
 	var statusErr huma.StatusError
 	require.ErrorAs(t, err, &statusErr)

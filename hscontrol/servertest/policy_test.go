@@ -88,8 +88,11 @@ func TestPolicyChanges(t *testing.T) {
 
 		// The netmap should have packet filter rules from the
 		// allow-all policy.
-		assert.NotNil(t, nm.PacketFilter,
-			"PacketFilter should be populated with allow-all rules")
+		assert.NotNil(
+			t,
+			nm.PacketFilter,
+			"PacketFilter should be populated with allow-all rules",
+		)
 	})
 
 	t.Run("policy_change_triggers_update_on_all_nodes", func(t *testing.T) {
@@ -177,7 +180,9 @@ func TestPolicyChanges(t *testing.T) {
 		h := servertest.NewHarness(t, 2)
 
 		withSSH := func(group string) []byte {
-			return fmt.Appendf(nil, `{
+			return fmt.Appendf(
+				nil,
+				`{
 				"groups": {%q: []},
 				"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}],
 				"ssh": [{
@@ -186,7 +191,9 @@ func TestPolicyChanges(t *testing.T) {
 					"dst":    ["autogroup:self"],
 					"users":  ["root"]
 				}]
-			}`, "group:"+group)
+			}`,
+				"group:"+group,
+			)
 		}
 
 		h.ChangePolicy(t, withSSH("a"))
@@ -198,11 +205,12 @@ func TestPolicyChanges(t *testing.T) {
 		countBefore := h.Client(0).UpdateCount()
 
 		h.ChangePolicy(t, withSSH("b"))
-		h.Client(0).WaitForCondition(t, "policy update with SSH rules kept", 10*time.Second,
-			func(nm *netmap.NetworkMap) bool {
-				return h.Client(0).UpdateCount() > countBefore &&
-					nm.SSHPolicy != nil && len(nm.SSHPolicy.Rules) > 0
-			})
+		h.Client(0).
+			WaitForCondition(t, "policy update with SSH rules kept", 10*time.Second,
+				func(nm *netmap.NetworkMap) bool {
+					return h.Client(0).UpdateCount() > countBefore &&
+						nm.SSHPolicy != nil && len(nm.SSHPolicy.Rules) > 0
+				})
 	})
 
 	t.Run("policy_with_multiple_users", func(t *testing.T) {
@@ -222,8 +230,7 @@ func TestPolicyChanges(t *testing.T) {
 		c2.WaitForPeers(t, 2, 15*time.Second)
 		c3.WaitForPeers(t, 2, 15*time.Second)
 
-		servertest.AssertMeshComplete(t,
-			[]*servertest.TestClient{c1, c2, c3})
+		servertest.AssertMeshComplete(t, []*servertest.TestClient{c1, c2, c3})
 	})
 }
 
@@ -241,7 +248,9 @@ func TestUserEmailDomainChangeRevokesLiveAccess(t *testing.T) {
 
 			srv := servertest.NewServer(t)
 			st := srv.State()
-			user, _, err := st.CreateUser(types.User{Name: "alice@example.com", Email: "alice@example.com"})
+			user, _, err := st.CreateUser(
+				types.User{Name: "alice@example.com", Email: "alice@example.com"},
+			)
 			require.NoError(t, err)
 			targetUser := srv.CreateUser(t, "target")
 
@@ -250,8 +259,18 @@ func TestUserEmailDomainChangeRevokesLiveAccess(t *testing.T) {
 	}`))
 			require.NoError(t, err)
 
-			source := servertest.NewClient(t, srv, "source", servertest.WithUser(user))
-			target := servertest.NewClient(t, srv, "target", servertest.WithUser(targetUser))
+			source := servertest.NewClient(
+				t,
+				srv,
+				"source",
+				servertest.WithUser(user),
+			)
+			target := servertest.NewClient(
+				t,
+				srv,
+				"target",
+				servertest.WithUser(targetUser),
+			)
 			source.WaitForPeers(t, 1, 10*time.Second)
 			target.WaitForPeers(t, 1, 10*time.Second)
 
@@ -284,9 +303,13 @@ func TestUserEmailDomainChangeRevokesLiveAccess(t *testing.T) {
 						peerID = sourceNode.ID()
 					}
 
-					client.WaitForCondition(t, fmt.Sprintf("email-domain access allowed=%t", allowed), 10*time.Second,
+					client.WaitForCondition(
+						t,
+						fmt.Sprintf("email-domain access allowed=%t", allowed),
+						10*time.Second,
 						func(nm *netmap.NetworkMap) bool {
-							if len(nm.Peers) != wantPeers || (allowed && nm.Peers[0].ID() != peerID) {
+							if len(nm.Peers) != wantPeers ||
+								(allowed && nm.Peers[0].ID() != peerID) {
 								return false
 							}
 
@@ -294,28 +317,47 @@ func TestUserEmailDomainChangeRevokesLiveAccess(t *testing.T) {
 								return true
 							}
 
-							packetFilter := filter.New(nm.PacketFilter, nil, local, nil, nil, logger.Discard)
+							packetFilter := filter.New(
+								nm.PacketFilter,
+								nil,
+								local,
+								nil,
+								nil,
+								logger.Discard,
+							)
 
 							for family, dst := range targetNode.Addresses().All() {
 								src := sourceNode.Addresses().At(family).Addr()
-								if packetFilter.CheckTCP(src, dst.Addr(), 443) != wantFilter ||
-									packetFilter.CheckTCP(src, dst.Addr(), 80) != filter.Drop {
+								if packetFilter.CheckTCP(
+									src,
+									dst.Addr(),
+									443,
+								) != wantFilter ||
+									packetFilter.CheckTCP(
+										src,
+										dst.Addr(),
+										80,
+									) != filter.Drop {
 									return false
 								}
 							}
 
 							return true
-						})
+						},
+					)
 				}
 			}
 
 			waitForAccess(true)
 
 			for _, email := range []string{revokedEmail, "alice@example.com"} {
-				_, c, err := st.UpdateUser(types.UserID(user.ID), func(u *types.User) error {
-					u.Email = email
-					return nil
-				})
+				_, c, err := st.UpdateUser(
+					types.UserID(user.ID),
+					func(u *types.User) error {
+						u.Email = email
+						return nil
+					},
+				)
 				require.NoError(t, err)
 				// OIDC dispatches the returned change before registration confirmation.
 				srv.App.Change(c)
@@ -359,10 +401,8 @@ func TestIPv6OnlyPrefixACL(t *testing.T) {
 		srv.App.Change(changes...)
 	}
 
-	c1 := servertest.NewClient(t, srv, "test1",
-		servertest.WithUser(user))
-	c2 := servertest.NewClient(t, srv, "test2",
-		servertest.WithUser(user))
+	c1 := servertest.NewClient(t, srv, "test1", servertest.WithUser(user))
+	c2 := servertest.NewClient(t, srv, "test2", servertest.WithUser(user))
 
 	c1.WaitForPeers(t, 1, 10*time.Second)
 	c2.WaitForPeers(t, 1, 10*time.Second)
@@ -370,9 +410,15 @@ func TestIPv6OnlyPrefixACL(t *testing.T) {
 	// [netmap.NetworkMap.PacketFilter] is an INBOUND filter: test2 (the destination) should
 	// have the rule allowing traffic FROM test1's IPv6.
 	nm2 := c2.Netmap()
-	require.NotNil(t, nm2)
-	require.NotNil(t, nm2.PacketFilter,
-		"c2 PacketFilter should not be nil with IPv6-only policy")
+	require.NotNil(
+		t,
+		nm2,
+	)
+	require.NotNil(
+		t,
+		nm2.PacketFilter,
+		"c2 PacketFilter should not be nil with IPv6-only policy",
+	)
 
 	// Verify that IPv6 destination is present in the filter rules on test2.
 	var foundIPv6Dst bool
@@ -387,8 +433,11 @@ func TestIPv6OnlyPrefixACL(t *testing.T) {
 		}
 	}
 
-	assert.True(t, foundIPv6Dst,
-		"test2 PacketFilter should contain IPv6 destination fd7a:115c:a1e0::2 from IPv6-only host definition")
+	assert.True(
+		t,
+		foundIPv6Dst,
+		"test2 PacketFilter should contain IPv6 destination fd7a:115c:a1e0::2 from IPv6-only host definition",
+	)
 
 	// With the current resolve behavior, the filter should NOT contain
 	// the corresponding IPv4 address as a destination, because
@@ -405,8 +454,11 @@ func TestIPv6OnlyPrefixACL(t *testing.T) {
 		}
 	}
 
-	assert.False(t, foundIPv4Dst,
-		"test2 PacketFilter should NOT contain IPv4 destination 100.64.0.2 when policy only specifies IPv6 hosts")
+	assert.False(
+		t,
+		foundIPv4Dst,
+		"test2 PacketFilter should NOT contain IPv4 destination 100.64.0.2 when policy only specifies IPv6 hosts",
+	)
 }
 
 // rejectedPolicySkipReasons lists refused captures where headscale differs,
@@ -440,7 +492,9 @@ const (
 func TestRejectedPolicyLeavesLivePolicyCompat(t *testing.T) {
 	t.Parallel()
 
-	files, err := filepath.Glob(filepath.Join("..", "policy", "v2", "testdata", "*_results", "*.hujson"))
+	files, err := filepath.Glob(
+		filepath.Join("..", "policy", "v2", "testdata", "*_results", "*.hujson"),
+	)
 	require.NoError(t, err)
 	require.NotEmpty(t, files)
 
@@ -461,38 +515,69 @@ func TestRejectedPolicyLeavesLivePolicyCompat(t *testing.T) {
 			before := livePolicy(t, srv, handler, apiKey)
 
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v2/tailnet/-/acl",
-				bytes.NewReader(convertCapturePolicy(t, c)))
+			req := httptest.NewRequestWithContext(
+				t.Context(),
+				http.MethodPost,
+				"/api/v2/tailnet/-/acl",
+				bytes.NewReader(convertCapturePolicy(t, c)),
+			)
 			req.Header.Set("Authorization", "Bearer "+apiKey)
 			req.Header.Set("Content-Type", "application/json")
 			handler.ServeHTTP(rec, req)
 
 			key := c.TestID + "/refused"
 			if reason, listed := rejectedPolicySkipReasons[key]; listed {
-				require.NotEqualf(t, http.StatusBadRequest, rec.Code,
-					"headscale refuses this policy; delete rejectedPolicySkipReasons[%q]", key)
-				require.Equalf(t, http.StatusOK, rec.Code,
-					"listed as accepted; headscale answered %d: %s", rec.Code, rec.Body)
+				require.NotEqualf(
+					t,
+					http.StatusBadRequest,
+					rec.Code,
+					"headscale refuses this policy; delete rejectedPolicySkipReasons[%q]",
+					key,
+				)
+				require.Equalf(
+					t,
+					http.StatusOK,
+					rec.Code,
+					"listed as accepted; headscale answered %d: %s",
+					rec.Code,
+					rec.Body,
+				)
 				t.Skip(reason)
 			}
 
-			require.Equalf(t, http.StatusBadRequest, rec.Code,
-				"SaaS refused this policy; headscale answered %d: %s", rec.Code, rec.Body)
+			require.Equalf(
+				t,
+				http.StatusBadRequest,
+				rec.Code,
+				"SaaS refused this policy; headscale answered %d: %s",
+				rec.Code,
+				rec.Body,
+			)
 
-			assert.Equal(t, before, livePolicy(t, srv, handler, apiKey),
-				"a refused policy must leave the live policy as it was")
+			assert.Equal(
+				t,
+				before,
+				livePolicy(t, srv, handler, apiKey),
+				"a refused policy must leave the live policy as it was",
+			)
 		})
 	}
 }
 
 // rejectedPolicyServer starts a server holding the capture's topology and
 // a baseline where odin, the reset policy's owner, owns every topology tag.
-func rejectedPolicyServer(t *testing.T, c *testcapture.Capture) (*servertest.TestServer, string) {
+func rejectedPolicyServer(
+	t *testing.T,
+	c *testcapture.Capture,
+) (*servertest.TestServer, string) {
 	t.Helper()
 
 	// Every staged node waits out a NodeStore batch; with no streams to
 	// coalesce, the default wait only adds time.
-	srv := servertest.NewServer(t, servertest.WithNodeStoreBatchTimeout(state.TestBatchTimeout))
+	srv := servertest.NewServer(
+		t,
+		servertest.WithNodeStoreBatchTimeout(state.TestBatchTimeout),
+	)
 	users := createCaptureUsers(t, srv)
 
 	owners := map[string][]string{}
@@ -541,7 +626,12 @@ type livePolicyState struct {
 	ETag   string
 }
 
-func livePolicy(t *testing.T, srv *servertest.TestServer, handler http.Handler, apiKey string) livePolicyState {
+func livePolicy(
+	t *testing.T,
+	srv *servertest.TestServer,
+	handler http.Handler,
+	apiKey string,
+) livePolicyState {
 	t.Helper()
 
 	filter, _ := srv.State().Filter()
@@ -555,7 +645,12 @@ func livePolicy(t *testing.T, srv *servertest.TestServer, handler http.Handler, 
 	}
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v2/tailnet/-/acl", nil)
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		"/api/v2/tailnet/-/acl",
+		nil,
+	)
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	handler.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())

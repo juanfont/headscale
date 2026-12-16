@@ -124,19 +124,30 @@ func TestConnectDisconnectRace(t *testing.T) {
 			continue
 		}
 
-		assert.True(t, online,
+		assert.True(
+			t,
+			online,
 			"iteration %d: node should be ONLINE after concurrent Connect+Disconnect (gen=%d)",
-			i, gen)
+			i,
+			gen,
+		)
 
 		// The approved route must still be reflected as a primary for r2.
 		primary := srv.State().GetNodePrimaryRoutes(r2ID)
-		assert.True(t, slices.Contains(primary, route),
+		assert.True(
+			t,
+			slices.Contains(primary, route),
 			"iteration %d: r2 should hold primary for %s after concurrent Connect+Disconnect, got %v",
-			i, route, primary)
+			i,
+			route,
+			primary,
+		)
 
 		if t.Failed() {
-			t.Logf("primaryRoutes state at failure:\n%s",
-				srv.State().PrimaryRoutesString())
+			t.Logf(
+				"primaryRoutes state at failure:\n%s",
+				srv.State().PrimaryRoutesString(),
+			)
 
 			return
 		}

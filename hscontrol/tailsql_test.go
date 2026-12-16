@@ -26,7 +26,10 @@ func TestTailSQLReadOnly(t *testing.T) {
 
 	defer rw.Close()
 
-	_, err = rw.ExecContext(t.Context(), "CREATE TABLE t (v INTEGER); INSERT INTO t VALUES (1)")
+	_, err = rw.ExecContext(
+		t.Context(),
+		"CREATE TABLE t (v INTEGER); INSERT INTO t VALUES (1)",
+	)
 	require.NoError(t, err)
 
 	roURL, err := sqliteconfig.ReadOnly(dbPath).ToURL()
@@ -65,12 +68,20 @@ func TestTailSQLReadOnly(t *testing.T) {
 		}
 
 		_, err = conn.ExecContext(t.Context(), q)
-		require.Error(t, err, "%q passed the check and ran on the read-only connection", q)
+		require.Error(
+			t,
+			err,
+			"%q passed the check and ran on the read-only connection",
+			q,
+		)
 	}
 
 	var n int
 
-	require.NoError(t, conn.QueryRowContext(t.Context(), "SELECT count(*) FROM t WHERE v = 1").Scan(&n))
+	require.NoError(
+		t,
+		conn.QueryRowContext(t.Context(), "SELECT count(*) FROM t WHERE v = 1").Scan(&n),
+	)
 	require.Equal(t, 1, n, "table changed")
 
 	for _, p := range []string{attachPath, vacuumPath} {
@@ -88,7 +99,8 @@ func TestTailSQLReadOnly(t *testing.T) {
 
 		var rows int
 
-		err = conn.QueryRowContext(t.Context(), "SELECT count(*) FROM ("+q+")").Scan(&rows)
+		err = conn.QueryRowContext(t.Context(), "SELECT count(*) FROM ("+q+")").
+			Scan(&rows)
 		require.NoError(t, err, q)
 	}
 }

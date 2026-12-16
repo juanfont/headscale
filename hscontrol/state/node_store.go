@@ -58,17 +58,23 @@ const (
 const prometheusNamespace = "headscale"
 
 var (
-	nodeStoreOperations = promauto.NewCounterVec(prometheus.CounterOpts{
-		Namespace: prometheusNamespace,
-		Name:      "nodestore_operations_total",
-		Help:      "Total number of NodeStore operations",
-	}, []string{"operation"})
-	nodeStoreOperationDuration = promauto.NewHistogramVec(prometheus.HistogramOpts{
-		Namespace: prometheusNamespace,
-		Name:      "nodestore_operation_duration_seconds",
-		Help:      "Duration of NodeStore operations",
-		Buckets:   prometheus.DefBuckets,
-	}, []string{"operation"})
+	nodeStoreOperations = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Namespace: prometheusNamespace,
+			Name:      "nodestore_operations_total",
+			Help:      "Total number of NodeStore operations",
+		},
+		[]string{"operation"},
+	)
+	nodeStoreOperationDuration = promauto.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Namespace: prometheusNamespace,
+			Name:      "nodestore_operation_duration_seconds",
+			Help:      "Duration of NodeStore operations",
+			Buckets:   prometheus.DefBuckets,
+		},
+		[]string{"operation"},
+	)
 	nodeStoreBatchSize = promauto.NewHistogram(prometheus.HistogramOpts{
 		Namespace: prometheusNamespace,
 		Name:      "nodestore_batch_size",
@@ -105,11 +111,14 @@ var (
 	})
 
 	// Bounded labels only: no node IDs or free-form reasons.
-	nodeStoreSnapshotBuilds = promauto.NewCounterVec(prometheus.CounterOpts{
-		Namespace: prometheusNamespace,
-		Name:      "nodestore_snapshot_builds_total",
-		Help:      "Snapshot builds by how peer adjacency was obtained: recomputed through the policy or reused from the previous snapshot.",
-	}, []string{"peers"})
+	nodeStoreSnapshotBuilds = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Namespace: prometheusNamespace,
+			Name:      "nodestore_snapshot_builds_total",
+			Help:      "Snapshot builds by how peer adjacency was obtained: recomputed through the policy or reused from the previous snapshot.",
+		},
+		[]string{"peers"},
+	)
 )
 
 // NodeStore is a thread-safe store for nodes.
@@ -148,7 +157,12 @@ type NodeStore struct {
 	deleting map[types.NodeID]struct{}
 }
 
-func NewNodeStore(allNodes types.Nodes, peersFunc PeersFunc, batchSize int, batchTimeout time.Duration) *NodeStore {
+func NewNodeStore(
+	allNodes types.Nodes,
+	peersFunc PeersFunc,
+	batchSize int,
+	batchTimeout time.Duration,
+) *NodeStore {
 	nodes := uniqueGivenNames(allNodes)
 
 	snap := snapshotFromNodes(nodes, peersFunc, nil, false, false)
@@ -304,7 +318,9 @@ func updateChanges(pre, post *types.Node) (bool, bool) {
 
 	return false, pre.Online() != post.Online() ||
 		pre.KeyExpiryDisabled != post.KeyExpiryDisabled ||
-		!preView.Expiry().GetOr(time.Time{}).Equal(postView.Expiry().GetOr(time.Time{})) ||
+		!preView.Expiry().
+			GetOr(time.Time{}).
+			Equal(postView.Expiry().GetOr(time.Time{})) ||
 		pre.Unhealthy != post.Unhealthy ||
 		!pre.SessionStart.Equal(post.SessionStart)
 }
@@ -361,7 +377,10 @@ type UpdateNodeFunc func(n *types.Node)
 // Callers that need to change several nodes atomically should call
 // [NodeStore.UpdateNodes] directly; collecting changes into one batch
 // keeps the election from running on a half-applied snapshot.
-func (s *NodeStore) UpdateNode(nodeID types.NodeID, updateFn UpdateNodeFunc) (types.NodeView, bool) {
+func (s *NodeStore) UpdateNode(
+	nodeID types.NodeID,
+	updateFn UpdateNodeFunc,
+) (types.NodeView, bool) {
 	timer := prometheus.NewTimer(nodeStoreOperationDuration.WithLabelValues("update"))
 	defer timer.ObserveDuration()
 
@@ -410,7 +429,9 @@ func (s *NodeStore) updateNodes(
 	updates map[types.NodeID]UpdateNodeFunc,
 	pre map[types.NodeID]types.NodeView,
 ) {
-	timer := prometheus.NewTimer(nodeStoreOperationDuration.WithLabelValues("update_multi"))
+	timer := prometheus.NewTimer(
+		nodeStoreOperationDuration.WithLabelValues("update_multi"),
+	)
 	defer timer.ObserveDuration()
 
 	if len(updates) == 0 {
@@ -478,8 +499,13 @@ func (s *NodeStore) DeleteNode(id types.NodeID) []types.NodeID {
 // one snapshot, and returns the peers each removed node had in the snapshot
 // it replaces. One write however many nodes: each write waits for the
 // writer's batch.
-func (s *NodeStore) DeleteNodes(ids []types.NodeID, updates map[types.NodeID]UpdateNodeFunc) map[types.NodeID][]types.NodeID {
-	timer := prometheus.NewTimer(nodeStoreOperationDuration.WithLabelValues("delete_multi"))
+func (s *NodeStore) DeleteNodes(
+	ids []types.NodeID,
+	updates map[types.NodeID]UpdateNodeFunc,
+) map[types.NodeID][]types.NodeID {
+	timer := prometheus.NewTimer(
+		nodeStoreOperationDuration.WithLabelValues("delete_multi"),
+	)
 	defer timer.ObserveDuration()
 
 	w := work{
@@ -581,7 +607,15 @@ func (s *NodeStore) UpdateNodeIf(
 	bumpName bool,
 	update func(*types.Node) error,
 ) (types.NodeView, error) {
-	return s.writeIf(work{op: updateIf, nodeID: id, revision: revision, check: update, bumpName: bumpName})
+	return s.writeIf(
+		work{
+			op:       updateIf,
+			nodeID:   id,
+			revision: revision,
+			check:    update,
+			bumpName: bumpName,
+		},
+	)
 }
 
 // BeginDeleteIf claims the node for a delete when it still has revision
@@ -592,14 +626,20 @@ func (s *NodeStore) UpdateNodeIf(
 //
 // Returns [ErrNodeNotFound] when no node has id, it is claimed already, or a
 // delete later in the same batch removed it.
-func (s *NodeStore) BeginDeleteIf(id types.NodeID, revision string) (types.NodeView, error) {
+func (s *NodeStore) BeginDeleteIf(
+	id types.NodeID,
+	revision string,
+) (types.NodeView, error) {
 	return s.writeIf(work{op: beginDelIf, nodeID: id, revision: revision})
 }
 
 // BeginDeleteWhen is [NodeStore.BeginDeleteIf] guarded by check, which reads
 // the node as the writer holds it: an error it returns claims nothing and is
 // returned.
-func (s *NodeStore) BeginDeleteWhen(id types.NodeID, check func(*types.Node) error) (types.NodeView, error) {
+func (s *NodeStore) BeginDeleteWhen(
+	id types.NodeID,
+	check func(*types.Node) error,
+) (types.NodeView, error) {
 	return s.writeIf(work{op: beginDelIf, nodeID: id, check: check})
 }
 
@@ -838,7 +878,12 @@ func (s *NodeStore) applyBatch(batch []work) {
 		case updateIf, beginDelIf, cancelDel:
 			nodeResultRequests[w.nodeID] = append(nodeResultRequests[w.nodeID], w)
 
-			setErrResults[w] = s.applyGuarded(w, nodes, &relationChanged, &electionChanged)
+			setErrResults[w] = s.applyGuarded(
+				w,
+				nodes,
+				&relationChanged,
+				&electionChanged,
+			)
 		case rebuildPeerMaps:
 			// rebuildPeerMaps doesn't modify nodes, it just forces the snapshot rebuild
 			// below to recalculate peer relationships using the current peersFunc
@@ -856,7 +901,13 @@ func (s *NodeStore) applyBatch(batch []work) {
 		nodeStoreSnapshotBuilds.WithLabelValues("reused").Inc()
 	}
 
-	newSnap := snapshotFromNodes(nodes, s.peersFunc, prev, !relationChanged, !electionChanged)
+	newSnap := snapshotFromNodes(
+		nodes,
+		s.peersFunc,
+		prev,
+		!relationChanged,
+		!electionChanged,
+	)
 	s.data.Store(newSnap)
 
 	// Update node count gauge
@@ -899,7 +950,11 @@ func (s *NodeStore) applyBatch(batch []work) {
 
 // applyUpdates runs the multiUpdates of w on the nodes that exist, and
 // marks what they moved in relationChanged and electionChanged.
-func (s *NodeStore) applyUpdates(w *work, nodes map[types.NodeID]types.Node, relationChanged, electionChanged *bool) {
+func (s *NodeStore) applyUpdates(
+	w *work,
+	nodes map[types.NodeID]types.Node,
+	relationChanged, electionChanged *bool,
+) {
 	for id, fn := range w.multiUpdates {
 		n, exists := nodes[id]
 		if !exists {
@@ -911,9 +966,7 @@ func (s *NodeStore) applyUpdates(w *work, nodes map[types.NodeID]types.Node, rel
 		fn(&n)
 
 		if n.GivenName != oldGivenName {
-			n.GivenName = resolveGivenName(
-				nodes, n.ID, n.GivenName, s.reservedLabel,
-			)
+			n.GivenName = resolveGivenName(nodes, n.ID, n.GivenName, s.reservedLabel)
 		}
 
 		nodes[id] = n
@@ -931,7 +984,11 @@ func (s *NodeStore) applyUpdates(w *work, nodes map[types.NodeID]types.Node, rel
 // applyGuarded applies w, an updateIf, beginDelIf or cancelDel, to nodes in
 // the writer, and marks what it moved in relation and election; an error
 // writes nothing.
-func (s *NodeStore) applyGuarded(w *work, nodes map[types.NodeID]types.Node, relation, election *bool) error {
+func (s *NodeStore) applyGuarded(
+	w *work,
+	nodes map[types.NodeID]types.Node,
+	relation, election *bool,
+) error {
 	if w.op == cancelDel {
 		delete(s.deleting, w.nodeID)
 
@@ -1048,7 +1105,10 @@ func resolveGivenName(
 func bumpedLabel(base string, n int) string {
 	suffix := "-" + strconv.Itoa(n)
 
-	return strings.TrimRight(base[:min(len(base), util.LabelHostnameLength-len(suffix))], "-") + suffix
+	return strings.TrimRight(
+		base[:min(len(base), util.LabelHostnameLength-len(suffix))],
+		"-",
+	) + suffix
 }
 
 // snapshotFromNodes builds a Snapshot from nodes. With reusePeers the
@@ -1129,12 +1189,16 @@ func snapshotFromNodes(
 		newSnap.nodesByNodeKey[n.NodeKey] = nodeView
 
 		if newSnap.nodesByMachineKey[n.MachineKey] == nil {
-			newSnap.nodesByMachineKey[n.MachineKey] = make(map[types.UserID]types.NodeView)
+			newSnap.nodesByMachineKey[n.MachineKey] = make(
+				map[types.UserID]types.NodeView,
+			)
 		}
 
 		// A second tagged node on a machine starts its list; most machines
 		// hold one at most and allocate nothing here.
-		if prev, ok := newSnap.nodesByMachineKey[n.MachineKey][userID]; ok && n.IsTagged() && prev.IsTagged() {
+		if prev, ok := newSnap.nodesByMachineKey[n.MachineKey][userID]; ok &&
+			n.IsTagged() &&
+			prev.IsTagged() {
 			if newSnap.taggedByMachineKey == nil {
 				newSnap.taggedByMachineKey = make(map[key.MachinePublic][]types.NodeView)
 			}
@@ -1143,7 +1207,10 @@ func snapshotFromNodes(
 				newSnap.taggedByMachineKey[n.MachineKey] = []types.NodeView{prev}
 			}
 
-			newSnap.taggedByMachineKey[n.MachineKey] = append(newSnap.taggedByMachineKey[n.MachineKey], nodeView)
+			newSnap.taggedByMachineKey[n.MachineKey] = append(
+				newSnap.taggedByMachineKey[n.MachineKey],
+				nodeView,
+			)
 		}
 
 		newSnap.nodesByMachineKey[n.MachineKey][userID] = nodeView
@@ -1152,7 +1219,10 @@ func snapshotFromNodes(
 	// The tagged slot holds the lowest ID, not whichever node the map
 	// iteration met last.
 	for mk, tagged := range newSnap.taggedByMachineKey {
-		slices.SortFunc(tagged, func(a, b types.NodeView) int { return cmp.Compare(a.ID(), b.ID()) })
+		slices.SortFunc(
+			tagged,
+			func(a, b types.NodeView) int { return cmp.Compare(a.ID(), b.ID()) },
+		)
 		newSnap.nodesByMachineKey[mk][0] = tagged[0]
 	}
 
@@ -1294,7 +1364,9 @@ func (s *NodeStore) GetNodeByNodeKey(nodeKey key.NodePublic) (types.NodeView, bo
 }
 
 // GetTaggedNodesByMachineKey returns every tagged node of machineKey, by ID.
-func (s *NodeStore) GetTaggedNodesByMachineKey(machineKey key.MachinePublic) []types.NodeView {
+func (s *NodeStore) GetTaggedNodesByMachineKey(
+	machineKey key.MachinePublic,
+) []types.NodeView {
 	snap := s.data.Load()
 	if tagged, ok := snap.taggedByMachineKey[machineKey]; ok {
 		return slices.Clone(tagged)
@@ -1316,8 +1388,12 @@ func (s *NodeStore) GetTaggedNodesByMachineKey(machineKey key.MachinePublic) []t
 // whole set lets callers decide with full context — index [userID] for an exact
 // match, [0] for a tagged node, or reject when the set is ambiguous — rather
 // than guessing from a single arbitrary pick.
-func (s *NodeStore) GetNodesByMachineKeyAllUsers(machineKey key.MachinePublic) map[types.UserID]types.NodeView {
-	timer := prometheus.NewTimer(nodeStoreOperationDuration.WithLabelValues("get_nodes_by_machine_key_all_users"))
+func (s *NodeStore) GetNodesByMachineKeyAllUsers(
+	machineKey key.MachinePublic,
+) map[types.UserID]types.NodeView {
+	timer := prometheus.NewTimer(
+		nodeStoreOperationDuration.WithLabelValues("get_nodes_by_machine_key_all_users"),
+	)
 	defer timer.ObserveDuration()
 
 	nodeStoreOperations.WithLabelValues("get_nodes_by_machine_key_all_users").Inc()
@@ -1370,8 +1446,13 @@ func (s *NodeStore) DebugString() string {
 
 		totalPeers += peerCount
 		if node, exists := snapshot.nodesByID[nodeID]; exists {
-			fmt.Fprintf(&sb, "  - Node %d (%s): %d peers\n",
-				nodeID, node.Hostname, peerCount)
+			fmt.Fprintf(
+				&sb,
+				"  - Node %d (%s): %d peers\n",
+				nodeID,
+				node.Hostname,
+				peerCount,
+			)
 		}
 	}
 
@@ -1462,8 +1543,15 @@ func (s *NodeStore) Index() *SnapshotIndex {
 		return idx
 	}
 
-	idx := &SnapshotIndex{Snapshot: snap, byID: slices.Clone(snap.allNodes), byTag: map[string][]types.NodeView{}}
-	slices.SortFunc(idx.byID, func(a, b types.NodeView) int { return cmp.Compare(a.ID(), b.ID()) })
+	idx := &SnapshotIndex{
+		Snapshot: snap,
+		byID:     slices.Clone(snap.allNodes),
+		byTag:    map[string][]types.NodeView{},
+	}
+	slices.SortFunc(
+		idx.byID,
+		func(a, b types.NodeView) int { return cmp.Compare(a.ID(), b.ID()) },
+	)
 
 	for _, nv := range idx.byID {
 		for _, t := range nv.Tags().All() {
@@ -1481,9 +1569,13 @@ func (s *NodeStore) Index() *SnapshotIndex {
 
 // NodesAfter is the nodes with an ID above after, in ID order.
 func (idx *SnapshotIndex) NodesAfter(after types.NodeID) []types.NodeView {
-	i, _ := slices.BinarySearchFunc(idx.byID, after+1, func(nv types.NodeView, id types.NodeID) int {
-		return cmp.Compare(nv.ID(), id)
-	})
+	i, _ := slices.BinarySearchFunc(
+		idx.byID,
+		after+1,
+		func(nv types.NodeView, id types.NodeID) int {
+			return cmp.Compare(nv.ID(), id)
+		},
+	)
 
 	return idx.byID[i:]
 }
@@ -1636,8 +1728,12 @@ func (s *NodeStore) RebuildPeerMaps() {
 
 // ListNodesByUsers is [NodeStore.ListNodesByUser] for each of uids, from
 // one snapshot.
-func (s *NodeStore) ListNodesByUsers(uids []types.UserID) map[types.UserID]views.Slice[types.NodeView] {
-	timer := prometheus.NewTimer(nodeStoreOperationDuration.WithLabelValues("list_by_user"))
+func (s *NodeStore) ListNodesByUsers(
+	uids []types.UserID,
+) map[types.UserID]views.Slice[types.NodeView] {
+	timer := prometheus.NewTimer(
+		nodeStoreOperationDuration.WithLabelValues("list_by_user"),
+	)
 	defer timer.ObserveDuration()
 
 	nodeStoreOperations.WithLabelValues("list_by_user").Inc()
@@ -1654,7 +1750,9 @@ func (s *NodeStore) ListNodesByUsers(uids []types.UserID) map[types.UserID]views
 
 // ListNodesByUser returns a slice of all nodes for a given user ID.
 func (s *NodeStore) ListNodesByUser(uid types.UserID) views.Slice[types.NodeView] {
-	timer := prometheus.NewTimer(nodeStoreOperationDuration.WithLabelValues("list_by_user"))
+	timer := prometheus.NewTimer(
+		nodeStoreOperationDuration.WithLabelValues("list_by_user"),
+	)
 	defer timer.ObserveDuration()
 
 	nodeStoreOperations.WithLabelValues("list_by_user").Inc()

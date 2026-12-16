@@ -24,7 +24,8 @@ func TestSetDNS(t *testing.T) {
 	const domain = "ts.example.com"
 
 	provider := &dnstest.Provider{}
-	srv := servertest.NewServer(t,
+	srv := servertest.NewServer(
+		t,
 		servertest.WithMagicDNS(domain),
 		servertest.WithCertificates(provider),
 	)
@@ -73,16 +74,23 @@ func TestSetDNS(t *testing.T) {
 	req.Value = value("forged")
 	require.ErrorContains(t, desktop.Direct().SetDNS(t.Context(), &req), "401")
 
-	assert.Len(t, provider.Calls(), 1, "rejected requests must not reach the DNS provider")
+	assert.Len(
+		t,
+		provider.Calls(),
+		1,
+		"rejected requests must not reach the DNS provider",
+	)
 
 	// The certificate name follows a rename, lowercased; the client only
 	// runs ACME for a name it finds in CertDomains.
-	_, renameChange, err := srv.State().RenameNode(findNodeID(t, srv, "laptop"), "NoteBook")
+	_, renameChange, err := srv.State().
+		RenameNode(findNodeID(t, srv, "laptop"), "NoteBook")
 	require.NoError(t, err)
 	srv.App.Change(renameChange)
 
 	laptop.WaitForCondition(t, "cert domain follows rename", 10*time.Second,
 		func(nm *netmap.NetworkMap) bool {
-			return nm != nil && slices.Equal(nm.DNS.CertDomains, []string{"notebook." + domain})
+			return nm != nil &&
+				slices.Equal(nm.DNS.CertDomains, []string{"notebook." + domain})
 		})
 }

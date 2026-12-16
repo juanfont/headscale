@@ -23,13 +23,15 @@ func mdTypesetBody(children ...elem.Node) *elem.Element {
 			}.ToInline(),
 			"translate": "no",
 		},
-		elem.Main(attrs.Props{
-			attrs.Class: "md-typeset",
-			attrs.Style: styles.Props{
-				styles.MaxWidth: "min(800px, 90vw)",
-				styles.Width:    "100%",
-			}.ToInline(),
-		}, children...),
+		elem.Main(
+			attrs.Props{
+				attrs.Class: "md-typeset",
+				attrs.Style: styles.Props{
+					styles.MaxWidth: "min(800px, 90vw)",
+					styles.Width:    "100%",
+				}.ToInline(),
+			},
+			children...),
 	)
 }
 
@@ -103,11 +105,14 @@ func pageFooter() *elem.Element {
 			}.ToInline(),
 		},
 		elem.Text("Powered by "),
-		elem.A(attrs.Props{
-			attrs.Href:   "https://github.com/juanfont/headscale",
-			attrs.Rel:    "noreferrer noopener",
-			attrs.Target: "_blank",
-		}, elem.Text("Headscale")),
+		elem.A(
+			attrs.Props{
+				attrs.Href:   "https://github.com/juanfont/headscale",
+				attrs.Rel:    "noreferrer noopener",
+				attrs.Target: "_blank",
+			},
+			elem.Text("Headscale"),
+		),
 	)
 }
 

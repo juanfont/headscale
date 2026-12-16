@@ -38,7 +38,12 @@ func ReadAtMost(name string, r io.Reader, limit int64) ([]byte, error) {
 	}
 
 	if int64(len(b)) > limit {
-		return nil, fmt.Errorf("%s is larger than %d MiB, %w", name, limit>>20, ErrTooLarge)
+		return nil, fmt.Errorf(
+			"%s is larger than %d MiB, %w",
+			name,
+			limit>>20,
+			ErrTooLarge,
+		)
 	}
 
 	return b, nil
@@ -206,7 +211,14 @@ func CheckAll(w io.Writer, cfg *types.Config, src string, err error) error {
 		case err == nil:
 			printCheckLine(w, "ok", f.Key, f.Path, width, nil)
 		case f.CreatedAtStartup && errors.Is(err, os.ErrNotExist):
-			printCheckLine(w, "skip", f.Key, f.Path+" (missing; startup creates it)", width, nil)
+			printCheckLine(
+				w,
+				"skip",
+				f.Key,
+				f.Path+" (missing; startup creates it)",
+				width,
+				nil,
+			)
 		case errors.Is(err, ErrSecretNotRead):
 			printCheckLine(w, "skip", f.Key, f.Path+" ("+err.Error()+")", width, nil)
 		default:

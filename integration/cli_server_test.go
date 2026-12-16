@@ -47,7 +47,12 @@ func TestServerInfoCommands(t *testing.T) {
 
 		priv := strings.TrimSpace(out)
 		assert.NotEmpty(t, priv, "generated private key should not be empty")
-		assert.Contains(t, priv, "privkey:", "machine private key should carry the privkey: prefix")
+		assert.Contains(
+			t,
+			priv,
+			"privkey:",
+			"machine private key should carry the privkey: prefix",
+		)
 	})
 
 	t.Run("check-config", func(t *testing.T) {
@@ -73,7 +78,10 @@ func TestServerInfoCommands(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, out, "Policy is valid")
 
-		require.NoError(t, headscale.WriteFile(path, []byte(`{"acls": [{"action": "unknown-action"}]}`)))
+		require.NoError(
+			t,
+			headscale.WriteFile(path, []byte(`{"acls": [{"action": "unknown-action"}]}`)),
+		)
 
 		_, err = headscale.Execute([]string{"headscale", "check", "policy", path})
 		require.ErrorContains(t, err, "the policy is not valid.")
@@ -81,7 +89,9 @@ func TestServerInfoCommands(t *testing.T) {
 
 	t.Run("generate-config-running", func(t *testing.T) {
 		// The config of the running server, as YAML, with its secrets hidden.
-		out, err := headscale.Execute([]string{"headscale", "generate", "config", "--running"})
+		out, err := headscale.Execute(
+			[]string{"headscale", "generate", "config", "--running"},
+		)
 		require.NoError(t, err)
 
 		var cfg map[string]any

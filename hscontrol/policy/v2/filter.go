@@ -121,7 +121,9 @@ func (pol *Policy) compileFilterRules(
 
 // allowAllPolicy is the rule a policy without acls or grants stands for.
 var allowAllPolicy = sync.OnceValue(func() *Policy {
-	pol, err := unmarshalPolicy([]byte(`{"acls":[{"action":"accept","src":["*"],"dst":["*:*"]}]}`))
+	pol, err := unmarshalPolicy(
+		[]byte(`{"acls":[{"action":"accept","src":["*"],"dst":["*:*"]}]}`),
+	)
 	if err != nil {
 		panic(err)
 	}
@@ -132,7 +134,10 @@ var allowAllPolicy = sync.OnceValue(func() *Policy {
 // noRulesFilter is the filter of a policy without acls or grants. As on SaaS,
 // its sources are the tailnet's ranges and approved routes, not every address,
 // or a host on an exit node's network could open connections to its clients.
-func noRulesFilter(users types.Users, nodes views.Slice[types.NodeView]) []tailcfg.FilterRule {
+func noRulesFilter(
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) []tailcfg.FilterRule {
 	return globalFilterRules(allowAllPolicy().compileGrants(users, nodes))
 }
 
@@ -363,7 +368,8 @@ func (pol *Policy) compileSSHRules(
 		srcIPs, err := rule.Sources.Resolve(pol, users, nodes)
 		if err != nil {
 			log.Trace().Caller().Err(err).Msgf(
-				"ssh policy compilation failed resolving source ips for rule %+v", rule,
+				"ssh policy compilation failed resolving source ips for rule %+v",
+				rule,
 			)
 		}
 
@@ -381,7 +387,9 @@ func (pol *Policy) compileSSHRules(
 		default:
 			return nil, fmt.Errorf(
 				"parsing SSH policy, unknown action %q, index: %d: %w",
-				rule.Action, index, err,
+				rule.Action,
+				index,
+				err,
 			)
 		}
 
@@ -409,9 +417,7 @@ func (pol *Policy) compileSSHRules(
 		cr.sshUsers[uidZeroLogin] = ""
 
 		if cr.hasLocalpart {
-			cr.localpartByUser = resolveLocalparts(
-				rule.Users.LocalpartEntries(), users,
-			)
+			cr.localpartByUser = resolveLocalparts(rule.Users.LocalpartEntries(), users)
 		}
 
 		srcKey := strings.Join(srcIPs.Strings(), ",")
@@ -428,7 +434,8 @@ func (pol *Policy) compileSSHRules(
 
 			for _, uid := range srcs.userIDs {
 				srcs.allPrincipals = append(
-					srcs.allPrincipals, srcs.principalsByUser[uid]...,
+					srcs.allPrincipals,
+					srcs.principalsByUser[uid]...,
 				)
 			}
 
@@ -478,7 +485,8 @@ func (pol *Policy) compileSSHRules(
 
 				if len(srcs.taggedPrincipals) > 0 {
 					cr.destRules = append(
-						cr.destRules, cr.rules(srcs.taggedPrincipals, 0, false)...,
+						cr.destRules,
+						cr.rules(srcs.taggedPrincipals, 0, false)...,
 					)
 				}
 			} else if len(srcs.allPrincipals) > 0 {
@@ -673,8 +681,10 @@ func groupSourcesByUser(
 			// wire format is identical.
 			for range n.Tags().Len() {
 				for _, ip := range n.IPs() {
-					taggedPrincipals = append(taggedPrincipals,
-						&tailcfg.SSHPrincipal{NodeIP: ip.String()})
+					taggedPrincipals = append(
+						taggedPrincipals,
+						&tailcfg.SSHPrincipal{NodeIP: ip.String()},
+					)
 				}
 			}
 

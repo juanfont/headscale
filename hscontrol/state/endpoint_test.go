@@ -48,8 +48,12 @@ func TestEndpointStorageInNodeStore(t *testing.T) {
 
 	// Verify PeerChange has endpoints
 	require.NotNil(t, peerChange.Endpoints, "PeerChange should contain endpoints")
-	assert.Len(t, peerChange.Endpoints, len(endpoints),
-		"PeerChange should have same number of endpoints as MapRequest")
+	assert.Len(
+		t,
+		peerChange.Endpoints,
+		len(endpoints),
+		"PeerChange should have same number of endpoints as MapRequest",
+	)
 
 	// Apply the PeerChange via NodeStore.UpdateNode
 	updatedNode, ok := store.UpdateNode(node1.ID, func(n *types.Node) {
@@ -60,13 +64,16 @@ func TestEndpointStorageInNodeStore(t *testing.T) {
 
 	// Verify endpoints are in the updated node view
 	storedEndpoints := updatedNode.Endpoints().AsSlice()
-	assert.Len(t, storedEndpoints, len(endpoints),
-		"NodeStore should have same number of endpoints as sent")
+	assert.Len(
+		t,
+		storedEndpoints,
+		len(endpoints),
+		"NodeStore should have same number of endpoints as sent",
+	)
 
 	if len(storedEndpoints) == len(endpoints) {
 		for i, ep := range endpoints {
-			assert.Equal(t, ep, storedEndpoints[i],
-				"Endpoint %d should match", i)
+			assert.Equal(t, ep, storedEndpoints[i], "Endpoint %d should match", i)
 		}
 	}
 
@@ -75,8 +82,12 @@ func TestEndpointStorageInNodeStore(t *testing.T) {
 	require.True(t, found, "node1 should exist in NodeStore")
 
 	retrievedEndpoints := retrievedNode.Endpoints().AsSlice()
-	assert.Len(t, retrievedEndpoints, len(endpoints),
-		"Retrieved node should have same number of endpoints")
+	assert.Len(
+		t,
+		retrievedEndpoints,
+		len(endpoints),
+		"Retrieved node should have same number of endpoints",
+	)
 
 	// Verify that when we get node1 as a peer of node2, it has endpoints
 	// This is the critical part that was failing in the bug report
@@ -101,13 +112,16 @@ func TestEndpointStorageInNodeStore(t *testing.T) {
 
 	// Check that node1's endpoints are available in the peer view
 	peerEndpoints := node1Peer.Endpoints().AsSlice()
-	assert.Len(t, peerEndpoints, len(endpoints),
-		"Peer view should have same number of endpoints as sent")
+	assert.Len(
+		t,
+		peerEndpoints,
+		len(endpoints),
+		"Peer view should have same number of endpoints as sent",
+	)
 
 	if len(peerEndpoints) == len(endpoints) {
 		for i, ep := range endpoints {
-			assert.Equal(t, ep, peerEndpoints[i],
-				"Peer endpoint %d should match", i)
+			assert.Equal(t, ep, peerEndpoints[i], "Peer endpoint %d should match", i)
 		}
 	}
 }
@@ -140,11 +154,14 @@ func TestEndpointBroadcastWorthy(t *testing.T) {
 			want:    false,
 		},
 		{
-			name:    "adds only STUN4LocalPort - suppress",
-			stored:  []netip.AddrPort{local},
-			newEPs:  []netip.AddrPort{local, stun},
-			newType: []tailcfg.EndpointType{tailcfg.EndpointLocal, tailcfg.EndpointSTUN4LocalPort},
-			want:    false,
+			name:   "adds only STUN4LocalPort - suppress",
+			stored: []netip.AddrPort{local},
+			newEPs: []netip.AddrPort{local, stun},
+			newType: []tailcfg.EndpointType{
+				tailcfg.EndpointLocal,
+				tailcfg.EndpointSTUN4LocalPort,
+			},
+			want: false,
 		},
 		{
 			name:    "adds a useful local endpoint - broadcast",
@@ -154,11 +171,14 @@ func TestEndpointBroadcastWorthy(t *testing.T) {
 			want:    true,
 		},
 		{
-			name:    "adds a useful portmapped endpoint - broadcast",
-			stored:  []netip.AddrPort{local},
-			newEPs:  []netip.AddrPort{local, portmap},
-			newType: []tailcfg.EndpointType{tailcfg.EndpointLocal, tailcfg.EndpointPortmapped},
-			want:    true,
+			name:   "adds a useful portmapped endpoint - broadcast",
+			stored: []netip.AddrPort{local},
+			newEPs: []netip.AddrPort{local, portmap},
+			newType: []tailcfg.EndpointType{
+				tailcfg.EndpointLocal,
+				tailcfg.EndpointPortmapped,
+			},
+			want: true,
 		},
 		{
 			name:    "pure shrink, no additions - suppress",
@@ -181,11 +201,15 @@ func TestEndpointBroadcastWorthy(t *testing.T) {
 			want:    false,
 		},
 		{
-			name:    "mixed add: one STUN and one useful - broadcast",
-			stored:  []netip.AddrPort{local},
-			newEPs:  []netip.AddrPort{local, stun, local2},
-			newType: []tailcfg.EndpointType{tailcfg.EndpointLocal, tailcfg.EndpointSTUN, tailcfg.EndpointLocal},
-			want:    true,
+			name:   "mixed add: one STUN and one useful - broadcast",
+			stored: []netip.AddrPort{local},
+			newEPs: []netip.AddrPort{local, stun, local2},
+			newType: []tailcfg.EndpointType{
+				tailcfg.EndpointLocal,
+				tailcfg.EndpointSTUN,
+				tailcfg.EndpointLocal,
+			},
+			want: true,
 		},
 		{
 			// Peers hold no endpoints for this node yet, and a

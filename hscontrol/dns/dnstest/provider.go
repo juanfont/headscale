@@ -55,7 +55,10 @@ func (p *Provider) AppendRecords(
 	for _, rec := range recs {
 		rr := rec.RR()
 		name := libdns.AbsoluteName(rr.Name, zone)
-		p.calls = append(p.calls, Call{Method: "append", Zone: zone, Name: name, Value: rr.Data})
+		p.calls = append(
+			p.calls,
+			Call{Method: "append", Zone: zone, Name: name, Value: rr.Data},
+		)
 
 		if p.err != nil {
 			return out, p.err
@@ -65,8 +68,14 @@ func (p *Provider) AppendRecords(
 			p.records = make(map[string][]string)
 		}
 
-		p.records[name] = append(p.records[name], rr.Data)
-		out = append(out, libdns.TXT{Name: rr.Name, TTL: rr.TTL, Text: rr.Data, ProviderData: name})
+		p.records[name] = append(
+			p.records[name],
+			rr.Data,
+		)
+		out = append(
+			out,
+			libdns.TXT{Name: rr.Name, TTL: rr.TTL, Text: rr.Data, ProviderData: name},
+		)
 	}
 
 	return out, nil
@@ -94,7 +103,10 @@ func (p *Provider) DeleteRecords(
 	for _, rec := range recs {
 		rr := rec.RR()
 		name := libdns.AbsoluteName(rr.Name, zone)
-		p.calls = append(p.calls, Call{Method: "delete", Zone: zone, Name: name, Value: rr.Data})
+		p.calls = append(
+			p.calls,
+			Call{Method: "delete", Zone: zone, Name: name, Value: rr.Data},
+		)
 
 		if p.err != nil {
 			return out, p.err

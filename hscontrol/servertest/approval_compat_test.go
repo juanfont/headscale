@@ -53,30 +53,35 @@ var approvalDeviations = []struct {
 	why   string
 }{
 	{
-		anyStep, settingsWrite,
+		anyStep,
+		settingsWrite,
 		"Tailscale switches approval through PATCH /tailnet/-/settings. " +
 			"Headscale takes it from node.device_approval and answers 501, so " +
 			"the replay asserts the 501, applies the recorded value with the " +
 			"test hook and still compares every recorded GET.",
 	},
 	{
-		anyStep, longDescription,
+		anyStep,
+		longDescription,
 		"Tailscale truncates a key description to 50 characters. Headscale " +
 			"refuses it with 422; the replay asserts that and creates the key " +
 			"with the description Tailscale stored.",
 	},
 	{
-		"device-approval-credentials/reauth-preapproved", observerSeesAtOnce,
+		"device-approval-credentials/reauth-preapproved",
+		observerSeesAtOnce,
 		"Two pending devices log in again with a pre-approved key. Tailscale " +
 			"approves them but does not tell the connected observer until it " +
 			"reconnects, three steps later. Headscale tells it at once.",
 	},
 	{
-		"device-approval-credentials/observe-live-peers", observerSeesAtOnce,
+		"device-approval-credentials/observe-live-peers",
+		observerSeesAtOnce,
 		"The same state 45 seconds on: Tailscale's observer still lacks them.",
 	},
 	{
-		"device-approval-routes/deny-policy", packetsDenied,
+		"device-approval-routes/deny-policy",
+		packetsDenied,
 		"Not a difference: the recorded pings time out because an empty " +
 			"policy drops the packets, and the replay sends none. It asserts " +
 			"the empty packet filter in their place.",
@@ -294,7 +299,12 @@ func (r *approvalReplay) step(t *testing.T, step testcapture.Step) {
 		case "Running", "NeedsMachineAuth":
 			require.NotNil(t, m, "captured live client %s", alias)
 			require.NotNil(t, observed.Netmap, "captured live map %s", alias)
-			require.True(t, observed.Netmap.SelfNode.Valid(), "captured live self %s", alias)
+			require.True(
+				t,
+				observed.Netmap.SelfNode.Valid(),
+				"captured live self %s",
+				alias,
+			)
 
 			id := r.addresses[observed.Netmap.SelfNode.Addresses().At(0).Addr().String()]
 			require.NotEmpty(t, id, "captured self identity %s", alias)
@@ -762,20 +772,25 @@ func (r *approvalReplay) checkObserverPeers(
 		}
 	}
 
-	observer.client.WaitForCondition(t, "complete observer peer set", 5*time.Second, func(nm *netmap.NetworkMap) bool {
-		got := make(map[string]bool, len(nm.Peers))
-		for _, peer := range nm.Peers {
-			got[strconv.FormatInt(int64(peer.ID()), 10)] = true
-		}
+	observer.client.WaitForCondition(
+		t,
+		"complete observer peer set",
+		5*time.Second,
+		func(nm *netmap.NetworkMap) bool {
+			got := make(map[string]bool, len(nm.Peers))
+			for _, peer := range nm.Peers {
+				got[strconv.FormatInt(int64(peer.ID()), 10)] = true
+			}
 
-		if !maps.Equal(want, got) {
-			t.Logf("observer peers = %v, want %v", got, want)
+			if !maps.Equal(want, got) {
+				t.Logf("observer peers = %v, want %v", got, want)
 
-			return false
-		}
+				return false
+			}
 
-		return true
-	})
+			return true
+		},
+	)
 }
 
 func (r *approvalReplay) checkOffers(

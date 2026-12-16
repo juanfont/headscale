@@ -177,7 +177,11 @@ func TestDisableNodeExpiry(t *testing.T) {
 
 	nodeFromDB, err = db.getNode(types.UserID(user.ID), "testnode")
 	require.NoError(t, err)
-	assert.False(t, nodeFromDB.IsExpired(), "node should not be expired after disabling expiry")
+	assert.False(
+		t,
+		nodeFromDB.IsExpired(),
+		"node should not be expired after disabling expiry",
+	)
 	assert.Nil(t, nodeFromDB.Expiry, "expiry should be nil after disabling")
 }
 
@@ -359,7 +363,12 @@ func TestAutoApproveRoutes(t *testing.T) {
 				require.NoError(t, err)
 				require.NotNil(t, pm)
 
-				newRoutes1, changed1 := policy.ApproveRoutesWithPolicy(pm, node.View(), node.ApprovedRoutes, views.SliceOf(tt.routes))
+				newRoutes1, changed1 := policy.ApproveRoutesWithPolicy(
+					pm,
+					node.View(),
+					node.ApprovedRoutes,
+					views.SliceOf(tt.routes),
+				)
 				assert.Equal(t, tt.expectChange, changed1)
 
 				if changed1 {
@@ -368,7 +377,12 @@ func TestAutoApproveRoutes(t *testing.T) {
 					require.NoError(t, err)
 				}
 
-				newRoutes2, changed2 := policy.ApproveRoutesWithPolicy(pm, nodeTagged.View(), nodeTagged.ApprovedRoutes, views.SliceOf(tt.routes))
+				newRoutes2, changed2 := policy.ApproveRoutesWithPolicy(
+					pm,
+					nodeTagged.View(),
+					nodeTagged.ApprovedRoutes,
+					views.SliceOf(tt.routes),
+				)
 				if changed2 {
 					nodeTagged.ApprovedRoutes = types.Prefixes(newRoutes2)
 					err = adb.DB.Save(&nodeTagged).Error
@@ -384,7 +398,10 @@ func TestAutoApproveRoutes(t *testing.T) {
 					expectedRoutes1 = nil
 				}
 
-				if diff := cmp.Diff(expectedRoutes1, node1ByID.AllApprovedRoutes(), util.Comparers...); diff != "" {
+				if diff := cmp.Diff(
+					expectedRoutes1,
+					node1ByID.AllApprovedRoutes(),
+					util.Comparers...); diff != "" {
 					t.Errorf("unexpected enabled routes (-want +got):\n%s", diff)
 				}
 
@@ -396,7 +413,10 @@ func TestAutoApproveRoutes(t *testing.T) {
 					expectedRoutes2 = nil
 				}
 
-				if diff := cmp.Diff(expectedRoutes2, node2ByID.AllApprovedRoutes(), util.Comparers...); diff != "" {
+				if diff := cmp.Diff(
+					expectedRoutes2,
+					node2ByID.AllApprovedRoutes(),
+					util.Comparers...); diff != "" {
 					t.Errorf("unexpected enabled routes (-want +got):\n%s", diff)
 				}
 			})

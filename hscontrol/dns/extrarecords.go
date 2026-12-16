@@ -107,7 +107,10 @@ func (e *ExtraRecordsMan) Run() {
 
 			switch event.Op {
 			case fsnotify.Create, fsnotify.Write, fsnotify.Chmod:
-				e.log.Trace().Str(zf.Path, event.Name).Str(zf.Op, event.Op.String()).Msg("received filewatch event")
+				e.log.Trace().
+					Str(zf.Path, event.Name).
+					Str(zf.Op, event.Op.String()).
+					Msg("received filewatch event")
 
 				if event.Name != e.path {
 					continue
@@ -130,7 +133,9 @@ func (e *ExtraRecordsMan) Run() {
 
 					addErr := e.watcher.Add(filepath.Dir(e.path))
 					if addErr != nil {
-						e.log.Error().Err(addErr).Msg("watching parent after delete failed")
+						e.log.Error().
+							Err(addErr).
+							Msg("watching parent after delete failed")
 					}
 
 					continue
@@ -138,7 +143,10 @@ func (e *ExtraRecordsMan) Run() {
 
 				err = e.watcher.Add(e.path)
 				if err != nil {
-					e.log.Error().Err(err).Msg("re-adding file after delete failed, giving up")
+					e.log.Error().
+						Err(err).
+						Msg("re-adding file after delete failed, giving up")
+
 					return
 				} else {
 					e.log.Trace().Str(zf.Path, e.path).Msg("file re-added after delete")

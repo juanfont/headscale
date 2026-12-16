@@ -65,13 +65,27 @@ var providers = map[string]struct {
 	env      map[string]string
 }{
 	// validate checks the accounts.
-	"acmedns": {build: func() Provider { return &acmeDNS{served: make(map[string][2]acmeDNSValue)} }},
+	"acmedns": {
+		build: func() Provider { return &acmeDNS{served: make(map[string][2]acmeDNSValue)} },
+	},
 	// api_token authenticates writes; zone_token only zone lookups.
-	"cloudflare": {build: func() Provider { return new(cloudflare.Provider) }, required: []string{"api_token"}},
+	"cloudflare": {
+		build:    func() Provider { return new(cloudflare.Provider) },
+		required: []string{"api_token"},
+	},
 	// Deletes by the record ID AppendRecords returned.
-	"digitalocean":   {build: func() Provider { return new(digitalocean.Provider) }, required: []string{"auth_token"}},
-	"gigahost":       {build: func() Provider { return new(gigahost.Provider) }, required: []string{"api_key"}},
-	"googleclouddns": {build: func() Provider { return new(googleclouddns.Provider) }, required: []string{"gcp_project"}},
+	"digitalocean": {
+		build:    func() Provider { return new(digitalocean.Provider) },
+		required: []string{"auth_token"},
+	},
+	"gigahost": {
+		build:    func() Provider { return new(gigahost.Provider) },
+		required: []string{"api_key"},
+	},
+	"googleclouddns": {
+		build:    func() Provider { return new(googleclouddns.Provider) },
+		required: []string{"gcp_project"},
+	},
 	"hetzner": {
 		build:    func() Provider { return new(hetzner.Provider) },
 		required: []string{"api_token"},
@@ -79,12 +93,20 @@ var providers = map[string]struct {
 		env: map[string]string{"api_token": "LIBDNS_HETZNER_TOKEN"},
 	},
 	// The keys are account-wide; Porkbun enables API access per domain.
-	"porkbun": {build: func() Provider { return new(porkbun.Provider) }, required: []string{"api_key", "api_secret_key"}},
+	"porkbun": {
+		build:    func() Provider { return new(porkbun.Provider) },
+		required: []string{"api_key", "api_secret_key"},
+	},
 	// endpoint is the API region, such as ovh-eu; the keys are an
 	// application's, with a consumer key limited to the zone.
 	"ovh": {
-		build:    func() Provider { return new(ovh.Provider) },
-		required: []string{"endpoint", "application_key", "application_secret", "consumer_key"},
+		build: func() Provider { return new(ovh.Provider) },
+		required: []string{
+			"endpoint",
+			"application_key",
+			"application_secret",
+			"consumer_key",
+		},
 		env: map[string]string{ //nolint:gosec // variables' names, not credentials
 			"endpoint":           "OVH_ENDPOINT",
 			"application_key":    "OVH_APPLICATION_KEY",
@@ -92,19 +114,29 @@ var providers = map[string]struct {
 			"consumer_key":       "OVH_CONSUMER_KEY",
 		},
 	},
-	"powerdns": {build: func() Provider { return new(powerdns.Provider) }, required: []string{"server_url", "api_token"}},
+	"powerdns": {
+		build:    func() Provider { return new(powerdns.Provider) },
+		required: []string{"server_url", "api_token"},
+	},
 	// Every request is TSIG-signed.
-	"rfc2136": {build: func() Provider { return new(rfc2136.Provider) }, required: []string{"server", "key_name", "key_alg", "key"}},
+	"rfc2136": {
+		build:    func() Provider { return new(rfc2136.Provider) },
+		required: []string{"server", "key_name", "key_alg", "key"},
+	},
 }
 
 var (
 	ErrUnknownProvider = errors.New("unknown DNS provider")
 	ErrProviderConfig  = errors.New("invalid DNS provider configuration")
-	errAcmeDNSAccount  = errors.New("acme-dns needs username, password, subdomain and server_url")
+	errAcmeDNSAccount  = errors.New(
+		"acme-dns needs username, password, subdomain and server_url",
+	)
 	// The CA accepts a value found in a shared record for any of the
 	// names, so a node could publish another's under its own name.
-	errAcmeDNSOneAccount = errors.New("acme-dns with one account answers every name's challenge from one record; " +
-		"node certificates need a registration per name under config")
+	errAcmeDNSOneAccount = errors.New(
+		"acme-dns with one account answers every name's challenge from one record; " +
+			"node certificates need a registration per name under config",
+	)
 	errAcmeDNSShared = errors.New("acme-dns registration mapped to more than one name")
 	errNotJSON       = errors.New("file is not JSON")
 	errFileValue     = errors.New("file holds an invalid value")
@@ -193,8 +225,11 @@ func NewProvider(
 
 		var err error
 
-		if s, isString := value.(string); isString && kind != reflect.String && strings.HasPrefix(s, "file:") {
-			files[tag] = settingsKey + "." + tag + ": " + os.ExpandEnv(strings.TrimPrefix(s, "file:"))
+		if s, isString := value.(string); isString && kind != reflect.String &&
+			strings.HasPrefix(s, "file:") {
+			files[tag] = settingsKey + "." + tag + ": " + os.ExpandEnv(
+				strings.TrimPrefix(s, "file:"),
+			)
 			value, err = settingFromFile(entry.build(), tag, s, files[tag], secret)
 		} else {
 			value, err = resolveSecrets(tag, value, read)
@@ -228,7 +263,12 @@ func NewProvider(
 	}
 
 	if len(missing) > 0 {
-		return nil, fmt.Errorf("%w for %s: missing %s", ErrProviderConfig, name, strings.Join(missing, ", "))
+		return nil, fmt.Errorf(
+			"%w for %s: missing %s",
+			ErrProviderConfig,
+			name,
+			strings.Join(missing, ", "),
+		)
 	}
 
 	if v, ok := provider.(interface {
@@ -303,7 +343,11 @@ func settingFromFile(
 // resolveSecrets resolves every string in value, down through nested
 // settings such as acme-dns's per-name registrations; key names the
 // setting in errors. Maps are copied, as they may be the caller's.
-func resolveSecrets(key string, value any, secret func(key, value string) (string, error)) (any, error) {
+func resolveSecrets(
+	key string,
+	value any,
+	secret func(key, value string) (string, error),
+) (any, error) {
 	switch value := value.(type) {
 	case string:
 		return secret(key, value)
@@ -335,7 +379,10 @@ func IsProviderSetting(name string) bool {
 // setting named name, whose keys are names, such as acme-dns's
 // registrations, rather than settings.
 func IsProviderMapSetting(name string) bool {
-	return providerSetting(name, func(t reflect.Type) bool { return t.Kind() == reflect.Map })
+	return providerSetting(
+		name,
+		func(t reflect.Type) bool { return t.Kind() == reflect.Map },
+	)
 }
 
 func providerSetting(name string, match func(reflect.Type) bool) bool {
@@ -369,7 +416,8 @@ func hasSetting(t reflect.Type, name string, match func(reflect.Type) bool) bool
 			ft = ft.Elem()
 		}
 
-		if (strings.EqualFold(tag, name) && match(ft)) || hasSetting(f.Type, name, match) {
+		if (strings.EqualFold(tag, name) && match(ft)) ||
+			hasSetting(f.Type, name, match) {
 			return true
 		}
 	}
@@ -448,7 +496,8 @@ func (p *acmeDNS) AppendRecords(
 
 			return appended, fmt.Errorf(
 				"%w: acme-dns registration %s would overwrite a value still in use",
-				ErrTooManyChallenges, reg,
+				ErrTooManyChallenges,
+				reg,
 			)
 		}
 
@@ -552,7 +601,12 @@ func (p *acmeDNS) CheckIsolation() error {
 			}
 
 			// The registration is not named: it may have been read from a file.
-			return fmt.Errorf("%w: %s and %s share a registration", errAcmeDNSShared, other, name)
+			return fmt.Errorf(
+				"%w: %s and %s share a registration",
+				errAcmeDNSShared,
+				other,
+				name,
+			)
 		}
 
 		names[sub] = name

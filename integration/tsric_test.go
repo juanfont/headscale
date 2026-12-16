@@ -95,8 +95,12 @@ func TestTailscaleRustAxum(t *testing.T) {
 	headscaleHostname := headscale.GetHostname()
 	headscaleEndpoint := headscale.GetEndpoint()
 
-	t.Logf("Headscale endpoint: %s (hostname: %s, IP: %s)",
-		headscaleEndpoint, headscaleHostname, headscaleIP)
+	t.Logf(
+		"Headscale endpoint: %s (hostname: %s, IP: %s)",
+		headscaleEndpoint,
+		headscaleHostname,
+		headscaleIP,
+	)
 
 	// Create the tailscale-rs container
 	tsrsOpts := []tsric.Option{
@@ -138,8 +142,12 @@ func TestTailscaleRustAxum(t *testing.T) {
 		assert.NoError(c, err)
 
 		// Expect 2 nodes: 1 tsic probe + 1 tsric
-		assert.GreaterOrEqual(c, len(nodes), 2,
-			"expected at least 2 nodes (1 probe + 1 tailscale-rs)")
+		assert.GreaterOrEqual(
+			c,
+			len(nodes),
+			2,
+			"expected at least 2 nodes (1 probe + 1 tailscale-rs)",
+		)
 
 		// Find the tailscale-rs node by hostname prefix
 		for _, n := range nodes {
@@ -162,17 +170,27 @@ func TestTailscaleRustAxum(t *testing.T) {
 
 	require.NotEmpty(t, rustNodeIPv4, "failed to find tailscale-rs node IP")
 
-	t.Logf("tailscale-rs node %q registered with IPv4=%s IPv6=%s",
-		rustNodeName, rustNodeIPv4, rustNodeIPv6)
+	t.Logf(
+		"tailscale-rs node %q registered with IPv4=%s IPv6=%s",
+		rustNodeName,
+		rustNodeIPv4,
+		rustNodeIPv6,
+	)
 
 	// Verify IPv6 was allocated. The axum example only listens on IPv4,
 	// so we can't curl via IPv6, but headscale should still assign both.
-	assert.NotEmpty(t, rustNodeIPv6,
-		"headscale should assign both IPv4 and IPv6 to the tailscale-rs node")
+	assert.NotEmpty(
+		t,
+		rustNodeIPv6,
+		"headscale should assign both IPv4 and IPv6 to the tailscale-rs node",
+	)
 
 	// Verify the hostname propagated correctly from the config
-	assert.True(t, strings.HasPrefix(rustNodeName, "tsrs-"),
-		"tailscale-rs node name should start with tsrs- prefix")
+	assert.True(
+		t,
+		strings.HasPrefix(rustNodeName, "tsrs-"),
+		"tailscale-rs node name should start with tsrs- prefix",
+	)
 
 	// Verify the probe client sees the tailscale-rs node as a peer
 	t.Log("Verifying probe client sees tailscale-rs as a peer...")
@@ -201,8 +219,12 @@ func TestTailscaleRustAxum(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		result, err := probeClient.Curl(axumURL)
 		assert.NoError(c, err, "curl to axum server failed")
-		assert.Contains(c, result, "tailscale-rs",
-			"expected index.html to contain 'tailscale-rs'")
+		assert.Contains(
+			c,
+			result,
+			"tailscale-rs",
+			"expected index.html to contain 'tailscale-rs'",
+		)
 	}, 120*time.Second, 2*time.Second, "axum /index.html should be reachable from probe client")
 
 	t.Log("axum web server is serving content through the tailnet")
@@ -215,8 +237,12 @@ func TestTailscaleRustAxum(t *testing.T) {
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		result, err := probeClient.Curl(cssURL)
 		assert.NoError(c, err, "curl to CSS asset failed")
-		assert.Contains(c, result, "font-family",
-			"expected CSS file to contain 'font-family'")
+		assert.Contains(
+			c,
+			result,
+			"font-family",
+			"expected CSS file to contain 'font-family'",
+		)
 	}, 10*time.Second, 1*time.Second, "axum should serve static CSS assets")
 
 	// Test 3: Sequential POST /count — verify the counter increments correctly.
@@ -236,8 +262,12 @@ func TestTailscaleRustAxum(t *testing.T) {
 			countURL,
 		})
 		assert.NoError(c, err, "curl POST to /count failed")
-		assert.Contains(c, stdout, `"count"`,
-			"expected /count response to contain 'count'")
+		assert.Contains(
+			c,
+			stdout,
+			`"count"`,
+			"expected /count response to contain 'count'",
+		)
 	}, 30*time.Second, 2*time.Second, "axum /count POST should work")
 
 	// Fire several more POSTs and verify the counter advances.
@@ -265,8 +295,12 @@ func TestTailscaleRustAxum(t *testing.T) {
 	t.Logf("Counter responses: first=%s second=%s", firstCount, secondCount)
 
 	// Verify they're different (counter is incrementing)
-	require.NotEqual(t, firstCount, secondCount,
-		"counter should increment between sequential POST requests")
+	require.NotEqual(
+		t,
+		firstCount,
+		secondCount,
+		"counter should increment between sequential POST requests",
+	)
 
 	t.Log("TestTailscaleRustAxum: all checks passed")
 }

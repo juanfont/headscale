@@ -80,7 +80,8 @@ func (r Change) Merge(other Change) Change {
 	merged.IncludeDomain = r.IncludeDomain || other.IncludeDomain
 	merged.IncludePolicy = r.IncludePolicy || other.IncludePolicy
 	merged.SendAllPeers = r.SendAllPeers || other.SendAllPeers
-	merged.RequiresRuntimePeerComputation = r.RequiresRuntimePeerComputation || other.RequiresRuntimePeerComputation
+	merged.RequiresRuntimePeerComputation = r.RequiresRuntimePeerComputation ||
+		other.RequiresRuntimePeerComputation
 
 	merged.PeersChanged = uniqueNodeIDs(slices.Concat(r.PeersChanged, other.PeersChanged))
 	merged.PeersRemoved = uniqueNodeIDs(slices.Concat(r.PeersRemoved, other.PeersRemoved))
@@ -98,10 +99,12 @@ func (r Change) Merge(other Change) Change {
 	// Merging two changes targeted at different nodes is not supported
 	// because the merged result can only have one [Change.TargetNode], which
 	// would cause the other target's content to be misrouted.
-	if merged.TargetNode != 0 && other.TargetNode != 0 && merged.TargetNode != other.TargetNode {
+	if merged.TargetNode != 0 && other.TargetNode != 0 &&
+		merged.TargetNode != other.TargetNode {
 		panic(fmt.Sprintf(
 			"cannot merge changes with different TargetNode: %d != %d",
-			merged.TargetNode, other.TargetNode,
+			merged.TargetNode,
+			other.TargetNode,
 		))
 	}
 
@@ -321,7 +324,8 @@ func DedupePolicyChanges(changes []Change) []Change {
 // isPeerDelta reports whether r only adds, refreshes or patches peers other
 // than nodeID: [CoalescePeerDeltas] can fold such changes together.
 func (r Change) isPeerDelta(nodeID types.NodeID) bool {
-	if r.IncludeSelf || r.hasConfigUpdate() || r.SendAllPeers || r.RequiresRuntimePeerComputation {
+	if r.IncludeSelf || r.hasConfigUpdate() || r.SendAllPeers ||
+		r.RequiresRuntimePeerComputation {
 		return false
 	}
 
@@ -395,7 +399,10 @@ func CoalescePeerDeltas(nodeID types.NodeID, changes []Change) []Change {
 		for _, c := range changes[i:j] {
 			for _, p := range c.PeerPatches {
 				//nolint:gosec // NodeID types are equivalent
-				if _, whole := slices.BinarySearch(merged.PeersChanged, types.NodeID(p.NodeID)); !whole {
+				if _, whole := slices.BinarySearch(
+					merged.PeersChanged,
+					types.NodeID(p.NodeID),
+				); !whole {
 					merged.PeerPatches = append(merged.PeerPatches, p)
 				}
 			}

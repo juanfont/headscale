@@ -78,7 +78,9 @@ func (r SSHPolicyTestResults) Errors() string {
 			for _, dst := range res.AcceptFail[user] {
 				failures.addf(
 					"%s/%s -> %s: expected ALLOWED, got DENIED",
-					src, clipTestLabel(displayUser(user)), clipTestLabel(dst),
+					src,
+					clipTestLabel(displayUser(user)),
+					clipTestLabel(dst),
 				)
 			}
 		}
@@ -87,7 +89,9 @@ func (r SSHPolicyTestResults) Errors() string {
 			for _, dst := range res.DenyFail[user] {
 				failures.addf(
 					"%s/%s -> %s: expected DENIED, got ALLOWED",
-					src, clipTestLabel(displayUser(user)), clipTestLabel(dst),
+					src,
+					clipTestLabel(displayUser(user)),
+					clipTestLabel(dst),
 				)
 			}
 		}
@@ -103,7 +107,9 @@ func (r SSHPolicyTestResults) Errors() string {
 
 				failures.addf(
 					"%s/%s -> %s: expected ALLOWED via check, got %s",
-					src, clipTestLabel(displayUser(user)), clipTestLabel(dst),
+					src,
+					clipTestLabel(displayUser(user)),
+					clipTestLabel(dst),
 					reason,
 				)
 			}
@@ -121,7 +127,10 @@ func (r SSHPolicyTestResults) failures() []TestFailure {
 	for _, res := range r.Results {
 		if !res.Passed {
 			one := SSHPolicyTestResults{Results: []SSHPolicyTestResult{res}}
-			out = append(out, TestFailure{Src: res.Src, Errors: strings.Split(one.Errors(), "\n")})
+			out = append(
+				out,
+				TestFailure{Src: res.Src, Errors: strings.Split(one.Errors(), "\n")},
+			)
 		}
 	}
 
@@ -142,13 +151,27 @@ func (r SSHPolicyTestResults) data() ([]FailedTest, []testError) {
 				e = sourceSentence(res.Src, res.sourceErr)
 			}
 
-			unevaluated = append(unevaluated, testError{block: "sshTests", index: i, message: e})
+			unevaluated = append(
+				unevaluated,
+				testError{block: "sshTests", index: i, message: e},
+			)
 		}
 
 		add := func(m map[string][]string, want string, got func(user, dst string) string) {
 			for _, user := range sortedUsers(m) {
 				for _, dst := range m[user] {
-					failed = append(failed, FailedTest{Kind: "ssh", Index: i, Src: res.Src, Dst: dst, User: user, Want: want, Got: got(user, dst)})
+					failed = append(
+						failed,
+						FailedTest{
+							Kind:  "ssh",
+							Index: i,
+							Src:   res.Src,
+							Dst:   dst,
+							User:  user,
+							Want:  want,
+							Got:   got(user, dst),
+						},
+					)
 				}
 			}
 		}
@@ -282,8 +305,10 @@ func runSSHPolicyTest(
 	srcAddrs, srcUserID, err := resolveSSHTestSource(test.Src, pol, users, nodes)
 	if err != nil {
 		res.Passed = false
-		res.Errors = append(res.Errors,
-			fmt.Sprintf("failed to resolve source %q: %v", srcLabel, err))
+		res.Errors = append(
+			res.Errors,
+			fmt.Sprintf("failed to resolve source %q: %v", srcLabel, err),
+		)
 		res.sourceErr = err
 
 		return res
@@ -291,8 +316,10 @@ func runSSHPolicyTest(
 
 	if len(srcAddrs) == 0 {
 		res.Passed = false
-		res.Errors = append(res.Errors,
-			fmt.Sprintf("source %q resolved to no IP addresses", srcLabel))
+		res.Errors = append(
+			res.Errors,
+			fmt.Sprintf("source %q resolved to no IP addresses", srcLabel),
+		)
 
 		return res
 	}
@@ -300,8 +327,7 @@ func runSSHPolicyTest(
 	// An entry with no assertion arrays would silently pass.
 	if len(test.Accept) == 0 && len(test.Deny) == 0 && len(test.Check) == 0 {
 		res.Passed = false
-		res.Errors = append(res.Errors,
-			"no accept, deny, or check assertions specified")
+		res.Errors = append(res.Errors, "no accept, deny, or check assertions specified")
 
 		return res
 	}
@@ -309,8 +335,10 @@ func runSSHPolicyTest(
 	dsts, err := resolveSSHTestDests(test.Dst, pol, users, nodes, srcUserID)
 	if err != nil {
 		res.Passed = false
-		res.Errors = append(res.Errors,
-			fmt.Sprintf("failed to resolve destinations: %v", err))
+		res.Errors = append(
+			res.Errors,
+			fmt.Sprintf("failed to resolve destinations: %v", err),
+		)
 
 		return res
 	}
@@ -328,10 +356,7 @@ func runSSHPolicyTest(
 		seen := make(map[sshTestKey]sshTestOutcome)
 
 		for _, user := range g.users {
-			evaluateAssertion(
-				cache, srcAddrs, dsts, user.String(),
-				g.kind, seen, &res,
-			)
+			evaluateAssertion(cache, srcAddrs, dsts, user.String(), g.kind, seen, &res)
 		}
 	}
 
@@ -367,12 +392,18 @@ func evaluateAssertion(
 		o, ok := seen[key]
 		if !ok {
 			passed, notReached, onlyCheck, err := sshTestAliasOutcome(
-				cache, srcAddrs, dst.nodes, user, kind,
+				cache,
+				srcAddrs,
+				dst.nodes,
+				user,
+				kind,
 			)
 			if err != nil {
 				res.Passed = false
-				res.Errors = append(res.Errors,
-					fmt.Sprintf("compiling SSH policy for %s: %v", dst.label, err))
+				res.Errors = append(
+					res.Errors,
+					fmt.Sprintf("compiling SSH policy for %s: %v", dst.label, err),
+				)
 			}
 
 			o = sshTestOutcome{passed, notReached, onlyCheck, err != nil}

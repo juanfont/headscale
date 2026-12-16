@@ -83,7 +83,9 @@ var nixFiles = map[string]map[reflect.Type]string{
 		reflect.TypeFor[string]():   "t.readFile",
 		reflect.TypeFor[[]string](): "lib.types.listOf lib.types.path",
 	},
-	"external": {reflect.TypeFor[string](): "t.stateFile"},
+	"external": {
+		reflect.TypeFor[string](): "t.stateFile",
+	},
 }
 
 var allowedType = reflect.TypeFor[interface{ Allowed() []string }]()
@@ -92,67 +94,119 @@ var allowedType = reflect.TypeFor[interface{ Allowed() []string }]()
 // label and its NixOS type.
 var leafTypes = []leafType{
 	{
-		Kinds: []reflect.Kind{reflect.String}, Label: "string", Plural: "strings",
+		Kinds:  []reflect.Kind{reflect.String},
+		Label:  "string",
+		Plural: "strings",
 		Format: "Text. Quote it where YAML would read another type, as in `\"0x1F\"` or `\"null\"`.",
-		Sample: "`/var/lib/headscale/db.sqlite`", Nix: nixStr,
+		Sample: "`/var/lib/headscale/db.sqlite`",
+		Nix:    nixStr,
 	},
 	{
-		Kinds: []reflect.Kind{reflect.Bool}, Label: "boolean", Plural: "booleans",
-		Format: "`true` or `false`.", Sample: "`true`", Nix: "lib.types.bool",
+		Kinds:  []reflect.Kind{reflect.Bool},
+		Label:  "boolean",
+		Plural: "booleans",
+		Format: "`true` or `false`.",
+		Sample: "`true`",
+		Nix:    "lib.types.bool",
 	},
 	{
-		Kinds: []reflect.Kind{reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64}, Label: "integer", Plural: "integers",
-		Format: "A whole number.", Sample: "`1024`", Nix: "lib.types.int",
+		Kinds: []reflect.Kind{
+			reflect.Int,
+			reflect.Int8,
+			reflect.Int16,
+			reflect.Int32,
+			reflect.Int64,
+		},
+		Label:  "integer",
+		Plural: "integers",
+		Format: "A whole number.",
+		Sample: "`1024`",
+		Nix:    "lib.types.int",
 	},
 	{
-		Type: reflect.TypeFor[time.Duration](), Label: "duration", Plural: "durations",
+		Type:   reflect.TypeFor[time.Duration](),
+		Label:  "duration",
+		Plural: "durations",
 		Format: "A number with a unit, `ms`, `s`, `m`, `h`, `d`, `w` or `y`, units combined largest first; `0` needs none.",
-		Sample: "`1h30m`", Nix: "t.duration",
+		Sample: "`1h30m`",
+		Nix:    "t.duration",
 	},
 	{
-		Type: reflect.TypeFor[types.FileMode](), Label: "file mode", Plural: "file modes",
-		Format: "Octal permission bits, quoted.", Sample: "`\"0770\"`", Nix: "t.fileMode",
+		Type:   reflect.TypeFor[types.FileMode](),
+		Label:  "file mode",
+		Plural: "file modes",
+		Format: "Octal permission bits, quoted.",
+		Sample: "`\"0770\"`",
+		Nix:    "t.fileMode",
 	},
 	{
-		Type: reflect.TypeFor[types.ListenAddr](), Label: "listen address", Plural: "listen addresses",
+		Type:   reflect.TypeFor[types.ListenAddr](),
+		Label:  "listen address",
+		Plural: "listen addresses",
 		Format: "`host:port`. An empty host listens on every address; the port may be `http` or `https`.",
-		Sample: "`0.0.0.0:8080`", Nix: "t.listenAddr",
+		Sample: "`0.0.0.0:8080`",
+		Nix:    "t.listenAddr",
 	},
 	{
-		Type: reflect.TypeFor[types.HTTPURL](), Label: "URL", Plural: "URLs",
-		Format: "An absolute `http://` or `https://` URL with a host.", Sample: "`https://headscale.example.com`", Nix: "t.httpURL",
+		Type:   reflect.TypeFor[types.HTTPURL](),
+		Label:  "URL",
+		Plural: "URLs",
+		Format: "An absolute `http://` or `https://` URL with a host.",
+		Sample: "`https://headscale.example.com`",
+		Nix:    "t.httpURL",
 	},
 	{
-		Type: reflect.TypeFor[netip.Prefix](), Label: "prefix", Plural: "prefixes",
-		Format: "An IP range in CIDR notation.", Sample: "`100.64.0.0/10`", Nix: "t.prefix",
+		Type:   reflect.TypeFor[netip.Prefix](),
+		Label:  "prefix",
+		Plural: "prefixes",
+		Format: "An IP range in CIDR notation.",
+		Sample: "`100.64.0.0/10`",
+		Nix:    "t.prefix",
 	},
 	{
-		Type: reflect.TypeFor[types.Secret](), Label: "secret", Plural: "secrets", Anchor: "#secrets",
-		Format: "Text, or `file:<path>` to read it from a file.", Sample: "`file:/run/secrets/oidc_client_secret`", Nix: "t.secretFile",
+		Type:   reflect.TypeFor[types.Secret](),
+		Label:  "secret",
+		Plural: "secrets",
+		Anchor: "#secrets",
+		Format: "Text, or `file:<path>` to read it from a file.",
+		Sample: "`file:/run/secrets/oidc_client_secret`",
+		Nix:    "t.secretFile",
 	},
 	{
-		Type: allowedType, Label: "enum", Plural: "enums",
-		Format: "One of the values listed with the key.", Sample: "`sqlite`",
+		Type:   allowedType,
+		Label:  "enum",
+		Plural: "enums",
+		Format: "One of the values listed with the key.",
+		Sample: "`sqlite`",
 	},
 	{
-		Type: reflect.TypeFor[tailcfg.DNSRecord](), Label: "DNS record", Plural: "DNS records",
+		Type:   reflect.TypeFor[tailcfg.DNSRecord](),
+		Label:  "DNS record",
+		Plural: "DNS records",
 		Format: "An object with `name`, `type` and `value`.",
 		Sample: "`{name: grafana.example.com, type: A, value: 100.64.0.3}`",
 	},
 	{
-		Kinds: []reflect.Kind{reflect.Interface}, Label: "value", Plural: "values",
+		Kinds:  []reflect.Kind{reflect.Interface},
+		Label:  "value",
+		Plural: "values",
 		Format: "Whatever the setting takes: text, a number, a boolean, a list or a map.",
-		Sample: "`file:/run/secrets/gigahost`", Nix: "lib.types.anything",
+		Sample: "`file:/run/secrets/gigahost`",
+		Nix:    "lib.types.anything",
 	},
 	{
-		Kinds: []reflect.Kind{reflect.Slice}, Label: "list",
+		Kinds:  []reflect.Kind{reflect.Slice},
+		Label:  "list",
 		Format: "A list. A variable holds it as a JSON array or, unless its values are objects, separated by spaces. An empty item is an error.",
-		Sample: "`[9.9.9.9, 2620:fe::fe]`", Nix: "lib.types.listOf",
+		Sample: "`[9.9.9.9, 2620:fe::fe]`",
+		Nix:    "lib.types.listOf",
 	},
 	{
-		Kinds: []reflect.Kind{reflect.Map}, Label: "map",
+		Kinds:  []reflect.Kind{reflect.Map},
+		Label:  "map",
 		Format: "Keys you choose, each with a value. A variable holds a JSON object.",
-		Sample: "`{corp.example.com: [192.0.2.53]}`", Nix: "lib.types.attrsOf",
+		Sample: "`{corp.example.com: [192.0.2.53]}`",
+		Nix:    "lib.types.attrsOf",
 	},
 }
 
@@ -169,12 +223,22 @@ type recordField struct {
 // dnsRecordFields document [tailcfg.DNSRecord], whose fields carry no
 // docs of ours.
 var dnsRecordFields = []recordField{
-	{Name: "name", Doc: "The fully qualified domain name, e.g. `grafana.example.com`; the trailing dot is optional.", Nix: nixStr},
 	{
-		Name: "type", Doc: "The record type, `A` or `AAAA`; empty picks it from `value`. Clients ignore other types.",
-		Enum: []string{"", "A", "AAAA"}, Default: "",
+		Name: "name",
+		Doc:  "The fully qualified domain name, e.g. `grafana.example.com`; the trailing dot is optional.",
+		Nix:  nixStr,
 	},
-	{Name: "value", Doc: "The IP address the name resolves to.", Nix: "t.ip"},
+	{
+		Name:    "type",
+		Doc:     "The record type, `A` or `AAAA`; empty picks it from `value`. Clients ignore other types.",
+		Enum:    []string{"", "A", "AAAA"},
+		Default: "",
+	},
+	{
+		Name: "value",
+		Doc:  "The IP address the name resolves to.",
+		Nix:  "t.ip",
+	},
 }
 
 // schema describes every node of ConfigTree(Default()), in its order. It
@@ -273,7 +337,10 @@ func loadExample(f types.ConfigField, def any) (any, error) {
 	case isBool && !tagged:
 		return !b, nil
 	case isBool || !tagged:
-		return nil, fmt.Errorf("%w: a bool takes none, every other leaf one", errBadExample)
+		return nil, fmt.Errorf(
+			"%w: a bool takes none, every other leaf one",
+			errBadExample,
+		)
 	}
 
 	var v any
@@ -347,7 +414,8 @@ func typeOf(t reflect.Type) (typeInfo, error) {
 		ti.Nix = nixOf(row.Nix, elem.Nix)
 
 		ti.Env = "space-separated or JSON array"
-		if e := t.Elem(); e.Kind() == reflect.Struct && !reflect.PointerTo(e).Implements(textUnmarshalerType) {
+		if e := t.Elem(); e.Kind() == reflect.Struct &&
+			!reflect.PointerTo(e).Implements(textUnmarshalerType) {
 			ti.Env = "JSON array"
 		}
 	case t.Kind() == reflect.Map:
@@ -405,7 +473,8 @@ func requiredKeys() (map[string]string, error) {
 
 	for _, f := range types.ConfigFields(&d) {
 		v := f.Value
-		empty[f.Path] = v.IsZero() || ((v.Kind() == reflect.Slice || v.Kind() == reflect.Map) && v.Len() == 0)
+		empty[f.Path] = v.IsZero() ||
+			((v.Kind() == reflect.Slice || v.Kind() == reflect.Map) && v.Len() == 0)
 	}
 
 	required := map[string]string{}

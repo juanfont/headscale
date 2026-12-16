@@ -251,7 +251,10 @@ func NewServer(tb testing.TB, opts ...ServerOption) *TestServer {
 	}
 
 	if sc.certProvider != nil {
-		cfg.DNSConfig.Certificates = types.CertificatesConfig{Enabled: true, Zone: cfg.DNSConfig.BaseDomain}
+		cfg.DNSConfig.Certificates = types.CertificatesConfig{
+			Enabled: true,
+			Zone:    cfg.DNSConfig.BaseDomain,
+		}
 		cfg.DNSConfig.Challenge.Provider = sc.certProvider
 		cfg.DNSConfig.Challenge.PropagationTimeout = 0
 	}
@@ -278,7 +281,13 @@ func NewServerFromConfig(tb testing.TB, cfg types.Config) *TestServer {
 
 // start runs cfg through [hscontrol.NewHeadscale], then sets the ephemeral
 // timeout and starts the server's subsystems and listener.
-func start(tb testing.TB, cfg types.Config, ephemeralTimeout time.Duration, realListener bool, connectedSeen func() time.Time) *TestServer {
+func start(
+	tb testing.TB,
+	cfg types.Config,
+	ephemeralTimeout time.Duration,
+	realListener bool,
+	connectedSeen func() time.Time,
+) *TestServer {
 	tb.Helper()
 
 	app, err := hscontrol.NewHeadscale(tb.Context(), &cfg)
@@ -363,7 +372,9 @@ func start(tb testing.TB, cfg types.Config, ephemeralTimeout time.Duration, real
 
 	socketPath := filepath.Join(socketDir, "headscale.sock")
 
-	socketLn, err := new(net.ListenConfig).Listen(context.Background(), "unix", socketPath)
+	socketLn, err := new(
+		net.ListenConfig,
+	).Listen(context.Background(), "unix", socketPath)
 	if err != nil {
 		tb.Fatalf("servertest: socket: %v", err)
 	}
@@ -466,7 +477,12 @@ func (s *TestServer) ApproveAuth(ctx context.Context, authID, user string) error
 		return fmt.Errorf("servertest: ApproveAuth: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.URL+"/api/v1/auth/register", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		s.URL+"/api/v1/auth/register",
+		bytes.NewReader(body),
+	)
 	if err != nil {
 		return fmt.Errorf("servertest: ApproveAuth: %w", err)
 	}
@@ -486,7 +502,11 @@ func (s *TestServer) ApproveAuth(ctx context.Context, authID, user string) error
 		msg, _ := io.ReadAll(resp.Body)
 
 		//nolint:err113
-		return fmt.Errorf("servertest: ApproveAuth: %d: %s", resp.StatusCode, bytes.TrimSpace(msg))
+		return fmt.Errorf(
+			"servertest: ApproveAuth: %d: %s",
+			resp.StatusCode,
+			bytes.TrimSpace(msg),
+		)
 	}
 
 	return nil
@@ -517,7 +537,11 @@ func (s *TestServer) CreateAPIKey(tb testing.TB, owner *types.User) string {
 // method) in BOTH the database and the in-memory NodeStore, then returns its
 // view. The v2 device endpoints resolve nodes via State.GetNodeByID, which reads
 // the NodeStore, so a DB-only node would be invisible to them.
-func (s *TestServer) CreateRegisteredNode(tb testing.TB, owner *types.User, hostname ...string) types.NodeView {
+func (s *TestServer) CreateRegisteredNode(
+	tb testing.TB,
+	owner *types.User,
+	hostname ...string,
+) types.NodeView {
 	tb.Helper()
 
 	node := s.st.CreateRegisteredNodeForTest(owner, hostname...)
@@ -543,13 +567,20 @@ func (s *TestServer) CreatePreAuthKey(tb testing.TB, userID types.UserID) string
 }
 
 // CreateTaggedPreAuthKey creates a reusable pre-auth key with ACL tags.
-func (s *TestServer) CreateTaggedPreAuthKey(tb testing.TB, userID types.UserID, tags []string) string {
+func (s *TestServer) CreateTaggedPreAuthKey(
+	tb testing.TB,
+	userID types.UserID,
+	tags []string,
+) string {
 	tb.Helper()
 	return s.createPreAuthKey(tb, userID, true, false, tags)
 }
 
 // CreateEphemeralPreAuthKey creates an ephemeral pre-auth key.
-func (s *TestServer) CreateEphemeralPreAuthKey(tb testing.TB, userID types.UserID) string {
+func (s *TestServer) CreateEphemeralPreAuthKey(
+	tb testing.TB,
+	userID types.UserID,
+) string {
 	tb.Helper()
 	return s.createPreAuthKey(tb, userID, false, true, nil)
 }

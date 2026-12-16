@@ -64,7 +64,12 @@ func TestRenameUserRefreshFails(t *testing.T) {
 		return f
 	})
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/user/"+strconv.FormatUint(uint64(alice.ID), 10)+"/rename/alicia", nil)
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		"/api/v1/user/"+strconv.FormatUint(uint64(alice.ID), 10)+"/rename/alicia",
+		nil,
+	)
 	req.Header.Set("Authorization", "Bearer "+key)
 
 	rec := httptest.NewRecorder()

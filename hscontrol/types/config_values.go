@@ -124,7 +124,8 @@ func (u *HTTPURL) UnmarshalText(text []byte) error {
 	s := string(text)
 	if s != "" {
 		p, err := url.Parse(s)
-		if err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Hostname() == "" {
+		if err != nil || (p.Scheme != "http" && p.Scheme != "https") ||
+			p.Hostname() == "" {
 			e := &ConfigError{
 				Reason: "is not an http:// or https:// URL",
 				Hint:   `write the scheme and host, e.g. "https://example.com"`,
@@ -188,7 +189,16 @@ func setEnum[T ~string](dst *T, s string, allowed []string, e ConfigError) error
 type LogLevel string
 
 func (LogLevel) Allowed() []string {
-	return []string{"trace", "debug", "info", "warn", "error", "fatal", "panic", "disabled"}
+	return []string{
+		"trace",
+		"debug",
+		"info",
+		"warn",
+		"error",
+		"fatal",
+		"panic",
+		"disabled",
+	}
 }
 
 func (l *LogLevel) UnmarshalText(text []byte) error {
@@ -229,7 +239,11 @@ func (f *LogFormat) UnmarshalText(text []byte) error {
 type DatabaseType string
 
 func (DatabaseType) Allowed() []string {
-	return []string{string(DatabaseSqliteShort), string(DatabaseSqlite), string(DatabasePostgres)}
+	return []string{
+		string(DatabaseSqliteShort),
+		string(DatabaseSqlite),
+		string(DatabasePostgres),
+	}
 }
 
 func (d *DatabaseType) UnmarshalText(text []byte) error {
@@ -246,7 +260,11 @@ func (d *DatabaseType) UnmarshalText(text []byte) error {
 type ACMEChallenge string
 
 func (ACMEChallenge) Allowed() []string {
-	return []string{string(HTTP01ChallengeType), string(TLSALPN01ChallengeType), string(DNS01ChallengeType)}
+	return []string{
+		string(HTTP01ChallengeType),
+		string(TLSALPN01ChallengeType),
+		string(DNS01ChallengeType),
+	}
 }
 
 func (c *ACMEChallenge) UnmarshalText(text []byte) error {
@@ -278,7 +296,10 @@ func (m *PolicyMode) UnmarshalText(text []byte) error {
 }
 
 func (IPAllocationStrategy) Allowed() []string {
-	return []string{string(IPAllocationStrategySequential), string(IPAllocationStrategyRandom)}
+	return []string{
+		string(IPAllocationStrategySequential),
+		string(IPAllocationStrategyRandom),
+	}
 }
 
 func (s *IPAllocationStrategy) UnmarshalText(text []byte) error {

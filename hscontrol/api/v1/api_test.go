@@ -25,6 +25,11 @@ func TestEveryFileMarked(t *testing.T) {
 	for _, path := range append(own, tests...) {
 		src, err := os.ReadFile(path)
 		require.NoError(t, err)
-		assert.Truef(t, strings.HasPrefix(string(src), "// TODO(0.33): remove with /api/v1.\n"), "%s: no TODO(0.33) mark on its first line", path)
+		assert.Truef(
+			t,
+			strings.HasPrefix(string(src), "// TODO(0.33): remove with /api/v1.\n"),
+			"%s: no TODO(0.33) mark on its first line",
+			path,
+		)
 	}
 }

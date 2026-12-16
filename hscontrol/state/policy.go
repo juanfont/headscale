@@ -44,7 +44,9 @@ var ErrPolicyFileUnreadable = errors.New("the policy file cannot be read")
 // ErrPolicySourceChanging is a reload whose last try saw the policy where it
 // is kept change between two reads that both worked, and that has no tries
 // left; the policy in force stays.
-var ErrPolicySourceChanging = errors.New("the policy changed while it was read, and the tries ran out; the policy in force stays, reload again")
+var ErrPolicySourceChanging = errors.New(
+	"the policy changed while it was read, and the tries ran out; the policy in force stays, reload again",
+)
 
 // errPolicySourceMoved is a reload whose locked read differs from the text
 // it checked before the lock, both reads having worked.
@@ -191,7 +193,10 @@ func (s *State) settleWarnings() {
 	invalid, ok := errors.AsType[*InvalidPolicyError](refused)
 	s.policySourceRetry.Store(ok && invalid.retry)
 
-	s.policyNotStored.Store(f.astray || !f.keptKnown || f.refused == nil && !sameText(f.kept, s.inForceText()))
+	s.policyNotStored.Store(
+		f.astray || !f.keptKnown ||
+			f.refused == nil && !sameText(f.kept, s.inForceText()),
+	)
 }
 
 // keptRead records text, read where the policy is kept, and why it cannot
@@ -244,7 +249,10 @@ func (s *State) PreparePolicy(ctx context.Context, pol []byte) (*PreparedPolicy,
 
 // preparePolicyText is [State.PreparePolicy] that first refuses a text that
 // is not an object, as start-up and a reload do ([policyv2.CheckPolicyText]).
-func (s *State) preparePolicyText(ctx context.Context, pol []byte) (*PreparedPolicy, error) {
+func (s *State) preparePolicyText(
+	ctx context.Context,
+	pol []byte,
+) (*PreparedPolicy, error) {
 	return s.prepare(ctx, pol, true, false)
 }
 
@@ -256,7 +264,11 @@ func (s *State) preparePolicyText(ctx context.Context, pol []byte) (*PreparedPol
 // checks side by side would hold as many compiles. A reload, which sets
 // wait, waits its turn; any other gives up after [policyCheckWait] with
 // [ErrPolicyCheckBusy].
-func (s *State) prepare(ctx context.Context, pol []byte, text, wait bool) (*PreparedPolicy, error) {
+func (s *State) prepare(
+	ctx context.Context,
+	pol []byte,
+	text, wait bool,
+) (*PreparedPolicy, error) {
 	release, err := s.takePolicyCheck(ctx, wait)
 	if err != nil {
 		return nil, err
@@ -360,7 +372,10 @@ func (s *State) ReloadPolicy() ([]change.Change, error) {
 
 			// The users could not be read: no fault of the policy, so no
 			// warning says so, and nothing changes.
-			if _, refusal := errors.AsType[*InvalidPolicyError](invalid); invalid != nil && !refusal {
+			if _, refusal := errors.AsType[*InvalidPolicyError](
+				invalid,
+			); invalid != nil &&
+				!refusal {
 				err = fmt.Errorf("checking policy: %w", invalid)
 
 				break
@@ -379,7 +394,11 @@ func (s *State) ReloadPolicy() ([]change.Change, error) {
 	// under the lock found.
 	switch {
 	case errors.Is(err, errPolicySourceMoved):
-		err = fmt.Errorf("%w: it changed between the two reads of the last of %d tries", ErrPolicySourceChanging, policyReloadAttempts)
+		err = fmt.Errorf(
+			"%w: it changed between the two reads of the last of %d tries",
+			ErrPolicySourceChanging,
+			policyReloadAttempts,
+		)
 	case errors.Is(err, errPolicyNotChecked):
 		err = readErr
 	}
@@ -407,7 +426,12 @@ func (s *State) ReloadPolicy() ([]change.Change, error) {
 // what its check gave. A read before the lock that failed is
 // [errPolicyNotChecked]; a source that is not data now is
 // [errPolicySourceMoved]; either changes nothing.
-func (s *State) reloadPolicy(data []byte, readErr error, prep *PreparedPolicy, invalid error) (bool, bool, error) {
+func (s *State) reloadPolicy(
+	data []byte,
+	readErr error,
+	prep *PreparedPolicy,
+	invalid error,
+) (bool, bool, error) {
 	s.policyMu.Lock()
 	defer s.policyMu.Unlock()
 
@@ -438,9 +462,13 @@ func (s *State) reloadPolicy(data []byte, readErr error, prep *PreparedPolicy, i
 	}
 
 	// Nothing to store: it was read from where it is kept.
-	changed, derpChanged, err := s.installLocked(context.Background(), prep, func() (*PolicyDocument, error) {
-		return s.documentOf(pol, updated), nil
-	})
+	changed, derpChanged, err := s.installLocked(
+		context.Background(),
+		prep,
+		func() (*PolicyDocument, error) {
+			return s.documentOf(pol, updated), nil
+		},
+	)
 	if _, refusal := errors.AsType[*InvalidPolicyError](err); refusal {
 		return changed, false, s.keptRead(pol, err)
 	}
@@ -462,7 +490,11 @@ func (s *State) reloadPolicy(data []byte, readErr error, prep *PreparedPolicy, i
 // caller brings the nodes to it again. The caller holds policyMu exclusive.
 //
 //nolint:nonamedreturns // the deferred settle of a failed store sets them
-func (s *State) installLocked(ctx context.Context, p *PreparedPolicy, store func() (*PolicyDocument, error)) (changed, derpChanged bool, err error) {
+func (s *State) installLocked(
+	ctx context.Context,
+	p *PreparedPolicy,
+	store func() (*PolicyDocument, error),
+) (changed, derpChanged bool, err error) {
 	prev := s.polMan.PolicyInForce()
 
 	var doc *PolicyDocument
@@ -576,7 +608,13 @@ func (s *State) settleNoneKept() (bool, error) {
 // otherwise the policy in force before, prev, is put back, compiled anew
 // and not checked again, since the users may have changed under it. A row
 // that cannot be read leaves prev in force and [State.PolicyNotStored] set.
-func (s *State) storeFailed(ctx context.Context, p *PreparedPolicy, prev *policyv2.PreparedPolicy, changed bool, err error) (bool, bool, error) {
+func (s *State) storeFailed(
+	ctx context.Context,
+	p *PreparedPolicy,
+	prev *policyv2.PreparedPolicy,
+	changed bool,
+	err error,
+) (bool, bool, error) {
 	// Refused by the install: nothing changed.
 	if errors.Is(err, ErrInvalidPolicy) {
 		return false, false, err
@@ -594,10 +632,14 @@ func (s *State) storeFailed(ctx context.Context, p *PreparedPolicy, prev *policy
 		case rerr != nil:
 			s.policyFacts.keptKnown = false
 
-			log.Error().Err(rerr).Msg("a policy write failed, and the stored policy cannot be read; the policy before it is in force and may not be the stored one")
+			log.Error().
+				Err(rerr).
+				Msg("a policy write failed, and the stored policy cannot be read; the policy before it is in force and may not be the stored one")
 		case sameText(r, p.data):
 			s.policyKept(s.documentOf(p.data, updated), p)
-			log.Warn().Err(err).Msg("storing the policy reported an error, but it is stored; it stays in force")
+			log.Warn().
+				Err(err).
+				Msg("storing the policy reported an error, but it is stored; it stays in force")
 
 			return changed, s.applyPolicyDERPMap(), nil
 		default:
@@ -609,7 +651,9 @@ func (s *State) storeFailed(ctx context.Context, p *PreparedPolicy, prev *policy
 	if perr != nil {
 		s.policyFacts.astray = true
 
-		log.Error().Err(perr).Msg("a policy write was not stored, and the policy before it cannot be put back; the policy in force is not the stored one")
+		log.Error().
+			Err(perr).
+			Msg("a policy write was not stored, and the policy before it cannot be put back; the policy in force is not the stored one")
 	}
 
 	if read {
@@ -669,7 +713,11 @@ func (s *State) UpdatePolicy(pol []byte) (*types.Policy, []change.Change, error)
 // UpdatePolicyTextIf is [State.UpdatePolicyIf] that also refuses a text
 // that is not an object, such as null, as start-up and a reload do; the
 // older APIs keep taking it.
-func (s *State) UpdatePolicyTextIf(ctx context.Context, pol []byte, match func(PolicyDocument) bool) (*types.Policy, []change.Change, error) {
+func (s *State) UpdatePolicyTextIf(
+	ctx context.Context,
+	pol []byte,
+	match func(PolicyDocument) bool,
+) (*types.Policy, []change.Change, error) {
 	prep, invalid := s.preparePolicyText(ctx, pol)
 
 	return s.writePolicyIf(ctx, prep, invalid, match)
@@ -678,7 +726,11 @@ func (s *State) UpdatePolicyTextIf(ctx context.Context, pol []byte, match func(P
 // UpdatePolicyIf checks pol with [State.PreparePolicy] and writes it with
 // [State.WritePolicyIf]; a false match is answered before pol is found
 // invalid.
-func (s *State) UpdatePolicyIf(ctx context.Context, pol []byte, match func(PolicyDocument) bool) (*types.Policy, []change.Change, error) {
+func (s *State) UpdatePolicyIf(
+	ctx context.Context,
+	pol []byte,
+	match func(PolicyDocument) bool,
+) (*types.Policy, []change.Change, error) {
 	prep, invalid := s.PreparePolicy(ctx, pol)
 
 	return s.writePolicyIf(ctx, prep, invalid, match)
@@ -690,11 +742,19 @@ func (s *State) UpdatePolicyIf(ctx context.Context, pol []byte, match func(Polic
 // [ErrPolicyPrecondition]; a nil match always passes. A refused or unstored
 // write leaves the policy in force as it was; the changes it returns with
 // an error bring the nodes back to it.
-func (s *State) WritePolicyIf(p *PreparedPolicy, match func(PolicyDocument) bool) (*types.Policy, []change.Change, error) {
+func (s *State) WritePolicyIf(
+	p *PreparedPolicy,
+	match func(PolicyDocument) bool,
+) (*types.Policy, []change.Change, error) {
 	return s.writePolicyIf(context.Background(), p, nil, match)
 }
 
-func (s *State) writePolicyIf(ctx context.Context, p *PreparedPolicy, invalid error, match func(PolicyDocument) bool) (*types.Policy, []change.Change, error) {
+func (s *State) writePolicyIf(
+	ctx context.Context,
+	p *PreparedPolicy,
+	invalid error,
+	match func(PolicyDocument) bool,
+) (*types.Policy, []change.Change, error) {
 	// Only a policy verdict needs to yield to a stale precondition.
 	if invalid != nil && !errors.Is(invalid, ErrInvalidPolicy) {
 		return nil, nil, invalid
@@ -742,7 +802,12 @@ func (s *State) SetUpdatePolicyHookForTesting(hook func()) {
 	s.updatePolicyHook = hook
 }
 
-func (s *State) writePolicyLocked(ctx context.Context, p *PreparedPolicy, invalid error, match func(PolicyDocument) bool) (*types.Policy, bool, bool, error) {
+func (s *State) writePolicyLocked(
+	ctx context.Context,
+	p *PreparedPolicy,
+	invalid error,
+	match func(PolicyDocument) bool,
+) (*types.Policy, bool, bool, error) {
 	s.policyMu.Lock()
 	defer s.policyMu.Unlock()
 
@@ -766,17 +831,21 @@ func (s *State) writePolicyLocked(ctx context.Context, p *PreparedPolicy, invali
 	// Storage and recovery must finish even if the caller disconnects.
 	storeCtx := context.WithoutCancel(ctx)
 
-	changed, derpChanged, err := s.installLocked(storeCtx, p, func() (*PolicyDocument, error) {
-		ctx, cancel := context.WithTimeout(storeCtx, policyStoreTimeout)
-		defer cancel()
+	changed, derpChanged, err := s.installLocked(
+		storeCtx,
+		p,
+		func() (*PolicyDocument, error) {
+			ctx, cancel := context.WithTimeout(storeCtx, policyStoreTimeout)
+			defer cancel()
 
-		stored, err := s.storePolicy(ctx, string(p.data))
-		if err != nil {
-			return nil, fmt.Errorf("storing policy: %w", err)
-		}
+			stored, err := s.storePolicy(ctx, string(p.data))
+			if err != nil {
+				return nil, fmt.Errorf("storing policy: %w", err)
+			}
 
-		return s.documentOf(p.data, stored.UpdatedAt), nil
-	})
+			return s.documentOf(p.data, stored.UpdatedAt), nil
+		},
+	)
 	if err != nil {
 		return nil, changed, derpChanged, err
 	}
@@ -792,7 +861,11 @@ func (s *State) writePolicyLocked(ctx context.Context, p *PreparedPolicy, invali
 // changes nothing. It takes no lock: match reads the policy in force as one
 // value, and the write checks pol outside the lock too. Another write may
 // change the answer of the real call a moment later.
-func (s *State) CheckPolicyIf(ctx context.Context, pol []byte, match func(PolicyDocument) bool) error {
+func (s *State) CheckPolicyIf(
+	ctx context.Context,
+	pol []byte,
+	match func(PolicyDocument) bool,
+) error {
 	if match != nil && !match(s.Policy()) {
 		return ErrPolicyPrecondition
 	}

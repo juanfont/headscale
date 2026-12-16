@@ -29,8 +29,17 @@ type ControlServer interface {
 	WaitForRunning() error
 	Restart() error
 	CreateUser(user string) (*clientv0.User, error)
-	CreateAuthKey(user uint64, reusable bool, ephemeral bool) (*clientv0.CreatedAuthKey, error)
-	CreateAuthKeyWithTags(user uint64, reusable bool, ephemeral bool, tags []string) (*clientv0.CreatedAuthKey, error)
+	CreateAuthKey(
+		user uint64,
+		reusable bool,
+		ephemeral bool,
+	) (*clientv0.CreatedAuthKey, error)
+	CreateAuthKeyWithTags(
+		user uint64,
+		reusable bool,
+		ephemeral bool,
+		tags []string,
+	) (*clientv0.CreatedAuthKey, error)
 	CreateAuthKeyWithOptions(opts hsic.AuthKeyOptions) (*clientv0.CreatedAuthKey, error)
 	DeleteAuthKey(id uint64) error
 	ListNodes(users ...string) ([]*clientv0.Node, error)

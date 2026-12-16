@@ -100,35 +100,98 @@ func TestPseudoVersionTime(t *testing.T) {
 		},
 
 		// Reject: real release tags must not look like pseudo-versions.
-		{name: "release tag", input: "v0.29.0"},
-		{name: "pre-release tag", input: "v0.29.0-beta.1"},
-		{name: "rc tag", input: "v0.29.0-rc1"},
-		{name: "tag with build metadata", input: "v0.29.0+build123"},
+		{
+			name:  "release tag",
+			input: "v0.29.0",
+		},
+		{
+			name:  "pre-release tag",
+			input: "v0.29.0-beta.1",
+		},
+		{
+			name:  "rc tag",
+			input: "v0.29.0-rc1",
+		},
+		{
+			name:  "tag with build metadata",
+			input: "v0.29.0+build123",
+		},
 
 		// Reject: literals handled elsewhere.
-		{name: "empty", input: ""},
-		{name: "dev literal", input: "dev"},
-		{name: "devel literal", input: "(devel)"},
+		{
+			name:  "empty",
+			input: "",
+		},
+		{
+			name:  "dev literal",
+			input: "dev",
+		},
+		{
+			name:  "devel literal",
+			input: "(devel)",
+		},
 
 		// Reject: malformed hash.
-		{name: "hash too short", input: "v0.0.0-20260522092201-58a85b6"},
-		{name: "hash too long", input: "v0.0.0-20260522092201-58a85b68b3d9aa"},
-		{name: "hash uppercase hex", input: "v0.0.0-20260522092201-58A85B68B3D9"},
-		{name: "hash non-hex", input: "v0.0.0-20260522092201-zzzzzzzzzzzz"},
+		{
+			name:  "hash too short",
+			input: "v0.0.0-20260522092201-58a85b6",
+		},
+		{
+			name:  "hash too long",
+			input: "v0.0.0-20260522092201-58a85b68b3d9aa",
+		},
+		{
+			name:  "hash uppercase hex",
+			input: "v0.0.0-20260522092201-58A85B68B3D9",
+		},
+		{
+			name:  "hash non-hex",
+			input: "v0.0.0-20260522092201-zzzzzzzzzzzz",
+		},
 
 		// Reject: malformed timestamp.
-		{name: "timestamp too short", input: "v0.0.0-2026052209220-58a85b68b3d9"},
-		{name: "timestamp too long", input: "v0.0.0-202605220922010-58a85b68b3d9"},
-		{name: "invalid month", input: "v0.0.0-20261322092201-58a85b68b3d9"},
-		{name: "invalid day", input: "v0.0.0-20260230092201-58a85b68b3d9"},
-		{name: "invalid hour", input: "v0.0.0-20260522252201-58a85b68b3d9"},
-		{name: "invalid minute", input: "v0.0.0-20260522096001-58a85b68b3d9"},
-		{name: "invalid second", input: "v0.0.0-20260522092260-58a85b68b3d9"},
-		{name: "leap day on non-leap year", input: "v0.0.0-20230229000000-58a85b68b3d9"},
+		{
+			name:  "timestamp too short",
+			input: "v0.0.0-2026052209220-58a85b68b3d9",
+		},
+		{
+			name:  "timestamp too long",
+			input: "v0.0.0-202605220922010-58a85b68b3d9",
+		},
+		{
+			name:  "invalid month",
+			input: "v0.0.0-20261322092201-58a85b68b3d9",
+		},
+		{
+			name:  "invalid day",
+			input: "v0.0.0-20260230092201-58a85b68b3d9",
+		},
+		{
+			name:  "invalid hour",
+			input: "v0.0.0-20260522252201-58a85b68b3d9",
+		},
+		{
+			name:  "invalid minute",
+			input: "v0.0.0-20260522096001-58a85b68b3d9",
+		},
+		{
+			name:  "invalid second",
+			input: "v0.0.0-20260522092260-58a85b68b3d9",
+		},
+		{
+			name:  "leap day on non-leap year",
+			input: "v0.0.0-20230229000000-58a85b68b3d9",
+		},
 
 		// Reject: missing components.
-		{name: "missing date and hash", input: "v0.0.0-"},
-		{name: "missing hash", input: "v0.0.0-20260522092201-"},
+		{
+			name:  "missing date and hash",
+			input: "v0.0.0-",
+		},
+		{
+			name:  "missing hash",
+			input: "v0.0.0-20260522092201-",
+		},
 	}
 
 	for _, tt := range tests {
@@ -137,8 +200,13 @@ func TestPseudoVersionTime(t *testing.T) {
 			assert.Equal(t, tt.wantOK, ok)
 
 			if tt.wantOK {
-				assert.True(t, got.Equal(tt.wantTime),
-					"want %s, got %s", tt.wantTime, got)
+				assert.True(
+					t,
+					got.Equal(tt.wantTime),
+					"want %s, got %s",
+					tt.wantTime,
+					got,
+				)
 			}
 		})
 	}
@@ -151,12 +219,36 @@ func TestIsDev(t *testing.T) {
 		want  bool
 	}{
 		// Existing literals.
-		{name: "empty", input: "", want: true},
-		{name: "dev", input: "dev", want: true},
-		{name: "devel", input: "(devel)", want: true},
-		{name: "release tag", input: "v0.28.0", want: false},
-		{name: "release tag no v", input: "0.28.0", want: false},
-		{name: "pre-release tag", input: "v0.29.0-beta.1", want: false},
+		{
+			name:  "empty",
+			input: "",
+			want:  true,
+		},
+		{
+			name:  "dev",
+			input: "dev",
+			want:  true,
+		},
+		{
+			name:  "devel",
+			input: "(devel)",
+			want:  true,
+		},
+		{
+			name:  "release tag",
+			input: "v0.28.0",
+			want:  false,
+		},
+		{
+			name:  "release tag no v",
+			input: "0.28.0",
+			want:  false,
+		},
+		{
+			name:  "pre-release tag",
+			input: "v0.29.0-beta.1",
+			want:  false,
+		},
 
 		// Go module pseudo-versions — all three shapes Go emits per
 		// golang.org/ref/mod#pseudo-versions. Untagged commits
@@ -255,8 +347,12 @@ func TestCheckVersionUpgradePath_CurrentPseudoDoesNotPoison(t *testing.T) {
 
 	stored, err := getDatabaseVersion(db)
 	require.NoError(t, err)
-	assert.Equal(t, "v0.28.0", stored,
-		"pseudo-version run must not overwrite stored release")
+	assert.Equal(
+		t,
+		"v0.28.0",
+		stored,
+		"pseudo-version run must not overwrite stored release",
+	)
 }
 
 // versionTestDB creates an in-memory SQLite database with the
@@ -504,7 +600,8 @@ func checkVersionUpgradePathFromVersions(db *gorm.DB, currentVersion string) err
 	case minorDiff > 1:
 		return fmt.Errorf(
 			"please upgrade to the latest v%d.%d.x release first: %w",
-			stored.Major, stored.Minor+1,
+			stored.Major,
+			stored.Minor+1,
 			errVersionUpgrade,
 		)
 	default:
@@ -519,15 +616,52 @@ func TestCheckMinimumMigration(t *testing.T) {
 		table   string   // non-empty creates this table first
 		wantErr bool
 	}{
-		{name: "no migrations table", ids: nil},
-		{name: "empty migrations table", ids: []string{}},
-		{name: "fresh database after a failed InitSchema", ids: []string{}, table: "users"},
-		{name: "0.29 database", ids: []string{"SCHEMA_INIT", minimumMigrationID}},
-		{name: "created fresh by this release", ids: []string{"SCHEMA_INIT", "202606181200-recover-null-tags-node-user-id"}},
-		{name: "0.28 database", ids: []string{"SCHEMA_INIT", "202601121700-migrate-hostinfo-request-tags"}, wantErr: true},
-		{name: "pre-0.23 database", table: "machines", wantErr: true},
-		{name: "pre-0.23 database after a failed InitSchema", ids: []string{}, table: "machines", wantErr: true},
-		{name: "pre-0.23 database stamped by InitSchema", ids: []string{"SCHEMA_INIT", minimumMigrationID}, table: "machines", wantErr: true},
+		{
+			name: "no migrations table",
+			ids:  nil,
+		},
+		{
+			name: "empty migrations table",
+			ids:  []string{},
+		},
+		{
+			name:  "fresh database after a failed InitSchema",
+			ids:   []string{},
+			table: "users",
+		},
+		{
+			name: "0.29 database",
+			ids:  []string{"SCHEMA_INIT", minimumMigrationID},
+		},
+		{
+			name: "created fresh by this release",
+			ids:  []string{"SCHEMA_INIT", "202606181200-recover-null-tags-node-user-id"},
+		},
+		{
+			name: "0.28 database",
+			ids: []string{
+				"SCHEMA_INIT",
+				"202601121700-migrate-hostinfo-request-tags",
+			},
+			wantErr: true,
+		},
+		{
+			name:    "pre-0.23 database",
+			table:   "machines",
+			wantErr: true,
+		},
+		{
+			name:    "pre-0.23 database after a failed InitSchema",
+			ids:     []string{},
+			table:   "machines",
+			wantErr: true,
+		},
+		{
+			name:    "pre-0.23 database stamped by InitSchema",
+			ids:     []string{"SCHEMA_INIT", minimumMigrationID},
+			table:   "machines",
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -536,14 +670,27 @@ func TestCheckMinimumMigration(t *testing.T) {
 			require.NoError(t, err)
 
 			if tt.table != "" {
-				require.NoError(t, db.Exec("CREATE TABLE "+tt.table+" (id varchar(255) PRIMARY KEY)").Error)
+				require.NoError(
+					t,
+					db.Exec(
+						"CREATE TABLE "+tt.table+" (id varchar(255) PRIMARY KEY)",
+					).Error,
+				)
 			}
 
 			if tt.ids != nil {
-				require.NoError(t, db.Exec("CREATE TABLE migrations (id varchar(255) PRIMARY KEY)").Error)
+				require.NoError(
+					t,
+					db.Exec(
+						"CREATE TABLE migrations (id varchar(255) PRIMARY KEY)",
+					).Error,
+				)
 
 				for _, id := range tt.ids {
-					require.NoError(t, db.Exec("INSERT INTO migrations (id) VALUES (?)", id).Error)
+					require.NoError(
+						t,
+						db.Exec("INSERT INTO migrations (id) VALUES (?)", id).Error,
+					)
 				}
 			}
 

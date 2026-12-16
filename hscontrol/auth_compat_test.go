@@ -55,14 +55,22 @@ func TestPendingLoginCompat(t *testing.T) {
 func runPendingLoginCompat(t *testing.T, id string) {
 	t.Helper()
 
-	c, err := testcapture.Read(filepath.Join("servertest", "testdata", "steps", id+".hujson"))
+	c, err := testcapture.Read(
+		filepath.Join("servertest", "testdata", "steps", id+".hujson"),
+	)
 	require.NoError(t, err)
 	require.NotEmpty(t, c.Steps, "%s: not a step capture", id)
 
 	r := newPendingReplay(t, c)
 
 	for _, step := range c.Steps {
-		require.Equal(t, "observed", step.Result, "%s: the replay follows every step", step.Name)
+		require.Equal(
+			t,
+			"observed",
+			step.Result,
+			"%s: the replay follows every step",
+			step.Name,
+		)
 
 		r.step(t, step)
 	}
@@ -141,7 +149,13 @@ func newPendingReplay(t *testing.T, c *testcapture.Capture) *pendingReplay {
 		}
 	}
 
-	require.NotNil(t, r.owner, "%s: tailnet %q is not a capture user", c.TestID, c.Tailnet)
+	require.NotNil(
+		t,
+		r.owner,
+		"%s: tailnet %q is not a capture user",
+		c.TestID,
+		c.Tailnet,
+	)
 
 	t.Cleanup(func() {
 		for _, f := range r.waiting {
@@ -196,7 +210,10 @@ func (r *pendingReplay) step(t *testing.T, step testcapture.Step) {
 
 			default:
 				got := r.register(t, step, node, a)
-				checks = append(checks, pendingCheck{name, registerFlags(a), func() string { return got }})
+				checks = append(
+					checks,
+					pendingCheck{name, registerFlags(a), func() string { return got }},
+				)
 
 				if a.AuthURL != "" {
 					checks = append(checks, r.authURLCheck(name))
@@ -273,7 +290,13 @@ func (r *pendingReplay) api(t *testing.T, step testcapture.Step, a testcapture.A
 		expiry := time.Now().Add(time.Duration(body.ExpirySeconds) * time.Second)
 		uid := types.UserID(r.owner.ID)
 
-		pak, err := r.app.state.CreatePreAuthKey(&uid, create.Reusable, create.Ephemeral, &expiry, create.Tags)
+		pak, err := r.app.state.CreatePreAuthKey(
+			&uid,
+			create.Reusable,
+			create.Ephemeral,
+			&expiry,
+			create.Tags,
+		)
 		require.NoError(t, err, "%s: mint %s", step.Name, a.Key)
 
 		r.authKeys[a.Key] = pak.Key
@@ -298,7 +321,12 @@ func (r *pendingReplay) api(t *testing.T, step testcapture.Step, a testcapture.A
 	}
 }
 
-func (r *pendingReplay) setExpiry(t *testing.T, step testcapture.Step, a testcapture.Action, expiry *time.Time) {
+func (r *pendingReplay) setExpiry(
+	t *testing.T,
+	step testcapture.Step,
+	a testcapture.Action,
+	expiry *time.Time,
+) {
 	t.Helper()
 
 	alias, _, _ := strings.Cut(strings.TrimPrefix(a.Path, "/device/{device:"), "}")
@@ -312,7 +340,10 @@ func (r *pendingReplay) setExpiry(t *testing.T, step testcapture.Step, a testcap
 
 // request builds the register request a client sent: its node keys, the
 // key it holds, and its hostname.
-func (r *pendingReplay) request(node string, a testcapture.RegisterAttempt) tailcfg.RegisterRequest {
+func (r *pendingReplay) request(
+	node string,
+	a testcapture.RegisterAttempt,
+) tailcfg.RegisterRequest {
 	req := tailcfg.RegisterRequest{
 		NodeKey:  r.nodeKey(a.NodeKey).Public(),
 		Hostinfo: &tailcfg.Hostinfo{Hostname: r.hostname[node]},
@@ -331,7 +362,12 @@ func (r *pendingReplay) request(node string, a testcapture.RegisterAttempt) tail
 
 // register sends one exchange and returns its answer's flags. An auth URL
 // is mapped to SaaS's label, so a follow-up can go to it.
-func (r *pendingReplay) register(t *testing.T, step testcapture.Step, node string, a testcapture.RegisterAttempt) string {
+func (r *pendingReplay) register(
+	t *testing.T,
+	step testcapture.Step,
+	node string,
+	a testcapture.RegisterAttempt,
+) string {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -354,7 +390,12 @@ func (r *pendingReplay) register(t *testing.T, step testcapture.Step, node strin
 
 // followup parks a follow-up to the auth URL node was last given, as
 // tailscaled does while the login waits.
-func (r *pendingReplay) followup(t *testing.T, step testcapture.Step, node string, a testcapture.RegisterAttempt) *pendingFollowup {
+func (r *pendingReplay) followup(
+	t *testing.T,
+	step testcapture.Step,
+	node string,
+	a testcapture.RegisterAttempt,
+) *pendingFollowup {
 	t.Helper()
 
 	authID, ok := r.lastURL[node]
@@ -450,18 +491,33 @@ func (r *pendingReplay) deviceChecks(t *testing.T, step testcapture.Step) []pend
 			var out struct {
 				Devices []device `json:"devices"`
 			}
-			require.NoError(t, json.Unmarshal(a.Response, &out), "%s: %s", step.Name, a.Path)
+			require.NoError(
+				t,
+				json.Unmarshal(a.Response, &out),
+				"%s: %s",
+				step.Name,
+				a.Path,
+			)
 
 			devices, read = out.Devices, true
 
 		case strings.HasPrefix(a.Path, "/device/{device:"):
 			// The last read of each device.
-			alias, _, _ := strings.Cut(strings.TrimPrefix(a.Path, "/device/{device:"), "}")
+			alias, _, _ := strings.Cut(
+				strings.TrimPrefix(a.Path, "/device/{device:"),
+				"}",
+			)
 			single[alias] = nil
 
 			if a.Status == http.StatusOK {
 				var d device
-				require.NoError(t, json.Unmarshal(a.Response, &d), "%s: %s", step.Name, a.Path)
+				require.NoError(
+					t,
+					json.Unmarshal(a.Response, &d),
+					"%s: %s",
+					step.Name,
+					a.Path,
+				)
 
 				single[alias] = &d
 			}
@@ -497,20 +553,23 @@ func (r *pendingReplay) deviceChecks(t *testing.T, step testcapture.Step) []pend
 			}
 		}
 
-		checks = append(checks, pendingCheck{alias + "/devices", renderNodeKeys(keys), func() string {
-			var got []string
+		checks = append(
+			checks,
+			pendingCheck{alias + "/devices", renderNodeKeys(keys), func() string {
+				var got []string
 
-			for _, nv := range r.nodes(alias) {
-				label, ok := r.keyLabels[nv.NodeKey()]
-				if !ok {
-					label = "unknown node key"
+				for _, nv := range r.nodes(alias) {
+					label, ok := r.keyLabels[nv.NodeKey()]
+					if !ok {
+						label = "unknown node key"
+					}
+
+					got = append(got, label)
 				}
 
-				got = append(got, label)
-			}
-
-			return renderNodeKeys(got)
-		}})
+				return renderNodeKeys(got)
+			}},
+		)
 	}
 
 	return checks
@@ -603,7 +662,9 @@ func (r *pendingReplay) nodes(alias string) []types.NodeView {
 		return nil
 	}
 
-	return slices.Collect(maps.Values(r.app.state.GetNodesByMachineKeyAllUsers(mk.Public())))
+	return slices.Collect(
+		maps.Values(r.app.state.GetNodesByMachineKeyAllUsers(mk.Public())),
+	)
 }
 
 // registerFlags renders an answer as the client logged it: its
@@ -614,7 +675,12 @@ func registerFlags(a testcapture.RegisterAttempt) string {
 		return "unanswered"
 	}
 
-	return fmt.Sprintf("expired=%t authorized=%t url=%t", *a.NodeKeyExpired, *a.MachineAuthorized, a.AuthURL != "")
+	return fmt.Sprintf(
+		"expired=%t authorized=%t url=%t",
+		*a.NodeKeyExpired,
+		*a.MachineAuthorized,
+		a.AuthURL != "",
+	)
 }
 
 // responseFlags renders headscale's answer the way [registerFlags] renders
@@ -624,5 +690,10 @@ func responseFlags(resp *tailcfg.RegisterResponse, err error) string {
 		return "error"
 	}
 
-	return fmt.Sprintf("expired=%t authorized=%t url=%t", resp.NodeKeyExpired, resp.MachineAuthorized, resp.AuthURL != "")
+	return fmt.Sprintf(
+		"expired=%t authorized=%t url=%t",
+		resp.NodeKeyExpired,
+		resp.MachineAuthorized,
+		resp.AuthURL != "",
+	)
 }

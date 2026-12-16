@@ -29,7 +29,13 @@ func TestCreatePreAuthKey(t *testing.T) {
 			test: func(t *testing.T, db *HSDatabase) {
 				t.Helper()
 
-				_, err := db.CreatePreAuthKey(new(types.UserID(12345)), true, false, nil, nil)
+				_, err := db.CreatePreAuthKey(
+					new(types.UserID(12345)),
+					true,
+					false,
+					nil,
+					nil,
+				)
 				assert.Error(t, err)
 			},
 		},
@@ -79,7 +85,13 @@ func TestPreAuthKeyACLTags(t *testing.T) {
 				user, err := db.CreateUser(types.User{Name: "test-tags-1"})
 				require.NoError(t, err)
 
-				_, err = db.CreatePreAuthKey(user.TypedID(), false, false, nil, []string{"badtag"})
+				_, err = db.CreatePreAuthKey(
+					user.TypedID(),
+					false,
+					false,
+					nil,
+					[]string{"badtag"},
+				)
 				assert.Error(t, err)
 			},
 		},
@@ -94,7 +106,13 @@ func TestPreAuthKeyACLTags(t *testing.T) {
 				expectedTags := []string{"tag:test1", "tag:test2"}
 				tagsWithDuplicate := []string{"tag:test1", "tag:test2", "tag:test2"}
 
-				_, err = db.CreatePreAuthKey(user.TypedID(), false, false, nil, tagsWithDuplicate)
+				_, err = db.CreatePreAuthKey(
+					user.TypedID(),
+					false,
+					false,
+					nil,
+					tagsWithDuplicate,
+				)
 				require.NoError(t, err)
 
 				listedPaks, err := db.ListPreAuthKeys()
@@ -169,7 +187,10 @@ func TestDestroyPreAuthKeyKeepsReferencedEphemeralKey(t *testing.T) {
 // createTokenKey makes a key as a token's create does.
 func createTokenKey(db *HSDatabase) (*types.PreAuthKeyNew, error) {
 	return Write(db.DB, func(tx *gorm.DB) (*types.PreAuthKeyNew, error) {
-		_, made, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{Tags: []string{"tag:ci"}, Reusable: true, ByToken: true})
+		_, made, err := CreatePreAuthKeyFrom(
+			tx,
+			NewPreAuthKey{Tags: []string{"tag:ci"}, Reusable: true, ByToken: true},
+		)
 
 		return made, err
 	})
@@ -206,7 +227,13 @@ func TestCannotDeleteAssignedPreAuthKey(t *testing.T) {
 	user, err := db.CreateUser(types.User{Name: "test8"})
 	require.NoError(t, err)
 
-	key, err := db.CreatePreAuthKey(user.TypedID(), false, false, nil, []string{"tag:good"})
+	key, err := db.CreatePreAuthKey(
+		user.TypedID(),
+		false,
+		false,
+		nil,
+		[]string{"tag:good"},
+	)
 	require.NoError(t, err)
 
 	node := types.Node{
@@ -254,7 +281,10 @@ func TestPreAuthKeyAuthentication(t *testing.T) {
 			setupKey: func() string {
 				keyStr, err := db.CreatePreAuthKey(
 					user.TypedID(),
-					true, false, nil, []string{"tag:test"},
+					true,
+					false,
+					nil,
+					[]string{"tag:test"},
 				)
 				require.NoError(t, err)
 
@@ -270,7 +300,10 @@ func TestPreAuthKeyAuthentication(t *testing.T) {
 				// Create new key via API
 				keyStr, err := db.CreatePreAuthKey(
 					user.TypedID(),
-					true, false, nil, []string{"tag:test"},
+					true,
+					false,
+					nil,
+					[]string{"tag:test"},
 				)
 				require.NoError(t, err)
 
@@ -289,10 +322,7 @@ func TestPreAuthKeyAuthentication(t *testing.T) {
 		{
 			name: "new_key_format_validation",
 			setupKey: func() string {
-				keyStr, err := db.CreatePreAuthKey(
-					user.TypedID(),
-					true, false, nil, nil,
-				)
+				keyStr, err := db.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
 				require.NoError(t, err)
 
 				// Verify format: hskey-auth-{12-char-prefix}-{64-char-hash}
@@ -320,10 +350,7 @@ func TestPreAuthKeyAuthentication(t *testing.T) {
 			name: "wrong_secret",
 			setupKey: func() string {
 				// Create valid key
-				key, err := db.CreatePreAuthKey(
-					user.TypedID(),
-					true, false, nil, nil,
-				)
+				key, err := db.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
 				require.NoError(t, err)
 
 				keyStr := key.Key
@@ -382,7 +409,10 @@ func TestPreAuthKeyAuthentication(t *testing.T) {
 		{
 			name: "hash_with_invalid_chars",
 			setupKey: func() string {
-				return "hskey-auth-ABCDEFGHIJKL-" + "invalid$chars" + strings.Repeat("a", 54)
+				return "hskey-auth-ABCDEFGHIJKL-" + "invalid$chars" + strings.Repeat(
+					"a",
+					54,
+				)
 			},
 			wantFindErr:     true,
 			wantValidateErr: false,
@@ -456,7 +486,12 @@ func TestPreAuthKeysHaveUniqueIdentifiers(t *testing.T) {
 
 	assert.NotEmpty(t, pak1.Prefix)
 	assert.NotEmpty(t, pak2.Prefix)
-	assert.NotEqual(t, pak1.Prefix, pak2.Prefix, "new keys should have unique identifiers")
+	assert.NotEqual(
+		t,
+		pak1.Prefix,
+		pak2.Prefix,
+		"new keys should have unique identifiers",
+	)
 }
 
 // TestUsePreAuthKeyAtomicCAS verifies that UsePreAuthKey is an atomic
@@ -469,7 +504,13 @@ func TestUsePreAuthKeyAtomicCAS(t *testing.T) {
 	user, err := db.CreateUser(types.User{Name: "atomic-cas"})
 	require.NoError(t, err)
 
-	pakNew, err := db.CreatePreAuthKey(user.TypedID(), false /* reusable */, false, nil, nil)
+	pakNew, err := db.CreatePreAuthKey(
+		user.TypedID(),
+		false, /* reusable */
+		false,
+		nil,
+		nil,
+	)
 	require.NoError(t, err)
 
 	pak, err := db.GetPreAuthKey(pakNew.Key)
@@ -496,8 +537,13 @@ func TestUsePreAuthKeyAtomicCAS(t *testing.T) {
 	require.Error(t, err, "second UsePreAuthKey on the same single-use key must fail")
 
 	var pakErr types.PAKError
-	require.ErrorAs(t, err, &pakErr,
-		"second UsePreAuthKey error must be a PAKError, got: %v", err)
+	require.ErrorAs(
+		t,
+		err,
+		&pakErr,
+		"second UsePreAuthKey error must be a PAKError, got: %v",
+		err,
+	)
 	assert.Equal(t, "authkey already used", pakErr.Error())
 }
 
@@ -512,7 +558,9 @@ func TestClaimPreAuthKeyAfterRevoke(t *testing.T) {
 		require.NoError(t, err)
 
 		claim := func(k *types.PreAuthKey, consume bool) error {
-			return db.Write(func(tx *gorm.DB) error { return ClaimPreAuthKey(tx, k, consume) })
+			return db.Write(
+				func(tx *gorm.DB) error { return ClaimPreAuthKey(tx, k, consume) },
+			)
 		}
 
 		ends := []struct {
@@ -525,7 +573,13 @@ func TestClaimPreAuthKeyAfterRevoke(t *testing.T) {
 
 		for _, end := range ends {
 			for _, reusable := range []bool{false, true} {
-				made, err := db.CreatePreAuthKey(user.TypedID(), reusable, false, new(time.Now().Add(time.Hour)), nil)
+				made, err := db.CreatePreAuthKey(
+					user.TypedID(),
+					reusable,
+					false,
+					new(time.Now().Add(time.Hour)),
+					nil,
+				)
 				require.NoError(t, err)
 
 				read, err := db.GetPreAuthKey(made.Key)
@@ -561,7 +615,11 @@ func TestClaimPreAuthKeyAfterRevoke(t *testing.T) {
 		})
 
 		t.Run("a removed key", func(t *testing.T) {
-			require.ErrorIs(t, claim(&types.PreAuthKey{ID: 99999}, false), ErrPreAuthKeyNotFound)
+			require.ErrorIs(
+				t,
+				claim(&types.PreAuthKey{ID: 99999}, false),
+				ErrPreAuthKeyNotFound,
+			)
 		})
 	}
 
@@ -607,7 +665,13 @@ func TestListPreAuthKeysPage(t *testing.T) {
 
 		require.NoError(t, db.RevokePreAuthKey(ids[2]))
 
-		node := types.Node{Hostname: "n", UserID: &alice.ID, AuthKeyID: &ids[4], MachineKey: key.NewMachine().Public(), NodeKey: key.NewNode().Public()}
+		node := types.Node{
+			Hostname:   "n",
+			UserID:     &alice.ID,
+			AuthKeyID:  &ids[4],
+			MachineKey: key.NewMachine().Public(),
+			NodeKey:    key.NewNode().Public(),
+		}
 		require.NoError(t, db.DB.Save(&node).Error)
 
 		for _, tt := range []struct {
@@ -687,8 +751,11 @@ func TestListPreAuthKeysPageQueries(t *testing.T) {
 		creds := make([]types.Credential, keys)
 		for i := range creds {
 			creds[i] = types.Credential{
-				Kind: types.CredentialPreAuthKey, Identifier: fmt.Sprintf("many-%d", i), Hash: []byte("$x"),
-				UserID: &user.ID, Tags: []string{"tag:other"},
+				Kind:       types.CredentialPreAuthKey,
+				Identifier: fmt.Sprintf("many-%d", i),
+				Hash:       []byte("$x"),
+				UserID:     &user.ID,
+				Tags:       []string{"tag:other"},
 			}
 		}
 
@@ -696,11 +763,17 @@ func TestListPreAuthKeysPageQueries(t *testing.T) {
 
 		var queries atomic.Int64
 
-		require.NoError(t, db.DB.Callback().Query().Before("gorm:query").Register("test:count", func(tx *gorm.DB) {
-			if tx.Statement.Table == "credentials" {
-				queries.Add(1)
-			}
-		}))
+		require.NoError(
+			t,
+			db.DB.Callback().
+				Query().
+				Before("gorm:query").
+				Register("test:count", func(tx *gorm.DB) {
+					if tx.Statement.Table == "credentials" {
+						queries.Add(1)
+					}
+				}),
+		)
 
 		for _, f := range []PreAuthKeyFilter{{Tag: "tag:none"}, {User: *user.TypedID()}, {User: 99999}} {
 			queries.Store(0)
@@ -720,7 +793,13 @@ func TestListPreAuthKeysPageQueries(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.Empty(t, kept)
-		require.LessOrEqual(t, queries.Load(), int64(15), "a walk of %d rows the SQL selects and Go drops", keys)
+		require.LessOrEqual(
+			t,
+			queries.Load(),
+			int64(15),
+			"a walk of %d rows the SQL selects and Go drops",
+			keys,
+		)
 	}
 
 	t.Run("sqlite", func(t *testing.T) {
@@ -740,8 +819,12 @@ func TestGetPreAuthKeyUnknownMapsToRecordNotFound(t *testing.T) {
 
 	_, err = db.GetPreAuthKey("nonexistent-key")
 	require.Error(t, err)
-	require.ErrorIs(t, err, gorm.ErrRecordNotFound,
-		"unknown pre-auth key must map to record-not-found (handled as 401)")
+	require.ErrorIs(
+		t,
+		err,
+		gorm.ErrRecordNotFound,
+		"unknown pre-auth key must map to record-not-found (handled as 401)",
+	)
 }
 
 // TestPreAuthKeyLazyRehashesBcrypt seeds a new-format key whose secret is stored
@@ -765,7 +848,14 @@ func TestPreAuthKeyLazyRehashesBcrypt(t *testing.T) {
 	err = db.DB.Exec(
 		`INSERT INTO credentials (kind, identifier, hash, user_id, reusable, ephemeral, used, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		types.CredentialPreAuthKey, prefix, hash, user.ID, true, false, false, time.Now(),
+		types.CredentialPreAuthKey,
+		prefix,
+		hash,
+		user.ID,
+		true,
+		false,
+		false,
+		time.Now(),
 	).Error
 	require.NoError(t, err)
 
@@ -775,8 +865,11 @@ func TestPreAuthKeyLazyRehashesBcrypt(t *testing.T) {
 
 	reloaded, err := db.GetPreAuthKeyByID(pak.ID)
 	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(string(reloaded.Hash), hashPrefixSHA256),
-		"a bcrypt-stored key must be rehashed to SHA-256 on first auth")
+	assert.True(
+		t,
+		strings.HasPrefix(string(reloaded.Hash), hashPrefixSHA256),
+		"a bcrypt-stored key must be rehashed to SHA-256 on first auth",
+	)
 
 	// Still authenticates against the upgraded hash.
 	_, err = db.GetPreAuthKey(keyStr)
@@ -800,7 +893,10 @@ func TestPreAuthKeyInvalidatedWhileQueuedOnLegacyLimiter(t *testing.T) {
 			invalidate: (*HSDatabase).RevokePreAuthKey,
 			wantErr:    "authkey revoked",
 		},
-		{name: "deleted", invalidate: (*HSDatabase).DeletePreAuthKey},
+		{
+			name:       "deleted",
+			invalidate: (*HSDatabase).DeletePreAuthKey,
+		},
 	}
 
 	for _, tt := range tests {
@@ -909,36 +1005,45 @@ func TestClaimPreAuthKeyWaitsForAnEnd(t *testing.T) {
 
 		for _, end := range ends {
 			for _, reusable := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s, reusable %t", end.name, reusable), func(t *testing.T) {
-					made, err := db.CreatePreAuthKey(user.TypedID(), reusable, false, new(time.Now().Add(time.Hour)), nil)
-					require.NoError(t, err)
+				t.Run(
+					fmt.Sprintf("%s, reusable %t", end.name, reusable),
+					func(t *testing.T) {
+						made, err := db.CreatePreAuthKey(
+							user.TypedID(),
+							reusable,
+							false,
+							new(time.Now().Add(time.Hour)),
+							nil,
+						)
+						require.NoError(t, err)
 
-					read, err := db.GetPreAuthKey(made.Key)
-					require.NoError(t, err)
+						read, err := db.GetPreAuthKey(made.Key)
+						require.NoError(t, err)
 
-					tx := db.DB.Begin()
-					require.NoError(t, tx.Error)
-					require.NoError(t, end.end(tx, read.ID))
+						tx := db.DB.Begin()
+						require.NoError(t, tx.Error)
+						require.NoError(t, end.end(tx, read.ID))
 
-					claimed := make(chan error, 1)
+						claimed := make(chan error, 1)
 
-					go func() {
-						claimed <- db.Write(func(tx *gorm.DB) error { return ClaimPreAuthKey(tx, read, !reusable) })
-					}()
+						go func() {
+							claimed <- db.Write(func(tx *gorm.DB) error { return ClaimPreAuthKey(tx, read, !reusable) })
+						}()
 
-					select {
-					case err := <-claimed:
-						tx.Rollback()
-						t.Fatalf("the claim did not wait for the end (%v)", err)
-					case <-time.After(200 * time.Millisecond):
-					}
+						select {
+						case err := <-claimed:
+							tx.Rollback()
+							t.Fatalf("the claim did not wait for the end (%v)", err)
+						case <-time.After(200 * time.Millisecond):
+						}
 
-					require.NoError(t, tx.Commit().Error)
+						require.NoError(t, tx.Commit().Error)
 
-					var pakErr types.PAKError
-					require.ErrorAs(t, <-claimed, &pakErr)
-					require.Equal(t, end.want, pakErr.Error())
-				})
+						var pakErr types.PAKError
+						require.ErrorAs(t, <-claimed, &pakErr)
+						require.Equal(t, end.want, pakErr.Error())
+					},
+				)
 			}
 		}
 	}

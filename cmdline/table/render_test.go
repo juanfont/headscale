@@ -46,8 +46,16 @@ func TestAligned(t *testing.T) {
 		"NAME   OWNER  NOTE\n🚀web  alice\n\u65e5\u672c          x  \né      bob\n",
 		b.String(),
 	)
-	require.Equal(t, 5, width("🚀web"))
-	require.Equal(t, 1, width("e\u0301"))
+	require.Equal(
+		t,
+		5,
+		width("🚀web"),
+	)
+	require.Equal(
+		t,
+		1,
+		width("e\u0301"),
+	)
 }
 
 // TestScreen: on a terminal, a stacked list takes a line per entry, a cut
@@ -118,26 +126,41 @@ func TestScreen(t *testing.T) {
 		return b.String()
 	}
 
-	require.Equal(t, `ID  NAME       ROUTES          NODES
+	require.Equal(
+		t,
+		`ID  NAME       ROUTES          NODES
 12  mynode     10.0.0.0/8      node0
                192.168.0.0/24
 14  gateway🚀  exit            node0, node1, node2, node3, node4, node5, node6, node7, node8, node9, node10, node11
 15  x
-`, show(0, false), "no width cuts nothing")
+`,
+		show(0, false),
+		"no width cuts nothing",
+	)
 
-	require.Equal(t, `ID  NAME       ROUTES          NODES
+	require.Equal(
+		t,
+		`ID  NAME       ROUTES          NODES
 12  mynode     10.0.0.0/8      node0
                192.168.0.0/24
 14  gateway🚀  exit            node0, node1, node2 … (+9)
 15  x
-`, show(60, false), "the cut list gives way first")
+`,
+		show(60, false),
+		"the cut list gives way first",
+	)
 
-	require.Equal(t, `ID  NAME  ROUTES          NODES
+	require.Equal(
+		t,
+		`ID  NAME  ROUTES          NODES
 12  myn…  10.0.0.0/8      node0
           192.168.0.0/24
 14  gat…  exit            node0 … (+11)
 15  x
-`, show(28, false), "then the name, down to its header; an ID, a route and a list's first entry stay whole, and the line runs over")
+`,
+		show(28, false),
+		"then the name, down to its header; an ID, a route and a list's first entry stay whole, and the line runs over",
+	)
 
 	paint := func(colour bool) string {
 		var b bytes.Buffer
@@ -284,8 +307,18 @@ func TestJoiningEdges(t *testing.T) {
 	}
 	rs := []row{{ID: "1", Nodes: list}}
 	whole := "ID  NODES\n1   alpha, \u0301bravo, \uFE0Fcharlie, delta\n"
-	require.Equal(t, whole, render(rs, cs, nil), "a pipe")
-	require.Equal(t, whole, render(rs, cs, &Screen{Width: 80}), "a screen with room")
+	require.Equal(
+		t,
+		whole,
+		render(rs, cs, nil),
+		"a pipe",
+	)
+	require.Equal(
+		t,
+		whole,
+		render(rs, cs, &Screen{Width: 80}),
+		"a screen with room",
+	)
 	require.Equal(
 		t,
 		"ID  NODES\n1   alpha, \u0301bravo … (+2)\n",

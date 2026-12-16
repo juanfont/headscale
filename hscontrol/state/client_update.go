@@ -83,7 +83,12 @@ func (s *State) RequestClientUpdate(
 	flight := s.clientUpdates.DoChan(nodeID.String(), func() (any, error) {
 		// The callers who share the answer outlive any one of them;
 		// c2nTimeout bounds the request.
-		return nil, s.requestClientUpdate(context.WithoutCancel(ctx), nodeID, connected, send)
+		return nil, s.requestClientUpdate(
+			context.WithoutCancel(ctx),
+			nodeID,
+			connected,
+			send,
+		)
 	})
 
 	select {
@@ -129,7 +134,10 @@ func (s *State) requestClientUpdate(
 
 	if res.StatusCode != http.StatusOK {
 		// The status text is the node's; it is logged clean, not echoed.
-		log.Info().Uint64(zf.NodeID, nodeID.Uint64()).Str("status", cleanClientText(res.Status)).Msg("node answered c2n request with an error")
+		log.Info().
+			Uint64(zf.NodeID, nodeID.Uint64()).
+			Str("status", cleanClientText(res.Status)).
+			Msg("node answered c2n request with an error")
 
 		return refusedBadAnswer(ErrC2NBadAnswer)
 	}
@@ -144,9 +152,15 @@ func (s *State) requestClientUpdate(
 	if !update.Started {
 		clientError := cleanClientText(update.Err)
 
-		log.Info().EmbedObject(node).Str("reason", clientError).Msg("node refused client update")
+		log.Info().
+			EmbedObject(node).
+			Str("reason", clientError).
+			Msg("node refused client update")
 
-		return &ClientUpdateRefusedError{Reason: UpdateRefusedByClient, ClientError: clientError}
+		return &ClientUpdateRefusedError{
+			Reason:      UpdateRefusedByClient,
+			ClientError: clientError,
+		}
 	}
 
 	s.ClientUpdateStarted(nodeID, hi.IPNVersion())
@@ -196,7 +210,12 @@ func (s *State) sendC2N(
 	path string,
 	send func(...change.Change),
 ) ([]byte, *http.Request, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://headscale"+path, nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		"http://headscale"+path,
+		nil,
+	)
 	if err != nil {
 		return nil, nil, fmt.Errorf("building c2n request: %w", err)
 	}
@@ -242,6 +261,9 @@ func (s *State) sendC2N(
 	case <-timer.C:
 		return nil, nil, &ClientUpdateRefusedError{Reason: UpdateAnswerNotInTime}
 	case <-ctx.Done():
-		return nil, nil, &ClientUpdateRefusedError{Reason: UpdateAnswerNotInTime, Err: ctx.Err()}
+		return nil, nil, &ClientUpdateRefusedError{
+			Reason: UpdateAnswerNotInTime,
+			Err:    ctx.Err(),
+		}
 	}
 }

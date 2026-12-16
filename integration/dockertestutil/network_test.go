@@ -9,8 +9,10 @@ import (
 )
 
 var (
-	errTransientEndpointExists = errors.New("endpoint with name foo already exists in network bar")
-	errPermanent               = errors.New("permanent error")
+	errTransientEndpointExists = errors.New(
+		"endpoint with name foo already exists in network bar",
+	)
+	errPermanent = errors.New("permanent error")
 )
 
 func TestRetryDockerOp_RecoversFromTransient(t *testing.T) {

@@ -83,7 +83,14 @@ func startTailSQL(t *testing.T, srv *servertest.TestServer) *tailsqlEnv {
 	t.Cleanup(cancel)
 
 	go func() {
-		err := hscontrol.RunTailSQLService(ctx, srv.State(), env.dial, srv.URL, t.TempDir(), dbPath)
+		err := hscontrol.RunTailSQLService(
+			ctx,
+			srv.State(),
+			env.dial,
+			srv.URL,
+			t.TempDir(),
+			dbPath,
+		)
 		assert.NoError(t, err)
 	}()
 
@@ -127,8 +134,17 @@ func (env *tailsqlEnv) client(t *testing.T, name string, user *types.User) *http
 }
 
 // get returns the status code and Location header of a tailsql request.
-func (env *tailsqlEnv) get(ctx context.Context, hc *http.Client, path string) (int, string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s%s", env.ip, path), nil)
+func (env *tailsqlEnv) get(
+	ctx context.Context,
+	hc *http.Client,
+	path string,
+) (int, string, error) {
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		fmt.Sprintf("http://%s%s", env.ip, path),
+		nil,
+	)
 	if err != nil {
 		return 0, "", err
 	}
@@ -193,7 +209,8 @@ func TestTailSQLAccess(t *testing.T) {
 func TestTailSQLHTTPSRedirect(t *testing.T) {
 	const domain = "ts.example.com"
 
-	srv := servertest.NewServer(t,
+	srv := servertest.NewServer(
+		t,
 		servertest.WithMagicDNS(domain),
 		servertest.WithCertificates(&dnstest.Provider{}),
 	)

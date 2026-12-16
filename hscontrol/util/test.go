@@ -36,5 +36,11 @@ var (
 var ViewSliceIPProtoComparer = cmp.Comparer(views.SliceEqual[ipproto.Proto])
 
 var Comparers = []cmp.Option{
-	IPComparer, PrefixComparer, AddrPortComparer, MkeyComparer, NkeyComparer, DkeyComparer, ViewSliceIPProtoComparer,
+	IPComparer,
+	PrefixComparer,
+	AddrPortComparer,
+	MkeyComparer,
+	NkeyComparer,
+	DkeyComparer,
+	ViewSliceIPProtoComparer,
 }

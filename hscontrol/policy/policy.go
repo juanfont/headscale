@@ -31,7 +31,12 @@ func ReduceRoutes(
 // - Previously approved routes are ALWAYS preserved (auto-approval never removes routes)
 // - New routes can be auto-approved according to policy
 // - Routes can only be removed by explicit admin action (not by auto-approval).
-func ApproveRoutesWithPolicy(pm PolicyManager, nv types.NodeView, currentApproved []netip.Prefix, announcedRoutes views.Slice[netip.Prefix]) ([]netip.Prefix, bool) {
+func ApproveRoutesWithPolicy(
+	pm PolicyManager,
+	nv types.NodeView,
+	currentApproved []netip.Prefix,
+	announcedRoutes views.Slice[netip.Prefix],
+) ([]netip.Prefix, bool) {
 	if pm == nil {
 		return currentApproved, false
 	}
@@ -73,7 +78,9 @@ func ApproveRoutesWithPolicy(pm PolicyManager, nv types.NodeView, currentApprove
 
 		for _, route := range newApproved {
 			_, exists := slices.BinarySearchFunc(
-				sortedCurrent, route, netip.Prefix.Compare,
+				sortedCurrent,
+				route,
+				netip.Prefix.Compare,
 			)
 			if !exists {
 				added = append(added, route)

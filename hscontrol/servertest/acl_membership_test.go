@@ -29,10 +29,14 @@ func TestACLGroupMembershipChanges(t *testing.T) {
 	policy := func(extra string, port uint16) {
 		t.Helper()
 
-		pol := fmt.Sprintf(`{
+		pol := fmt.Sprintf(
+			`{
 			"groups":{"group:team":["alice@","bob@"%s]},
 			"acls":[{"action":"accept","src":["group:team"],"dst":["group:team:%d"]}]
-		}`, extra, port)
+		}`,
+			extra,
+			port,
+		)
 		_, changes, err := st.UpdatePolicy([]byte(pol))
 		require.NoError(t, err)
 		srv.App.Change(changes...)
@@ -99,7 +103,12 @@ func TestACLTagPortChange(t *testing.T) {
 		servertest.WithUser(alice),
 		servertest.WithTags("tag:web"),
 	)
-	viewer := servertest.NewClient(t, srv, "viewer", servertest.WithUser(bob))
+	viewer := servertest.NewClient(
+		t,
+		srv,
+		"viewer",
+		servertest.WithUser(bob),
+	)
 	id := findNodeID(t, srv, server.Name)
 	check := func(tag string, allow, deny uint16) {
 		t.Helper()
@@ -150,11 +159,14 @@ func TestACLAutogroupChanges(t *testing.T) {
 	policy := func(rules string) {
 		t.Helper()
 
-		pol := fmt.Sprintf(`{
+		pol := fmt.Sprintf(
+			`{
 			"groups":{"group:home":["alice@","bob@"]},
 			"tagOwners":{"tag:router":["alice@"],"tag:other":["bob@"]},
 			"acls":[%s]
-		}`, rules)
+		}`,
+			rules,
+		)
 		_, changes, err := srv.State().UpdatePolicy([]byte(pol))
 		require.NoError(t, err)
 		srv.App.Change(changes...)
@@ -164,10 +176,30 @@ func TestACLAutogroupChanges(t *testing.T) {
 	policy(all)
 
 	clients := []*servertest.TestClient{
-		servertest.NewClient(t, srv, "a", servertest.WithUser(alice)),
-		servertest.NewClient(t, srv, "b", servertest.WithUser(alice)),
-		servertest.NewClient(t, srv, "c", servertest.WithUser(bob)),
-		servertest.NewClient(t, srv, "d", servertest.WithUser(bob)),
+		servertest.NewClient(
+			t,
+			srv,
+			"a",
+			servertest.WithUser(alice),
+		),
+		servertest.NewClient(
+			t,
+			srv,
+			"b",
+			servertest.WithUser(alice),
+		),
+		servertest.NewClient(
+			t,
+			srv,
+			"c",
+			servertest.WithUser(bob),
+		),
+		servertest.NewClient(
+			t,
+			srv,
+			"d",
+			servertest.WithUser(bob),
+		),
 		servertest.NewClient(
 			t,
 			srv,
@@ -296,7 +328,9 @@ func TestACLHostAddresses(t *testing.T) {
 			h := servertest.NewHarness(
 				t,
 				3,
-				servertest.WithServerOptions(servertest.WithBatchDelay(10*time.Millisecond)),
+				servertest.WithServerOptions(
+					servertest.WithBatchDelay(10*time.Millisecond),
+				),
 			)
 
 			var ips [3]netip.Addr
@@ -349,10 +383,14 @@ func TestACLHostAddresses(t *testing.T) {
 			)
 
 			const oneToTwo = `{"action":"accept","src":["one"],"dst":["two:*"]}`
-			h.ChangePolicy(t, []byte(fmt.Sprintf(`{
+			h.ChangePolicy(t, []byte(fmt.Sprintf(
+				`{
 				%s,
 				"acls":[%s,{"action":"accept","src":["*"],"dst":["three:*"]}]
-			}`, hosts, oneToTwo)))
+			}`,
+				hosts,
+				oneToTwo,
+			)))
 			check([3][3]bool{{false, true, true}, {false, false, true}, {}})
 			h.ChangePolicy(t, []byte(fmt.Sprintf(`{%s,"acls":[%s]}`, hosts, oneToTwo)))
 			check([3][3]bool{{false, true, false}, {}, {}})
@@ -363,10 +401,13 @@ func TestACLHostAddresses(t *testing.T) {
 			}
 
 			subnet := netip.PrefixFrom(ips[0], bits).Masked()
-			h.ChangePolicy(t, []byte(fmt.Sprintf(`{
+			h.ChangePolicy(t, []byte(fmt.Sprintf(
+				`{
 				"hosts":{"network":%q},
 				"acls":[{"action":"accept","src":["*"],"dst":["network:*"]}]
-			}`, subnet.String())))
+			}`,
+				subnet.String(),
+			)))
 			check(
 				[3][3]bool{
 					{false, true, true},
@@ -374,9 +415,15 @@ func TestACLHostAddresses(t *testing.T) {
 					{true, true, false},
 				},
 			)
-			h.ChangePolicy(t, []byte(fmt.Sprintf(`{
+			h.ChangePolicy(t, []byte(fmt.Sprintf(
+				`{
 				"acls":[{"action":"accept","src":["%s/%d"],"dst":["%s/%d:*"]}]
-			}`, ips[0], ips[0].BitLen(), ips[1], ips[1].BitLen())))
+			}`,
+				ips[0],
+				ips[0].BitLen(),
+				ips[1],
+				ips[1].BitLen(),
+			)))
 			check([3][3]bool{{false, true, false}, {}, {}})
 		})
 	}

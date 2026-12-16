@@ -47,7 +47,11 @@ func ValidateRegion(id tailcfg.DERPRegionID, region *tailcfg.DERPRegion) []error
 
 	if region.RegionID != id {
 		errs = append(errs, fmt.Errorf(
-			"custom DERP Region %d has RegionID %d that %w", id, region.RegionID, ErrRegionIDKey))
+			"custom DERP Region %d has RegionID %d that %w",
+			id,
+			region.RegionID,
+			ErrRegionIDKey,
+		))
 	}
 
 	if len(region.Nodes) == 0 {
@@ -64,7 +68,11 @@ func ValidateRegion(id tailcfg.DERPRegionID, region *tailcfg.DERPRegion) []error
 		if node.RegionID != id {
 			errs = append(errs, fmt.Errorf(
 				"custom DERP Region %d has node %q with RegionID %d that %w",
-				id, node.Name, node.RegionID, ErrNodeRegionID))
+				id,
+				node.Name,
+				node.RegionID,
+				ErrNodeRegionID,
+			))
 		}
 	}
 
@@ -160,7 +168,12 @@ func loadDERPMapFromURL(ctx context.Context, addr url.URL) (*tailcfg.DERPMap, er
 
 	// An error page can be JSON that decodes to an empty map.
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("DERP map %s: %w: %s", addr.Redacted(), errDERPMapStatus, resp.Status)
+		return nil, fmt.Errorf(
+			"DERP map %s: %w: %s",
+			addr.Redacted(),
+			errDERPMapStatus,
+			resp.Status,
+		)
 	}
 
 	body, err := io.ReadAll(resp.Body)
@@ -224,9 +237,12 @@ func mergeDERPMaps(derpMaps []*tailcfg.DERPMap) *tailcfg.DERPMap {
 	if result.HomeParams != nil {
 		// Clients ignore non-positive scores, and NaN or Inf would fail the
 		// JSON encoding of every MapResponse.
-		maps.DeleteFunc(result.HomeParams.RegionScore, func(_ tailcfg.DERPRegionID, s float64) bool {
-			return s <= 0 || math.IsNaN(s) || math.IsInf(s, 0)
-		})
+		maps.DeleteFunc(
+			result.HomeParams.RegionScore,
+			func(_ tailcfg.DERPRegionID, s float64) bool {
+				return s <= 0 || math.IsNaN(s) || math.IsInf(s, 0)
+			},
+		)
 	}
 
 	return &result
@@ -268,7 +284,11 @@ func ApplyPolicy(base, pol *tailcfg.DERPMap) *tailcfg.DERPMap {
 // every failure for the caller to judge. Once ctx ends, the sources not read
 // yet are skipped and its cause joins the error. shuffleSeed orders DERP
 // nodes the same on every server of a tailnet.
-func GetDERPMap(ctx context.Context, cfg types.DERPConfig, shuffleSeed string) (*tailcfg.DERPMap, error) {
+func GetDERPMap(
+	ctx context.Context,
+	cfg types.DERPConfig,
+	shuffleSeed string,
+) (*tailcfg.DERPMap, error) {
 	var (
 		derpMaps []*tailcfg.DERPMap
 		errs     []error

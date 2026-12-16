@@ -40,32 +40,48 @@ var policyJSONOpts = []json.Options{
 
 const Wildcard = Asterix(0)
 
-var ErrAutogroupSelfRequiresPerNodeResolution = errors.New("autogroup:self requires per-node resolution and cannot be resolved in this context")
+var ErrAutogroupSelfRequiresPerNodeResolution = errors.New(
+	"autogroup:self requires per-node resolution and cannot be resolved in this context",
+)
 
 var ErrUndefinedTagReference = errors.New("does not exist")
 
 // SSH validation errors.
 var (
-	ErrSSHUserDestRequiresSameUser        = errors.New("users in dst are only allowed from the same user")
-	ErrSSHAutogroupSelfRequiresUserSource = errors.New("is not allowed in src for autogroup:self")
-	ErrSSHCheckPeriodAboveMax             = errors.New("is above the max (168h)")
-	ErrSSHCheckPeriodNegative             = errors.New("must be a positive duration")
-	ErrSSHCheckPeriodOnNonCheck           = errors.New(`"checkPeriod" can only be specified for the "check" action`)
-	ErrInvalidLocalpart                   = errors.New("invalid localpart format, must be localpart:*@<domain>")
-	ErrSSHUsersMustBeSpecified            = errors.New("users must be specified")
-	ErrSSHUserInvalid                     = errors.New("is not valid")
-	ErrSSHAcceptEnvEmpty                  = errors.New("acceptEnv values cannot be empty")
-	ErrSSHActionMustBeSpecified           = errors.New("action must be specified")
-	ErrSSHActionInvalid                   = errors.New("is not a valid action")
-	ErrSSHInvalidDst                      = errors.New("invalid dst")
-	ErrSSHGroupDst                        = errors.New("groups are not allowed dst")
-	ErrSSHSrcNotAllowed                   = errors.New("is not allowed")
-	ErrSSHSrcAutogroupNotAllowed          = errors.New("is not allowed in src")
-	ErrSSHSrcIP                           = errors.New("IPs and CIDRs are not allowed")
-	ErrSSHSrcHost                         = errors.New("hosts are not allowed")
-	ErrSSHCheckTagSource                  = errors.New(`"check" action does not support tags in src`)
-	ErrTagNameMustStartWithLetter         = errors.New("tag names must start with a letter, after 'tag:'")
-	ErrGroupMembersCannotBeRecursive      = errors.New("group members cannot be recursive")
+	ErrSSHUserDestRequiresSameUser = errors.New(
+		"users in dst are only allowed from the same user",
+	)
+	ErrSSHAutogroupSelfRequiresUserSource = errors.New(
+		"is not allowed in src for autogroup:self",
+	)
+	ErrSSHCheckPeriodAboveMax   = errors.New("is above the max (168h)")
+	ErrSSHCheckPeriodNegative   = errors.New("must be a positive duration")
+	ErrSSHCheckPeriodOnNonCheck = errors.New(
+		`"checkPeriod" can only be specified for the "check" action`,
+	)
+	ErrInvalidLocalpart = errors.New(
+		"invalid localpart format, must be localpart:*@<domain>",
+	)
+	ErrSSHUsersMustBeSpecified   = errors.New("users must be specified")
+	ErrSSHUserInvalid            = errors.New("is not valid")
+	ErrSSHAcceptEnvEmpty         = errors.New("acceptEnv values cannot be empty")
+	ErrSSHActionMustBeSpecified  = errors.New("action must be specified")
+	ErrSSHActionInvalid          = errors.New("is not a valid action")
+	ErrSSHInvalidDst             = errors.New("invalid dst")
+	ErrSSHGroupDst               = errors.New("groups are not allowed dst")
+	ErrSSHSrcNotAllowed          = errors.New("is not allowed")
+	ErrSSHSrcAutogroupNotAllowed = errors.New("is not allowed in src")
+	ErrSSHSrcIP                  = errors.New("IPs and CIDRs are not allowed")
+	ErrSSHSrcHost                = errors.New("hosts are not allowed")
+	ErrSSHCheckTagSource         = errors.New(
+		`"check" action does not support tags in src`,
+	)
+	ErrTagNameMustStartWithLetter = errors.New(
+		"tag names must start with a letter, after 'tag:'",
+	)
+	ErrGroupMembersCannotBeRecursive = errors.New(
+		"group members cannot be recursive",
+	)
 )
 
 // SSH check period constants per Tailscale docs:
@@ -78,7 +94,9 @@ const (
 
 // ACL validation errors.
 var (
-	ErrACLAutogroupSelfInvalidSource = errors.New("autogroup:self can only be used with users, groups, or supported autogroups")
+	ErrACLAutogroupSelfInvalidSource = errors.New(
+		"autogroup:self can only be used with users, groups, or supported autogroups",
+	)
 )
 
 // ErrTooManyDstPorts is returned for a policy over [maxDstPorts].
@@ -96,27 +114,51 @@ const maxDstPorts = 100_000
 
 // Grant validation errors.
 var (
-	ErrGrantMissingIPOrApp             = errors.New("ip and app can not both be empty")
-	ErrGrantIPPortList                 = errors.New("only one port range allowed")
-	ErrGrantViaNotATag                 = errors.New("via can only be a tag")
-	ErrGrantViaNonIPDst                = errors.New("cannot use via with non-IP dsts")
-	ErrGrantViaTailscaleIP             = errors.New("cannot use via with tailscale IPs")
-	ErrProtocolPortInvalidFormat       = errors.New("expected only one colon in Internet protocol and port type")
-	ErrCapNameInvalidForm              = errors.New("capability name must have the form {domain}/{path}")
-	ErrCapNameTailscaleDomain          = errors.New("capability name must not be in the tailscale.com domain")
-	ErrGrantAutogroupSelfInvalidSource = errors.New("autogroup:self can only be used with users, groups, or supported autogroups")
-	ErrGrantAppWithAutogroupInternet   = errors.New("cannot use app grants with autogroup:internet")
-	ErrGrantDefaultRouteCIDR           = errors.New("to allow all IP addresses, use \"*\" or \"autogroup:internet\"")
+	ErrGrantMissingIPOrApp       = errors.New("ip and app can not both be empty")
+	ErrGrantIPPortList           = errors.New("only one port range allowed")
+	ErrGrantViaNotATag           = errors.New("via can only be a tag")
+	ErrGrantViaNonIPDst          = errors.New("cannot use via with non-IP dsts")
+	ErrGrantViaTailscaleIP       = errors.New("cannot use via with tailscale IPs")
+	ErrProtocolPortInvalidFormat = errors.New(
+		"expected only one colon in Internet protocol and port type",
+	)
+	ErrCapNameInvalidForm = errors.New(
+		"capability name must have the form {domain}/{path}",
+	)
+	ErrCapNameTailscaleDomain = errors.New(
+		"capability name must not be in the tailscale.com domain",
+	)
+	ErrGrantAutogroupSelfInvalidSource = errors.New(
+		"autogroup:self can only be used with users, groups, or supported autogroups",
+	)
+	ErrGrantAppWithAutogroupInternet = errors.New(
+		"cannot use app grants with autogroup:internet",
+	)
+	ErrGrantDefaultRouteCIDR = errors.New(
+		"to allow all IP addresses, use \"*\" or \"autogroup:internet\"",
+	)
 )
 
 // NodeAttrs validation errors.
 var (
-	ErrNodeAttrsIPPoolReserved      = errors.New("nodeAttrs ipPool must not overlap reserved Tailscale ranges")
-	ErrNodeAttrsIPPoolOutOfRange    = errors.New("nodeAttrs ipPool must be within 100.64.0.0/10")
-	ErrNodeAttrsAutogroupNotAllowed = errors.New("nodeAttrs target does not support this autogroup")
-	ErrNodeAttrUnsupported          = errors.New("nodeAttrs uses a feature headscale does not yet support")
-	ErrNodeAttrIPPoolUnsupported    = errors.New("nodeAttrs ipPool requires the IP allocator (https://github.com/juanfont/headscale/issues/2912)")
-	ErrNodeAttrTargetUnsupported    = errors.New("nodeAttrs target alias type is not supported")
+	ErrNodeAttrsIPPoolReserved = errors.New(
+		"nodeAttrs ipPool must not overlap reserved Tailscale ranges",
+	)
+	ErrNodeAttrsIPPoolOutOfRange = errors.New(
+		"nodeAttrs ipPool must be within 100.64.0.0/10",
+	)
+	ErrNodeAttrsAutogroupNotAllowed = errors.New(
+		"nodeAttrs target does not support this autogroup",
+	)
+	ErrNodeAttrUnsupported = errors.New(
+		"nodeAttrs uses a feature headscale does not yet support",
+	)
+	ErrNodeAttrIPPoolUnsupported = errors.New(
+		"nodeAttrs ipPool requires the IP allocator (https://github.com/juanfont/headscale/issues/2912)",
+	)
+	ErrNodeAttrTargetUnsupported = errors.New(
+		"nodeAttrs target alias type is not supported",
+	)
 )
 
 // NextDNSAttrPrefix is the form Tailscale uses for per-node NextDNS profile
@@ -165,55 +207,91 @@ var nodeAttrUnsupportedCaps = map[nodecap.Cap]string{
 
 // Policy validation errors.
 var (
-	ErrInvalidUsername             = errors.New("username must contain @")
-	ErrUserNotFound                = errors.New("user not found")
-	ErrMultipleUsersFound          = errors.New("multiple users found")
-	ErrInvalidGroupFormat          = errors.New("group must start with 'group:'")
-	ErrInvalidTagFormat            = errors.New("tag must start with 'tag:'")
-	ErrInvalidHostname             = errors.New("invalid hostname")
-	ErrHostResolve                 = errors.New("error resolving host")
-	ErrInvalidPrefix               = errors.New("invalid prefix")
-	ErrInvalidAutogroup            = errors.New("invalid autogroup")
-	ErrUnknownAutogroup            = errors.New("unknown autogroup")
-	ErrHostportMissingColon        = errors.New("hostport must contain a colon")
-	ErrTypeNotSupported            = errors.New("type not supported")
-	ErrInvalidAlias                = errors.New("invalid alias format")
-	ErrInvalidAutoApprover         = errors.New("invalid auto approver format")
-	ErrInvalidOwner                = errors.New("invalid owner format")
-	ErrTagOwnerUserWildcard        = errors.New("only tag:name, group:name, role autogroups, or user@domain are allowed")
-	ErrGroupNotDefined             = errors.New("group not found")
-	ErrInvalidGroupMember          = errors.New("invalid group member type")
-	ErrGroupValueNotArray          = errors.New("group value must be an array of users")
-	ErrInvalidHostIP               = errors.New("hostname contains invalid IP address")
-	ErrTagNotDefined               = errors.New("tag not found")
-	ErrAutoApproverNotAlias        = errors.New("auto approver is not an alias")
-	ErrInvalidACLAction            = errors.New("invalid ACL action")
-	ErrInvalidSSHAction            = errors.New("invalid SSH action")
-	ErrInvalidProtocolNumber       = errors.New("invalid protocol number")
-	ErrProtocolLeadingZero         = errors.New("leading 0 not permitted in protocol number")
-	ErrProtocolOutOfRange          = errors.New("protocol number out of range (0-255)")
-	ErrAutogroupNotSupported       = errors.New("autogroup not supported in headscale")
-	ErrAutogroupInternetSrc        = errors.New("autogroup:internet can only be used in ACL destinations")
-	ErrAutogroupSelfSrc            = errors.New("\"autogroup:self\" not valid on the src side of a rule")
+	ErrInvalidUsername      = errors.New("username must contain @")
+	ErrUserNotFound         = errors.New("user not found")
+	ErrMultipleUsersFound   = errors.New("multiple users found")
+	ErrInvalidGroupFormat   = errors.New("group must start with 'group:'")
+	ErrInvalidTagFormat     = errors.New("tag must start with 'tag:'")
+	ErrInvalidHostname      = errors.New("invalid hostname")
+	ErrHostResolve          = errors.New("error resolving host")
+	ErrInvalidPrefix        = errors.New("invalid prefix")
+	ErrInvalidAutogroup     = errors.New("invalid autogroup")
+	ErrUnknownAutogroup     = errors.New("unknown autogroup")
+	ErrHostportMissingColon = errors.New("hostport must contain a colon")
+	ErrTypeNotSupported     = errors.New("type not supported")
+	ErrInvalidAlias         = errors.New("invalid alias format")
+	ErrInvalidAutoApprover  = errors.New("invalid auto approver format")
+	ErrInvalidOwner         = errors.New("invalid owner format")
+	ErrTagOwnerUserWildcard = errors.New(
+		"only tag:name, group:name, role autogroups, or user@domain are allowed",
+	)
+	ErrGroupNotDefined       = errors.New("group not found")
+	ErrInvalidGroupMember    = errors.New("invalid group member type")
+	ErrGroupValueNotArray    = errors.New("group value must be an array of users")
+	ErrInvalidHostIP         = errors.New("hostname contains invalid IP address")
+	ErrTagNotDefined         = errors.New("tag not found")
+	ErrAutoApproverNotAlias  = errors.New("auto approver is not an alias")
+	ErrInvalidACLAction      = errors.New("invalid ACL action")
+	ErrInvalidSSHAction      = errors.New("invalid SSH action")
+	ErrInvalidProtocolNumber = errors.New("invalid protocol number")
+	ErrProtocolLeadingZero   = errors.New(
+		"leading 0 not permitted in protocol number",
+	)
+	ErrProtocolOutOfRange    = errors.New("protocol number out of range (0-255)")
+	ErrAutogroupNotSupported = errors.New("autogroup not supported in headscale")
+	ErrAutogroupInternetSrc  = errors.New(
+		"autogroup:internet can only be used in ACL destinations",
+	)
+	ErrAutogroupSelfSrc = errors.New(
+		"\"autogroup:self\" not valid on the src side of a rule",
+	)
 	ErrAutogroupNotSupportedACLSrc = errors.New("autogroup not supported for ACL sources")
-	ErrAutogroupNotSupportedACLDst = errors.New("autogroup not supported for ACL destinations")
-	ErrAutogroupDangerAllDst       = errors.New("cannot use autogroup:danger-all as a dst")
-	ErrHostNotDefined              = errors.New("host not defined in policy")
-	ErrUnknownField                = errors.New("unknown field")
-	ErrDERPRegionIDRange           = errors.New("must be in range [900,999]")
-	ErrDERPTailscaleName           = errors.New("cannot use Tailscale hostname or subdomain")
-	ErrDERPOmitDefaultsNoRegions   = errors.New("OmitDefaultRegions specified but no custom DERP regions specified")
-	ErrProtocolNoSpecificPorts     = errors.New("protocol does not support specific ports")
-	ErrTestEmptyAssertions         = errors.New("test entry must have at least one of \"accept\" or \"deny\"")
-	ErrTestProtocolNotAllowed      = errors.New("test protocol must be tcp, udp, sctp, or empty")
-	ErrTestDestinationMultiPort    = errors.New("test destination port must be a single port")
-	ErrTestDestinationCIDR         = errors.New("test destination must be a single host, not a CIDR range")
-	ErrAutogroupInternetTestDst    = errors.New("autogroup:internet not valid as a test destination")
-	ErrSSHTestEmptySrc             = errors.New("SSH tests entry must have a non-empty src")
-	ErrSSHTestEmptyDst             = errors.New("SSH tests entry must have at least one dst")
+	ErrAutogroupNotSupportedACLDst = errors.New(
+		"autogroup not supported for ACL destinations",
+	)
+	ErrAutogroupDangerAllDst = errors.New(
+		"cannot use autogroup:danger-all as a dst",
+	)
+	ErrHostNotDefined    = errors.New("host not defined in policy")
+	ErrUnknownField      = errors.New("unknown field")
+	ErrDERPRegionIDRange = errors.New("must be in range [900,999]")
+	ErrDERPTailscaleName = errors.New(
+		"cannot use Tailscale hostname or subdomain",
+	)
+	ErrDERPOmitDefaultsNoRegions = errors.New(
+		"OmitDefaultRegions specified but no custom DERP regions specified",
+	)
+	ErrProtocolNoSpecificPorts = errors.New(
+		"protocol does not support specific ports",
+	)
+	ErrTestEmptyAssertions = errors.New(
+		"test entry must have at least one of \"accept\" or \"deny\"",
+	)
+	ErrTestProtocolNotAllowed = errors.New(
+		"test protocol must be tcp, udp, sctp, or empty",
+	)
+	ErrTestDestinationMultiPort = errors.New(
+		"test destination port must be a single port",
+	)
+	ErrTestDestinationCIDR = errors.New(
+		"test destination must be a single host, not a CIDR range",
+	)
+	ErrAutogroupInternetTestDst = errors.New(
+		"autogroup:internet not valid as a test destination",
+	)
+	ErrSSHTestEmptySrc = errors.New(
+		"SSH tests entry must have a non-empty src",
+	)
+	ErrSSHTestEmptyDst = errors.New(
+		"SSH tests entry must have at least one dst",
+	)
 	ErrSSHTestDstUnknownTag        = errors.New("SSH tests dst contains unknown tag")
-	ErrSSHTestDstDisallowedElement = errors.New("SSH tests dst contains disallowed element")
-	ErrSSHTestSrcDisallowedElement = errors.New("SSH tests src contains disallowed element")
+	ErrSSHTestDstDisallowedElement = errors.New(
+		"SSH tests dst contains disallowed element",
+	)
+	ErrSSHTestSrcDisallowedElement = errors.New(
+		"SSH tests src contains disallowed element",
+	)
 )
 
 type resolved struct {
@@ -391,11 +469,19 @@ var asterixResolved = sync.OnceValue(func() *netipx.IPSet {
 	return ips
 })
 
-func (a Asterix) Resolve(p *Policy, u types.Users, n views.Slice[types.NodeView]) (ResolvedAddresses, error) {
+func (a Asterix) Resolve(
+	p *Policy,
+	u types.Users,
+	n views.Slice[types.NodeView],
+) (ResolvedAddresses, error) {
 	return newResolvedAddresses(a.resolve(p, u, n))
 }
 
-func (a Asterix) resolve(_ *Policy, _ types.Users, _ views.Slice[types.NodeView]) (*netipx.IPSet, error) {
+func (a Asterix) resolve(
+	_ *Policy,
+	_ types.Users,
+	_ views.Slice[types.NodeView],
+) (*netipx.IPSet, error) {
 	return asterixResolved(), nil
 }
 
@@ -503,7 +589,12 @@ func (u *Username) resolveUser(users types.Users) (types.User, error) {
 	}
 
 	if len(potentialUsers) > 1 {
-		return types.User{}, fmt.Errorf("%w: token %q found: %s", ErrMultipleUsersFound, u.String(), potentialUsers.String())
+		return types.User{}, fmt.Errorf(
+			"%w: token %q found: %s",
+			ErrMultipleUsersFound,
+			u.String(),
+			potentialUsers.String(),
+		)
 	}
 
 	return potentialUsers[0], nil
@@ -545,11 +636,19 @@ func (u *Username) matches(users types.Users) types.Users {
 	return nameMatches
 }
 
-func (u *Username) Resolve(_ *Policy, users types.Users, nodes views.Slice[types.NodeView]) (ResolvedAddresses, error) {
+func (u *Username) Resolve(
+	_ *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (ResolvedAddresses, error) {
 	return newNodeAddresses(u.resolve(nil, users, nodes))
 }
 
-func (u *Username) resolve(_ *Policy, users types.Users, nodes views.Slice[types.NodeView]) (*netipx.IPSet, error) {
+func (u *Username) resolve(
+	_ *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (*netipx.IPSet, error) {
 	var ips netipx.IPSetBuilder
 
 	// user:*@domain names every user of that email domain, as on SaaS.
@@ -653,11 +752,19 @@ func (g *Group) MarshalJSON() ([]byte, error) {
 	return json.Marshal(string(*g))
 }
 
-func (g *Group) Resolve(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (ResolvedAddresses, error) {
+func (g *Group) Resolve(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (ResolvedAddresses, error) {
 	return newNodeAddresses(g.resolve(p, users, nodes))
 }
 
-func (g *Group) resolve(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (*netipx.IPSet, error) {
+func (g *Group) resolve(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (*netipx.IPSet, error) {
 	var (
 		ips  netipx.IPSetBuilder
 		errs []error
@@ -719,11 +826,19 @@ func (t *Tag) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (t *Tag) Resolve(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (ResolvedAddresses, error) {
+func (t *Tag) Resolve(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (ResolvedAddresses, error) {
 	return newNodeAddresses(t.resolve(p, users, nodes))
 }
 
-func (t *Tag) resolve(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (*netipx.IPSet, error) {
+func (t *Tag) resolve(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (*netipx.IPSet, error) {
 	var ips netipx.IPSetBuilder
 
 	if p != nil && p.nodesByTag != nil {
@@ -783,11 +898,19 @@ func (h *Host) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (h *Host) Resolve(p *Policy, _ types.Users, nodes views.Slice[types.NodeView]) (ResolvedAddresses, error) {
+func (h *Host) Resolve(
+	p *Policy,
+	_ types.Users,
+	nodes views.Slice[types.NodeView],
+) (ResolvedAddresses, error) {
 	return newResolvedAddresses(h.resolve(p, nil, nodes))
 }
 
-func (h *Host) resolve(p *Policy, _ types.Users, _ views.Slice[types.NodeView]) (*netipx.IPSet, error) {
+func (h *Host) resolve(
+	p *Policy,
+	_ types.Users,
+	_ views.Slice[types.NodeView],
+) (*netipx.IPSet, error) {
 	var (
 		ips  netipx.IPSetBuilder
 		errs []error
@@ -870,11 +993,19 @@ func (p *Prefix) UnmarshalJSON(b []byte) error {
 // It is the product of the [Prefix] and the [Policy], [types.Users], and [types.Nodes].
 //
 // See [Policy], [types.Users], and [types.Nodes] for more details.
-func (p *Prefix) Resolve(_ *Policy, _ types.Users, nodes views.Slice[types.NodeView]) (ResolvedAddresses, error) {
+func (p *Prefix) Resolve(
+	_ *Policy,
+	_ types.Users,
+	nodes views.Slice[types.NodeView],
+) (ResolvedAddresses, error) {
 	return newResolvedAddresses(p.resolve(nil, nil, nodes))
 }
 
-func (p *Prefix) resolve(_ *Policy, _ types.Users, _ views.Slice[types.NodeView]) (*netipx.IPSet, error) {
+func (p *Prefix) resolve(
+	_ *Policy,
+	_ types.Users,
+	_ views.Slice[types.NodeView],
+) (*netipx.IPSet, error) {
 	var (
 		ips  netipx.IPSetBuilder
 		errs []error
@@ -914,7 +1045,12 @@ func (ag *AutoGroup) Validate() error {
 		return nil
 	}
 
-	return fmt.Errorf("%w: got %q, must be one of %v", ErrInvalidAutogroup, *ag, autogroups)
+	return fmt.Errorf(
+		"%w: got %q, must be one of %v",
+		ErrInvalidAutogroup,
+		*ag,
+		autogroups,
+	)
 }
 
 func (ag *AutoGroup) UnmarshalJSON(b []byte) error {
@@ -941,7 +1077,11 @@ func (ag *AutoGroup) MarshalJSON() ([]byte, error) {
 	return json.Marshal(string(*ag))
 }
 
-func (ag *AutoGroup) Resolve(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (ResolvedAddresses, error) {
+func (ag *AutoGroup) Resolve(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (ResolvedAddresses, error) {
 	ips, err := ag.resolve(p, users, nodes)
 
 	switch *ag {
@@ -955,7 +1095,11 @@ func (ag *AutoGroup) Resolve(p *Policy, users types.Users, nodes views.Slice[typ
 	return newResolvedAddresses(ips, err)
 }
 
-func (ag *AutoGroup) resolve(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (*netipx.IPSet, error) {
+func (ag *AutoGroup) resolve(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (*netipx.IPSet, error) {
 	var build netipx.IPSetBuilder
 
 	switch *ag {
@@ -1035,9 +1179,17 @@ type Alias interface {
 	// It is the product of the [Alias] and the [Policy], [types.Users] and
 	// [types.Nodes]. This is an interface definition and the implementation is
 	// independent of the [Alias] type.
-	Resolve(pol *Policy, users types.Users, nodes views.Slice[types.NodeView]) (ResolvedAddresses, error)
+	Resolve(
+		pol *Policy,
+		users types.Users,
+		nodes views.Slice[types.NodeView],
+	) (ResolvedAddresses, error)
 
-	resolve(pol *Policy, users types.Users, nodes views.Slice[types.NodeView]) (*netipx.IPSet, error)
+	resolve(
+		pol *Policy,
+		users types.Users,
+		nodes views.Slice[types.NodeView],
+	) (*netipx.IPSet, error)
 }
 
 type AliasWithPorts struct {
@@ -1073,7 +1225,9 @@ func (ve *AliasWithPorts) UnmarshalJSON(b []byte) error {
 			if err != nil {
 				return fmt.Errorf(
 					"dst=%q: port range %q: %w",
-					originalDst, portsPart, err,
+					originalDst,
+					portsPart,
+					err,
 				)
 			}
 
@@ -1128,7 +1282,12 @@ func (ve *ProtocolPort) UnmarshalJSON(b []byte) error {
 		if strings.Contains(vs, ":") {
 			parts := strings.Split(vs, ":")
 			if len(parts) != 2 {
-				return fmt.Errorf("%w, got: %v(%d)", ErrProtocolPortInvalidFormat, parts, len(parts))
+				return fmt.Errorf(
+					"%w, got: %v(%d)",
+					ErrProtocolPortInvalidFormat,
+					parts,
+					len(parts),
+				)
 			}
 
 			protocol, portsPart = Protocol(parts[0]), parts[1]
@@ -1174,7 +1333,10 @@ func (ve ProtocolPort) MarshalJSON() ([]byte, error) {
 		if portRange.First == portRange.Last {
 			portParts = append(portParts, strconv.FormatUint(uint64(portRange.First), 10))
 		} else {
-			portParts = append(portParts, fmt.Sprintf("%d-%d", portRange.First, portRange.Last))
+			portParts = append(
+				portParts,
+				fmt.Sprintf("%d-%d", portRange.First, portRange.Last),
+			)
 		}
 	}
 
@@ -1294,7 +1456,11 @@ func (a *Aliases) MarshalJSON() ([]byte, error) {
 	return json.Marshal(aliases)
 }
 
-func (a *Aliases) Resolve(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (ResolvedAddresses, error) {
+func (a *Aliases) Resolve(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (ResolvedAddresses, error) {
 	var (
 		ips  netipx.IPSetBuilder
 		errs []error
@@ -1312,7 +1478,10 @@ func (a *Aliases) Resolve(p *Policy, users types.Users, nodes views.Slice[types.
 	return newResolvedAddresses(buildIPSetMultiErr(&ips, errs))
 }
 
-func buildIPSetMultiErr(ipBuilder *netipx.IPSetBuilder, errs []error) (*netipx.IPSet, error) {
+func buildIPSetMultiErr(
+	ipBuilder *netipx.IPSetBuilder,
+	errs []error,
+) (*netipx.IPSet, error) {
 	ips, err := ipBuilder.IPSet()
 	return ips, multierr.New(append(errs, err)...)
 }
@@ -1527,13 +1696,23 @@ func (g *Groups) UnmarshalJSON(b []byte) error {
 				if str, ok := item.(string); ok {
 					stringSlice = append(stringSlice, str)
 				} else {
-					return fmt.Errorf("%w: group %q expected string but got %T", ErrInvalidGroupMember, key, item)
+					return fmt.Errorf(
+						"%w: group %q expected string but got %T",
+						ErrInvalidGroupMember,
+						key,
+						item,
+					)
 				}
 			}
 
 			rawGroups[key] = stringSlice
 		case string:
-			return fmt.Errorf("%w: group %q got string: %q", ErrGroupValueNotArray, key, v)
+			return fmt.Errorf(
+				"%w: group %q got string: %q",
+				ErrGroupValueNotArray,
+				key,
+				v,
+			)
 		default:
 			return fmt.Errorf("%w: group %q got %T", ErrGroupValueNotArray, key, v)
 		}
@@ -1553,7 +1732,12 @@ func (g *Groups) UnmarshalJSON(b []byte) error {
 	for _, key := range keys {
 		for _, u := range rawGroups[key] {
 			if isGroup(u) {
-				return fmt.Errorf("groups[%q]: %q: %w", key, u, ErrGroupMembersCannotBeRecursive)
+				return fmt.Errorf(
+					"groups[%q]: %q: %w",
+					key,
+					u,
+					ErrGroupMembersCannotBeRecursive,
+				)
 			}
 
 			// SaaS takes a domain's users as a source or destination,
@@ -1710,7 +1894,11 @@ func (ap AutoApproverPolicy) MarshalJSON() ([]byte, error) {
 // resolveAutoApprovers resolves the [AutoApprovers] to a map of [netip.Prefix] to [netipx.IPSet].
 // The resulting map can be used to quickly look up if a node can self-approve a route.
 // It is intended for internal use in a [PolicyManager].
-func resolveAutoApprovers(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (map[netip.Prefix]*netipx.IPSet, *netipx.IPSet, error) {
+func resolveAutoApprovers(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (map[netip.Prefix]*netipx.IPSet, *netipx.IPSet, error) {
 	if p == nil {
 		return nil, nil, nil
 	}
@@ -1728,7 +1916,11 @@ func resolveAutoApprovers(p *Policy, users types.Users, nodes views.Slice[types.
 			aa, ok := autoApprover.(Alias)
 			if !ok {
 				// Should never happen
-				return nil, nil, fmt.Errorf("%w: %v", ErrAutoApproverNotAlias, autoApprover)
+				return nil, nil, fmt.Errorf(
+					"%w: %v",
+					ErrAutoApproverNotAlias,
+					autoApprover,
+				)
 			}
 			// If it does not resolve, that means the autoApprover is not associated with any IP addresses.
 			ips, _ := aa.resolve(p, users, nodes)
@@ -1743,7 +1935,11 @@ func resolveAutoApprovers(p *Policy, users types.Users, nodes views.Slice[types.
 			aa, ok := autoApprover.(Alias)
 			if !ok {
 				// Should never happen
-				return nil, nil, fmt.Errorf("%w: %v", ErrAutoApproverNotAlias, autoApprover)
+				return nil, nil, fmt.Errorf(
+					"%w: %v",
+					ErrAutoApproverNotAlias,
+					autoApprover,
+				)
 			}
 			// If it does not resolve, that means the autoApprover is not associated with any IP addresses.
 			ips, _ := aa.resolve(p, users, nodes)
@@ -1962,7 +2158,11 @@ func (p *Protocol) validate() error {
 
 		protocolNumber, err := strconv.Atoi(str)
 		if err != nil {
-			return fmt.Errorf("%w: %q must be a known protocol name or valid protocol number 0-255", ErrInvalidProtocolNumber, *p)
+			return fmt.Errorf(
+				"%w: %q must be a known protocol name or valid protocol number 0-255",
+				ErrInvalidProtocolNumber,
+				*p,
+			)
 		}
 
 		if protocolNumber < 0 || protocolNumber > 255 {
@@ -2265,14 +2465,25 @@ func (pol *Policy) withResolvedGroups(
 
 var (
 	// TODO(kradalby): Add these checks for tagOwners and autoApprovers.
-	autogroupForSrc       = []AutoGroup{AutoGroupMember, AutoGroupTagged, AutoGroupDangerAll}
-	autogroupForDst       = []AutoGroup{AutoGroupInternet, AutoGroupMember, AutoGroupTagged, AutoGroupSelf}
+	autogroupForSrc = []AutoGroup{
+		AutoGroupMember,
+		AutoGroupTagged,
+		AutoGroupDangerAll,
+	}
+	autogroupForDst = []AutoGroup{
+		AutoGroupInternet,
+		AutoGroupMember,
+		AutoGroupTagged,
+		AutoGroupSelf,
+	}
 	autogroupForSSHSrc    = []AutoGroup{AutoGroupMember, AutoGroupTagged}
 	autogroupForSSHDst    = []AutoGroup{AutoGroupTagged, AutoGroupSelf}
 	autogroupForNodeAttrs = []AutoGroup{AutoGroupMember, AutoGroupTagged}
 	autogroupNotSupported = []AutoGroup{}
 
-	errUnknownProtocolWildcard = errors.New("proto name \"*\" not known; use protocol number 0-255 or protocol name (icmp, tcp, udp, etc.)")
+	errUnknownProtocolWildcard = errors.New(
+		"proto name \"*\" not known; use protocol number 0-255 or protocol name (icmp, tcp, udp, etc.)",
+	)
 )
 
 // reservedTSRanges are CGNAT subranges that Tailscale uses internally and that
@@ -2313,7 +2524,12 @@ func validateAutogroupForSrc(src *AutoGroup) error {
 	}
 
 	if !slices.Contains(autogroupForSrc, *src) {
-		return fmt.Errorf("%w: %q, can be %v", ErrAutogroupNotSupportedACLSrc, *src, autogroupForSrc)
+		return fmt.Errorf(
+			"%w: %q, can be %v",
+			ErrAutogroupNotSupportedACLSrc,
+			*src,
+			autogroupForSrc,
+		)
 	}
 
 	return nil
@@ -2329,7 +2545,12 @@ func validateAutogroupForDst(dst *AutoGroup) error {
 	}
 
 	if !slices.Contains(autogroupForDst, *dst) {
-		return fmt.Errorf("%w: %q, can be %v", ErrAutogroupNotSupportedACLDst, *dst, autogroupForDst)
+		return fmt.Errorf(
+			"%w: %q, can be %v",
+			ErrAutogroupNotSupportedACLDst,
+			*dst,
+			autogroupForDst,
+		)
 	}
 
 	return nil
@@ -2349,7 +2570,12 @@ func validateAutogroupForNodeAttrs(ag *AutoGroup) error {
 	}
 
 	if !slices.Contains(autogroupForNodeAttrs, *ag) {
-		return fmt.Errorf("%w: %q, can be %v", ErrNodeAttrsAutogroupNotAllowed, *ag, autogroupForNodeAttrs)
+		return fmt.Errorf(
+			"%w: %q, can be %v",
+			ErrNodeAttrsAutogroupNotAllowed,
+			*ag,
+			autogroupForNodeAttrs,
+		)
 	}
 
 	return nil
@@ -2369,7 +2595,12 @@ func validateNodeAttrIPPool(prefix netip.Prefix) error {
 
 	for _, reserved := range reservedTSRanges {
 		if masked.Overlaps(reserved) {
-			return fmt.Errorf("%w: %q overlaps %q", ErrNodeAttrsIPPoolReserved, prefix, reserved)
+			return fmt.Errorf(
+				"%w: %q overlaps %q",
+				ErrNodeAttrsIPPoolReserved,
+				prefix,
+				reserved,
+			)
 		}
 	}
 
@@ -2410,7 +2641,11 @@ func validateAutogroupForSSHDst(dst *AutoGroup) error {
 // no SSH rules to any node, so refusing grants the same access with an
 // error instead. sshRefusedUnlikeSaaS in the SSH compat test pins the SaaS
 // side and fails when a re-capture shows it changed.
-func validateSSHSrcDstCombination(groups Groups, sources SSHSrcAliases, destinations SSHDstAliases) error {
+func validateSSHSrcDstCombination(
+	groups Groups,
+	sources SSHSrcAliases,
+	destinations SSHDstAliases,
+) error {
 	var srcTagged Alias
 
 	srcUsers := make(map[Username]bool)
@@ -2445,7 +2680,11 @@ func validateSSHSrcDstCombination(groups Groups, sources SSHSrcAliases, destinat
 			}
 		case *AutoGroup:
 			if v.Is(AutoGroupSelf) && srcTagged != nil {
-				return fmt.Errorf("%q %w", srcTagged, ErrSSHAutogroupSelfRequiresUserSource)
+				return fmt.Errorf(
+					"%q %w",
+					srcTagged,
+					ErrSSHAutogroupSelfRequiresUserSource,
+				)
 			}
 		}
 	}
@@ -2721,7 +2960,10 @@ func (p *Policy) validate() error {
 
 		// Validate protocol-port compatibility
 		//nolint:noinlineerr
-		if err := validateProtocolPortCompatibility(acl.Protocol, acl.Destinations); err != nil {
+		if err := validateProtocolPortCompatibility(
+			acl.Protocol,
+			acl.Destinations,
+		); err != nil {
 			errs = append(errs, err)
 		}
 
@@ -2794,7 +3036,10 @@ func (p *Policy) validate() error {
 			case Asterix:
 				errs = append(errs, fmt.Errorf("%q %w", src, ErrSSHSrcNotAllowed))
 			case *Prefix:
-				errs = append(errs, fmt.Errorf("%q: %w", filterIP(netip.Prefix(*src)), ErrSSHSrcIP))
+				errs = append(
+					errs,
+					fmt.Errorf("%q: %w", filterIP(netip.Prefix(*src)), ErrSSHSrcIP),
+				)
 			case *Host:
 				errs = append(errs, fmt.Errorf("%q: %w", string(*src), ErrSSHSrcHost))
 			}
@@ -2834,7 +3079,10 @@ func (p *Policy) validate() error {
 			case Asterix:
 				errs = append(errs, fmt.Errorf("%w %q", ErrSSHInvalidDst, dst))
 			case *Prefix:
-				errs = append(errs, fmt.Errorf("%w %q", ErrSSHInvalidDst, filterIP(netip.Prefix(*dst))))
+				errs = append(
+					errs,
+					fmt.Errorf("%w %q", ErrSSHInvalidDst, filterIP(netip.Prefix(*dst))),
+				)
 			case *Host:
 				// Hosts-table aliases are valid on ACL dst but
 				// rejected here for SSH dst.
@@ -2907,7 +3155,8 @@ func (p *Policy) validate() error {
 				if prefix.Bits() == 0 {
 					errs = append(errs, fmt.Errorf(
 						"dst %q: %w",
-						prefix.String(), ErrGrantDefaultRouteCIDR,
+						prefix.String(),
+						ErrGrantDefaultRouteCIDR,
 					))
 
 					break
@@ -3024,7 +3273,10 @@ func (p *Policy) validate() error {
 
 	if dstPorts > maxDstPorts {
 		errs = append(errs, fmt.Errorf(
-			"%w: %d, limit %d", ErrTooManyDstPorts, dstPorts, maxDstPorts,
+			"%w: %d, limit %d",
+			ErrTooManyDstPorts,
+			dstPorts,
+			maxDstPorts,
 		))
 	}
 
@@ -3067,14 +3319,30 @@ func (p *Policy) validate() error {
 				// error from compileNodeAttrs). Mirrors the grant
 				// source-side validation shape.
 			default:
-				errs = append(errs, fmt.Errorf("%w: %q (%T)", ErrNodeAttrTargetUnsupported, target, target))
+				errs = append(
+					errs,
+					fmt.Errorf(
+						"%w: %q (%T)",
+						ErrNodeAttrTargetUnsupported,
+						target,
+						target,
+					),
+				)
 			}
 		}
 
 		for _, attr := range na.Attrs {
 			issue, ok := nodeAttrUnsupportedCaps[attr]
 			if ok {
-				errs = append(errs, fmt.Errorf("%w: %q tracked in %s", ErrNodeAttrUnsupported, attr, issue))
+				errs = append(
+					errs,
+					fmt.Errorf(
+						"%w: %q tracked in %s",
+						ErrNodeAttrUnsupported,
+						attr,
+						issue,
+					),
+				)
 			}
 		}
 
@@ -3102,13 +3370,21 @@ func (p *Policy) validate() error {
 				}
 			case *Tag:
 				if _, ok := p.TagOwners[*tagOwner]; !ok {
-					errs = append(errs, fmt.Errorf("tagOwners[%q]: %q: %w",
-						string(tag), string(*tagOwner), ErrUndefinedTagReference))
+					errs = append(errs, fmt.Errorf(
+						"tagOwners[%q]: %q: %w",
+						string(tag),
+						string(*tagOwner),
+						ErrUndefinedTagReference,
+					))
 				}
 			case *Username:
 				if strings.HasPrefix(string(*tagOwner), "user:*@") {
-					errs = append(errs, fmt.Errorf("tagOwners[%q]: %q: %w",
-						string(tag), string(*tagOwner), ErrTagOwnerUserWildcard))
+					errs = append(errs, fmt.Errorf(
+						"tagOwners[%q]: %q: %w",
+						string(tag),
+						string(*tagOwner),
+						ErrTagOwnerUserWildcard,
+					))
 				}
 			}
 		}
@@ -3117,7 +3393,10 @@ func (p *Policy) validate() error {
 	for prefix, approvers := range p.AutoApprovers.Routes {
 		err := util.CheckRouteMasked(prefix)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("autoApprovers.routes[%q]: %w", prefix.String(), err))
+			errs = append(
+				errs,
+				fmt.Errorf("autoApprovers.routes[%q]: %w", prefix.String(), err),
+			)
 		}
 
 		for _, approver := range approvers {
@@ -3244,12 +3523,13 @@ type SSH struct {
 }
 
 func sshCheckHasTaggedSource(ssh SSH) bool {
-	return ssh.Action == SSHActionCheck && slices.ContainsFunc(ssh.Sources, func(a Alias) bool {
-		_, isTag := a.(*Tag)
-		ag, _ := a.(*AutoGroup)
+	return ssh.Action == SSHActionCheck &&
+		slices.ContainsFunc(ssh.Sources, func(a Alias) bool {
+			_, isTag := a.(*Tag)
+			ag, _ := a.(*AutoGroup)
 
-		return isTag || ag.Is(AutoGroupTagged)
-	})
+			return isTag || ag.Is(AutoGroupTagged)
+		})
 }
 
 // SSHSrcAliases is a list of aliases that can be used as sources in an [SSH] rule.
@@ -3339,7 +3619,11 @@ func (a *SSHSrcAliases) MarshalJSON() ([]byte, error) {
 	return json.Marshal(aliases)
 }
 
-func (a *SSHSrcAliases) Resolve(p *Policy, users types.Users, nodes views.Slice[types.NodeView]) (ResolvedAddresses, error) {
+func (a *SSHSrcAliases) Resolve(
+	p *Policy,
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) (ResolvedAddresses, error) {
 	var (
 		ips  netipx.IPSetBuilder
 		errs []error
@@ -3391,7 +3675,8 @@ func (u SSHUsers) ContainsLocalpart() bool {
 // literals.
 func (u SSHUsers) NormalUsers() []SSHUser {
 	return slicesx.Filter(nil, u, func(user SSHUser) bool {
-		return user != "root" && user != SSHUser(AutoGroupNonRoot) && !user.IsCanonicalLocalpart()
+		return user != "root" && user != SSHUser(AutoGroupNonRoot) &&
+			!user.IsCanonicalLocalpart()
 	})
 }
 
@@ -3435,7 +3720,12 @@ func (u SSHUser) IsCanonicalLocalpart() bool {
 // Returns the domain part or an error if the format is invalid.
 func (u SSHUser) ParseLocalpart() (string, error) {
 	if !u.IsLocalpart() {
-		return "", fmt.Errorf("%w: missing prefix %q in %q", ErrInvalidLocalpart, SSHUserLocalpartPrefix, u)
+		return "", fmt.Errorf(
+			"%w: missing prefix %q in %q",
+			ErrInvalidLocalpart,
+			SSHUserLocalpartPrefix,
+			u,
+		)
 	}
 
 	pattern := strings.TrimPrefix(string(u), SSHUserLocalpartPrefix)
@@ -3447,7 +3737,12 @@ func (u SSHUser) ParseLocalpart() (string, error) {
 	}
 
 	if localPart != "*" {
-		return "", fmt.Errorf("%w: local part must be *, got %q in %q", ErrInvalidLocalpart, localPart, u)
+		return "", fmt.Errorf(
+			"%w: local part must be *, got %q in %q",
+			ErrInvalidLocalpart,
+			localPart,
+			u,
+		)
 	}
 
 	if domain == "" {
@@ -3545,7 +3840,10 @@ func unmarshalPolicy(b []byte) (*Policy, error) {
 		ptr, off := decoderPlace(err)
 
 		if errors.Is(err, jsontext.ErrDuplicateName) {
-			return nil, fmt.Errorf("parsing policy from bytes: %w", duplicatePlaced(b, err, ptr, off))
+			return nil, fmt.Errorf(
+				"parsing policy from bytes: %w",
+				duplicatePlaced(b, err, ptr, off),
+			)
 		}
 
 		if serr, ok := errors.AsType[*json.SemanticError](err); ok {
@@ -3566,7 +3864,10 @@ func unmarshalPolicy(b []byte) (*Policy, error) {
 			if errors.Is(serr.Err, ErrTagNameMustStartWithLetter) {
 				name := ptr.LastToken()
 
-				return nil, atPointer(fmt.Errorf("tagOwners[%q]: %w", name, ErrTagNameMustStartWithLetter), ptr)
+				return nil, atPointer(
+					fmt.Errorf("tagOwners[%q]: %w", name, ErrTagNameMustStartWithLetter),
+					ptr,
+				)
 			}
 		}
 
@@ -3582,9 +3883,14 @@ func unmarshalPolicy(b []byte) (*Policy, error) {
 
 // validateProtocolPortCompatibility checks that only TCP, UDP, and SCTP [Protocol]s
 // can have specific ports. All other [Protocol]s should only use wildcard ports.
-func validateProtocolPortCompatibility(protocol Protocol, destinations []AliasWithPorts) error {
+func validateProtocolPortCompatibility(
+	protocol Protocol,
+	destinations []AliasWithPorts,
+) error {
 	// Only TCP, UDP, and SCTP support specific ports
-	supportsSpecificPorts := protocol == ProtocolNameTCP || protocol == ProtocolNameUDP || protocol == ProtocolNameSCTP || protocol == ""
+	supportsSpecificPorts := protocol == ProtocolNameTCP || protocol == ProtocolNameUDP ||
+		protocol == ProtocolNameSCTP ||
+		protocol == ""
 
 	if supportsSpecificPorts {
 		return nil // No validation needed for these protocols
@@ -3595,7 +3901,11 @@ func validateProtocolPortCompatibility(protocol Protocol, destinations []AliasWi
 		for _, portRange := range dst.Ports {
 			// Check if it's not a wildcard port (0-65535)
 			if portRange.First != 0 || portRange.Last != 65535 {
-				return fmt.Errorf("%w: %q, only \"*\" is allowed", ErrProtocolNoSpecificPorts, protocol)
+				return fmt.Errorf(
+					"%w: %q, only \"*\" is allowed",
+					ErrProtocolNoSpecificPorts,
+					protocol,
+				)
 			}
 		}
 	}
@@ -3627,7 +3937,10 @@ func validateDERPMap(dm *tailcfg.DERPMap) []error {
 		custom++
 
 		if id < 900 || id > 999 {
-			errs = append(errs, fmt.Errorf("invalid region ID %d; %w", id, ErrDERPRegionIDRange))
+			errs = append(
+				errs,
+				fmt.Errorf("invalid region ID %d; %w", id, ErrDERPRegionIDRange),
+			)
 
 			continue
 		}
@@ -3643,7 +3956,15 @@ func validateDERPMap(dm *tailcfg.DERPMap) []error {
 			// rejects their IPs, which takes a live list of them.
 			for _, name := range []string{node.HostName, node.CertName} {
 				if name == "tailscale.com" || strings.HasSuffix(name, ".tailscale.com") {
-					errs = append(errs, fmt.Errorf("custom DERP Region %d %w %q", id, ErrDERPTailscaleName, name))
+					errs = append(
+						errs,
+						fmt.Errorf(
+							"custom DERP Region %d %w %q",
+							id,
+							ErrDERPTailscaleName,
+							name,
+						),
+					)
 
 					break
 				}
@@ -3675,20 +3996,34 @@ func validateTests(pol *Policy, tests []PolicyTest) error {
 			t.Proto != ProtocolNameTCP &&
 			t.Proto != ProtocolNameUDP &&
 			t.Proto != ProtocolNameSCTP {
-			errs = append(errs, testEntryErr("tests", i, "", fmt.Errorf("%w: %q", ErrTestProtocolNotAllowed, t.Proto)))
+			errs = append(
+				errs,
+				testEntryErr(
+					"tests",
+					i,
+					"",
+					fmt.Errorf("%w: %q", ErrTestProtocolNotAllowed, t.Proto),
+				),
+			)
 		}
 
 		for _, dst := range t.Accept {
 			err := validateTestDestination(pol, dst)
 			if err != nil {
-				errs = append(errs, testEntryErr("tests", i, fmt.Sprintf("accept %q", dst), err))
+				errs = append(
+					errs,
+					testEntryErr("tests", i, fmt.Sprintf("accept %q", dst), err),
+				)
 			}
 		}
 
 		for _, dst := range t.Deny {
 			err := validateTestDestination(pol, dst)
 			if err != nil {
-				errs = append(errs, testEntryErr("tests", i, fmt.Sprintf("deny %q", dst), err))
+				errs = append(
+					errs,
+					testEntryErr("tests", i, fmt.Sprintf("deny %q", dst), err),
+				)
 			}
 		}
 	}
@@ -3752,8 +4087,12 @@ func validateSSHTests(pol *Policy, tests []SSHPolicyTest) error {
 			errs = append(errs, testEntryErr("sshTests", i, "", ErrSSHTestEmptySrc))
 		} else if isAddressRange(pol, t.Src) {
 			// Tailscale SaaS refuses a range: a test speaks for one source.
-			errs = append(errs, testEntryErr("sshTests", i, "",
-				fmt.Errorf("%w %q", ErrSSHTestSrcDisallowedElement, t.Src.String())))
+			errs = append(errs, testEntryErr(
+				"sshTests",
+				i,
+				"",
+				fmt.Errorf("%w %q", ErrSSHTestSrcDisallowedElement, t.Src.String()),
+			))
 		}
 
 		if len(t.Dst) == 0 {

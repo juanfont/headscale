@@ -84,7 +84,8 @@ func CheckLocalUserTexts(tx *gorm.DB, id types.UserID, name, email string) error
 				continue
 			}
 
-			if strings.EqualFold(u.Name, field.text) || strings.EqualFold(u.Email, field.text) ||
+			if strings.EqualFold(u.Name, field.text) ||
+				strings.EqualFold(u.Email, field.text) ||
 				(u.ProviderIdentifier.Valid && strings.EqualFold(u.ProviderIdentifier.String, field.text)) {
 				return &UserTakenError{Err: field.err, Holder: u}
 			}
@@ -127,8 +128,12 @@ func (e *UserHasNodesError) Error() string {
 		blocking[i] = fmt.Sprintf("%d (%s)", node.ID.Uint64(), node.Hostname)
 	}
 
-	return fmt.Sprintf("%s: %d node(s) must be deleted first: %s",
-		ErrUserStillHasNodes, len(e.Nodes), strings.Join(blocking, ", "))
+	return fmt.Sprintf(
+		"%s: %d node(s) must be deleted first: %s",
+		ErrUserStillHasNodes,
+		len(e.Nodes),
+		strings.Join(blocking, ", "),
+	)
 }
 
 func (e *UserHasNodesError) Unwrap() error { return ErrUserStillHasNodes }
@@ -189,12 +194,19 @@ func userContents(tx *gorm.DB, uid types.UserID, lock bool) (*UserContents, erro
 	var keys []types.Credential
 
 	err = q().Where("user_id = ? AND kind IN ?", uid, []types.CredentialKind{types.CredentialPreAuthKey, types.CredentialAPIKey}).
-		Order("id").Find(&keys).Error
+		Order("id").
+		Find(&keys).
+		Error
 	if err != nil {
 		return nil, fmt.Errorf("reading the keys of the user: %w", err)
 	}
 
-	c := &UserContents{User: *user, Nodes: nodes, AuthKeys: []uint64{}, APIKeys: []uint64{}}
+	c := &UserContents{
+		User:     *user,
+		Nodes:    nodes,
+		AuthKeys: []uint64{},
+		APIKeys:  []uint64{},
+	}
 
 	for _, k := range keys {
 		switch {
@@ -249,7 +261,10 @@ func DestroyUserContents(tx *gorm.DB, c *UserContents) error {
 	}
 
 	err = inPieces(c.AuthKeys, func(ids []uint64) error {
-		return tx.Model(&types.Node{}).Where("auth_key_id IN ?", ids).Update("auth_key_id", nil).Error
+		return tx.Model(&types.Node{}).
+			Where("auth_key_id IN ?", ids).
+			Update("auth_key_id", nil).
+			Error
 	})
 	if err != nil {
 		return fmt.Errorf("clearing auth_key_id on nodes: %w", err)
@@ -263,9 +278,16 @@ func DestroyUserContents(tx *gorm.DB, c *UserContents) error {
 	}
 
 	for _, table := range []string{"nodes", "credentials"} {
-		err := tx.Exec(`UPDATE `+table+` SET created_by_user_id = NULL WHERE created_by_user_id = ?`, c.User.ID).Error
+		err := tx.Exec(
+			`UPDATE `+table+` SET created_by_user_id = NULL WHERE created_by_user_id = ?`,
+			c.User.ID,
+		).Error
 		if err != nil {
-			return fmt.Errorf("forgetting the user in %s.created_by_user_id: %w", table, err)
+			return fmt.Errorf(
+				"forgetting the user in %s.created_by_user_id: %w",
+				table,
+				err,
+			)
 		}
 	}
 
@@ -318,7 +340,10 @@ func (hsdb *HSDatabase) ListUsers(filter *types.User) ([]types.User, error) {
 }
 
 // GetUsersByIDs reads the users with ids in one query.
-func (hsdb *HSDatabase) GetUsersByIDs(ctx context.Context, ids []types.UserID) ([]types.User, error) {
+func (hsdb *HSDatabase) GetUsersByIDs(
+	ctx context.Context,
+	ids []types.UserID,
+) ([]types.User, error) {
 	users := []types.User{}
 	if len(ids) == 0 {
 		return users, nil
@@ -347,10 +372,20 @@ func ListUsers(tx *gorm.DB, filter *types.User) ([]types.User, error) {
 // ListUsersPage returns at most limit users that match every non-empty field
 // of filter, in ID order, from the first ID above after. A caller asks for
 // one row more than it shows, to learn whether more follow.
-func ListUsersPage(tx *gorm.DB, filter *types.User, after types.UserID, limit int) ([]types.User, error) {
+func ListUsersPage(
+	tx *gorm.DB,
+	filter *types.User,
+	after types.UserID,
+	limit int,
+) ([]types.User, error) {
 	users := []types.User{}
 
-	err := tx.Where(filter).Where("id > ?", uint64(after)).Order("id").Limit(limit).Find(&users).Error
+	err := tx.Where(filter).
+		Where("id > ?", uint64(after)).
+		Order("id").
+		Limit(limit).
+		Find(&users).
+		Error
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +443,10 @@ func (hsdb *HSDatabase) CreateUserForTest(name ...string) *types.User {
 	return user
 }
 
-func (hsdb *HSDatabase) CreateUsersForTest(count int, namePrefix ...string) []*types.User {
+func (hsdb *HSDatabase) CreateUsersForTest(
+	count int,
+	namePrefix ...string,
+) []*types.User {
 	if !testing.Testing() {
 		panic("CreateUsersForTest can only be called during tests")
 	}

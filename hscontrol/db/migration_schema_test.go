@@ -29,8 +29,16 @@ func TestMigrationsKeepTheirSchema(t *testing.T) {
 		require.NoError(t, err)
 
 		for _, e := range pinned {
-			require.True(t, slices.ContainsFunc(migrationList(), func(m *gormigrate.Migration) bool { return m.ID == e.Name() }),
-				"testdata/migrations/%s/%s pins a migration the list no longer has", dialect, e.Name())
+			require.True(
+				t,
+				slices.ContainsFunc(
+					migrationList(),
+					func(m *gormigrate.Migration) bool { return m.ID == e.Name() },
+				),
+				"testdata/migrations/%s/%s pins a migration the list no longer has",
+				dialect,
+				e.Name(),
+			)
 		}
 	}
 
@@ -39,14 +47,29 @@ func TestMigrationsKeepTheirSchema(t *testing.T) {
 
 		for _, m := range migrationList() {
 			path := filepath.Join(t.TempDir(), "headscale.db")
-			require.NoError(t, createSQLiteFromSQLFile("testdata/sqlite/headscale_0.29.3_dump.sql", path))
+			require.NoError(
+				t,
+				createSQLiteFromSQLFile(
+					"testdata/sqlite/headscale_0.29.3_dump.sql",
+					path,
+				),
+			)
 
-			cfg := types.DatabaseConfig{Type: types.DatabaseSqlite, Sqlite: types.SqliteConfig{Path: path}}
+			cfg := types.DatabaseConfig{
+				Type:   types.DatabaseSqlite,
+				Sqlite: types.SqliteConfig{Path: path},
+			}
 			db, err := openDB(cfg, path)
 			require.NoError(t, err)
 
-			holdSchema(t, db, "sqlite", m.ID, `SELECT type || ' ' || name || char(10) || coalesce(sql, '')
-				FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name`)
+			holdSchema(
+				t,
+				db,
+				"sqlite",
+				m.ID,
+				`SELECT type || ' ' || name || char(10) || coalesce(sql, '')
+				FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name`,
+			)
 
 			sqlDB, err := db.DB()
 			require.NoError(t, err)
@@ -59,8 +82,12 @@ func TestMigrationsKeepTheirSchema(t *testing.T) {
 
 		for _, m := range migrationList() {
 			u := newPostgresDBForTest(t)
-			restorePostgresFixture(t, u, "testdata/postgres/headscale_0.29.3.pssql",
-				`SELECT setval('pre_auth_keys_id_seq', 9)`)
+			restorePostgresFixture(
+				t,
+				u,
+				"testdata/postgres/headscale_0.29.3.pssql",
+				`SELECT setval('pre_auth_keys_id_seq', 9)`,
+			)
 
 			db, err := openDB(postgresTestConfig(u).Database, "")
 			require.NoError(t, err)
@@ -89,7 +116,11 @@ func TestMigrationsKeepTheirSchema(t *testing.T) {
 func holdSchema(t *testing.T, db *gorm.DB, dialect, id, query string) {
 	t.Helper()
 
-	require.NoError(t, gormigrate.New(db, gormigrate.DefaultOptions, migrationList()).MigrateTo(id), id)
+	require.NoError(
+		t,
+		gormigrate.New(db, gormigrate.DefaultOptions, migrationList()).MigrateTo(id),
+		id,
+	)
 
 	var rows []string
 	require.NoError(t, db.Raw(query).Scan(&rows).Error)
@@ -105,6 +136,16 @@ func holdSchema(t *testing.T, db *gorm.DB, dialect, id, query string) {
 		return
 	}
 
-	require.NoError(t, err, "every migration has its schema pinned: run with HEADSCALE_UPDATE_GOLDEN=1 once it is committed")
-	require.Equal(t, string(want), got, "migration %s changed what it leaves; add a migration instead", id)
+	require.NoError(
+		t,
+		err,
+		"every migration has its schema pinned: run with HEADSCALE_UPDATE_GOLDEN=1 once it is committed",
+	)
+	require.Equal(
+		t,
+		string(want),
+		got,
+		"migration %s changed what it leaves; add a migration instead",
+		id,
+	)
 }

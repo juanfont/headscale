@@ -423,7 +423,9 @@ func TestJSONIsTheAnswer(t *testing.T) {
 			line:   "remove",
 			stdout: "removed\n",
 		},
-		{line: "remove -o json"},
+		{
+			line: "remove -o json",
+		},
 	} {
 		t.Run(tt.line+tt.commit, func(t *testing.T) {
 			t.Parallel()
@@ -800,7 +802,11 @@ func TestRetry(t *testing.T) {
 			"Rename web0? [y/N] Node 12 (web0) changed while you decided.\nRename web2? [y/N] ",
 			stderr,
 		)
-		require.Equal(t, "renamed web2 to web2\n", stdout)
+		require.Equal(
+			t,
+			"renamed web2 to web2\n",
+			stdout,
+		)
 		require.Equal(
 			t,
 			[]string{
@@ -1257,8 +1263,16 @@ func TestQuestionFromTheServer(t *testing.T) {
 				),
 				stderr,
 			)
-			require.Equal(t, tt.stdout, stdout)
-			require.Equal(t, tt.seen, s.seen)
+			require.Equal(
+				t,
+				tt.stdout,
+				stdout,
+			)
+			require.Equal(
+				t,
+				tt.seen,
+				s.seen,
+			)
 		})
 	}
 
@@ -1504,7 +1518,12 @@ func TestOwnGuardIsNotTriedAgain(t *testing.T) {
 		seen,
 		"no second read, no second write",
 	)
-	require.Equal(t, "theirs-1", doc, "the other admin's write is kept")
+	require.Equal(
+		t,
+		"theirs-1",
+		doc,
+		"the other admin's write is kept",
+	)
 }
 
 // TestAbout: a problem of the server gets what the command knows of it. A
@@ -1586,7 +1605,11 @@ func TestRunTurnsTheServerLogOff(t *testing.T) {
 		0,
 		Run(tree, []string{"get"}, Env{Stdout: io.Discard, Stderr: io.Discard}),
 	)
-	require.Equal(t, zerolog.Disabled, zerolog.GlobalLevel())
+	require.Equal(
+		t,
+		zerolog.Disabled,
+		zerolog.GlobalLevel(),
+	)
 }
 
 // TestWithheld: a run that took a secret typed whole never writes it, raw
@@ -1700,7 +1723,9 @@ func TestDoors(t *testing.T) {
 		})
 	}
 
-	tree, err := Build("prog", "A program",
+	tree, err := Build(
+		"prog",
+		"A program",
 		text("failed", Failed(errBroken)),
 		text("failed-nil", Failed(nil)),
 		text("coded-failed", Failed(ExitCode(3, errBroken))),

@@ -20,7 +20,10 @@ var (
 	// ErrPreAuthKeyNotFound wraps gorm.ErrRecordNotFound so an unknown or
 	// deleted key is treated as a missing record by callers, which the
 	// registration handler maps to a 401 rather than a raw server error.
-	ErrPreAuthKeyNotFound          = fmt.Errorf("auth-key not found: %w", gorm.ErrRecordNotFound)
+	ErrPreAuthKeyNotFound = fmt.Errorf(
+		"auth-key not found: %w",
+		gorm.ErrRecordNotFound,
+	)
 	ErrPreAuthKeyExpired           = errors.New("auth-key expired")
 	ErrSingleUseAuthKeyHasBeenUsed = errors.New("auth-key has already been used")
 	ErrUserMismatch                = errors.New("user mismatch")
@@ -95,7 +98,11 @@ func CreatePreAuthKey(
 	aclTags []string,
 ) (*types.PreAuthKeyNew, error) {
 	_, made, err := CreatePreAuthKeyFrom(tx, NewPreAuthKey{
-		User: uid, Tags: aclTags, Reusable: reusable, Ephemeral: ephemeral, Expiration: expiration,
+		User:       uid,
+		Tags:       aclTags,
+		Reusable:   reusable,
+		Ephemeral:  ephemeral,
+		Expiration: expiration,
 	})
 
 	return made, err
@@ -103,7 +110,10 @@ func CreatePreAuthKey(
 
 // CreatePreAuthKeyFrom creates the key k describes. It returns the key as
 // stored, and once its secret.
-func CreatePreAuthKeyFrom(tx *gorm.DB, k NewPreAuthKey) (*types.PreAuthKey, *types.PreAuthKeyNew, error) {
+func CreatePreAuthKeyFrom(
+	tx *gorm.DB,
+	k NewPreAuthKey,
+) (*types.PreAuthKey, *types.PreAuthKeyNew, error) {
 	// Validate: must be tagged OR user-owned, not neither
 	if k.User == nil && len(k.Tags) == 0 {
 		return nil, nil, ErrPreAuthKeyNotTaggedOrOwned
@@ -255,7 +265,11 @@ type PreAuthKeyFilter struct {
 func (f PreAuthKeyFilter) where(rx *gorm.DB) *gorm.DB {
 	if f.User != 0 {
 		// A tagged key's JSON list holds a quoted string; a user's key has none.
-		rx = rx.Where("user_id = ? AND (tags IS NULL OR tags NOT LIKE ?)", uint(f.User), `%"%`)
+		rx = rx.Where(
+			"user_id = ? AND (tags IS NULL OR tags NOT LIKE ?)",
+			uint(f.User),
+			`%"%`,
+		)
 	}
 
 	if f.Tag != "" {
@@ -296,16 +310,23 @@ func (hsdb *HSDatabase) ListPreAuthKeysPage(
 	p, err := Read(hsdb.DB.WithContext(ctx), func(rx *gorm.DB) (page, error) {
 		var keys []types.PreAuthKey
 
-		creds, err := pageCredentials(rx, types.CredentialPreAuthKey, after, limit, f.where, func(c *types.Credential) bool {
-			k := credentialToPreAuthKey(c)
-			if f.keeps(k) {
-				keys = append(keys, *k)
+		creds, err := pageCredentials(
+			rx,
+			types.CredentialPreAuthKey,
+			after,
+			limit,
+			f.where,
+			func(c *types.Credential) bool {
+				k := credentialToPreAuthKey(c)
+				if f.keeps(k) {
+					keys = append(keys, *k)
 
-				return true
-			}
+					return true
+				}
 
-			return false
-		})
+				return false
+			},
+		)
 		if err != nil {
 			return page{}, err
 		}
@@ -368,7 +389,10 @@ func pageCredentials(
 
 // GetPreAuthKeyWithReference is the key with id, and whether a node refers
 // to it, from one transaction.
-func (hsdb *HSDatabase) GetPreAuthKeyWithReference(ctx context.Context, id uint64) (*types.PreAuthKey, bool, error) {
+func (hsdb *HSDatabase) GetPreAuthKeyWithReference(
+	ctx context.Context,
+	id uint64,
+) (*types.PreAuthKey, bool, error) {
 	type found struct {
 		key        *types.PreAuthKey
 		referenced bool
@@ -377,7 +401,9 @@ func (hsdb *HSDatabase) GetPreAuthKeyWithReference(ctx context.Context, id uint6
 	f, err := Read(hsdb.DB.WithContext(ctx), func(rx *gorm.DB) (found, error) {
 		var cred types.Credential
 
-		err := rx.Preload("User").First(&cred, "kind = ? AND id = ?", types.CredentialPreAuthKey, id).Error
+		err := rx.Preload("User").
+			First(&cred, "kind = ? AND id = ?", types.CredentialPreAuthKey, id).
+			Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return found{}, ErrPreAuthKeyNotFound
 		}
@@ -388,7 +414,10 @@ func (hsdb *HSDatabase) GetPreAuthKeyWithReference(ctx context.Context, id uint6
 
 		refs, err := preAuthKeysReferenced(rx, []uint64{id})
 
-		return found{key: credentialToPreAuthKey(&cred), referenced: refs.Contains(id)}, err
+		return found{
+			key:        credentialToPreAuthKey(&cred),
+			referenced: refs.Contains(id),
+		}, err
 	})
 
 	return f.key, f.referenced, err
@@ -417,7 +446,9 @@ func preAuthKeysReferenced(rx *gorm.DB, ids []uint64) (set.Set[uint64], error) {
 
 var (
 	ErrPreAuthKeyFailedToParse    = errors.New("failed to parse auth-key")
-	ErrPreAuthKeyNotTaggedOrOwned = errors.New("auth-key must be either tagged or owned by user")
+	ErrPreAuthKeyNotTaggedOrOwned = errors.New(
+		"auth-key must be either tagged or owned by user",
+	)
 )
 
 func findAuthKey(tx *gorm.DB, keyStr string) (*types.PreAuthKey, error) {
@@ -430,18 +461,29 @@ func findAuthKey(tx *gorm.DB, keyStr string) (*types.PreAuthKey, error) {
 	// TODO(kradalby): remove in 0.32 with legacy key formats (announced).
 	identifier, secret := legacyAuthKeyIdentifier(keyStr), keyStr
 
-	prefixAndSecret, found := types.CutCredentialPrefix(keyStr, types.CredentialPreAuthKey)
+	prefixAndSecret, found := types.CutCredentialPrefix(
+		keyStr,
+		types.CredentialPreAuthKey,
+	)
 	if found {
 		var err error
 
-		identifier, secret, err = parsePrefixedKey(prefixAndSecret, ErrPreAuthKeyFailedToParse)
+		identifier, secret, err = parsePrefixedKey(
+			prefixAndSecret,
+			ErrPreAuthKeyFailedToParse,
+		)
 		if err != nil {
 			return nil, err
 		}
 	}
 
 	cred, err := authenticateCredential(
-		tx, types.CredentialPreAuthKey, identifier, secret, ErrPreAuthKeyNotFound, "User",
+		tx,
+		types.CredentialPreAuthKey,
+		identifier,
+		secret,
+		ErrPreAuthKeyNotFound,
+		"User",
 	)
 	if err != nil {
 		return nil, err
@@ -533,7 +575,9 @@ func parsePrefixedKey(prefixAndSecret string, parseErr error) (string, string, e
 // TODO(kradalby): accept hex only in 0.32, with legacy key formats.
 func isValidBase64URLSafe(s string) bool {
 	return !strings.ContainsFunc(s, func(c rune) bool {
-		return (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' && c != '_'
+		return (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (c < '0' || c > '9') &&
+			c != '-' &&
+			c != '_'
 	})
 }
 
@@ -635,7 +679,13 @@ func (hsdb *HSDatabase) RevokePreAuthKey(id uint64) error {
 // with it stay. See [revokeCredential]; an unknown id returns
 // [ErrPreAuthKeyNotFound].
 func RevokePreAuthKey(tx *gorm.DB, id uint64) error {
-	return revokeCredential(tx, types.CredentialPreAuthKey, "id = ?", id, ErrPreAuthKeyNotFound)
+	return revokeCredential(
+		tx,
+		types.CredentialPreAuthKey,
+		"id = ?",
+		id,
+		ErrPreAuthKeyNotFound,
+	)
 }
 
 // UsePreAuthKey atomically marks a [types.PreAuthKey] as used. The UPDATE is
@@ -676,7 +726,9 @@ func ClaimPreAuthKey(tx *gorm.DB, k *types.PreAuthKey, consume bool) error {
 	// in SQL: SQLite compares stored times as text, in whatever zone wrote them.
 	var cred types.Credential
 
-	err := tx.Select("revoked", "expiration", "first_used").First(&cred, "kind = ? AND id = ?", types.CredentialPreAuthKey, k.ID).Error
+	err := tx.Select("revoked", "expiration", "first_used").
+		First(&cred, "kind = ? AND id = ?", types.CredentialPreAuthKey, k.ID).
+		Error
 
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):

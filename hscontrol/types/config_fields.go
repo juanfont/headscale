@@ -34,7 +34,10 @@ func ConfigTree(cfg *Config) []ConfigField {
 
 // ConfigFields is [ConfigTree] without its sections.
 func ConfigFields(cfg *Config) []ConfigField {
-	return slices.DeleteFunc(ConfigTree(cfg), func(f ConfigField) bool { return f.Section })
+	return slices.DeleteFunc(
+		ConfigTree(cfg),
+		func(f ConfigField) bool { return f.Section },
+	)
 }
 
 // ConfigValueDoc is the doc comment of enum's constant holding value, or "".
@@ -42,7 +45,11 @@ func ConfigValueDoc(enum reflect.Type, value string) string {
 	return configValueDocs[enum.Name()+"="+value]
 }
 
-func appendConfigTree(fields []ConfigField, prefix string, v reflect.Value) []ConfigField {
+func appendConfigTree(
+	fields []ConfigField,
+	prefix string,
+	v reflect.Value,
+) []ConfigField {
 	for f, fv := range v.Fields() {
 		name := f.Tag.Get("koanf")
 		if !f.IsExported() || name == "" || name == "-" {
@@ -50,7 +57,8 @@ func appendConfigTree(fields []ConfigField, prefix string, v reflect.Value) []Co
 		}
 
 		path := prefix + name
-		section := f.Type.Kind() == reflect.Struct && !reflect.PointerTo(f.Type).Implements(textUnmarshalerType)
+		section := f.Type.Kind() == reflect.Struct &&
+			!reflect.PointerTo(f.Type).Implements(textUnmarshalerType)
 
 		fields = append(fields, ConfigField{
 			Path:    path,

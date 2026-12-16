@@ -188,9 +188,12 @@ func runScale(t *testing.T, nodes int, tc scaleCase) {
 	setPolicy := func(policy, generation string) {
 		var document map[string]any
 		require.NoError(t, json.Unmarshal([]byte(policy), &document))
-		document["nodeAttrs"] = []any{map[string]any{
-			"target": []string{"*"}, "attr": []string{generation},
-		}}
+		document["nodeAttrs"] = []any{
+			map[string]any{
+				"target": []string{"*"},
+				"attr":   []string{generation},
+			},
+		}
 		data, err := json.Marshal(document)
 		require.NoError(t, err)
 		_, err = srv.State().SetPolicyInDB(string(data))
@@ -231,7 +234,10 @@ func runScale(t *testing.T, nodes int, tc scaleCase) {
 						scalePacketFilterMismatch(tc, nm, selfNodes, i, revoked) == ""
 				},
 			)
-			require.Empty(t, scalePacketFilterMismatch(tc, c.Netmap(), selfNodes, i, revoked))
+			require.Empty(
+				t,
+				scalePacketFilterMismatch(tc, c.Netmap(), selfNodes, i, revoked),
+			)
 
 			if tc.ssh && !revoked {
 				checkScaleSSH(t, c.Netmap().SSHPolicy, selfNodes, i)
@@ -259,8 +265,11 @@ func runScale(t *testing.T, nodes int, tc scaleCase) {
 						opts = append(opts, WithTags("tag:service"))
 					}
 
-					clients[i] = NewClient(quietScaleTB{t}, srv,
-						fmt.Sprintf("scale-node-%05d", i), opts...)
+					clients[i] = NewClient(
+						quietScaleTB{t},
+						srv,
+						fmt.Sprintf("scale-node-%05d", i),
+						opts...)
 				})
 			}
 
@@ -467,18 +476,39 @@ func scalePacketFilterMismatch(
 			}
 
 			checks := []verdict{
-				{"TCP 443", want, packetFilter.CheckTCP(src, dst.Addr(), 443)},
-				{"TCP 80", filter.Drop, packetFilter.CheckTCP(src, dst.Addr(), 80)},
-				{"UDP 443", filter.Drop, packetFilter.Check(src, dst.Addr(), 443, ipproto.UDP)},
+				{
+					"TCP 443",
+					want,
+					packetFilter.CheckTCP(src, dst.Addr(), 443),
+				},
+				{
+					"TCP 80",
+					filter.Drop,
+					packetFilter.CheckTCP(src, dst.Addr(), 80),
+				},
+				{
+					"UDP 443",
+					filter.Drop,
+					packetFilter.Check(src, dst.Addr(), 443, ipproto.UDP),
+				},
 			}
 			if tc.ssh {
-				checks = append(checks, verdict{"TCP 22", want, packetFilter.CheckTCP(src, dst.Addr(), 22)})
+				checks = append(
+					checks,
+					verdict{"TCP 22", want, packetFilter.CheckTCP(src, dst.Addr(), 22)},
+				)
 			}
 
 			for _, check := range checks {
 				if check.got != check.want {
-					return fmt.Sprintf("%d -> %d %s: got %v, want %v",
-						selfNodes[source].ID(), selfNodes[viewer].ID(), check.name, check.got, check.want)
+					return fmt.Sprintf(
+						"%d -> %d %s: got %v, want %v",
+						selfNodes[source].ID(),
+						selfNodes[viewer].ID(),
+						check.name,
+						check.got,
+						check.want,
+					)
 				}
 			}
 		}

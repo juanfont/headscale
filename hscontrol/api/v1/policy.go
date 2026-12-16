@@ -68,7 +68,10 @@ func registerPolicy(api huma.API, b Backend) {
 		case types.PolicyModeDB:
 			p, err := b.State.GetPolicy()
 			if err != nil {
-				return nil, huma.Error500InternalServerError("loading ACL from database", err)
+				return nil, huma.Error500InternalServerError(
+					"loading ACL from database",
+					err,
+				)
 			}
 
 			out := &getPolicyOutput{}
@@ -82,14 +85,18 @@ func registerPolicy(api huma.API, b Backend) {
 			f, err := os.Open(absPath)
 			if err != nil {
 				return nil, huma.Error500InternalServerError(
-					fmt.Sprintf("reading policy from path %q", absPath), err,
+					fmt.Sprintf("reading policy from path %q", absPath),
+					err,
 				)
 			}
 			defer f.Close()
 
 			data, err := io.ReadAll(f)
 			if err != nil {
-				return nil, huma.Error500InternalServerError("reading policy from file", err)
+				return nil, huma.Error500InternalServerError(
+					"reading policy from file",
+					err,
+				)
 			}
 
 			out := &getPolicyOutput{}
@@ -98,10 +105,13 @@ func registerPolicy(api huma.API, b Backend) {
 			return out, nil
 		}
 
-		return nil, huma.Error500InternalServerError(fmt.Sprintf(
-			"no supported policy mode found in configuration, policy.mode: %q",
-			b.Cfg.Policy.Mode,
-		), nil)
+		return nil, huma.Error500InternalServerError(
+			fmt.Sprintf(
+				"no supported policy mode found in configuration, policy.mode: %q",
+				b.Cfg.Policy.Mode,
+			),
+			nil,
+		)
 	})
 
 	huma.Register(api, huma.Operation{
@@ -115,7 +125,8 @@ func registerPolicy(api huma.API, b Backend) {
 		if b.Cfg.Policy.Mode != types.PolicyModeDB {
 			// Policy updates are only valid in DB mode; otherwise 400.
 			return nil, huma.Error400BadRequest(
-				types.ErrPolicyUpdateIsDisabled.Error(), types.ErrPolicyUpdateIsDisabled,
+				types.ErrPolicyUpdateIsDisabled.Error(),
+				types.ErrPolicyUpdateIsDisabled,
 			)
 		}
 

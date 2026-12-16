@@ -206,9 +206,21 @@ func TestAgo(t *testing.T) {
 
 	// Further than a Duration holds: counted in days, both ways.
 	far := time.Date(2999, 8, 27, 0, 0, 0, 0, time.UTC)
-	require.Equal(t, "in 355306d", Ago(far, now))
-	require.Equal(t, "355306d ago", Ago(now, far))
-	require.Equal(t, "in 355306d (2999-08-27 00:00 UTC)", When(far, now))
+	require.Equal(
+		t,
+		"in 355306d",
+		Ago(far, now),
+	)
+	require.Equal(
+		t,
+		"355306d ago",
+		Ago(now, far),
+	)
+	require.Equal(
+		t,
+		"in 355306d (2999-08-27 00:00 UTC)",
+		When(far, now),
+	)
 	require.Equal(
 		t,
 		"in 106752d",
@@ -216,8 +228,16 @@ func TestAgo(t *testing.T) {
 		"no overflow just short of it",
 	)
 
-	require.Equal(t, "never", Ago(time.Time{}, now))
-	require.Equal(t, "never", When(time.Time{}, now))
+	require.Equal(
+		t,
+		"never",
+		Ago(time.Time{}, now),
+	)
+	require.Equal(
+		t,
+		"never",
+		When(time.Time{}, now),
+	)
 	require.Equal(
 		t,
 		"in 60d (2027-01-09 09:14 UTC)",
@@ -249,15 +269,31 @@ func TestWhenReadersZone(t *testing.T) {
 func TestEntity(t *testing.T) {
 	t.Parallel()
 
-	require.Equal(t, "Node 12 (mynode)", Entity("node", "12", "mynode"))
+	require.Equal(
+		t,
+		"Node 12 (mynode)",
+		Entity("node", "12", "mynode"),
+	)
 	require.Equal(
 		t,
 		"User 5 (carol@example.com)",
 		Entity("user", "5", "carol@example.com"),
 	)
-	require.Equal(t, "API key 2 (tr81ys)", Entity("apiKey", "2", "tr81ys"))
-	require.Equal(t, "OAuth client c9f2", Entity("oauthClient", "c9f2", "CI"))
-	require.Equal(t, "widget 7", Entity("widget", "7", ""))
+	require.Equal(
+		t,
+		"API key 2 (tr81ys)",
+		Entity("apiKey", "2", "tr81ys"),
+	)
+	require.Equal(
+		t,
+		"OAuth client c9f2",
+		Entity("oauthClient", "c9f2", "CI"),
+	)
+	require.Equal(
+		t,
+		"widget 7",
+		Entity("widget", "7", ""),
+	)
 	require.Equal(
 		t,
 		`User 5 (x\x0afake\u202e)`,
@@ -276,9 +312,21 @@ func TestVisible(t *testing.T) {
 		`a\x1b[2Jb\u202ec\x07\x9b`,
 		Visible("a\x1b[2Jb\u202ec\a\u009b", ""),
 	)
-	require.Equal(t, "line\n\ttab", Visible("line\n\ttab", "\n\t"))
-	require.Equal(t, `line\x0a`, Visible("line\n", ""))
-	require.Equal(t, "plain ünïcode", Visible("plain ünïcode", ""))
+	require.Equal(
+		t,
+		"line\n\ttab",
+		Visible("line\n\ttab", "\n\t"),
+	)
+	require.Equal(
+		t,
+		`line\x0a`,
+		Visible("line\n", ""),
+	)
+	require.Equal(
+		t,
+		"plain ünïcode",
+		Visible("plain ünïcode", ""),
+	)
 	// The text of an escape cannot pass for one.
 	require.Equal(t, `a\\x1b`, Visible(`a\x1b`, ""))
 	require.Equal(t, `a\x1b\x1b`, Visible("a\\x1b\x1b", "\\"))
