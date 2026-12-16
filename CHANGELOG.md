@@ -20,7 +20,7 @@ The full reference is generated from the code: [Command line reference](https://
 
 - Change container healthchecks from `headscale health` to `headscale debug health`.
 
-- Add `--force` to scripts that delete keys or OAuth clients, reject auth requests, or tag user-owned nodes. These commands now ask for confirmation.
+- Add `--force` to scripts that delete keys, reject auth requests, or tag user-owned nodes. These commands now ask for confirmation.
 
 - Change every script that reads `-o json`. Some keys have new names, see "JSON output" below.
 
@@ -71,10 +71,6 @@ The full reference is generated from the code: [Command line reference](https://
 | `headscale auth approve --auth-id <id>`                                    | `headscale auth approve <id>`                                             |
 | `headscale auth reject --auth-id <id>`                                     | `headscale auth reject <id>`                                              |
 | `headscale policy set -f p.hujson`                                         | `headscale policy set p.hujson`                                           |
-| `headscale nodes update-client -i 12` (unreleased)                         | `headscale nodes update-client 12`                                        |
-| `headscale oauth-clients list` (unreleased)                                | `headscale api oauth-clients list`                                        |
-| `headscale oauth-clients create -s devices:core -t tag:ci` (unreleased)    | `headscale api oauth-clients create devices:core --tags tag:ci`           |
-| `headscale oauth-clients delete -i c9f2aa000001` (unreleased)              | `headscale api oauth-clients delete c9f2aa000001`                         |
 
 New commands: `headscale policy reload`, `headscale api whoami`, `headscale check all`, `headscale check derp-map`, `headscale check extra-records`, `headscale generate config`, `headscale generate nixos-options`, `headscale generate cli-reference`, `headscale generate man`, and `get` on every entity.
 
@@ -558,21 +554,6 @@ Error: this is a registration request. It needs a user:
 </details>
 
 <details>
-<summary>OAuth clients (unreleased)</summary>
-
-Scopes are one positional comma list. Tags are `--tags`. `delete` asks for confirmation, and the client stays visible as `revoked` until the retention time removes it.
-
-```console
-# before
-$ headscale oauth-clients create --scope devices:core --scope auth_keys --tag tag:ci
-
-# after
-$ headscale api oauth-clients create devices:core,auth_keys --tags tag:ci
-```
-
-</details>
-
-<details>
 <summary>Policy, checks and the configuration</summary>
 
 `check config` and `check policy` need no server and no database, and they write nothing. `check policy` runs the tests in the policy.
@@ -764,16 +745,14 @@ curl -X PATCH -H "Authorization: Bearer <API_KEY>" --json '{"name": "web-1"}' \
 
 ```console
 # before
-curl -H "Authorization: Bearer <API_KEY>" --json '{"disableExpiry": true}' \
+curl -X POST -H "Authorization: Bearer <API_KEY>" \
     "https://headscale.example.com/api/v1/node/12/expire?disableExpiry=true"
 # after
 curl -X PATCH -H "Authorization: Bearer <API_KEY>" --json '{"expiry": null}' \
     https://headscale.example.com/api/headscale/v0/nodes/12
 ```
 
-The "before" sends `disableExpiry` in the query and in the body because 0.29 reads only the query and some 0.30
-builds read only the body; a `/api/v1` expire that finds the field in neither expires the node now. In v0 the call
-without a body is `POST /nodes/{id}/expire`, which expires it now.
+In v0 the call without a body is `POST /nodes/{id}/expire`, which expires it now.
 
 **Create an auth key**
 
@@ -1197,7 +1176,6 @@ maps each one to its replacement.
 - Configuration keys are lower case: `Server_URL` is an unknown key. A key written both dotted and nested, such as `log.level` next to `log: {level: …}`, is an error. [#3674](https://github.com/juanfont/headscale/pull/3674) [#3677](https://github.com/juanfont/headscale/pull/3677)
 - A key with no value, such as `v6:`, takes its default and logs a warning. Write `""` or `[]` to clear a key. [#3683](https://github.com/juanfont/headscale/pull/3683)
 - A `HEADSCALE_*` variable set to `""` clears a key, as `""` does in the file. An empty variable still counts as unset. [#3683](https://github.com/juanfont/headscale/pull/3683)
-- `preauth_keys.revoked_retention` (unreleased) is now `credentials.revoked_retention`, for every kind of credential. A config file that sets the old key stops headscale from starting, and `HEADSCALE_PREAUTH_KEYS_REVOKED_RETENTION` is ignored with a warning. [#3743](https://github.com/juanfont/headscale/pull/3743)
 
 #### Configuration values
 
@@ -1355,7 +1333,6 @@ Every option below is under `services.headscale`.
 - A pre-auth key is accepted with whitespace around it. The Android app sends a pasted key untrimmed and shows no error when it is refused. [#3726](https://github.com/juanfont/headscale/pull/3726)
 - A SIGHUP reloads the certificate from `tls.cert_path` and `tls.key_path` without a restart. A certificate that cannot be loaded or is not valid is logged as an error, and the previous one keeps serving. [#3633](https://github.com/juanfont/headscale/pull/3633)
 - The NixOS module's `headscale` service supports `systemctl reload`. [#3633](https://github.com/juanfont/headscale/pull/3633)
-- Peers carry their own capability version, not the version of the node that receives the map. Newer clients use it to pick per-peer features such as hybrid WireGuard handshakes. With the wrong version, a newer client could not connect to an older one. [#3724](https://github.com/juanfont/headscale/pull/3724)
 - DERP map refreshes keep the node order. Clients keep their home relay. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A `derp.urls` or `derp.paths` source that fails to load (unreachable, an HTTP status other than 200, or an invalid map) is logged as a warning and skipped instead of stopping headscale from starting. Headscale still refuses to start when no DERP region remains. A refresh with a failing source keeps the previous map. [#3665](https://github.com/juanfont/headscale/pull/3665)
 - The embedded STUN server uses Tailscale's STUN server implementation. It used to return IPv4 addresses as IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`). [#3662](https://github.com/juanfont/headscale/pull/3662)
@@ -1431,12 +1408,9 @@ Every option below is under `services.headscale`.
 - The v1 API stores an API key or pre-auth key created without `expiration` as one that never expires, and reports its expiration as `null`. It was stored as already expired and rejected on first use. The CLI always sends an expiration and was not affected. Keys created this way before stay expired. Create new ones. [#3254](https://github.com/juanfont/headscale/pull/3254)
 - The v2 API accepts an auth key create that leaves out `tags`, as Tailscale does. [#3254](https://github.com/juanfont/headscale/pull/3254)
 - The v2 API refuses an auth key `expirySeconds` below 0 or above 90 days, as Tailscale does. A negative value used to mean 90 days. [#3254](https://github.com/juanfont/headscale/pull/3254)
-- The v1 API returns `409 Conflict`, not `500`, when a user create or rename asks for a name another user already has. A rename to a taken name always returned `500`. A rename to a name that only OIDC users hold is allowed and answers `200`. [#3717](https://github.com/juanfont/headscale/pull/3717) [#3736](https://github.com/juanfont/headscale/pull/3736)
-- The v1 API reads requests and answers as 0.29 did where web UIs depend on it. Errors keep the body `{"code", "message", "details"}`, with the gRPC code that matches the HTTP status. A missing or bad API key gets a plain-text `Unauthorized`, also for a path or method the API does not serve. `POST /api/v1/node/{id}/expire` reads `expiry` and `disableExpiry` from the query again, by the same names and forms as 0.29, so a UI that sets a node's expiry no longer logs the node out at once. The body form the CLI sends still works, and a query and body that disagree are refused. Query parameters follow 0.29's rules: a bare `?name` is an empty value, and a parameter given twice, an empty typed value, or a dotted or bracketed key into a plain parameter is refused, as is an unknown parameter on expire. A body member is read by its JSON or its proto name (`aclTags` or `acl_tags`), a member the API does not declare is ignored again, and one member given twice is refused. As in 0.29, a misspelled member is therefore ignored, not refused. An ID in a body is read by protobuf's JSON rules again, as a number or a string (`1`, `1.0` or `"1e0"` is 1; `"01"` is refused; `null` means none; `""` also means none for `user` in pre-auth key create, which the CLI sends for a tags-only key, and for `id` in the two expire bodies, as `main` already read it), and a node ID repeated in a body must be the one in the path. There `""` is refused, while leaving the member out is fine. `GET /api/v1/policy` in file mode reports `updatedAt` as `null`, so a UI shows the policy as not editable. `POST /api/v1/policy/check` accepts an empty policy, or no body, again; writing one is still refused. A path ID with a leading zero, such as `/node/010`, is refused: 0.29 read it as octal. Not restored: a body sent with a form Content-Type such as `curl -d`'s default (now 415; send `Content-Type: application/json`), a missing body on other writes (now 400; 0.29 read it as empty, so an empty `approve_routes` cleared the node's routes), a form `POST` to a read (now 501), hexadecimal and other prefixed IDs such as `0x1f`, the `Grpc-Metadata-*` response headers, and a body whose read failed with the JSON already complete (now 500 with nothing written; 0.29 could still write it). [#3748](https://github.com/juanfont/headscale/pull/3748)
-- The v1 OpenAPI document declares `409 Conflict` for user create and rename. [#3736](https://github.com/juanfont/headscale/pull/3736)
+- The v1 API returns `409 Conflict`, not `500`, when a user create or rename asks for a name another local user has. Its OpenAPI document declares the `409`. A name that only OIDC users hold stays allowed. [#3717](https://github.com/juanfont/headscale/pull/3717) [#3736](https://github.com/juanfont/headscale/pull/3736)
+- The v1 API reads requests and answers as 0.29 did, so web UIs keep working: error bodies, query parameters and body member names are unchanged. [#3748](https://github.com/juanfont/headscale/pull/3748)
 - The generated Go client `gen/client/v1` is removed, as nothing in Headscale calls `/api/v1` any more. Generate a client from `/api/v1/openapi.yaml`, or move to API v0. [#3743](https://github.com/juanfont/headscale/pull/3743)
-- The fix hint for a node whose name cannot form a valid FQDN, in the startup check and the map log, reads `headscale nodes rename --identifier <id> <name>`. The printed `headscale nodes rename <id> <name>` was a usage error. [#3736](https://github.com/juanfont/headscale/pull/3736)
-- The v1 API returns `409 Conflict`, not `500`, when a user create or rename asks for a name another user already has. A rename to a taken name always returned `500`. This also holds for a name that only users from an identity provider hold: a create succeeded and a rename returned `500`. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - Exit nodes get the subnet routes behind the sources of a rule to `autogroup:internet`, as on Tailscale SaaS. Traffic to a source's own subnet also goes through the exit node. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - `/api/v1/auth/approve` approves only an SSH check. It returns `400` for a pending node registration. Approving one finished the login without creating its node, so its client started over. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - An approval of a login that another approval already decided is refused. Two approvals can no longer both register one login. [#3757](https://github.com/juanfont/headscale/pull/3757)
