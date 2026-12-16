@@ -335,7 +335,8 @@ func typeOf(t reflect.Type) (typeInfo, error) {
 
 	switch {
 	case row.Type == allowedType:
-		ti.Enum = reflect.Zero(t).Interface().(interface{ Allowed() []string }).Allowed() //nolint:forcetypeassert // matched by Implements
+		//nolint:forcetypeassert // matched by Implements
+		ti.Enum = reflect.Zero(t).Interface().(interface{ Allowed() []string }).Allowed()
 	case t.Kind() == reflect.Slice:
 		elem, ok := leafTypeOf(t.Elem())
 		if !ok || elem.Plural == "" {

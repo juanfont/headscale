@@ -338,7 +338,8 @@ func TestGrantCapRelay(t *testing.T) {
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		// Fire a ping to trigger relay path discovery (ignore output).
-		clientA.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientBIPv4.String()}) //nolint:errcheck
+		//nolint:errcheck
+		clientA.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientBIPv4.String()})
 
 		status, err := clientA.Status()
 		assert.NoError(c, err)
@@ -374,7 +375,8 @@ func TestGrantCapRelay(t *testing.T) {
 	}, assertTimeout, 2*time.Second, "A should show peer relay to B")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		clientB.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientAIPv4.String()}) //nolint:errcheck
+		//nolint:errcheck
+		clientB.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientAIPv4.String()})
 
 		status, err := clientB.Status()
 		assert.NoError(c, err)
@@ -481,7 +483,8 @@ func TestGrantCapRelay(t *testing.T) {
 
 	// Verify peer relay resumes. Ping to trigger relay re-discovery.
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		clientA.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientBIPv4.String()}) //nolint:errcheck
+		//nolint:errcheck
+		clientA.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientBIPv4.String()})
 
 		status, err := clientA.Status()
 		assert.NoError(c, err)
@@ -498,7 +501,8 @@ func TestGrantCapRelay(t *testing.T) {
 	}, assertTimeout, 2*time.Second, "A should resume peer relay to B")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		clientB.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientAIPv4.String()}) //nolint:errcheck
+		//nolint:errcheck
+		clientB.Execute([]string{"tailscale", "ping", "--c=1", "--timeout=1s", clientAIPv4.String()})
 
 		status, err := clientB.Status()
 		assert.NoError(c, err)

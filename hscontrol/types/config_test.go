@@ -30,19 +30,31 @@ import (
 func TestConfigJSONOmitsSecrets(t *testing.T) {
 	const (
 		secretPostgresPass = "p0stgres-secret-marker"
-		secretClientSecret = "oidc-client-secret-marker"    //nolint:gosec // test marker, not a real credential
-		secretAPIKey       = "headscale-cli-api-key-marker" //nolint:gosec // test marker, not a real credential
-		secretDNSToken     = "dns-provider-token-marker"    //nolint:gosec // test marker, not a real credential
-		secretDERPUser     = "derp-url-username-marker"     //nolint:gosec // test marker, not a real credential
-		secretDERPPass     = "derp-url-password-marker"     //nolint:gosec // test marker, not a real credential
-		secretDERPToken    = "derp-url-token-marker"        //nolint:gosec // test marker, not a real credential
-		derpMapMarker      = "go-only-derp-map-marker"
-		secretServerUser   = "server-url-username-marker" //nolint:gosec // test marker, not a real credential
-		secretServerPass   = "server-url-password-marker" //nolint:gosec // test marker, not a real credential
-		secretCLIToken     = "cli-address-token-marker"   //nolint:gosec // test marker, not a real credential
-		secretDNSUser      = "dns-url-username-marker"    //nolint:gosec // test marker, not a real credential
-		secretDNSPass      = "dns-url-password-marker"    //nolint:gosec // test marker, not a real credential
-		secretSplitToken   = "split-url-token-marker"     //nolint:gosec // test marker, not a real credential
+		//nolint:gosec // test marker, not a real credential
+		secretClientSecret = "oidc-client-secret-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretAPIKey = "headscale-cli-api-key-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretDNSToken = "dns-provider-token-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretDERPUser = "derp-url-username-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretDERPPass = "derp-url-password-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretDERPToken = "derp-url-token-marker"
+		derpMapMarker   = "go-only-derp-map-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretServerUser = "server-url-username-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretServerPass = "server-url-password-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretCLIToken = "cli-address-token-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretDNSUser = "dns-url-username-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretDNSPass = "dns-url-password-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretSplitToken = "split-url-token-marker"
 	)
 
 	cfg := &Config{

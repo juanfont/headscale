@@ -586,7 +586,8 @@ func assertLastSeenSetWithCollect(c *assert.CollectT, node *clientv0.Node) {
 // non-empty content. For use inside [assert.EventuallyWithT] blocks.
 func assertCurlSuccessWithCollect(c *assert.CollectT, client TailscaleClient, url, msg string) {
 	result, err := client.Curl(url)
-	assert.NoError(c, err, msg) //nolint:testifylint // CollectT requires assert, not require
+	//nolint:testifylint // CollectT requires assert, not require
+	assert.NoError(c, err, msg)
 	assert.NotEmpty(c, result, msg)
 }
 
@@ -597,7 +598,8 @@ func assertCurlDockerHostname(c *assert.CollectT, client TailscaleClient, url, m
 	const dockerHostnameLen = 13
 
 	result, err := client.Curl(url)
-	assert.NoError(c, err, msg) //nolint:testifylint // CollectT requires assert, not require
+	//nolint:testifylint // CollectT requires assert, not require
+	assert.NoError(c, err, msg)
 	assert.Len(c, result, dockerHostnameLen, msg)
 }
 
@@ -658,7 +660,8 @@ func assertTailscaleNodesLogout(t assert.TestingT, clients []TailscaleClient) {
 
 	for _, client := range clients {
 		status, err := client.Status()
-		assert.NoError(t, err, "failed to get status for client %s", client.Hostname()) //nolint:testifylint // assert.TestingT interface
+		//nolint:testifylint // assert.TestingT interface
+		assert.NoError(t, err, "failed to get status for client %s", client.Hostname())
 		assert.Equal(t, "NeedsLogin", status.BackendState,
 			"client %s should be logged out", client.Hostname())
 	}
@@ -700,12 +703,14 @@ func assertPingAllWithCollect(c *assert.CollectT, clients []TailscaleClient, add
 	for _, client := range clients {
 		for _, addr := range addrs {
 			err := client.Ping(addr, opts...)
-			assert.NoError(c, err, "ping from %s to %s", client.Hostname(), addr) //nolint:testifylint // CollectT requires assert
+			//nolint:testifylint // CollectT requires assert
+			assert.NoError(c, err, "ping from %s to %s", client.Hostname(), addr)
 
 			// The disco ping above proves the path; only this one proves
 			// the WireGuard session.
 			err = client.Ping(addr, append(opts, tsic.WithPingTSMP())...)
-			assert.NoError(c, err, "tsmp ping from %s to %s", client.Hostname(), addr) //nolint:testifylint // CollectT requires assert
+			//nolint:testifylint // CollectT requires assert
+			assert.NoError(c, err, "tsmp ping from %s to %s", client.Hostname(), addr)
 		}
 	}
 }
@@ -933,7 +938,8 @@ func assertCommandOutputContains(t *testing.T, c TailscaleClient, command []stri
 		}
 
 		if !strings.Contains(stdout, contains) {
-			return struct{}{}, fmt.Errorf("executing command, expected string %q not found in %q", contains, stdout) //nolint:err113
+			//nolint:err113
+			return struct{}{}, fmt.Errorf("executing command, expected string %q not found in %q", contains, stdout)
 		}
 
 		return struct{}{}, nil
@@ -1194,7 +1200,8 @@ func (s *Scenario) AddAndLoginClient(
 		}
 
 		if len(updatedClients) != len(originalClients)+1 {
-			return struct{}{}, fmt.Errorf("expected %d clients, got %d", len(originalClients)+1, len(updatedClients)) //nolint:err113
+			//nolint:err113
+			return struct{}{}, fmt.Errorf("expected %d clients, got %d", len(originalClients)+1, len(updatedClients))
 		}
 
 		newClient, err = FindNewClient(originalClients, updatedClients)

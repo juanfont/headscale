@@ -175,7 +175,8 @@ func TestLoginURLDeadlineDoesNotStopCLI(t *testing.T) {
 // TestLoginFailureHidesAuthKey: the login command carries the auth key, and
 // a failing tailscale up may echo it; neither the log nor the error shows it.
 func TestLoginFailureHidesAuthKey(t *testing.T) {
-	const authKey = "hskey-auth-ba9876543210-sentinelloginsecret1" //nolint:gosec // a sentinel
+	//nolint:gosec // a sentinel
+	const authKey = "hskey-auth-ba9876543210-sentinelloginsecret1"
 
 	var logs bytes.Buffer
 

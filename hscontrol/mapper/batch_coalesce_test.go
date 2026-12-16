@@ -89,7 +89,8 @@ func TestAppendPendingStaysBoundedWhileInFlight(t *testing.T) {
 		cs := []change.Change{change.NodeAdded(peer), change.NodeOnline(peer), change.PolicyChange()}
 		if i%100 == 0 {
 			// The removal this node gets as a peer of the deleted one.
-			cs = append(cs, change.NodeRemoved(types.NodeID(i+1000), id)[1]) //nolint:gosec // test
+			//nolint:gosec // test
+			cs = append(cs, change.NodeRemoved(types.NodeID(i+1000), id)[1])
 		}
 
 		for _, c := range cs {

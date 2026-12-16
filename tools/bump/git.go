@@ -53,7 +53,8 @@ func treeSHA(ctx context.Context, r *repo) (string, error) {
 // area goes through here, which is why a drop cannot leave a partial edit in
 // the pull request.
 func resetTo(ctx context.Context, r *repo, sha string) error {
-	if _, err := r.run(ctx, "git", "reset", "--hard", sha); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if _, err := r.run(ctx, "git", "reset", "--hard", sha); err != nil {
 		return err
 	}
 
@@ -82,7 +83,8 @@ var errRebaseConflict = errors.New("hand-pushed commits do not rebase cleanly")
 // rebuilding would erase them, so the branch is rebased onto the base and the
 // run builds on top. It returns the subjects of the commits it carried.
 func startBranch(ctx context.Context, r *repo, remote, base, branch string, carry bool) ([]string, error) {
-	if _, err := r.run(ctx, "git", "fetch", remote, base); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if _, err := r.run(ctx, "git", "fetch", remote, base); err != nil {
 		return nil, err
 	}
 
@@ -102,7 +104,8 @@ func startBranch(ctx context.Context, r *repo, remote, base, branch string, carr
 		start = remote + "/" + branch
 	}
 
-	if _, err := r.run(ctx, "git", "checkout", "-B", branch, start); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if _, err := r.run(ctx, "git", "checkout", "-B", branch, start); err != nil {
 		return nil, err
 	}
 
@@ -110,7 +113,8 @@ func startBranch(ctx context.Context, r *repo, remote, base, branch string, carr
 		return nil, nil
 	}
 
-	if _, err := r.run(ctx, "git", "rebase", remote+"/"+base); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if _, err := r.run(ctx, "git", "rebase", remote+"/"+base); err != nil {
 		_, _ = r.run(ctx, "git", "rebase", "--abort")
 
 		return nil, fmt.Errorf("%w onto %s: %w", errRebaseConflict, base, err)
@@ -122,7 +126,8 @@ func startBranch(ctx context.Context, r *repo, remote, base, branch string, carr
 // handCommits lists, oldest first, the subjects of commits on the remote branch
 // authored by anyone but the configured committer.
 func handCommits(ctx context.Context, r *repo, remote, base, branch string) ([]string, error) {
-	if _, err := r.run(ctx, "git", "fetch", remote, branch); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if _, err := r.run(ctx, "git", "fetch", remote, branch); err != nil {
 		return nil, err
 	}
 

@@ -244,7 +244,8 @@ func BuildExpectedOnlineMap(all map[types.NodeID][]tailcfg.MapResponse) map[type
 
 		set := func(id tailcfg.NodeID, online *bool) {
 			if online != nil {
-				res[nid][types.NodeID(id)] = *online //nolint:gosec // safe conversion for peer ID
+				//nolint:gosec // safe conversion for peer ID
+				res[nid][types.NodeID(id)] = *online
 			}
 		}
 

@@ -334,11 +334,13 @@ func NewPolicyManager(b []byte, users []types.User, nodes views.Slice[types.Node
 	// was deleted while the server was offline) should not block
 	// boot; the operator finds out via logs and re-runs the write
 	// boundary when they are ready.
-	if testErr := pm.RunTests(); testErr != nil { //nolint:noinlineerr // boot path: warn-and-continue, not return
+	//nolint:noinlineerr // boot path: warn-and-continue, not return
+	if testErr := pm.RunTests(); testErr != nil {
 		log.Warn().Err(testErr).Msg("policy tests failed at boot; server starting anyway, fix the policy and reload")
 	}
 
-	if testErr := pm.RunSSHTests(); testErr != nil { //nolint:noinlineerr // boot path: warn-and-continue, not return
+	//nolint:noinlineerr // boot path: warn-and-continue, not return
+	if testErr := pm.RunSSHTests(); testErr != nil {
 		log.Warn().Err(testErr).Msg("policy sshTests failed at boot; server starting anyway, fix the policy and reload")
 	}
 

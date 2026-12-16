@@ -60,8 +60,9 @@ func TestNewHeadscaleDNSProvider(t *testing.T) {
 			wantToken: "go-only",
 		},
 		{
-			name:      "unreadable secret",
-			challenge: types.DNSChallengeConfig{ProviderSettings: map[string]any{"name": "cloudflare", "api_token": "file:/nonexistent"}}, //nolint:gosec // a missing file, not a credential
+			name: "unreadable secret",
+			//nolint:gosec // a missing file, not a credential
+			challenge: types.DNSChallengeConfig{ProviderSettings: map[string]any{"name": "cloudflare", "api_token": "file:/nonexistent"}},
 			wantErr:   "dns.challenge.provider.api_token: ",
 		},
 		{

@@ -96,7 +96,8 @@ func TestCompiledTestContainer(t *testing.T) {
 	t.Setenv("HEADSCALE_INTEGRATION_GO_BUILD_CACHE", "/unused/build")
 
 	binary := filepath.Join(t.TempDir(), "integration.test")
-	require.NoError(t, os.WriteFile(binary, []byte("test executable"), 0o700)) //nolint:gosec // The fixture must be executable to validate --test-binary.
+	//nolint:gosec // The fixture must be executable to validate --test-binary.
+	require.NoError(t, os.WriteFile(binary, []byte("test executable"), 0o700))
 	config := RunConfig{
 		TestPattern: "^TestAutoApproveMultiNetwork/webauth-user.*$",
 		TestBinary:  binary,

@@ -169,7 +169,8 @@ func configParser(file string) (koanf.Parser, error) {
 		return yamlParser{}, nil
 	}
 
-	return nil, fmt.Errorf("unsupported config file format %q: use .json, .yaml, .yml or .hujson", filepath.Ext(file)) //nolint:err113
+	//nolint:err113
+	return nil, fmt.Errorf("unsupported config file format %q: use .json, .yaml, .yml or .hujson", filepath.Ext(file))
 }
 
 // caseSensitiveMaps are the open maps whose keys keep their case: OAuth
@@ -1132,7 +1133,8 @@ func (s *configSource) decode() (*types.Config, error) {
 	}
 
 	if settings := cfg.DNSConfig.Challenge.ProviderSettings; settings != nil {
-		cfg.DNSConfig.Challenge.ProviderSettings = providerText(settings).(map[string]any) //nolint:forcetypeassert // a map stays a map
+		//nolint:forcetypeassert // a map stays a map
+		cfg.DNSConfig.Challenge.ProviderSettings = providerText(settings).(map[string]any)
 	}
 
 	cfg.ServerURL = strings.TrimRight(cfg.ServerURL, "/")
@@ -1202,7 +1204,8 @@ func (s *configSource) decodeErrors(err error) error {
 	seen := map[string]bool{}
 
 	util.WalkErrTree(err, func(e error) {
-		de, ok := e.(*mapstructure.DecodeError) //nolint:errorlint // every node is visited
+		//nolint:errorlint // every node is visited
+		de, ok := e.(*mapstructure.DecodeError)
 		if !ok {
 			return
 		}

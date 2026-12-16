@@ -18,10 +18,14 @@ import (
 
 // Sentinels, not credentials: each holds "sentinel" in its secret part.
 const (
-	apiSecret    = "hskey-api-0123456789ab-sentinelapisecret01"       //nolint:gosec // a sentinel
-	authSecret   = "hskey-auth-ba9876543210-sentinelauthsecret02"     //nolint:gosec // a sentinel
-	clientSecret = "hskey-client-c9f2a1-sentinelclientsecret03"       //nolint:gosec // a sentinel
-	tokenSecret  = "hskey-oauthtok-ab12cd34ef56-sentineltokensecret4" //nolint:gosec // a sentinel
+	//nolint:gosec // a sentinel
+	apiSecret = "hskey-api-0123456789ab-sentinelapisecret01"
+	//nolint:gosec // a sentinel
+	authSecret = "hskey-auth-ba9876543210-sentinelauthsecret02"
+	//nolint:gosec // a sentinel
+	clientSecret = "hskey-client-c9f2a1-sentinelclientsecret03"
+	//nolint:gosec // a sentinel
+	tokenSecret = "hskey-oauthtok-ab12cd34ef56-sentineltokensecret4"
 )
 
 // decodeInto is the failure of decoding out into a new T, as cliJSON makes it.

@@ -233,7 +233,8 @@ func TestExamples(t *testing.T) {
 			tag, tagged := k.Field.Tag.Lookup("example")
 			if k.Field.Type.Kind() == reflect.Bool {
 				require.False(t, tagged, "a bool's example is !default")
-				require.Equal(t, !k.Default.(bool), k.Example) //nolint:forcetypeassert // a bool's default is a bool
+				//nolint:forcetypeassert // a bool's default is a bool
+				require.Equal(t, !k.Default.(bool), k.Example)
 
 				return
 			}
@@ -249,7 +250,8 @@ func TestExamples(t *testing.T) {
 			}
 
 			if k.Field.Type == reflect.TypeFor[types.Secret]() {
-				require.True(t, strings.HasPrefix(k.Example.(string), "file:/run/secrets/"), k.Example) //nolint:forcetypeassert // a secret is text
+				//nolint:forcetypeassert // a secret is text
+				require.True(t, strings.HasPrefix(k.Example.(string), "file:/run/secrets/"), k.Example)
 			}
 
 			if k.Open {

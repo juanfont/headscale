@@ -140,10 +140,13 @@ func scanRandomNodes(r *rand.Rand, n int) types.Nodes {
 	nodes := make(types.Nodes, 0, n)
 
 	for i := range n {
-		nd := &types.Node{ID: types.NodeID(i + 1), Hostname: fmt.Sprintf("n%d", i+1)} //nolint:gosec
+		//nolint:gosec
+		nd := &types.Node{ID: types.NodeID(i + 1), Hostname: fmt.Sprintf("n%d", i+1)}
 
-		v4 := netip.AddrFrom4([4]byte{100, 64, 0, byte(i + 1)})                               //nolint:gosec
-		v6 := netip.AddrFrom16([16]byte{0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 15: byte(i + 1)}) //nolint:gosec
+		//nolint:gosec
+		v4 := netip.AddrFrom4([4]byte{100, 64, 0, byte(i + 1)})
+		//nolint:gosec
+		v6 := netip.AddrFrom16([16]byte{0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 15: byte(i + 1)})
 
 		switch r.IntN(7) {
 		case 0:
@@ -504,8 +507,10 @@ func scanManyRulesNodes(n int) types.Nodes {
 	nodes := make(types.Nodes, 0, n)
 
 	for i := range n {
-		v4 := netip.AddrFrom4([4]byte{100, 64, byte(i >> 8), byte(i)})                                      //nolint:gosec
-		v6 := netip.AddrFrom16([16]byte{0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 14: byte(i >> 8), 15: byte(i)}) //nolint:gosec
+		//nolint:gosec
+		v4 := netip.AddrFrom4([4]byte{100, 64, byte(i >> 8), byte(i)})
+		//nolint:gosec
+		v6 := netip.AddrFrom16([16]byte{0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 14: byte(i >> 8), 15: byte(i)})
 		nodes = append(nodes, &types.Node{
 			ID:       types.NodeID(i + 1), //nolint:gosec
 			Hostname: fmt.Sprintf("n%d", i),

@@ -169,7 +169,8 @@ func TestInitialMapNotStarvedByReconnectStorm(t *testing.T) {
 			err := td.Batcher.AddNode(n.n.ID, n.ch, tailcfg.CapabilityVersion(100), nil)
 			latencies[i] = time.Since(start)
 
-			assert.NoError(t, err) //nolint:testifylint // assert (not require) is correct off the test goroutine
+			//nolint:testifylint // assert (not require) is correct off the test goroutine
+			assert.NoError(t, err)
 		})
 	}
 

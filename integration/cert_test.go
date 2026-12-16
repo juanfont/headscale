@@ -394,7 +394,8 @@ func startPebble(t *testing.T, resolver *updateDNS, suiteIP string) (string, []b
 
 	t.Cleanup(func() { _ = srv.Close() })
 
-	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port) //nolint:forcetypeassert // tcp listener
+	//nolint:forcetypeassert // tcp listener
+	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
 
 	issuerRoot := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: authority.GetRootCert(0).DER})
 
@@ -488,7 +489,8 @@ func TestTLSCertificateReload(t *testing.T) {
 	served := func() ([]byte, error) {
 		// CreateCertificate mints a new CA per call, so nothing here chains to
 		// the startup CA. This compares certificates; it trusts none of them.
-		conn, err := tls.Dial("tcp", endpoint.Host, &tls.Config{InsecureSkipVerify: true}) //nolint:gosec,noctx
+		//nolint:gosec,noctx
+		conn, err := tls.Dial("tcp", endpoint.Host, &tls.Config{InsecureSkipVerify: true})
 		if err != nil {
 			return nil, err
 		}

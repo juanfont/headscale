@@ -175,7 +175,9 @@ func TestAPIv0APIKeys(t *testing.T) { //nolint:tparallel // the steps build on e
 // generated client against a real server: a client made in v0 trades its
 // secret at /api/v2/oauth/token, its token works in v0, the revoke refuses
 // that token at once, and the walk shows every state.
-func TestAPIv0OAuthClients(t *testing.T) { //nolint:tparallel // the steps build on each other
+//
+//nolint:tparallel // the steps build on each other
+func TestAPIv0OAuthClients(t *testing.T) {
 	t.Parallel()
 
 	srv := servertest.NewServer(t)

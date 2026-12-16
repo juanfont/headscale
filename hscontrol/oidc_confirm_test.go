@@ -171,7 +171,8 @@ func TestRegisterConfirmReloadOfASpentLink(t *testing.T) {
 
 	get := func(id types.AuthID) int {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/register/confirm/"+id.Raw(), nil)
-		req.AddCookie(&http.Cookie{Name: registerConfirmCSRFCookie, Value: "c"}) //nolint:gosec
+		//nolint:gosec
+		req.AddCookie(&http.Cookie{Name: registerConfirmCSRFCookie, Value: "c"})
 
 		rctx := chi.NewRouteContext()
 		rctx.URLParams.Add("auth_id", id.Raw())

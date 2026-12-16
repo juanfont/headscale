@@ -84,7 +84,8 @@ func TestAPIv0AuthKeys(t *testing.T) { //nolint:tparallel // the steps build on 
 	require.Equal(t, http.StatusNoContent, del.StatusCode())
 
 	t.Run("a revoked key registers no node; its node stays", func(t *testing.T) {
-		_, err := servertest.TryNewClient(t, srv, "after-revoke", //nolint:contextcheck // the client has its own
+		//nolint:contextcheck // the client has its own
+		_, err := servertest.TryNewClient(t, srv, "after-revoke",
 			servertest.WithUser(alice), servertest.WithAuthKey(revoked.Key))
 		require.Error(t, err)
 

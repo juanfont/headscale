@@ -394,7 +394,8 @@ func CoalescePeerDeltas(nodeID types.NodeID, changes []Change) []Change {
 
 		for _, c := range changes[i:j] {
 			for _, p := range c.PeerPatches {
-				if _, whole := slices.BinarySearch(merged.PeersChanged, types.NodeID(p.NodeID)); !whole { //nolint:gosec // NodeID types are equivalent
+				//nolint:gosec // NodeID types are equivalent
+				if _, whole := slices.BinarySearch(merged.PeersChanged, types.NodeID(p.NodeID)); !whole {
 					merged.PeerPatches = append(merged.PeerPatches, p)
 				}
 			}

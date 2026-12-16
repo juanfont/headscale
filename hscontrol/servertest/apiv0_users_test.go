@@ -176,7 +176,9 @@ func TestAPIv0Users(t *testing.T) {
 // client against a real server, with real nodes: the refusal while it owns
 // nodes, a dry run answered exactly as the real call, a stale expect, a
 // token without devices:core, and the peer that sees the nodes go.
-func TestAPIv0DeleteUser(t *testing.T) { //nolint:tparallel // the steps build on each other
+//
+//nolint:tparallel // the steps build on each other
+func TestAPIv0DeleteUser(t *testing.T) {
 	t.Parallel()
 
 	srv := servertest.NewServer(t)

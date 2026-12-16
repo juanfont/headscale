@@ -79,7 +79,8 @@ func runTestContainer(ctx context.Context, config *RunConfig) error {
 	}
 
 	imageName := testRunnerImage(config)
-	if err := ensureImageAvailable(ctx, cli, imageName, config.Verbose); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if err := ensureImageAvailable(ctx, cli, imageName, config.Verbose); err != nil {
 		return fmt.Errorf("ensuring image availability: %w", err)
 	}
 
@@ -92,7 +93,8 @@ func runTestContainer(ctx context.Context, config *RunConfig) error {
 		log.Printf("Created container: %s", resp.ID)
 	}
 
-	if err := cli.ContainerStart(ctx, resp.ID, container.StartOptions{}); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if err := cli.ContainerStart(ctx, resp.ID, container.StartOptions{}); err != nil {
 		return fmt.Errorf("starting container: %w", err)
 	}
 
@@ -140,7 +142,8 @@ func runTestContainer(ctx context.Context, config *RunConfig) error {
 	}
 
 	// Extract artifacts from test containers before cleanup
-	if err := extractArtifactsFromContainers(ctx, resp.ID, logsDir, config.Verbose); err != nil && config.Verbose { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if err := extractArtifactsFromContainers(ctx, resp.ID, logsDir, config.Verbose); err != nil && config.Verbose {
 		log.Printf("Warning: failed to extract artifacts from containers: %v", err)
 	}
 
@@ -466,7 +469,8 @@ func isContainerFinalized(state *container.State) bool {
 func findProjectRoot(startPath string) string {
 	current := startPath
 	for {
-		if _, err := os.Stat(filepath.Join(current, "go.mod")); err == nil { //nolint:noinlineerr
+		//nolint:noinlineerr
+		if _, err := os.Stat(filepath.Join(current, "go.mod")); err == nil {
 			return current
 		}
 
@@ -558,9 +562,11 @@ func getDockerSocketPath() string {
 
 // checkImageAvailableLocally checks if the specified Docker image is available locally.
 func checkImageAvailableLocally(ctx context.Context, cli *client.Client, imageName string) (bool, error) {
-	_, _, err := cli.ImageInspectWithRaw(ctx, imageName) //nolint:staticcheck // SA1019: deprecated but functional
+	//nolint:staticcheck // SA1019: deprecated but functional
+	_, _, err := cli.ImageInspectWithRaw(ctx, imageName)
 	if err != nil {
-		if client.IsErrNotFound(err) { //nolint:staticcheck // SA1019: deprecated but functional
+		//nolint:staticcheck // SA1019: deprecated but functional
+		if client.IsErrNotFound(err) {
 			return false, nil
 		}
 
@@ -850,12 +856,14 @@ func extractContainerLogs(ctx context.Context, cli *client.Client, containerID, 
 	// CI uploads these: a container's own log carries what its program
 	// prints, such as tailscaled's AuthURL with an auth ID.
 	// Write stdout logs
-	if err := os.WriteFile(stdoutPath, []byte(dockertestutil.Redact(stdoutBuf.String())), 0o644); err != nil { //nolint:gosec,noinlineerr // log files should be readable
+	//nolint:gosec,noinlineerr // log files should be readable
+	if err := os.WriteFile(stdoutPath, []byte(dockertestutil.Redact(stdoutBuf.String())), 0o644); err != nil {
 		return fmt.Errorf("writing stdout log: %w", err)
 	}
 
 	// Write stderr logs
-	if err := os.WriteFile(stderrPath, []byte(dockertestutil.Redact(stderrBuf.String())), 0o644); err != nil { //nolint:gosec,noinlineerr // log files should be readable
+	//nolint:gosec,noinlineerr // log files should be readable
+	if err := os.WriteFile(stderrPath, []byte(dockertestutil.Redact(stderrBuf.String())), 0o644); err != nil {
 		return fmt.Errorf("writing stderr log: %w", err)
 	}
 

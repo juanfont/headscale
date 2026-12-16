@@ -251,7 +251,8 @@ func TestAPIv2DeviceUpdateClientCompat(t *testing.T) {
 		cl.WaitForCondition(t, alias+" self", 10*time.Second, func(nm *netmap.NetworkMap) bool { return nm.SelfNode.Valid() })
 
 		clients[alias] = cl
-		ids["{device:"+alias+"}"] = types.NodeID(cl.Netmap().SelfNode.ID()).String() //nolint:gosec
+		//nolint:gosec
+		ids["{device:"+alias+"}"] = types.NodeID(cl.Netmap().SelfNode.ID()).String()
 	}
 
 	token := captureToken(t, r, c, "C-core")
@@ -260,7 +261,8 @@ func TestAPIv2DeviceUpdateClientCompat(t *testing.T) {
 
 	for _, step := range c.Steps {
 		if step.Name == "setup-offline" {
-			nodeID := types.NodeID(clients["remote"].Netmap().SelfNode.ID()) //nolint:gosec
+			//nolint:gosec
+			nodeID := types.NodeID(clients["remote"].Netmap().SelfNode.ID())
 			clients["remote"].Disconnect(t)
 
 			require.EventuallyWithT(t, func(c *assert.CollectT) {
@@ -323,7 +325,8 @@ func TestAPIv2DeviceUpdateClientConsoleCompat(t *testing.T) {
 	cl.WaitForCondition(t, "updater self", 10*time.Second, func(nm *netmap.NetworkMap) bool { return nm.SelfNode.Valid() })
 
 	r := &stepReplay{srv: srv, apiKey: srv.CreateAPIKey(t, nil), http: &http.Client{Transport: &http.Transport{DialContext: srv.MemNet().Dial}}}
-	ids := map[string]string{"{device:updater}": types.NodeID(cl.Netmap().SelfNode.ID()).String()} //nolint:gosec
+	//nolint:gosec
+	ids := map[string]string{"{device:updater}": types.NodeID(cl.Netmap().SelfNode.ID()).String()}
 	restarted := false
 	ran := 0
 

@@ -69,7 +69,8 @@ func (h *Headscale) ApplePlatformConfig(
 	platformConfig.PayloadType = payloadType
 
 	var payload bytes.Buffer
-	if err := payloadTemplate.Execute(&payload, platformConfig); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if err := payloadTemplate.Execute(&payload, platformConfig); err != nil {
 		httpError(writer, err)
 		return
 	}

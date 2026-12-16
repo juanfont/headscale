@@ -897,7 +897,8 @@ func standIns(pol *Policy) (types.Users, types.Nodes) {
 	users := make(types.Users, 0, len(names))
 
 	for i, name := range slices.Sorted(maps.Keys(names)) {
-		u := types.User{ID: uint(i + 1), Name: name} //nolint:gosec // bounded by the policy's size
+		//nolint:gosec // bounded by the policy's size
+		u := types.User{ID: uint(i + 1), Name: name}
 
 		if strings.Contains(name, "@") {
 			u.Email = name
@@ -911,7 +912,8 @@ func standIns(pol *Policy) (types.Users, types.Nodes) {
 
 	newNode := func(hostname string) *types.Node {
 		n := &types.Node{
-			ID:       types.NodeID(len(nodes) + 1), //nolint:gosec // bounded by the policy's size
+			//nolint:gosec // bounded by the policy's size
+			ID:       types.NodeID(len(nodes) + 1),
 			Hostname: hostname,
 			IPv4:     next4(),
 			IPv6:     next6(),

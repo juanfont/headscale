@@ -181,7 +181,8 @@ func TestAPIv0Policy(t *testing.T) { //nolint:tparallel // the steps build on ea
 			require.Equal(t, http.StatusUnprocessableEntity, dry.StatusCode(), string(dry.Body))
 			require.Equal(t, "policy_invalid", string(dry.ApplicationproblemJSON422.Code))
 
-			details := answer(t, dry.Body)["details"].(map[string]any) //nolint:forcetypeassert // checked by the diff below
+			//nolint:forcetypeassert // checked by the diff below
+			details := answer(t, dry.Body)["details"].(map[string]any)
 
 			want := map[string]any{
 				"policyErrors": tt.errors, "policyErrorCount": float64(len(tt.errors)),
@@ -250,7 +251,9 @@ func TestAPIv0Policy(t *testing.T) { //nolint:tparallel // the steps build on ea
 // refuses, and a removed file, leave the last valid policy, with a warning
 // in GET /health until a valid file is saved. A write is refused, a dry run
 // checks.
-func TestAPIv0PolicyFile(t *testing.T) { //nolint:tparallel // the steps build on each other
+//
+//nolint:tparallel // the steps build on each other
+func TestAPIv0PolicyFile(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()

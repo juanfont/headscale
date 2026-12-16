@@ -875,7 +875,8 @@ func (r *stepReplay) join(t *testing.T, step testcapture.Step, a testcapture.Act
 		hi.NetInfo = &tailcfg.NetInfo{PreferredDERP: 1}
 
 		opts = append(opts, servertest.WithEndpoints(tailcfg.Endpoint{
-			Addr: netip.AddrPortFrom(netip.MustParseAddr("192.0.2.1"), uint16(41641+len(r.clients))), //nolint:gosec // a handful of clients
+			//nolint:gosec // a handful of clients
+			Addr: netip.AddrPortFrom(netip.MustParseAddr("192.0.2.1"), uint16(41641+len(r.clients))),
 			Type: tailcfg.EndpointExplicitConf,
 		}))
 	}

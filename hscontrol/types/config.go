@@ -59,7 +59,9 @@ func DefaultChallengeResolvers() []string {
 
 // IPAllocationStrategy is how new node IPs are picked. "" decodes without
 // error to the zero value (unset).
-type IPAllocationStrategy string //nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+//
+//nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+type IPAllocationStrategy string
 
 const (
 	// IPAllocationStrategySequential takes the next free address after
@@ -71,7 +73,9 @@ const (
 
 // PolicyMode is where the policy is stored. "" decodes without error to the
 // zero value (unset).
-type PolicyMode string //nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+//
+//nolint:recvcheck // UnmarshalText needs a pointer; the rest read the value
+type PolicyMode string
 
 const (
 	// PolicyModeDB keeps the policy in the database, set with `headscale

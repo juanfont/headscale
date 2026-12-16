@@ -144,7 +144,8 @@ func oidcCallbackURL(serverURL string) string {
 }
 
 func (a *AuthProviderOIDC) oidcCallbackPath() string {
-	if u, err := url.Parse(oidcCallbackURL(a.serverURL)); err == nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if u, err := url.Parse(oidcCallbackURL(a.serverURL)); err == nil {
 		return u.Path
 	}
 
@@ -733,7 +734,8 @@ func (a *AuthProviderOIDC) setRegisterConfirmCookie(
 	// Scope the cookie to the browser-facing path, which carries the
 	// reverse proxy's prefix; the routed path does not.
 	path := "/register/confirm/" + authID.Raw()
-	if u, err := url.Parse(a.registerConfirmURL(authID)); err == nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if u, err := url.Parse(a.registerConfirmURL(authID)); err == nil {
 		path = u.Path
 	}
 
@@ -1002,13 +1004,15 @@ func (a *AuthProviderOIDC) RegisterConfirmHandler(
 	// submitting an arbitrarily large body to ParseForm.
 	req.Body = http.MaxBytesReader(writer, req.Body, 4*1024)
 
-	if err := req.ParseForm(); err != nil { //nolint:noinlineerr,gosec // body is bounded above
+	//nolint:noinlineerr,gosec // body is bounded above
+	if err := req.ParseForm(); err != nil {
 		httpUserError(writer, NewHTTPError(http.StatusBadRequest, "invalid form", err))
 
 		return
 	}
 
-	formCSRF := req.PostFormValue(registerConfirmCSRFCookie) //nolint:gosec // body is bounded above
+	//nolint:gosec // body is bounded above
+	formCSRF := req.PostFormValue(registerConfirmCSRFCookie)
 	if formCSRF == "" {
 		httpUserError(writer, NewHTTPError(http.StatusBadRequest, "missing csrf token", nil))
 

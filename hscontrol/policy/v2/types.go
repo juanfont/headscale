@@ -581,7 +581,8 @@ func (u *Username) resolve(_ *Policy, users types.Users, nodes views.Slice[types
 		// Users may be missing before registration (#2863), or become
 		// ambiguous after a login. An empty set preserves other group
 		// members (#3513); the policy write boundary rejects ambiguity.
-		return &netipx.IPSet{}, nil //nolint:nilerr // Unresolved users intentionally match no nodes.
+		//nolint:nilerr // Unresolved users intentionally match no nodes.
+		return &netipx.IPSet{}, nil
 	}
 
 	for _, node := range nodes.All() {
@@ -2719,7 +2720,8 @@ func (p *Policy) validate() error {
 		}
 
 		// Validate protocol-port compatibility
-		if err := validateProtocolPortCompatibility(acl.Protocol, acl.Destinations); err != nil { //nolint:noinlineerr
+		//nolint:noinlineerr
+		if err := validateProtocolPortCompatibility(acl.Protocol, acl.Destinations); err != nil {
 			errs = append(errs, err)
 		}
 
@@ -3402,7 +3404,8 @@ func (u SSHUsers) LocalpartEntries() []SSHUser {
 	})
 }
 
-type SSHUser string //nolint:recvcheck // UnmarshalJSON requires pointer receiver; string-newtype methods use value receivers by convention
+//nolint:recvcheck // UnmarshalJSON requires pointer receiver; string-newtype methods use value receivers by convention
+type SSHUser string
 
 func (u SSHUser) String() string {
 	return string(u)
@@ -3535,7 +3538,8 @@ func unmarshalPolicy(b []byte) (*Policy, error) {
 	stripMetadataMembers(&ast)
 	ast.Standardize()
 
-	if err = json.Unmarshal(ast.Pack(), &policy, policyJSONOpts...); err != nil { //nolint:noinlineerr
+	//nolint:noinlineerr
+	if err = json.Unmarshal(ast.Pack(), &policy, policyJSONOpts...); err != nil {
 		// Where the decoder met it, through the decodes that types start of
 		// their own bytes.
 		ptr, off := decoderPlace(err)

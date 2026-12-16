@@ -902,7 +902,8 @@ func (g *placeBuilder) build(entries int, fault string) []byte {
 // place the one problem where the builder put it.
 func TestExplainPlacesWhatTheBuilderPlanted(t *testing.T) {
 	for seed := range uint64(300) {
-		g := &placeBuilder{r: rand.New(rand.NewPCG(seed, 0))} //nolint:gosec // reproducible test input
+		//nolint:gosec // reproducible test input
+		g := &placeBuilder{r: rand.New(rand.NewPCG(seed, 0))}
 
 		for _, fault := range placeFaults {
 			b := g.build(1+g.r.IntN(6), fault)
@@ -926,7 +927,8 @@ func TestExplainPlacesWhatTheBuilderPlanted(t *testing.T) {
 func TestExplainGrowsWithTheText(t *testing.T) {
 	for _, fault := range placeFaults {
 		cost := func(n int) float64 {
-			b := (&placeBuilder{r: rand.New(rand.NewPCG(1, 0))}).build(n, fault) //nolint:gosec // reproducible test input
+			//nolint:gosec // reproducible test input
+			b := (&placeBuilder{r: rand.New(rand.NewPCG(1, 0))}).build(n, fault)
 
 			return testing.AllocsPerRun(5, func() {
 				_, err := ParsePolicy(b)

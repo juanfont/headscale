@@ -519,13 +519,16 @@ func TestCredentialTimesInAnyZone(t *testing.T) {
 	test := func(t *testing.T, db *HSDatabase) {
 		t.Helper()
 
-		local := time.Local //nolint:gosmopolitan // the server's zone is what the test varies
+		//nolint:gosmopolitan // the server's zone is what the test varies
+		local := time.Local
 
-		t.Cleanup(func() { time.Local = local }) //nolint:gosmopolitan // the server's zone is what the test varies
+		//nolint:gosmopolitan // the server's zone is what the test varies
+		t.Cleanup(func() { time.Local = local })
 
 		for serverName, server := range zones {
 			for storedName, stored := range zones {
-				time.Local = server //nolint:gosmopolitan // the server's zone is what the test varies
+				//nolint:gosmopolitan // the server's zone is what the test varies
+				time.Local = server
 				name := "server " + serverName + ", stored " + storedName
 
 				soon, _, err := db.CreateAPIKey(new(time.Now().Add(30 * time.Minute).In(stored)))
@@ -541,7 +544,8 @@ func TestCredentialTimesInAnyZone(t *testing.T) {
 				require.ErrorIs(t, err, ErrAPIKeyExpired, "%s: expired 30 minutes ago", name)
 			}
 
-			time.Local = server //nolint:gosmopolitan // the server's zone is what the test varies
+			//nolint:gosmopolitan // the server's zone is what the test varies
+			time.Local = server
 
 			_, key, err := db.CreateAPIKey(nil)
 			require.NoError(t, err)

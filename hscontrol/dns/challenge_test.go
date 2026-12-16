@@ -67,7 +67,8 @@ func TestChallengesResendExtendsLifetime(t *testing.T) {
 		ctx := context.Background()
 
 		require.NoError(t, c.Present(ctx, testOwner, testName, "value"))
-		time.Sleep(challengeLifetime - time.Minute) //nolint:forbidigo // synctest fake clock
+		//nolint:forbidigo // synctest fake clock
+		time.Sleep(challengeLifetime - time.Minute)
 		require.NoError(t, c.Present(ctx, testOwner, testName, "value"))
 
 		c.expire(t.Context(), challengeKey{fqdn: testName, value: "value"})

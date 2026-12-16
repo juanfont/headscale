@@ -46,7 +46,8 @@ func (h *Headscale) startPolicyWatch(ctx context.Context) (func(), error) {
 			case <-ctx.Done():
 				return
 			case <-h.state.PolicyFileRetry():
-				h.reloadPolicyFile() //nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+				//nolint:contextcheck // the policy store has a deadline of its own, under the policy lock
+				h.reloadPolicyFile()
 			}
 		}
 	})
@@ -249,7 +250,8 @@ func (h *Headscale) refreshDERPMap(ctx context.Context) {
 				return nil, err
 			}
 
-			err = h.addEmbeddedRegion(derpMap) //nolint:contextcheck // only a debug DNS lookup uses a context
+			//nolint:contextcheck // only a debug DNS lookup uses a context
+			err = h.addEmbeddedRegion(derpMap)
 			if err != nil {
 				return nil, err
 			}
@@ -276,7 +278,8 @@ func (h *Headscale) loadInitialDERPMap(ctx context.Context) error {
 		log.Warn().Err(derpErr).Msg("skipping DERP map sources that failed to load")
 	}
 
-	err := h.addEmbeddedRegion(derpMap) //nolint:contextcheck // only a debug DNS lookup uses a context
+	//nolint:contextcheck // only a debug DNS lookup uses a context
+	err := h.addEmbeddedRegion(derpMap)
 	if err != nil {
 		return err
 	}

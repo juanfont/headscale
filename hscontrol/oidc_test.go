@@ -1137,7 +1137,8 @@ func newOIDCBrowserWithPrefix(t *testing.T, prefix string) *oidcBrowser {
 func (b *oidcBrowser) get(t *testing.T, rawURL string) (int, *url.URL, string) {
 	t.Helper()
 
-	resp, err := b.client.Get(rawURL) //nolint:noctx,bodyclose // test client; closed below
+	//nolint:noctx,bodyclose // test client; closed below
+	resp, err := b.client.Get(rawURL)
 	require.NoError(t, err)
 
 	defer resp.Body.Close()

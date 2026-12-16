@@ -72,11 +72,13 @@ func TestPolicyManagerConcurrentReads(t *testing.T) {
 				nv := nodes[(r+i)%len(nodes)].View()
 
 				rules, err := pm.FilterForNode(nv)
-				assert.NoError(t, err) //nolint:testifylint // assert (not require) is correct off the test goroutine
+				//nolint:testifylint // assert (not require) is correct off the test goroutine
+				assert.NoError(t, err)
 				assert.NotNil(t, rules)
 
 				_, err = pm.MatchersForNode(nv)
-				assert.NoError(t, err) //nolint:testifylint // assert (not require) is correct off the test goroutine
+				//nolint:testifylint // assert (not require) is correct off the test goroutine
+				assert.NoError(t, err)
 
 				pm.Filter()
 				pm.NodeCapMap(nv.ID())
@@ -95,7 +97,8 @@ func TestPolicyManagerConcurrentReads(t *testing.T) {
 	wg.Go(func() {
 		for range mutatorReloads {
 			_, err := pm.SetNodes(nodes.ViewSlice())
-			assert.NoError(t, err) //nolint:testifylint // assert (not require) is correct off the test goroutine
+			//nolint:testifylint // assert (not require) is correct off the test goroutine
+			assert.NoError(t, err)
 		}
 	})
 

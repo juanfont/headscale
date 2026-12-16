@@ -856,7 +856,8 @@ func TestUserContentsTokenInAnyZone(t *testing.T) {
 
 	local := time.Local //nolint:gosmopolitan // the server's zone is what the test varies
 
-	t.Cleanup(func() { time.Local = local }) //nolint:gosmopolitan // the server's zone is what the test varies
+	//nolint:gosmopolitan // the server's zone is what the test varies
+	t.Cleanup(func() { time.Local = local })
 
 	eachDB(t, func(t *testing.T, db *HSDatabase) {
 		t.Helper()
@@ -869,13 +870,15 @@ func TestUserContentsTokenInAnyZone(t *testing.T) {
 		}
 
 		for i, made := range zones {
-			time.Local = made //nolint:gosmopolitan // the server's zone is what the test varies
+			//nolint:gosmopolitan // the server's zone is what the test varies
+			time.Local = made
 			uid := types.UserID(db.CreateUserForTest("zone" + strconv.Itoa(i)).ID)
 
 			want := token(uid)
 
 			for _, at := range zones {
-				time.Local = at //nolint:gosmopolitan // the server's zone is what the test varies
+				//nolint:gosmopolitan // the server's zone is what the test varies
+				time.Local = at
 				require.Equal(t, want, token(uid), "made in %s, read in %s", made, at)
 			}
 		}

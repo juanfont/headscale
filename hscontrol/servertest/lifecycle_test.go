@@ -891,7 +891,8 @@ func TestLogoutReloginAllClientsConverge(t *testing.T) {
 
 		for _, c := range clients {
 			go func() {
-				time.Sleep(rand.N(reloginStagger)) //nolint:forbidigo,gosec // intentional jitter so relogins interleave; weak random is fine
+				//nolint:forbidigo,gosec // intentional jitter so relogins interleave; weak random is fine
+				time.Sleep(rand.N(reloginStagger))
 
 				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 				defer cancel()
@@ -950,7 +951,8 @@ func TestLogoutReloginWithPollChurn(t *testing.T) {
 
 		for _, c := range clients {
 			go func() {
-				time.Sleep(rand.N(reloginStagger)) //nolint:forbidigo,gosec // intentional jitter so relogins interleave; weak random is fine
+				//nolint:forbidigo,gosec // intentional jitter so relogins interleave; weak random is fine
+				time.Sleep(rand.N(reloginStagger))
 
 				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 				defer cancel()
@@ -965,7 +967,8 @@ func TestLogoutReloginWithPollChurn(t *testing.T) {
 				// tailscaled: restart the poll once or twice with
 				// small random gaps.
 				for range 1 + rand.IntN(2) { //nolint:gosec // weak random is fine for test jitter
-					time.Sleep(rand.N(400 * time.Millisecond)) //nolint:forbidigo,gosec // intentional jitter between poll restarts; weak random is fine
+					//nolint:forbidigo,gosec // intentional jitter between poll restarts; weak random is fine
+					time.Sleep(rand.N(400 * time.Millisecond))
 
 					err = c.RestartPoll(ctx)
 					if err != nil {

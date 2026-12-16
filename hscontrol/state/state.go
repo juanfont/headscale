@@ -5724,7 +5724,9 @@ func hasReportedHostnameChange(hostname string, reported *tailcfg.Hostinfo) bool
 // it to [types.Node.PeerChangeFromMapRequest], [types.Node.ApplyPeerChange],
 // the mapRequestDelta classification, and (if the policy reads it)
 // [types.NodeView.HasPolicyChange].
-func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest) (change.Change, error) { //nolint:gocyclo // central map-request reconciliation; the sequential branch flow reads clearer as one function than split across helpers
+//
+//nolint:gocyclo // central map-request reconciliation; the sequential branch flow reads clearer as one function than split across helpers
+func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest) (change.Change, error) {
 	log.Trace().
 		Caller().
 		Uint64(zf.NodeID, id.Uint64()).

@@ -178,7 +178,8 @@ func Explain(b []byte, err error) Explanation {
 			return
 		}
 
-		if multi, ok := err.(interface{ Unwrap() []error }); ok { //nolint:errorlint // the list itself
+		//nolint:errorlint // the list itself
+		if multi, ok := err.(interface{ Unwrap() []error }); ok {
 			for _, e := range multi.Unwrap() {
 				visit(e)
 			}

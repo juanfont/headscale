@@ -9,10 +9,12 @@ import (
 type CredentialKind string
 
 const (
-	CredentialAPIKey      CredentialKind = "api"
-	CredentialPreAuthKey  CredentialKind = "authkey"
-	CredentialOAuthClient CredentialKind = "oauth_client" //nolint:gosec // discriminator value, not a credential
-	CredentialOAuthToken  CredentialKind = "oauth_token"  //nolint:gosec // discriminator value, not a credential
+	CredentialAPIKey     CredentialKind = "api"
+	CredentialPreAuthKey CredentialKind = "authkey"
+	//nolint:gosec // discriminator value, not a credential
+	CredentialOAuthClient CredentialKind = "oauth_client"
+	//nolint:gosec // discriminator value, not a credential
+	CredentialOAuthToken CredentialKind = "oauth_token"
 )
 
 // credentialPrefix is a spelling that authentication accepts for a kind.

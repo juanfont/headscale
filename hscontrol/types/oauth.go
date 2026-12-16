@@ -17,7 +17,8 @@ const (
 	// stock client and GitHub Action mint auth keys against headscale. The
 	// prefix is only a label, cut before lookup; the same stored client
 	// authenticates under either.
-	TailscaleOAuthClientPrefix = "tskey-client-" //nolint:gosec // prefix, not a credential
+	//nolint:gosec // prefix, not a credential
+	TailscaleOAuthClientPrefix = "tskey-client-"
 
 	// AccessTokenPrefix prefixes an OAuth access token:
 	// hskey-oauthtok-<prefix>-<secret>. The v2 auth middleware dispatches a

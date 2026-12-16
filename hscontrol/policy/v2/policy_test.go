@@ -241,7 +241,8 @@ func TestInvalidateAutogroupSelfCache(t *testing.T) {
 				}
 
 				if !found {
-					n.ID = types.NodeID(len(initialNodes) + i + 1) //nolint:gosec // safe conversion in test
+					//nolint:gosec // safe conversion in test
+					n.ID = types.NodeID(len(initialNodes) + i + 1)
 				}
 			}
 
@@ -3975,7 +3976,8 @@ func benchNodes(n int) ([]types.User, types.Nodes) {
 	nodes := make(types.Nodes, 0, n)
 	for i := range n {
 		u := users[i%len(users)]
-		ip := netip.AddrFrom4([4]byte{100, 64, byte(i / 256), byte(i % 256)}) //nolint:gosec
+		//nolint:gosec
+		ip := netip.AddrFrom4([4]byte{100, 64, byte(i / 256), byte(i % 256)})
 
 		nd := &types.Node{
 			ID:       types.NodeID(i + 1),
@@ -3992,7 +3994,8 @@ func benchNodes(n int) ([]types.User, types.Nodes) {
 		if i%20 == 0 {
 			// The via policy's routers.
 			nd.Tags = []string{"tag:router", "tag:srv"}
-			subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte((i / 20) % 256), 0, 0}), 24) //nolint:gosec
+			//nolint:gosec
+			subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte((i / 20) % 256), 0, 0}), 24)
 			nd.Hostinfo = &tailcfg.Hostinfo{RoutableIPs: []netip.Prefix{subnet}}
 			nd.ApprovedRoutes = []netip.Prefix{subnet}
 		}
@@ -4137,7 +4140,8 @@ func BenchmarkSetNodes(b *testing.B) {
 			i := 0
 			for b.Loop() {
 				i++
-				subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte(200 + i%50), 0, 0}), 24) //nolint:gosec
+				//nolint:gosec
+				subnet := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte(200 + i%50), 0, 0}), 24)
 				// The policy manager holds views of the previous node; mutating
 				// it in place would change both sides of SetNodes' comparison.
 				nd := nodes[0].Clone()
@@ -4341,10 +4345,12 @@ func TestRapidSetNodesCachedResultsMatchFresh(t *testing.T) {
 				}
 
 				for i := range 6 {
-					nodes = append(nodes, newNode(types.NodeID(i+1), users[i%len(users)])) //nolint:gosec // safe conversion in test
+					//nolint:gosec // safe conversion in test
+					nodes = append(nodes, newNode(types.NodeID(i+1), users[i%len(users)]))
 				}
 
-				nextID := types.NodeID(len(nodes) + 1) //nolint:gosec // safe conversion in test
+				//nolint:gosec // safe conversion in test
+				nextID := types.NodeID(len(nodes) + 1)
 
 				pm, err := NewPolicyManager([]byte(pc.policy), users, nodes.ViewSlice())
 				if err != nil {
@@ -4992,10 +4998,13 @@ func BenchmarkCompileWideACL(b *testing.B) {
 	pol := must(json.Marshal(map[string]any{"tagOwners": owners, "acls": acls}))
 
 	node := func(i int, t string) *types.Node {
-		v4 := netip.AddrFrom4([4]byte{100, 64 + byte(i>>16), byte(i >> 8), byte(i)})                                           //nolint:gosec
-		v6 := netip.AddrFrom16([16]byte{0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 13: byte(i >> 16), 14: byte(i >> 8), 15: byte(i)}) //nolint:gosec
+		//nolint:gosec
+		v4 := netip.AddrFrom4([4]byte{100, 64 + byte(i>>16), byte(i >> 8), byte(i)})
+		//nolint:gosec
+		v6 := netip.AddrFrom16([16]byte{0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 13: byte(i >> 16), 14: byte(i >> 8), 15: byte(i)})
 
-		return &types.Node{ID: types.NodeID(i + 1), Hostname: fmt.Sprintf("n%d", i), IPv4: &v4, IPv6: &v6, Tags: []string{t}} //nolint:gosec
+		//nolint:gosec
+		return &types.Node{ID: types.NodeID(i + 1), Hostname: fmt.Sprintf("n%d", i), IPv4: &v4, IPv6: &v6, Tags: []string{t}}
 	}
 
 	before := make(types.Nodes, 0, ciTags+common+ci)

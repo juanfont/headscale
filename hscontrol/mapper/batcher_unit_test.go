@@ -1333,7 +1333,8 @@ func TestConnectionEntry_ConcurrentSendAndClose(t *testing.T) {
 	// Close midway through
 
 	wg.Go(func() {
-		time.Sleep(1 * time.Millisecond) //nolint:forbidigo // concurrency test coordination
+		//nolint:forbidigo // concurrency test coordination
+		time.Sleep(1 * time.Millisecond)
 		entry.closed.Store(true)
 	})
 

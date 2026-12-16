@@ -182,7 +182,8 @@ func ParseTraceroute(output string) (Traceroute, error) {
 			firstSpace := strings.Index(remainder, " ")
 			if firstSpace > 0 {
 				firstPart := remainder[:firstSpace]
-				if _, err := strconv.ParseFloat(strings.TrimPrefix(firstPart, "<"), 64); err == nil { //nolint:noinlineerr
+				//nolint:noinlineerr
+				if _, err := strconv.ParseFloat(strings.TrimPrefix(firstPart, "<"), 64); err == nil {
 					latencyFirst = true
 				}
 			}
@@ -280,7 +281,8 @@ func IsCI() bool {
 // it's purely for observability and correlating log entries during the registration process.
 func GenerateRegistrationKey() (string, error) {
 	const (
-		registerKeyPrefix = "hskey-reg-" //nolint:gosec // This is a vanity key for logging, not a credential
+		//nolint:gosec // This is a vanity key for logging, not a credential
+		registerKeyPrefix = "hskey-reg-"
 		registerKeyLength = 64
 	)
 

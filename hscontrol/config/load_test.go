@@ -1185,7 +1185,8 @@ func TestPlainMap(t *testing.T) {
 		OIDC:                 types.OIDCConfig{ClientSecret: "file:/run/secret"},
 		DNSConfig: types.DNSConfig{
 			ExtraRecords: []tailcfg.DNSRecord{{Name: "a.example.com", Type: "A", Value: "100.64.0.1"}},
-			Challenge: types.DNSChallengeConfig{ProviderSettings: map[string]any{ //nolint:gosec // test markers, not credentials
+			//nolint:gosec // test markers, not credentials
+			Challenge: types.DNSChallengeConfig{ProviderSettings: map[string]any{
 				"name":      "acmedns",
 				"api_token": 123456,
 				"token":     "file:/run/token",
@@ -1597,7 +1598,8 @@ func TestReadConfig(t *testing.T) {
 		{
 			name:       "policy-path-is-loaded",
 			configPath: "testdata/policy-path-is-loaded-strict.yaml",
-			setup: func(t *testing.T, cfg *types.Config) (any, error) { //nolint:thelper // inline test closure
+			//nolint:thelper // inline test closure
+			setup: func(t *testing.T, cfg *types.Config) (any, error) {
 				err := Validate(cfg)
 				if err != nil {
 					return nil, err
@@ -1652,12 +1654,14 @@ func TestReadConfigFromEnv(t *testing.T) {
 				"HEADSCALE_DATABASE_SQLITE_WRITE_AHEAD_LOG": "false",
 				"HEADSCALE_PREFIXES_V4":                     "100.64.0.0/10",
 			},
-			setup: func(t *testing.T, cfg *types.Config) (any, error) { //nolint:thelper // inline test closure
+			//nolint:thelper // inline test closure
+			setup: func(t *testing.T, cfg *types.Config) (any, error) {
 				assert.Equal(t, types.LogLevel("trace"), cfg.Log.Level)
 				assert.Equal(t, "100.64.0.0/10", cfg.Prefixes.V4.String())
 				assert.False(t, cfg.Database.Sqlite.WriteAheadLog)
 
-				return nil, nil //nolint:nilnil // test setup returns nil to indicate no expected value
+				//nolint:nilnil // test setup returns nil to indicate no expected value
+				return nil, nil
 			},
 			want: nil,
 		},
@@ -1674,7 +1678,8 @@ func TestReadConfigFromEnv(t *testing.T) {
 				// "HEADSCALE_DNS_NAMESERVERS_SPLIT":  `{foo.bar.com: ["1.1.1.1"]}`,
 				// "HEADSCALE_DNS_EXTRA_RECORDS":      `[{ name: "prometheus.myvpn.example.com", type: "A", value: "100.64.0.4" }]`,
 			},
-			setup: func(t *testing.T, cfg *types.Config) (any, error) { //nolint:thelper // inline test closure
+			//nolint:thelper // inline test closure
+			setup: func(t *testing.T, cfg *types.Config) (any, error) {
 				return cfg.DNSConfig, nil
 			},
 			want: types.DNSConfig{
@@ -4088,7 +4093,8 @@ func stageCompat(t *testing.T, file, envFile string) string {
 	if file != "" {
 		data, err := os.ReadFile(file)
 		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(filepath.Join(dir, "config"+filepath.Ext(file)), data, 0o600)) //nolint:gosec // dir is t.TempDir()
+		//nolint:gosec // dir is t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "config"+filepath.Ext(file)), data, 0o600))
 	}
 
 	if envFile != "" {
