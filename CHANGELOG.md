@@ -778,6 +778,25 @@ An OAuth client secret also joins nodes, as `tskey-client-…?baseURL=<headscale
 
 See [the API docs](https://headscale.net/stable/ref/api/).
 
+<details>
+<summary>What the v2 API does</summary>
+
+- A device `name` is the MagicDNS FQDN without its trailing dot. The `user` of a tagged device is the creator of its join key, when known. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Devices report `connectedToControl`, `lastSeen` and `blocksIncomingConnections`. `fields=all` adds `sshEnabled`, `distro` and `clientConnectivity`. [#3649](https://github.com/juanfont/headscale/pull/3649)
+- `GET /device/{id}/attributes`, scoped `devices:posture_attributes:read`, reports `ip:publicAddress`: the source IP of the node's latest control connection. Behind a reverse proxy, set `trusted_proxies` or it reports the proxy. [#3419](https://github.com/juanfont/headscale/pull/3419)
+- Auth key lists hide spent, expired and revoked keys. An OAuth token needs `all=true` to list keys created without tokens. Tags do not limit lists. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- An auth key `expirySeconds` must be between 0 and 90 days, as Tailscale does. [#3254](https://github.com/juanfont/headscale/pull/3254)
+- A tagged OAuth client issues tokens only for its tags. Its `all` scope still lets a token create an OAuth client with other tags or none, as Tailscale does: give `all` only to a client that may have every tag. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- A tag write by an OAuth token needs permission for all current and requested tags, and it replaces the set. Disallowed tags return `400`. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- An OAuth client keeps its newest 1,000 tokens. At the limit, a new token invalidates the oldest, even before expiry. Use separate clients for long-lived integrations. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- `POST /tailnet/-/acl/validate` checks a policy. Terraform provider 0.29.3 and newer call it at plan time. [#3622](https://github.com/juanfont/headscale/pull/3622)
+- A policy write checks `If-Match` before the policy, as Tailscale does. [#3824](https://github.com/juanfont/headscale/pull/3824)
+- Settings report `routeSelection`, and `httpsEnabled` from `dns.certificates.enabled`. [#3649](https://github.com/juanfont/headscale/pull/3649) [#3554](https://github.com/juanfont/headscale/pull/3554)
+- A request body may be 64 KiB, or 1 MiB for a policy. A body read stops after five seconds. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Errors use Tailscale's text and content types. [#3649](https://github.com/juanfont/headscale/pull/3649)
+
+</details>
+
 ### Credentials stored in one table, hashed with SHA-256
 
 API keys, auth keys, OAuth clients and OAuth access tokens are now stored in one `credentials` table. Each secret is 256 random bits that the server makes. Headscale stores only its SHA-256 digest.
@@ -946,13 +965,8 @@ off by default. Every device registered before the upgrade is approved.
   with `false` unapproves a device. `authorized` on a device shows its
   approval. `GET /api/v2/tailnet/-/settings` shows `devicesApprovalOn`. Change
   the setting in the configuration file: `PATCH` accepts only the current value.
-- **BREAKING** for Terraform: `preauthorized` on a v2 key is now saved as sent.
-  Before, it always read `true`. Keys made before the upgrade are not
-  pre-approved. Terraform replaces a `tailscale_tailnet_key` that has
-  `preauthorized = true`, with a new secret, on the next apply. Add
-  `lifecycle { ignore_changes = [preauthorized] }` to keep the old key. An
-  OAuth client secret used as an auth key needs `preauthorized=true` for its
-  nodes to join without approval.
+- `preauthorized` on a v2 key decides whether its nodes join without approval. An
+  OAuth client secret used as an auth key needs `preauthorized=true`.
 
 See [Device approval](https://headscale.net/stable/ref/registration/#device-approval). [#3814](https://github.com/juanfont/headscale/pull/3814)
 
@@ -967,6 +981,8 @@ the `tailscale.com/cap/tailsql` app capability lets a user query it; see
 [`tailsql`](https://headscale.net/stable/ref/configuration-options/#tailsql). With
 `dns.certificates` it serves HTTPS.
 
+A policy must list the tag: add `"tag:tailsql": []` to `tagOwners`. Without it, Headscale logs `tailsql stopped` and serves no TailSQL until the tag is added and Headscale restarts. [#3755](https://github.com/juanfont/headscale/pull/3755)
+
 [#3679](https://github.com/juanfont/headscale/pull/3679)
 
 ### BREAKING
@@ -978,7 +994,7 @@ the `tailscale.com/cap/tailsql` app capability lets a user query it; see
 - API key IDs are renumbered, as all credential kinds now share one ID sequence. Scripts that delete API keys by ID should look IDs up again or name the key by its prefix, `headscale api keys delete <prefix>`. [#3352](https://github.com/juanfont/headscale/pull/3352)
 - Deleting a user now deletes its API keys, through every API, and clears the owner of its OAuth clients instead of leaving a dangling reference. [#3352](https://github.com/juanfont/headscale/pull/3352)
 - Policy writes delete older policies. Export history before the next write. Keep policy files in version control. Back up the database before upgrading. [#3619](https://github.com/juanfont/headscale/pull/3619)
-- Migrations add `nodes.auto_approved_routes`, `nodes.ephemeral`, and `credentials.created_by_token`. Existing route approvals count as manual. Nodes copy the ephemeral flag from their key. Migration cannot recover the flag if the key was already deleted. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Existing route approvals count as manual. Nodes copy the ephemeral flag from their key. The migration cannot recover the flag if the key was already deleted. [#3619](https://github.com/juanfont/headscale/pull/3619)
 
 #### Policy
 
@@ -987,7 +1003,9 @@ the `tailscale.com/cap/tailsql` app capability lets a user query it; see
 - Simplify policies above 100,000 destination/port-range combinations. Headscale rejects them on load and write. Count each `autogroup:internet` prefix. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Headscale refuses policy writes above 1,000,000 resolved destination entries. Each address or prefix counts once per port range. A dual-stack device contributes both addresses. `autogroup:self` repeats port rules for each matching source alias. App capabilities count destination prefixes, including those in companion rules. A rule whose sources match no device counts only its app capabilities. A via rule counts per router: each destination its approved routes overlap, once per port range. A tailnet that grows past the limit keeps the whole policy and logs a warning. [#3847](https://github.com/juanfont/headscale/pull/3847) [#3877](https://github.com/juanfont/headscale/pull/3877)
 - SSH `check` rejects tag or `autogroup:tagged` sources. Use user-owned sources or `accept`. Login `0` no longer means `root`. [#3619](https://github.com/juanfont/headscale/pull/3619)
-- `tests.accept` checks every resolved destination node. Narrow assertions where needed. Remove source address ranges from `tests` and `sshTests`. Replace `autogroup:member` in `sshTests` destinations. Offline `policy set` checks user references, `tests`, and `sshTests`. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- `tests.accept` checks every resolved destination node. Narrow assertions where needed. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Remove source address ranges from `tests` and `sshTests`. Replace `autogroup:member` in `sshTests` destinations. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Offline `policy set` checks user references, `tests`, and `sshTests`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - User references prefer provider identifier, then email, then username. Email owners win username conflicts. Ambiguous references fail writes, including grants and `nodeAttrs`. Startup and user updates log them and match nobody. Bare `@` matches nobody. Use stable provider identifiers. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Headscale rejects empty policy writes. Use `{}` to allow all. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - A policy without `acls` or `grants` allows only tailnet addresses and approved routes. Hosts outside the tailnet cannot connect to nodes. Use `autogroup:danger-all` to allow all addresses. [#3649](https://github.com/juanfont/headscale/pull/3649)
@@ -999,11 +1017,14 @@ the `tailscale.com/cap/tailsql` app capability lets a user query it; see
 
 #### Nodes and routes
 
-- An auth key is refused at registration once the policy no longer defines one of its tags, as Tailscale does. The client reports `key tagged with non-existent tag: <tag>`. The key stays valid, and nodes that already hold the tag keep it. Define the tag in `tagOwners` again or make a new key. Without a policy configured, tags are not checked. With a policy configured whose `tagOwners` lacks `"tag:tailsql"`, a fresh registration of TailSQL's node is refused: at startup with a new `tailsql.state_dir`, or with a node deleted while Headscale was down. Headscale then logs `tailsql stopped` and serves no TailSQL, and adding the tag with a policy reload does not bring it back. Add `"tag:tailsql": []` to `tagOwners` and restart headscale. A node already registered keeps working, and one deleted while Headscale runs joins again once the tag is listed. [#3755](https://github.com/juanfont/headscale/pull/3755)
+- An auth key is refused at registration once the policy no longer defines one of its tags, as Tailscale does. The client reports `key tagged with non-existent tag: <tag>`. The key stays valid, and nodes that already hold the tag keep it. Define the tag in `tagOwners` again or make a new key. Without a policy configured, tags are not checked. [#3755](https://github.com/juanfont/headscale/pull/3755)
 - A user who takes back a tagged node with a key of their own keeps its key expiry off, as Tailscale does. It keeps no expiry time either, also as Tailscale does. Before, it got the configured `node.expiry` from now. Turn key expiry on with the node's key expiry setting. [#3756](https://github.com/juanfont/headscale/pull/3756)
 - Deleting a user keeps tagged auth keys they created. Revoke them separately. Headscale clears only their creator reference. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Nodes keep their creation key's ephemeral flag across key changes and key deletion. A user claim that removes tags makes the node permanent. Otherwise, delete and register the node again to change its lifetime. [#3619](https://github.com/juanfont/headscale/pull/3619)
-- Clients can shorten expiry, including on tagged nodes. Logout expires tagged nodes. Reusing a node key keeps its expiry. Expired nodes must rotate node keys before login. Spent, expired, or revoked auth keys can only wake existing live nodes. They cannot change ownership, tags, keys, or expiry. Expiry or source-owner changes clear SSH check approvals. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Clients can shorten expiry, including on tagged nodes. Logout expires tagged nodes. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Reusing a node key keeps its expiry. Expired nodes must rotate node keys before login. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Spent, expired, or revoked auth keys can only wake existing live nodes. They cannot change ownership, tags, keys, or expiry. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Expiry or source-owner changes clear SSH check approvals. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Withdrawal removes routes granted only by auto-approval. Manual approvals and approvals made before this upgrade stay. Reapproval needs current policy or administrator approval. Registration rechecks auto-approval only after key rotation or route advertisement changes. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Route APIs and `autoApprovers.routes` reject host bits. Mask prefixes: `10.0.0.1/24` becomes `10.0.0.0/24`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Exit routes need access to an internet address. Private-only rules no longer offer exit routes. [#3619](https://github.com/juanfont/headscale/pull/3619)
@@ -1016,7 +1037,8 @@ the `tailscale.com/cap/tailsql` app capability lets a user query it; see
 - Two `via` grants with different tags for one source and one prefix serve the prefix from one router, elected over the routers of both grants, as Tailscale does. The source got no route before. [#3827](https://github.com/juanfont/headscale/pull/3827)
 - `app` grants never offer exit routes. Exit nodes list the sources of an `app` grant to an internet address, as Tailscale does. [#3656](https://github.com/juanfont/headscale/pull/3656)
 - HA and `via` groups choose the healthy, online router with the oldest control session. Reconnecting routers become standby. Routers that keep their session can regain routes. [#3619](https://github.com/juanfont/headscale/pull/3619)
-- Startup adds suffixes to duplicate names. The lowest node ID keeps its name. These changes stay in memory. Check MagicDNS names. Registrations and renames avoid extra DNS record names. Collision names fit 63 bytes. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Startup adds suffixes to duplicate names. The lowest node ID keeps its name. These changes stay in memory. Check MagicDNS names. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Registrations and renames avoid extra DNS record names. Collision names fit 63 bytes. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Startup refuses a node that has no address, or whose address another node also holds. Peers got an ambiguous address. Give each node an unused address from the configured prefixes in the nodes table. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - Peers see a disconnected node as offline after 15 seconds, not 10. HA failover starts 5 seconds later. [#3649](https://github.com/juanfont/headscale/pull/3649)
 
@@ -1043,16 +1065,10 @@ the `tailscale.com/cap/tailsql` app capability lets a user query it; see
 - Errors for unknown users or nodes, malformed input and duplicate names return the correct `404`, 400 or `409` instead of `500`. [#3324](https://github.com/juanfont/headscale/pull/3324)
 - The OpenAPI document is OpenAPI 3.1 at `/api/v1/openapi.yaml`, with docs at `/api/v1/docs`. It replaces Swagger 2.0 at `/swagger`. [#3324](https://github.com/juanfont/headscale/pull/3324)
 - Renaming a user (`headscale users set --name`, `POST /api/v1/user/{id}/rename/{name}`) returns `400` for an OIDC user, whose name comes from the identity provider, and for an invalid user name. Both used to be accepted. [#3642](https://github.com/juanfont/headscale/pull/3642)
-- The v2 API hides spent, expired, and revoked auth keys. OAuth key lists need `all=true` for keys created without tokens. Tags do not limit lists. The v1 API and `headscale auth keys list` hide revoked keys. `auth keys list --all` shows them. Deleting referenced ephemeral keys revokes them. Referenced rows stay. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- The v1 API and `headscale auth keys list` hide revoked keys. `auth keys list --all` shows them. Deleting an ephemeral key that a node refers to revokes it, and the record stays. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - A write to a node (rename, expiry, routes, tags) whose node was deleted after it was read is "not found" in every API, where it succeeded before. `/api/v1` answers `404` to approve, reject or register of an auth request that was answered or timed out already, and `400` to a register of an SSH check. [#3743](https://github.com/juanfont/headscale/pull/3743) [#3822](https://github.com/juanfont/headscale/pull/3822)
-- The v2 tag write of a device by an OAuth token, `POST /api/v2/device/{id}/tags`, is checked again when an admin changes the device between its check and its write. A device that keeps changing answers `409` with a message, not `500`: send the request again. [#3743](https://github.com/juanfont/headscale/pull/3743)
-- The v2 policy write, `POST /api/v2/tailnet/-/acl`, checks `If-Match` before the policy, as Tailscale does: an invalid policy sent with a stale ETag answers `412`, not `400`. With the current ETag it still answers `400`; `POST /api/v2/tailnet/-/acl/validate` is unchanged. [#3824](https://github.com/juanfont/headscale/pull/3824)
-- A tagged OAuth client issues tokens only for its tags. Its `all` scope still lets a token create an OAuth client with other tags or none, as Tailscale does: give `all` only to a client that may have every tag. OAuth retagging requires permission for all current and requested tags. It replaces the set. Disallowed tags return `400`. [#3619](https://github.com/juanfont/headscale/pull/3619)
-- OAuth clients keep their newest 1,000 tokens. At the limit, new tokens invalidate the oldest, even before expiry. Use separate clients for long-lived integrations. [#3619](https://github.com/juanfont/headscale/pull/3619)
-- A v2 device `name` contains the MagicDNS FQDN without its trailing dot. Tagged device `user` shows its join-key creator, when known. Admin-created tagged keys include `userId`. `fields=all` returns empty route lists as `[]`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - The API uses an approximate sliding limit of 100 requests per client address per 10 seconds across `/api/headscale/v0`, `/api/v2` and `/api/v1`; IPv6 counts per /64. A request over it answers `429` with `Retry-After`: `rate_limited` in API v0. Tune it with `api.rate_limit.requests` and `api.rate_limit.window`; `requests: 0` turns it off. The unix socket, which the CLI uses, is not limited. Behind a reverse proxy, set `trusted_proxies`, or every client counts as the proxy. [#3847](https://github.com/juanfont/headscale/pull/3847)
 - Policy checks run one at a time: a policy write, dry run or validation (every API) waits up to three seconds for the one running, then answers `503`, `unhealthy` with reason `policy_check_busy` in API v0, with `Retry-After` in v1 and v2. A reload waits its turn. [#3847](https://github.com/juanfont/headscale/pull/3847)
-- The v2 API limits schema-validated bodies to 64 KiB. ACL writes and validation allow 1 MiB. Body reads stop after five seconds. Unknown `keyType` returns `400`. Schema-validation details omit submitted values and list at most 20 entries. [#3619](https://github.com/juanfont/headscale/pull/3619)
 
 #### Configuration keys
 
@@ -1277,22 +1293,15 @@ Every option below is under `services.headscale`.
 
 #### API
 
-- The v2 API sorts device lists by name. Devices report `connectedToControl`, `lastSeen` and `blocksIncomingConnections`. `fields=all` adds `sshEnabled`, `distro` and `clientConnectivity`. The API adds `POST /device/{id}/expire`. Settings report `routeSelection`. Errors use Tailscale's text and content types. A JSON policy read returns valid JSON. [#3649](https://github.com/juanfont/headscale/pull/3649)
-- The v2 API reports `connectedToControl: true` for an expired device that still polls control, as Tailscale does. [#3736](https://github.com/juanfont/headscale/pull/3736)
-- The v2 API adds `GET /device/{id}/attributes`, scoped `devices:posture_attributes:read`. It reports `ip:publicAddress`: the source IP of the node's latest control connection, stored on the node. Behind a reverse proxy, set `trusted_proxies` or it reports the proxy. [#3419](https://github.com/juanfont/headscale/pull/3419)
 - Expiring or deleting a non-existent auth key returns an error instead of silently succeeding. [#3324](https://github.com/juanfont/headscale/pull/3324)
 - `POST /api/v1/node/backfillips` sends the new IPs to connected clients. The `headscale nodes backfillips` command is removed (see "CLI redesigned"). [#3501](https://github.com/juanfont/headscale/pull/3501)
-- The v2 tailnet setting `httpsEnabled` reports `dns.certificates.enabled`. [#3554](https://github.com/juanfont/headscale/pull/3554)
-- The v2 API adds the `acl/validate` endpoint, which Terraform provider 0.29.3 and newer call to check `tailscale_acl` at plan time. Before it, those releases failed with `invalid character 'p' after top-level value`. [#3622](https://github.com/juanfont/headscale/pull/3622)
 - The v1 API stores an API key or auth key created without `expiration` as one that never expires, and reports its expiration as `null`. It was stored as already expired and rejected on first use. The CLI always sends an expiration and was not affected. Keys created this way before stay expired. Create new ones. [#3254](https://github.com/juanfont/headscale/pull/3254)
-- The v2 API accepts an auth key create that leaves out `tags`, as Tailscale does. [#3254](https://github.com/juanfont/headscale/pull/3254)
-- The v2 API refuses an auth key `expirySeconds` below 0 or above 90 days, as Tailscale does. A negative value used to mean 90 days. [#3254](https://github.com/juanfont/headscale/pull/3254)
 - The v1 API returns `409 Conflict`, not `500`, when a user create or rename asks for a name another local user has. Its OpenAPI document declares the `409`. A name that only OIDC users hold stays allowed. [#3717](https://github.com/juanfont/headscale/pull/3717) [#3736](https://github.com/juanfont/headscale/pull/3736)
 - The v1 API reads requests and answers as 0.29 did, so web UIs keep working: error bodies, query parameters and body member names are unchanged. [#3748](https://github.com/juanfont/headscale/pull/3748)
 - The generated Go client `gen/client/v1` is removed, as nothing in Headscale calls `/api/v1` any more. Generate a client from `/api/v1/openapi.yaml`, or move to API v0. [#3743](https://github.com/juanfont/headscale/pull/3743)
 - `/api/v1/auth/approve` approves only an SSH check. It returns `400` for a pending node registration. Approving one finished the login without creating its node, so its client started over. [#3757](https://github.com/juanfont/headscale/pull/3757)
-- `GET /api/v1/node` and the v2 user list stay consistent during a route failover. Before, a prefix could be listed under two routers, or under none. [#3829](https://github.com/juanfont/headscale/pull/3829)
-- Of two concurrent deletes of one node, `DELETE /api/v1/node/{id}` and `DELETE /api/v2/device/{id}` answer the one that finds the node gone with `404`, as a later delete already was, not with success. [#3842](https://github.com/juanfont/headscale/pull/3842)
+- `GET /api/v1/node` stays consistent during a route failover. Before, a prefix could be listed under two routers, or under none. [#3829](https://github.com/juanfont/headscale/pull/3829)
+- Of two concurrent deletes of one node, `DELETE /api/v1/node/{id}` answers the one that finds the node gone with `404`, not with success. [#3842](https://github.com/juanfont/headscale/pull/3842)
 
 #### Configuration
 
