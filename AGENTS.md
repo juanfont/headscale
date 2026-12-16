@@ -61,13 +61,16 @@ zizmor, `golangci-lint --new-from-rev=HEAD~1`, vendor hash). Never skip them
   the record; use it only for DB writes and mutable working copies.
   `grep AsStruct hscontrol/api` must come back empty.
 
-- **Line length 88 in the new packages only.** `golines` wraps
-  `cmd/headscale/cli/`, `cmdline/`, `client/`, `hscontrol/api/headscale/v0/`
-  and `hscontrol/offline/` (the `path-except` rule in `.golangci.yaml`); the
-  rest of the tree has no limit. `make fmt` and the hook keep that scope;
-  `golangci-lint fmt` ignores it and rewraps old files. A `//nolint` goes on
-  its own line above a statement golines may split: a trailing one moves to
-  the statement's last line and stops covering the line it was for.
+- **Line length 90.** `golines` wraps the whole tree and never joins lines;
+  the `wrapform` linter (`tools/wrapform`) keeps wraps consistent: a list
+  splits all its items or none, neighbour calls of one function share one
+  shape, a call is one line or one argument per line. `make fmt` fixes both.
+  `wrapform` is built into the golangci-lint of `nix develop`
+  (`nix/golangci-lint.nix`); any other golangci-lint fails on the config.
+  Comments and `//nolint` go on their own line above a statement golines may
+  split: a trailing one counts toward the width, and on a split a `//nolint`
+  moves to the last line and stops covering the line it was for.
+  `golangci-lint fmt` regroups some imports that lint accepts.
 
 - **CLI layers.** `cmdline` (the parser) ← `cmdline/command` and
   `cmdline/table` (generic: no Headscale import but `cmdline/...`, held by
