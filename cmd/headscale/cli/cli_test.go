@@ -1152,6 +1152,7 @@ Local commands:
   generate cli-reference   Print the reference page of the command line
   generate man   Print the man page
   generate grafana-dashboard   Print the Grafana dashboard for the metrics of this version
+  generate prometheus-rules   Print the Prometheus alert rules for the metrics of this version
   completion <shell>   Print the completion script of a shell
 
 Server commands:
@@ -1275,6 +1276,7 @@ var dockerExempt = map[string]string{
 	"generate cli-reference":     "local: prints the reference page of the tree; the check of generated files runs it",
 	"generate man":               "local: prints the man page of the tree; the check of generated files runs it",
 	"generate grafana-dashboard": "local: prints the dashboard of the metrics; the check of generated files runs it",
+	"generate prometheus-rules":  "local: prints the alert rules of the metrics; the check of generated files runs it",
 }
 
 // shellSplit cuts a shell line into its simple commands.

@@ -215,6 +215,28 @@ var generateCases = []cliCase{
 		args: "generate grafana-dashboard",
 		want: committed("../../../docs/ref/grafana-dashboard.json"),
 	},
+	{
+		name: "prometheus-rules is the committed rule file",
+		args: "generate prometheus-rules",
+		want: committed("../../../docs/ref/prometheus-rules.yaml"),
+	},
+	{
+		name: "prometheus-rules --job selects that job",
+		args: "generate prometheus-rules --job hs-prod",
+		want: func(tb testing.TB, _ *fixture, r result) string {
+			tb.Helper()
+			require.Contains(tb, r.stdout, `up{job="hs-prod"}`)
+			require.NotContains(tb, r.stdout, `job="headscale"`)
+
+			return r.stdout
+		},
+	},
+	{
+		name:   "prometheus-rules needs a job",
+		args:   "generate prometheus-rules --job=",
+		code:   1,
+		stderr: "Error: --job must not be empty: the rules would select no series and never fire.\n",
+	},
 
 	{
 		name:   "gen points here",

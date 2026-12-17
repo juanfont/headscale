@@ -1806,6 +1806,7 @@ func TestVerbatimCommands(t *testing.T) {
 		"generate cli-reference":     file,
 		"generate man":               file,
 		"generate grafana-dashboard": file,
+		"generate prometheus-rules":  file,
 	}
 
 	for _, c := range Tree().Commands() {

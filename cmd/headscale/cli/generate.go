@@ -16,6 +16,7 @@ import (
 //go:generate sh -c "go run .. generate cli-reference > ../../../docs/ref/cli.md"
 //go:generate sh -c "go run .. generate man > ../../../docs/ref/headscale.1"
 //go:generate sh -c "go run .. generate grafana-dashboard > ../../../docs/ref/grafana-dashboard.json"
+//go:generate sh -c "go run .. generate prometheus-rules > ../../../docs/ref/prometheus-rules.yaml"
 
 var generateGroup = command.Group{
 	Name:     "generate",
@@ -28,6 +29,7 @@ var generateGroup = command.Group{
 		generateCLIReference,
 		generateMan,
 		generateGrafanaDashboard,
+		generatePrometheusRules,
 	},
 }
 
@@ -36,6 +38,9 @@ type (
 		NoDocs  bool `flag:"no-docs" help:"Leave out the documentation comments"`
 		Running bool `flag:"running" help:"Print the running server's configuration, secrets removed, instead of the defaults"`
 		Minimal bool `flag:"minimal" help:"Print only the keys every server must set"`
+	}
+	generatePrometheusRulesIn struct {
+		Job string `default:"headscale" flag:"job" help:"The Prometheus scrape job of the headscale servers the rules watch"`
 	}
 	generateNixOSOptionsIn struct {
 		Release bool `flag:"release" help:"Stamp the version and commit of this binary, which must be a clean build of a known commit"`
@@ -46,6 +51,10 @@ type (
 // the server.
 //
 //nolint:staticcheck // a sentence of the CLI
+var errNoJob = errors.New(
+	"--job must not be empty: the rules would select no series and never fire.",
+)
+
 var errMinimalRunning = errors.New(
 	"--minimal and --running cannot be given together: the running configuration has every key.",
 )
@@ -207,3 +216,37 @@ check fails when the committed copy is stale.`,
 		return command.Text(b), err
 	},
 })
+
+var generatePrometheusRules = command.New(
+	command.Spec[generatePrometheusRulesIn, command.Text]{
+		Name:  "prometheus-rules",
+		Short: "Print the Prometheus alert rules for the metrics of this version",
+		Long: `Print a Prometheus rule file, as YAML, with the alert rules for the
+metrics that this version of headscale serves. Load it with rule_files in
+the Prometheus configuration. Every rule selects the scrape job given with
+--job; most name the panel of the Grafana dashboard that charts what they
+watch. The dashboard's Alerts panel shows the rules that fire.
+
+It is made from the code that defines the metrics and the dashboard, so take
+the rules of the version you run. It is committed, for the job "headscale",
+as docs/ref/prometheus-rules.yaml. A check fails when the committed copy is
+stale.`,
+		Example: []string{
+			"headscale generate prometheus-rules > headscale.rules.yaml",
+			"headscale generate prometheus-rules --job hs-prod",
+		},
+		Local: true,
+		Valid: func(in generatePrometheusRulesIn) error {
+			if in.Job == "" {
+				return errNoJob
+			}
+
+			return nil
+		},
+		Run: func(_ command.Ctx, in generatePrometheusRulesIn) (command.Text, error) {
+			b, err := grafana.RulesYAML(in.Job)
+
+			return command.Text(b), err
+		},
+	},
+)
