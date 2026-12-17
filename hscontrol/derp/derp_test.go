@@ -7,10 +7,78 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 	"tailscale.com/tailcfg"
 )
+
+func TestGetDERPMapNodeOrderStableAcrossRefreshes(t *testing.T) {
+	nodes := func(regionID tailcfg.DERPRegionID, names ...string) []*tailcfg.DERPNode {
+		out := make([]*tailcfg.DERPNode, 0, len(names))
+		for _, name := range names {
+			out = append(out, &tailcfg.DERPNode{Name: name, RegionID: regionID})
+		}
+
+		return out
+	}
+
+	tests := []struct {
+		name       string
+		baseDomain string
+		serverURL  string
+		derpMap    *tailcfg.DERPMap
+	}{
+		{
+			name:       "single region with six nodes",
+			baseDomain: "example.com",
+			derpMap: &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
+				1: {RegionID: 1, Nodes: nodes(1, "1a", "1b", "1c", "1d", "1e", "1f")},
+			}},
+		},
+		{
+			name:       "multiple regions with several nodes",
+			baseDomain: "example.com",
+			derpMap: &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
+				1: {RegionID: 1, Nodes: nodes(1, "1a", "1b", "1c", "1d")},
+				2: {RegionID: 2, Nodes: nodes(2, "2a", "2b", "2c")},
+				9: {RegionID: 9, Nodes: nodes(9, "9a", "9b", "9c", "9d", "9e")},
+			}},
+		},
+		{
+			name:      "without base domain",
+			serverURL: "https://headscale.example.com",
+			derpMap: &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
+				1: {RegionID: 1, Nodes: nodes(1, "1a", "1b", "1c", "1d", "1e", "1f")},
+			}},
+		},
+	}
+
+	const refreshes = 4
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			viper.Set("dns.base_domain", tt.baseDomain)
+			viper.Set("server_url", tt.serverURL)
+
+			defer viper.Reset()
+
+			cfg := types.DERPConfig{DERPMap: tt.derpMap}
+
+			first, err := GetDERPMap(cfg)
+			require.NoError(t, err)
+
+			for refresh := 1; refresh < refreshes; refresh++ {
+				got, err := GetDERPMap(cfg)
+				require.NoError(t, err)
+
+				if diff := cmp.Diff(first, got); diff != "" {
+					t.Errorf("refresh %d changed the DERP map (-first +got):\n%s", refresh, diff)
+				}
+			}
+		})
+	}
+}
 
 func TestShuffleDERPMapDeterministic(t *testing.T) {
 	tests := []struct {
@@ -249,8 +317,6 @@ func TestShuffleDERPMapDeterministic(t *testing.T) {
 
 			defer viper.Reset()
 
-			resetDerpRandomForTesting()
-
 			testMap := tt.derpMap.View().AsStruct()
 			shuffleDERPMap(testMap)
 
@@ -315,7 +381,6 @@ func TestShuffleDERPMapEdgeCases(t *testing.T) {
 
 func TestShuffleDERPMapWithoutBaseDomain(t *testing.T) {
 	viper.Reset()
-	resetDerpRandomForTesting()
 
 	derpMap := &tailcfg.DERPMap{
 		Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{

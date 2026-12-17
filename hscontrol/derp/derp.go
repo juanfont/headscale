@@ -13,8 +13,6 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
-	"sync"
-	"time"
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
@@ -147,38 +145,22 @@ func shuffleDERPMap(dm *tailcfg.DERPMap) {
 
 	slices.Sort(ids)
 
+	rnd := derpRandom()
+
 	for _, id := range ids {
 		region := dm.Regions[id]
 		if len(region.Nodes) == 0 {
 			continue
 		}
 
-		derpRandom().Shuffle(len(region.Nodes), reflect.Swapper(region.Nodes))
+		rnd.Shuffle(len(region.Nodes), reflect.Swapper(region.Nodes))
 	}
 }
 
 var crc64Table = crc64.MakeTable(crc64.ISO)
 
-var (
-	derpRandomInst *rand.Rand
-	derpRandomMu   sync.Mutex
-)
-
 func derpRandom() *rand.Rand {
-	derpRandomMu.Lock()
-	defer derpRandomMu.Unlock()
+	seed := cmp.Or(viper.GetString("dns.base_domain"), viper.GetString("server_url"))
 
-	if derpRandomInst == nil {
-		seed := cmp.Or(viper.GetString("dns.base_domain"), time.Now().String())
-		derpRandomInst = rand.New(rand.NewSource(int64(crc64.Checksum([]byte(seed), crc64Table)))) //nolint:gosec // weak random is fine for DERP scrambling
-	}
-
-	return derpRandomInst
-}
-
-func resetDerpRandomForTesting() {
-	derpRandomMu.Lock()
-	defer derpRandomMu.Unlock()
-
-	derpRandomInst = nil
+	return rand.New(rand.NewSource(int64(crc64.Checksum([]byte(seed), crc64Table)))) //nolint:gosec // weak random is fine for DERP scrambling
 }
