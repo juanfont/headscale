@@ -1,6 +1,7 @@
-// Package grafana builds the Grafana dashboard for Headscale's Prometheus
-// metrics. It lives beside the code that registers those metrics, so a
-// renamed metric and the panel that charts it change in one commit.
+// Package grafana builds the Grafana dashboard and the Prometheus alert
+// rules for Headscale's metrics. It lives beside the code that registers
+// those metrics, so a renamed metric, the panel that charts it and the
+// alert that watches it change in one commit.
 package grafana
 
 import (
@@ -16,19 +17,60 @@ import (
 // /d/headscale keep working across versions.
 const UID = "headscale"
 
-// Long-lived requests: a streaming map poll lasts as long as the node is
-// online and an SSH check action waits for a human, so their duration is
-// session length, not latency. The noise upgrade and DERP hand the
-// connection off. Latency panels leave all of them out.
-const shortLived = `endpoint!~"POST /machine/map|POST /ts2021|` +
-	`GET /machine/ssh/action/.*|GET /derp.*"`
+// Requests whose time is not Headscale's: a streaming map poll lasts as
+// long as the node is online; an SSH check action and a registration
+// follow-up wait for a human; the noise upgrades (POST, and GET for
+// WebSocket clients) and DERP hand the connection off. Latency panels
+// leave them out.
+const shortLived = `endpoint!~"POST /machine/map|POST /machine/register|` +
+	`(GET|POST) /ts2021|GET /machine/ssh/action/.*|GET /derp.*"`
 
-// Map polls and noise requests are the only HTTP/2 traffic: clients speak
-// it inside the noise tunnel, and a streaming poll stays in flight for as
-// long as the node is connected. Short noise requests add a blip.
-var connected = sumBy("", metric("http_requests_inflight", `proto="HTTP/2.0"`))
+// served are the requests the error share counts: all but health probes,
+// whose volume would hide the failures of real requests.
+const served = `endpoint!~"GET /health|GET /metrics"`
+
+// serverError is a 5xx Headscale did not mean as an answer: 501 is the
+// deliberate reply to client features Headscale does not implement.
+const serverError = `status=~"5..", status!="501"`
+
+var connected = sumBy("", metric("headscale_nodes_connected"))
 
 var registered = sumBy("", metric("headscale_nodestore_nodes"))
+
+// cpuShare and fdShare are how near each server is to its CPU and file
+// descriptor limits.
+var (
+	cpuShare = "rate(" + metric("process_cpu_seconds_total") + rateWin +
+		") / on (job, instance) " + metric("go_sched_gomaxprocs_threads")
+	fdShare = metric("process_open_fds") + " / " + metric("process_max_fds")
+)
+
+// apiErrors is the share of requests Headscale failed, streams included.
+func apiErrors(by string) string {
+	return share(
+		rate(by, "http_requests_total", served, serverError),
+		rate(by, "http_requests_total", served),
+	)
+}
+
+// loginErrors is the share of register requests Headscale failed.
+func loginErrors(by string) string {
+	return share(
+		rate(by, "headscale_register_requests_total", `result="error"`),
+		rate(by, "headscale_register_requests_total"),
+	)
+}
+
+// share is part over whole. With no part series, as with no errors yet,
+// the share is 0, not empty.
+func share(part, whole string) string {
+	return "(" + part + " or " + whole + " * 0) / " + whole
+}
+
+// firing is the alerts of `headscale generate prometheus-rules` that fire
+// now. Prometheus writes ALERTS for every rule it evaluates; it keeps the
+// rule's job and instance.
+var firing = metric("ALERTS", `alertstate="firing"`, `alertname=~"Headscale.+"`)
 
 // JSON is the dashboard as indented JSON for file provisioning or import.
 func JSON() ([]byte, error) {
@@ -74,20 +116,23 @@ func Build() (dashboard.Dashboard, error) {
 			"Job",
 			"label_values(headscale_nodestore_nodes, job)",
 		)).
+		// One server at a time: the tiles add or take the max over what is
+		// selected, and two servers' numbers in one tile mean nothing.
 		WithVariable(labelVariable(
 			instanceVar,
-			"Instance",
-			`label_values(headscale_nodestore_nodes{job=~"$job"}, instance)`,
-		)).
+			"Headscale",
+			`label_values(headscale_nodestore_nodes{job="$job"}, instance)`,
+		).
+			Description("The Headscale server to show. Job narrows the list " +
+				"when Prometheus scrapes several.")).
 		WithVariable(labelVariable(
 			nodeVar,
 			"Host (node_exporter)",
 			"label_values(node_uname_info, instance)",
 		).
-			IncludeAll(false).
-			Description("The node_exporter targets of the machines that run " +
-				"Headscale, for the Host row. Its port differs from " +
-				"Headscale's, so it cannot follow Instance.")).
+			Description("The node_exporter target of the machine that runs " +
+				"the selected Headscale, for the Host row. Its port differs " +
+				"from Headscale's, so pick it by hand.")).
 		Annotation(dashboard.NewAnnotationQueryBuilder().
 			Name("Restarts").
 			Datasource(promDS()).
@@ -96,13 +141,24 @@ func Build() (dashboard.Dashboard, error) {
 			Expr("changes(" + metric("process_start_time_seconds") + "[2m]) > 0").
 			Step("1m").
 			TitleFormat("Headscale restarted").
+			TextFormat("{{instance}}")).
+		Annotation(dashboard.NewAnnotationQueryBuilder().
+			Name("Alerts").
+			Datasource(promDS()).
+			Enable(true).
+			IconColor("red").
+			Expr(firing).
+			Step("1m").
+			TitleFormat("{{alertname}}").
 			TextFormat("{{instance}}"))
 
 	for _, row := range []func(*dashboard.DashboardBuilder){
 		overview,
-		nodes,
-		traffic,
+		service,
+		capacity,
 		updates,
+		sessions,
+		traffic,
 		nodeStore,
 		process,
 		goRuntime,
@@ -119,119 +175,228 @@ func labelVariable(name, label, q string) *dashboard.QueryVariableBuilder {
 		Label(label).
 		Datasource(promDS()).
 		Query(dashboard.StringOrMap{String: new(q)}).
-		Multi(true).
-		// No custom all value: ".*" would also match other jobs' Go and
-		// process metrics.
-		IncludeAll(true).
+		// One value, no All: panels match it exactly, and a tile over two
+		// servers means nothing.
+		Multi(false).
+		IncludeAll(false).
 		Refresh(dashboard.VariableRefreshOnTimeRangeChanged).
 		Sort(dashboard.VariableSortAlphabeticalAsc)
 }
 
+// overview is the top of the dashboard: what users feel and how much
+// headroom is left. Its tiles read signals named for what they mean, not
+// for the code that makes them today, so they keep their meaning across
+// versions; the rows below are for finding why.
 func overview(b *dashboard.DashboardBuilder) {
-	b.WithRow(dashboard.NewRowBuilder("Overview: is Headscale serving its nodes?")).
+	b.WithRow(dashboard.NewRowBuilder("Health: what users feel, and the headroom left")).
 		WithPanel(tile(
-			"Status",
-			"Whether Prometheus could scrape every selected server. Down means "+
-				"the process is gone or /metrics on metrics_listen_addr is "+
-				"unreachable; every other panel then goes stale.",
-			"",
-			"min("+metric("up")+")",
-		).
-			Mappings([]dashboard.ValueMapping{
-				text("0", "Down", "red"),
-				text("1", "Up", "green"),
-			}).
-			GraphMode(common.BigValueGraphModeNone).
-			Thresholds(worseBelow(1, 1)).
-			Span(3)).
-		WithPanel(tile(
-			"Uptime",
-			"Time since the most recent start of a selected server. A small "+
-				"value you did not cause is a crash loop: read the log for the "+
-				"panic or the fatal error. Restarts are marked on every graph.",
+			"Update delay (p95)",
+			"Time from a change (a peer joins, a route or the policy "+
+				"changes) to the nodes it concerns getting it. This is what "+
+				"users feel as \"the new device does not show up\". Changes "+
+				"go out every tuning.batch_change_delay, so most wait part "+
+				"of that; a slow client draining its stream adds its own "+
+				"wait.",
 			units.Seconds,
-			"time() - max("+metric("process_start_time_seconds")+")",
+			quantile("0.95", "", "headscale_node_update_delay_seconds"),
 		).
-			GraphMode(common.BigValueGraphModeNone).
-			Thresholds(worseBelow(300, 3600)).
-			Span(3)).
+			NoValue("No updates").
+			Thresholds(worseAbove(updateDelayLimit*2/5, updateDelayLimit)).
+			Span(6)).
 		WithPanel(tile(
-			"Nodes",
-			"Nodes registered in the node store, online or not. Falling to "+
-				"zero while Headscale runs is the mark of a wiped or wrongly "+
-				"restored database.",
-			units.Short,
-			registered,
-		).Span(3)).
-		WithPanel(tile(
-			"Connected",
-			"Nodes holding a streaming map poll right now: the ones that "+
-				"get updates as they happen. Counted from HTTP/2 requests in "+
-				"flight, which inside the noise tunnel are map polls and a "+
-				"short blip of other noise requests.",
-			units.Short,
-			connected,
-		).Span(3)).
-		WithPanel(tile(
-			"Connected share",
-			"Connected nodes over registered nodes. Its usual level depends on "+
-				"the tailnet: laptops sleep, servers do not. A sudden drop with "+
-				"Headscale up means nodes cannot reach it: check the reverse "+
-				"proxy, TLS and the DERP map.",
-			units.Percent,
-			"100 * ("+connected+") / ("+registered+")",
+			"Login failures",
+			"Share of register requests (logins, key refreshes, logouts) "+
+				"that failed in Headscale. A refused key is the client's "+
+				"doing and does not count. Any failure is in the log.",
+			units.PercentUnit,
+			loginErrors(""),
 		).
-			Max(100).
-			Min(0).
-			Thresholds(worseBelow(25, 50)).
-			Span(3)).
+			Decimals(1).
+			NoValue("No logins").
+			Thresholds(worseAbove(serverErrorLimit/5, serverErrorLimit)).
+			Span(6)).
 		WithPanel(tile(
-			"Server errors",
-			"HTTP 5xx answers over the selected time range, all endpoints. "+
-				"Any of them is a bug or a failing database: the log line has "+
-				"the request ID.",
-			units.Short,
-			"sum(increase("+metric("http_requests_total", `status=~"5.."`)+
-				"[$__range])) or vector(0)",
+			"API errors",
+			"Share of HTTP requests Headscale failed (5xx), map streams "+
+				"included, health probes left out. 501 is the deliberate "+
+				"answer to client features Headscale lacks, so it does not "+
+				"count. A failed login answers 200: see Login failures.",
+			units.PercentUnit,
+			apiErrors(""),
 		).
-			GraphMode(common.BigValueGraphModeNone).
-			Thresholds(worseAbove(1, 10)).
-			Span(3)).
-		WithPanel(tile(
-			"Write queue",
-			"Node store writes waiting to be applied. Writes are batched, so "+
-				"short spikes are normal; a queue that stays up means writes "+
-				"arrive faster than snapshots can be rebuilt.",
-			units.Short,
-			"max("+metric("headscale_nodestore_queue_depth")+")",
-		).
-			Thresholds(worseAbove(5, 20)).
-			Span(3)).
+			Decimals(1).
+			NoValue("No requests").
+			Thresholds(worseAbove(serverErrorLimit/5, serverErrorLimit)).
+			Span(6)).
 		WithPanel(tile(
 			"API p99",
-			"99th percentile time to answer a request that is not a "+
-				"long-lived stream (map poll, noise upgrade, SSH check, DERP). "+
-				"Above a second, clients feel it as slow logins and slow CLI.",
+			"99th percentile time to answer an HTTP request, left out "+
+				"what waits on a human or a stream: map polls, registration "+
+				"follow-ups, SSH checks, noise upgrades and DERP. Above a "+
+				"second, the web pages and the remote CLI feel slow.",
 			units.Seconds,
 			quantile("0.99", "", "http_request_duration_seconds", shortLived),
 		).
 			Thresholds(worseAbove(0.5, 2)).
-			Span(3))
+			Span(6)).
+		WithPanel(tile(
+			"CPU",
+			"CPU used over GOMAXPROCS: the share of the CPU Go may use, "+
+				"which follows a container CPU limit. Near the top, every update "+
+				"and request waits: give Headscale more CPU. Go uses at least 2 "+
+				"threads, so under a limit below 2 cores this reads low.",
+			units.PercentUnit,
+			"max("+cpuShare+")",
+		).
+			Decimals(1).
+			Thresholds(worseAbove(cpuLimit*3/4, cpuLimit)).
+			Span(6)).
+		WithPanel(tile(
+			"Memory",
+			"Memory Go manages over GOMEMLIMIT, the limit the GC counts "+
+				"against. Near the top the GC runs all the time, and past "+
+				"the container's limit the OOM killer stops Headscale. "+
+				"Without GOMEMLIMIT there is no limit to measure against: set "+
+				"it a little under the container's or host's memory.",
+			units.PercentUnit,
+			"max(("+metric("go_memstats_sys_bytes")+" - "+
+				metric("go_memstats_heap_released_bytes")+") / ("+
+				metric("go_gc_gomemlimit_bytes")+" < 1e18))",
+		).
+			Decimals(1).
+			NoValue("Set GOMEMLIMIT").
+			Thresholds(worseAbove(0.7, 0.9)).
+			Span(6)).
+		WithPanel(tile(
+			"File descriptors",
+			"Open file descriptors over the limit. "+
+				"Every connected node holds one; at the limit new nodes "+
+				"cannot connect.",
+			units.PercentUnit,
+			"max("+fdShare+")",
+		).
+			Decimals(1).
+			Thresholds(worseAbove(fdLimit*7/8, fdLimit)).
+			Span(6)).
+		WithPanel(tile(
+			"Write queue",
+			"Node store writes waiting to be applied. Short spikes are "+
+				"normal; a queue that stays up means writes arrive faster "+
+				"than Headscale applies them.",
+			units.Short,
+			"max("+metric("headscale_nodestore_queue_depth")+")",
+		).
+			Thresholds(worseAbove(queueBacklog/2, queueBacklog)).
+			Span(6)).
+		WithPanel(tile(
+			"Alerts",
+			"Headscale's alert rules that fire now, one box per alert and "+
+				"server; the Alerts annotation marks them on every graph. Each "+
+				"alert names the panel that charts what it watches. Also empty "+
+				"when Prometheus does not load the rules of "+
+				"`headscale generate prometheus-rules`.",
+			"",
+			"max by (alertname, instance) ("+firing+")",
+		).
+			Span(24).
+			Height(3).
+			GraphMode(common.BigValueGraphModeNone).
+			TextMode(common.BigValueTextModeValueAndName).
+			DisplayName("${__field.labels.alertname}").
+			Mappings([]dashboard.ValueMapping{text("1", "Firing", "red")}).
+			// Green is the empty panel's colour: a firing alert maps to red.
+			Thresholds(steps("green")).
+			NoValue("No alert firing"))
 }
 
-func nodes(b *dashboard.DashboardBuilder) {
-	b.WithRow(dashboard.NewRowBuilder("Nodes: who is connected, and is it stable?")).
+// service is the overview's service tiles over time.
+func service(b *dashboard.DashboardBuilder) {
+	b.WithRow(dashboard.NewRowBuilder("Service: how fast nodes get changes, and do logins work?")).
+		WithPanel(limited(
+			graph(
+				"Update delay",
+				"Time from a change to the nodes it concerns getting it, as "+
+					"percentiles over all nodes and changes, and how long the "+
+					"oldest change still waiting has waited. p99 rising alone "+
+					"is a few slow nodes or large maps; all rising together is "+
+					"a server out of CPU or a backlog (Write queue). Oldest "+
+					"waiting climbing while the percentiles stop is a stuck "+
+					"server: nothing is delivered to measure.",
+				units.Seconds,
+				query(quantile("0.5", "", "headscale_node_update_delay_seconds"), "p50"),
+				query(quantile("0.95", "", "headscale_node_update_delay_seconds"), "p95"),
+				query(quantile("0.99", "", "headscale_node_update_delay_seconds"), "p99"),
+				query(
+					sumBy("", metric("headscale_node_update_oldest_waiting_seconds")),
+					"oldest waiting",
+				),
+			),
+			worseAbove(updateDelayLimit*2/5, updateDelayLimit),
+		)).
+		WithPanel(stacked(
+			"Logins",
+			"Register requests per second by kind and result. \"refused\" is "+
+				"an expired, unknown or wrong key, or a login rejected or not "+
+				"finished in time; \"error\" is Headscale failing. "+
+				"\"interactive ok\" is a login URL handed out; \"followup "+
+				"ok\" is a login done. A burst of \"refresh\" is nodes "+
+				"restarting.",
+			units.RequestsPerSecond,
+			query(
+				rate("kind, result", "headscale_register_requests_total"),
+				"{{kind}} {{result}}",
+			),
+		)).
+		WithPanel(limited(
+			graph(
+				"API errors",
+				"Share of HTTP requests Headscale failed (5xx but 501), and "+
+					"of logins that failed in Headscale. Errors by endpoint, "+
+					"in the HTTP row, names the route.",
+				units.PercentUnit,
+				query(apiErrors(""), "HTTP requests"),
+				query(loginErrors(""), "logins"),
+			).Min(0).Max(1).Span(24),
+			worseAbove(serverErrorLimit/5, serverErrorLimit),
+		))
+}
+
+// capacity is the load per node, to size a server for a tailnet that
+// grows.
+func capacity(b *dashboard.DashboardBuilder) {
+	b.WithRow(dashboard.NewRowBuilder("Capacity: what each node costs, to plan the server")).
 		WithPanel(graph(
-			"Registered and connected nodes",
-			"Registered nodes against the ones holding a streaming map poll. "+
-				"The gap is offline nodes. Connected falling in a step while "+
-				"registered holds is an outage between nodes and Headscale; "+
-				"connected falling to zero at a restart and climbing back is "+
-				"nodes reconnecting.",
+			"Nodes",
+			"Registered nodes, and the ones with an open map session. "+
+				"Offline nodes (laptops on a shelf) cost little; connected "+
+				"ones get every update. Plan the server on connected nodes "+
+				"and on the costs per node beside this.",
 			units.Short,
 			query(registered, "registered"),
 			query(connected, "connected"),
 		)).
+		WithPanel(graph(
+			"Cost per connected node",
+			"CPU (in thousandths of a core) and resident memory (in MiB) per "+
+				"connected node. Multiply by the nodes you expect for the "+
+				"server you need. Costs per node grow with the tailnet when "+
+				"every node sees every other.",
+			units.Short,
+			query(
+				"1000 * "+rate("", "process_cpu_seconds_total")+" / ("+connected+" > 0)",
+				"CPU (millicores)",
+			),
+			query(
+				sumBy("", metric("process_resident_memory_bytes"))+
+					" / 1048576 / ("+connected+" > 0)",
+				"memory (MiB)",
+			),
+		))
+}
+
+// sessions is whether nodes stay connected.
+func sessions(b *dashboard.DashboardBuilder) {
+	b.WithRow(dashboard.NewRowBuilder("Sessions: do nodes stay connected?")).
 		WithPanel(graph(
 			"Connections and sessions",
 			"New noise connections (POST /ts2021) and ended map sessions per "+
@@ -247,23 +412,6 @@ func nodes(b *dashboard.DashboardBuilder) {
 			query(
 				rate("reason", "headscale_mapresponse_ended_total"),
 				"ended: {{reason}}",
-			),
-		)).
-		WithPanel(graph(
-			"Registrations and logins",
-			"Answers to node registration (POST /machine/register) and to the "+
-				"interactive login pages, by status. Non-2xx registration "+
-				"answers are expired or unknown keys, refused auth keys, or a "+
-				"login a user never finished.",
-			units.RequestsPerSecond,
-			query(
-				rate(
-					"endpoint, status",
-					"http_requests_total",
-					`endpoint=~"POST /machine/register|GET /register/.*|`+
-						`GET /auth/.*|GET /oidc/callback|POST /register/confirm/.*"`,
-				),
-				"{{endpoint}} {{status}}",
 			),
 		)).
 		WithPanel(graph(
@@ -299,10 +447,14 @@ func traffic(b *dashboard.DashboardBuilder) {
 		WithPanel(stacked(
 			"Responses by status",
 			"Requests per second by status code. 401 and 404 are expected "+
-				"from scanners and from nodes with old keys; 5xx never are. "+
-				"client_aborted means the client hung up before the answer.",
+				"from scanners and from nodes with old keys; 501 answers "+
+				"client features Headscale lacks; other 5xx never are. "+
+				"\"client aborted\" hung up before the answer.",
 			units.RequestsPerSecond,
-			query(rate("status", "http_requests_total"), "{{status}}"),
+			query(
+				rate("status", "http_requests_total", `client_aborted!="true"`),
+				"{{status}}",
+			),
 			query(
 				rate("", "http_requests_total", `client_aborted="true"`),
 				"client aborted",
@@ -391,6 +543,21 @@ func updates(b *dashboard.DashboardBuilder) {
 			query(rate("reason", "headscale_mapper_changes_dropped_total"), "{{reason}}"),
 		).OverrideByName(colored("no_connection", "orange"))).
 		WithPanel(graph(
+			"Map build time (p95)",
+			"95th percentile time to build the map responses of one change "+
+				"for one node, by kind: the CPU behind Update delay. \"full\" "+
+				"and \"policy\" grow with the peers a node sees.",
+			units.Seconds,
+			query(
+				quantile(
+					"0.95",
+					"response_type",
+					"headscale_mapresponse_build_duration_seconds",
+				),
+				"{{response_type}}",
+			),
+		)).
+		WithPanel(graph(
 			"Keepalives sent",
 			"Keepalives written to idle streaming sessions. A connected node "+
 				"with no other updates gets about one a minute, so this tracks "+
@@ -401,7 +568,7 @@ func updates(b *dashboard.DashboardBuilder) {
 				rate("type, status", "headscale_mapresponse_sent_total"),
 				"{{type}} {{status}}",
 			),
-		).Span(24))
+		))
 }
 
 func nodeStore(b *dashboard.DashboardBuilder) {
@@ -420,7 +587,7 @@ func nodeStore(b *dashboard.DashboardBuilder) {
 				),
 				query(rate("", "headscale_nodestore_batch_size_count"), "batches/s"),
 			),
-			worseAbove(5, 20),
+			worseAbove(queueBacklog/2, queueBacklog),
 		)).
 		WithPanel(graph(
 			"Batch size",

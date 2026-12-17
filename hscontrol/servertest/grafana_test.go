@@ -3,6 +3,7 @@ package servertest_test
 import (
 	"encoding/json"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -14,8 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A panel on a metric no server exports is empty forever, and nothing
-// else notices: this is the check that the dashboard tracks the code.
+// A panel on a metric no server exports is empty forever, and an alert on
+// one never fires, and nothing else notices: this is the check that the
+// dashboard and the alert rules track the code.
 func TestGrafanaDashboardMetricsExist(t *testing.T) {
 	h := servertest.NewHarness(t, 2)
 	h.WaitForMeshComplete(t, 10*time.Second)
@@ -23,7 +25,8 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 
 	// Exported only after events this harness does not cause.
 	eventOnly := map[string]string{
-		"up": "made by Prometheus, not exported",
+		"up":     "made by Prometheus, not exported",
+		"ALERTS": "made by Prometheus from the alert rules",
 		"headscale_mapresponse_sent_total": "first keepalive after " +
 			"50 idle seconds",
 		"headscale_ha_health_updates_total": "HA route health probes",
@@ -36,7 +39,14 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 	b, err := grafana.JSON()
 	require.NoError(t, err)
 
-	used := dashboardMetrics(t, b)
+	rs := grafana.Rules("headscale")
+
+	rules := make([]string, 0, len(rs))
+	for _, r := range rs {
+		rules = append(rules, r.Expr)
+	}
+
+	used := dashboardMetrics(t, b, rules...)
 	require.NotEmpty(t, used)
 
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
@@ -49,15 +59,17 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 		}
 
 		for name := range used {
-			// The Host row reads node_exporter, a separate target.
-			if _, ok := eventOnly[name]; ok || strings.HasPrefix(name, "node_") {
+			// The Host row reads node_exporter, a separate target. The
+			// process collector exports all its metrics only on Linux.
+			if _, ok := eventOnly[name]; ok || strings.HasPrefix(name, "node_") ||
+				runtime.GOOS != "linux" && strings.HasPrefix(name, "process_") {
 				continue
 			}
 
 			assert.True(
 				c,
 				exported[name] || exported[histogram(name)],
-				"the dashboard queries %s, "+
+				"the dashboard or a rule queries %s, "+
 					"which no server exports",
 				name,
 			)
@@ -65,15 +77,13 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 	}, 10*time.Second, 100*time.Millisecond)
 
 	for name := range eventOnly {
-		if name != "up" {
-			require.True(
-				t,
-				used[name],
-				"%s is no longer on the dashboard: "+
-					"drop it from eventOnly",
-				name,
-			)
-		}
+		require.True(
+			t,
+			used[name],
+			"%s is no longer on the dashboard or in a rule: "+
+				"drop it from eventOnly",
+			name,
+		)
 	}
 }
 
@@ -88,11 +98,12 @@ func histogram(series string) string {
 	return series
 }
 
-// dashboardMetrics is every metric family a query of the dashboard reads.
-func dashboardMetrics(t *testing.T, b []byte) map[string]bool {
+// dashboardMetrics is every metric family a query of the dashboard, or
+// one of the extra expressions, reads.
+func dashboardMetrics(t *testing.T, b []byte, extra ...string) map[string]bool {
 	t.Helper()
 
-	var exprs []string
+	exprs := extra
 
 	var walk func(any)
 

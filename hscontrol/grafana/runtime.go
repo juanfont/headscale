@@ -15,16 +15,23 @@ func perInstance(name string, matchers ...string) string {
 
 func process(b *dashboard.DashboardBuilder) {
 	b.WithRow(dashboard.NewRowBuilder("Process: does Headscale have headroom?")).
-		WithPanel(graph(
-			"CPU",
-			"CPU cores used per server. Sustained near GOMAXPROCS (Go "+
-				"runtime row), map generation queues and every other panel "+
-				"gets slower.",
-			units.Short,
-			query(rate("instance", "process_cpu_seconds_total"), "{{instance}}"),
+		WithPanel(limited(
+			graph(
+				"CPU",
+				"CPU used over GOMAXPROCS: the share of the CPU Go "+
+					"may use. Sustained near the top, map generation queues and "+
+					"every other panel gets slower.",
+				units.PercentUnit,
+				query(
+					rate("instance", "process_cpu_seconds_total")+
+						" / on (instance) "+perInstance("go_sched_gomaxprocs_threads"),
+					"{{instance}}",
+				),
+			).Min(0),
+			worseAbove(cpuLimit*3/4, cpuLimit),
 		)).
 		WithPanel(graph("Memory",
-			"Resident memory per server, the Go heap in use, and GOMEMLIMIT "+
+			"Resident memory, the Go heap in use, and GOMEMLIMIT "+
 				"when one is set. Memory grows with nodes and peers; a climb "+
 				"without more nodes is a leak. Resident far above the heap is "+
 				"memory Go has not yet returned to the OS.",
@@ -43,7 +50,7 @@ func process(b *dashboard.DashboardBuilder) {
 		WithPanel(limited(
 			graph(
 				"File descriptors",
-				"Open file descriptors over the limit, per server. Every connected "+
+				"Open file descriptors over the limit. Every connected "+
 					"node holds a connection, so this tracks the tailnet's size; "+
 					"at the limit new nodes cannot connect. Raise LimitNOFILE "+
 					"well before that.",
@@ -54,13 +61,14 @@ func process(b *dashboard.DashboardBuilder) {
 					"{{instance}}",
 				),
 			).Max(1).Min(0),
-			worseAbove(0.7, 0.9),
+			worseAbove(fdLimit*7/8, fdLimit),
 		)).
 		WithPanel(graph(
 			"Network",
-			"Bytes per second the process received and sent. Sending tracks "+
-				"map updates to nodes, so a full update to a large tailnet "+
-				"shows as a spike.",
+			"Bytes per second received and sent in Headscale's network "+
+				"namespace: Headscale alone in a container, the whole host "+
+				"without one. Sending tracks map updates to nodes, so a full "+
+				"update to a large tailnet shows as a spike.",
 			units.BytesPerSecondIEC,
 			query(
 				rate("instance", "process_network_receive_bytes_total"),
@@ -73,8 +81,11 @@ func process(b *dashboard.DashboardBuilder) {
 		))
 }
 
+// goRuntime is for finding why memory or CPU grow. Collapsed: the
+// overview and the Process row say whether to look.
 func goRuntime(b *dashboard.DashboardBuilder) {
-	b.WithRow(dashboard.NewRowBuilder("Go runtime: is the garbage collector coping?")).
+	b.WithRow(dashboard.NewRowBuilder("Go runtime: is the garbage collector coping?").
+		Collapsed(true).
 		WithPanel(tile(
 			"Go version",
 			"The Go release the running binary was built with. Servers on "+
@@ -171,7 +182,7 @@ func goRuntime(b *dashboard.DashboardBuilder) {
 		)).
 		WithPanel(graph("GC pauses",
 			"Mean stop-the-world GC pause in the window, and the longest "+
-				"since the process started. Every stream stops for a pause, "+
+				"of the recent cycles Go keeps. Every stream stops for a pause, "+
 				"so pauses over a few milliseconds are felt by every node at "+
 				"once.",
 			units.Seconds,
@@ -179,7 +190,7 @@ func goRuntime(b *dashboard.DashboardBuilder) {
 			// Prometheus 3 writes the label as "1.0", earlier ones as "1".
 			query(
 				perInstance("go_gc_duration_seconds", `quantile=~"1|1.0"`),
-				"{{instance}} max since start",
+				"{{instance}} recent max",
 			),
 		)).
 		WithPanel(graph(
@@ -192,7 +203,7 @@ func goRuntime(b *dashboard.DashboardBuilder) {
 		)).
 		WithPanel(graph(
 			"Goroutines and threads",
-			"Goroutines and OS threads per server. A few goroutines per "+
+			"Goroutines and OS threads. A few goroutines per "+
 				"connected node is normal; a count that keeps climbing while "+
 				"nodes stay level is a leak. Threads climbing means "+
 				"goroutines block in system calls, often slow disk I/O.",
@@ -212,13 +223,13 @@ func goRuntime(b *dashboard.DashboardBuilder) {
 			query(sumBy("", metric("go_memstats_gc_sys_bytes")), "GC metadata"),
 			query(sumBy("", metric("go_memstats_buck_hash_sys_bytes")), "profiling"),
 			query(sumBy("", metric("go_memstats_other_sys_bytes")), "other"),
-		))
+		)))
 }
 
 // hostMetric is a node_exporter metric of the selected hosts.
 func hostMetric(name string, matchers ...string) string {
 	return name + "{" + strings.Join(
-		append([]string{`instance=~"$` + nodeVar + `"`}, matchers...),
+		append([]string{`instance="$` + nodeVar + `"`}, matchers...),
 		", ",
 	) + "}"
 }

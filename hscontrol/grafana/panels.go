@@ -20,8 +20,10 @@ const (
 	nodeVar       = "node"
 )
 
-// sel is the matcher every query carries.
-const sel = `job=~"$` + jobVar + `", instance=~"$` + instanceVar + `"`
+// sel is the matcher every query carries: one server, matched exactly. A
+// regex would let "hs.prod:9090" match "hs-prod:9090" too, and miss
+// "[::1]:9090".
+const sel = `job="$` + jobVar + `", instance="$` + instanceVar + `"`
 
 // rateWin follows Grafana's step: a fixed window under-samples a zoomed-out
 // range, which is when an incident is reviewed.
@@ -72,6 +74,13 @@ func promDS() common.DataSourceRef {
 // fallback is the full label set, which nobody can read.
 func query(expr, legend string) *prometheus.DataqueryBuilder {
 	return prometheus.NewDataqueryBuilder().Expr(expr).LegendFormat(legend).Range()
+}
+
+// instant is a target for the value now. A tile on a range would show the
+// last value seen in it: an alert resolved hours ago, or the CPU of a
+// server that is gone.
+func instant(expr, legend string) *prometheus.DataqueryBuilder {
+	return prometheus.NewDataqueryBuilder().Expr(expr).LegendFormat(legend).Instant()
 }
 
 func legend() *common.VizLegendOptionsBuilder {
@@ -130,8 +139,7 @@ func limited(
 }
 
 // tile is a headline number for the current state. Instant, so a tile
-// answers "now" while the sparkline graph beside it in the rows answers
-// "since when".
+// answers "now" while the graphs in the rows below answer "since when".
 func tile(title, desc, unit, expr string) *stat.PanelBuilder {
 	return stat.NewPanelBuilder().
 		Title(title).
@@ -141,12 +149,12 @@ func tile(title, desc, unit, expr string) *stat.PanelBuilder {
 		Span(4).
 		Height(4).
 		ColorMode(common.BigValueColorModeBackground).
-		GraphMode(common.BigValueGraphModeArea).
+		GraphMode(common.BigValueGraphModeNone).
 		TextMode(common.BigValueTextModeValue).
 		ReduceOptions(common.NewReduceDataOptionsBuilder().Calcs([]string{"lastNotNull"})).
 		NoValue("No data").
 		Thresholds(neutral()).
-		WithTarget(query(expr, title))
+		WithTarget(instant(expr, title))
 }
 
 func latencyHeatmap(title, desc, expr string) *heatmap.PanelBuilder {
@@ -165,7 +173,7 @@ func latencyHeatmap(title, desc, expr string) *heatmap.PanelBuilder {
 			Exponent(0.5).
 			Steps(64)).
 		YAxis(heatmap.NewYAxisConfigBuilder().Unit("s")).
-		RowsFrame(heatmap.NewRowsHeatmapOptionsBuilder().Layout(common.HeatmapCellLayoutGe)).
+		RowsFrame(heatmap.NewRowsHeatmapOptionsBuilder().Layout(common.HeatmapCellLayoutLe)).
 		ShowLegend().
 		WithTarget(prometheus.NewDataqueryBuilder().
 			Expr(expr).
@@ -191,15 +199,6 @@ func worseAbove(warn, crit float64) *dashboard.ThresholdsConfigBuilder {
 		"green",
 		dashboard.Threshold{Value: new(warn), Color: "orange"},
 		dashboard.Threshold{Value: new(crit), Color: "red"},
-	)
-}
-
-// worseBelow turns amber below warn and red below crit.
-func worseBelow(crit, warn float64) *dashboard.ThresholdsConfigBuilder {
-	return steps(
-		"red",
-		dashboard.Threshold{Value: new(crit), Color: "orange"},
-		dashboard.Threshold{Value: new(warn), Color: "green"},
 	)
 }
 
