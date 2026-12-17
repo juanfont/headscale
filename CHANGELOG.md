@@ -1347,6 +1347,7 @@ Every option below is under `services.headscale`.
 
 ### Changes
 
+- A tagged node restarting with the user key it joined with wakes under its own node key when that user also has a node on the device. It was refused as a re-login of the user's node, with "authkey already used" for a single-use key. [#3883](https://github.com/juanfont/headscale/pull/3883)
 - A login on a device with several tagged nodes renews the node its client is, by its node key. One of them was picked at random, so a login could renew another node or add a device. [#3880](https://github.com/juanfont/headscale/pull/3880)
 - `tagOwners` accepts `autogroup:member` for all members and `autogroup:tagged` for all tagged devices and credentials. [#3869](https://github.com/juanfont/headscale/pull/3869)
 - A rejected registration answers the waiting node with the rejection, and `tailscale up` shows it and stops. It used to wait on a new auth URL with no reason shown. [#3840](https://github.com/juanfont/headscale/pull/3840)
