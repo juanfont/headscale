@@ -31,3 +31,4 @@ Each file states its own time and setup in its first lines. Secrets are cut to
 | `probe-AC` | several nodes qualify for one login: which one is taken (runs 1-9) |
 | `probe-AC2` | the same, runs 10-17, with the numeric device ids                |
 | `probe-AD` | who may take a tagged node: groups, autogroups, retag, OAuth, expiry |
+| `probe-AE` | the second user as a plain member: API key, keys minted as admin, takeovers |
