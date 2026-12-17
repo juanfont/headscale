@@ -23,3 +23,4 @@ Each file states its own time and setup in its first lines. Secrets are cut to
 | `probe-U` | OAuth token rules: tags, scopes, refusals by scope, key listing  |
 | `probe-V` | devices by token scope; tag writes by tagged tokens              |
 | `probe-W` | keys in use, joins with ended keys, description characters       |
+| `probe-X` | a second login on one machine key; tagged node key rotation      |
