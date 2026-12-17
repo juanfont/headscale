@@ -1,0 +1,131 @@
+package servertest_test
+
+import (
+	"encoding/json"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/juanfont/headscale/hscontrol/grafana"
+	"github.com/juanfont/headscale/hscontrol/servertest"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// A panel on a metric no server exports is empty forever, and nothing
+// else notices: this is the check that the dashboard tracks the code.
+func TestGrafanaDashboardMetricsExist(t *testing.T) {
+	h := servertest.NewHarness(t, 2)
+	h.WaitForMeshComplete(t, 10*time.Second)
+	h.Client(1).Disconnect(t)
+
+	// Exported only after events this harness does not cause.
+	eventOnly := map[string]string{
+		"up": "made by Prometheus, not exported",
+		"headscale_mapresponse_sent_total": "first keepalive after " +
+			"50 idle seconds",
+		"headscale_ha_health_updates_total": "HA route health probes",
+		"headscale_mapper_changes_dropped_total": "a change for a node " +
+			"with no session, timing dependent",
+		"headscale_mapresponse_endpoint_updates_total": "an endpoint " +
+			"change on a lite map request",
+	}
+
+	b, err := grafana.JSON()
+	require.NoError(t, err)
+
+	used := dashboardMetrics(t, b)
+	require.NotEmpty(t, used)
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		families, err := prometheus.DefaultGatherer.Gather()
+		require.NoError(c, err)
+
+		exported := map[string]bool{}
+		for _, f := range families {
+			exported[f.GetName()] = true
+		}
+
+		for name := range used {
+			// The Host row reads node_exporter, a separate target.
+			if _, ok := eventOnly[name]; ok || strings.HasPrefix(name, "node_") {
+				continue
+			}
+
+			assert.True(
+				c,
+				exported[name] || exported[histogram(name)],
+				"the dashboard queries %s, "+
+					"which no server exports",
+				name,
+			)
+		}
+	}, 10*time.Second, 100*time.Millisecond)
+
+	for name := range eventOnly {
+		if name != "up" {
+			require.True(
+				t,
+				used[name],
+				"%s is no longer on the dashboard: "+
+					"drop it from eventOnly",
+				name,
+			)
+		}
+	}
+}
+
+// histogram is the family of a histogram's series.
+func histogram(series string) string {
+	for _, suffix := range []string{"_bucket", "_sum", "_count"} {
+		if family, ok := strings.CutSuffix(series, suffix); ok {
+			return family
+		}
+	}
+
+	return series
+}
+
+// dashboardMetrics is every metric family a query of the dashboard reads.
+func dashboardMetrics(t *testing.T, b []byte) map[string]bool {
+	t.Helper()
+
+	var exprs []string
+
+	var walk func(any)
+
+	walk = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for k, e := range v {
+				if s, ok := e.(string); ok && k == "expr" {
+					exprs = append(exprs, s)
+				}
+
+				walk(e)
+			}
+		case []any:
+			for _, e := range v {
+				walk(e)
+			}
+		}
+	}
+
+	var d any
+	require.NoError(t, json.Unmarshal(b, &d))
+	walk(d)
+
+	// Every query in the generator writes its metric with a selector.
+	name := regexp.MustCompile(`([a-zA-Z_:][a-zA-Z0-9_:]*)\{`)
+	used := map[string]bool{}
+
+	for _, e := range exprs {
+		for _, m := range name.FindAllStringSubmatch(e, -1) {
+			used[m[1]] = true
+		}
+	}
+
+	return used
+}
