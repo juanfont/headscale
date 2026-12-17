@@ -881,6 +881,10 @@ The docs come from the same source, so they are correct for their version:
 - [Removed keys](https://headscale.net/stable/ref/configuration-options/#removed-keys) lists what replaced each removed option.
 - The options of the NixOS module.
 
+### Grafana dashboard
+
+`headscale generate grafana-dashboard` prints a Grafana dashboard for the Prometheus metrics of the version you run: node connections, HTTP latency and errors, map updates, the node store, the Go runtime and the host (from node_exporter). It is made from the code that defines the metrics. The dashboard of each version is in [the documentation](https://headscale.net/stable/ref/debug/#grafana-dashboard), and the flake has it as `packages.<system>.grafanaDashboards`.
+
 ### NixOS module
 
 The NixOS module in this repository now uses the same options as Headscale,

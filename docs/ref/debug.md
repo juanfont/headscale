@@ -122,3 +122,27 @@ paths, including statsviz. `/metrics` accepts any Host.
     ```
 
     Access the debug interface on your device by opening `http://<IP_OF_HEADSCALE>:9090/debug/` in your web browser.
+
+### Grafana dashboard
+
+Headscale makes a [Grafana](https://grafana.com) dashboard for its metrics. It shows whether nodes are connected, how
+fast the API answers, whether nodes get their updates, whether the node store keeps up, and the Go runtime. An optional
+row shows the host, from [node_exporter](https://github.com/prometheus/node_exporter).
+
+Take the dashboard of the version you run, as metrics change between versions:
+
+```console
+headscale generate grafana-dashboard > headscale.json
+```
+
+Import the file in Grafana (Dashboards → New → Import), or put it in a directory that Grafana provisions dashboards
+from. The dashboard of this version is also [here](grafana-dashboard.json). Select the Prometheus data source, the job
+and the instances at the top. Each panel's info icon says what it shows and what to do when it looks wrong.
+
+With Nix, the flake has the file as `packages.<system>.grafanaDashboards`:
+
+```nix
+services.grafana.provision.dashboards.settings.providers = [
+  { options.path = inputs.headscale.packages.${pkgs.system}.grafanaDashboards; }
+];
+```
