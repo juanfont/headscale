@@ -49,6 +49,21 @@
         testkit-peer = ./nix/testkit-peer.nix;
       };
 
+      # The alert rules file for one Prometheus scrape job, for
+      # services.prometheus.ruleFiles. Generated on the build platform.
+      lib.prometheusRules =
+        {
+          pkgs,
+          job ? "headscale",
+        }:
+        let
+          headscale = self.packages.${pkgs.stdenv.buildPlatform.system}.headscale;
+        in
+        pkgs.runCommand "headscale.rules.yaml" { } ''
+          ${headscale}/bin/headscale generate prometheus-rules \
+            --job ${pkgs.lib.escapeShellArg job} > $out
+        '';
+
       # Builds with the consumer's nixpkgs; only Go comes from this flake.
       overlays.default = final: _: {
         headscale = callApp final;
@@ -171,6 +186,9 @@
             # The reference page and the man page, compared with the tree.
             ./docs/ref/cli.md
             ./docs/ref/headscale.1
+            # The Grafana dashboard and alert rules, compared with the tree.
+            ./docs/ref/grafana-dashboard.json
+            ./docs/ref/prometheus-rules.yaml
             # The heading MigrationGuide links to (TestMigrationGuideAnchor).
             ./CHANGELOG.md
           ];
@@ -495,6 +513,23 @@
             nixos-module = import ./nix/tests/module.nix self pkgs;
             inherit nixos-options;
             zizmor = zizmor-check;
+            # promtool runs the unit tests of the alert rules, one case at
+            # least per alert.
+            prometheus-rules =
+              pkgs.runCommand "headscale-prometheus-rules-test" { nativeBuildInputs = [ pkgs.prometheus.cli ]; }
+                ''
+                  cp ${self.lib.prometheusRules { inherit pkgs; }} rules.yaml
+                  cp ${./hscontrol/grafana/testdata/rules.test.yaml} rules.test.yaml
+                  promtool check rules rules.yaml
+                  promtool test rules rules.test.yaml
+                  for a in $(sed -n 's/^ *- alert: //p' rules.yaml); do
+                    grep -q "alertname: $a\$" rules.test.yaml || {
+                      echo "$a has no case in hscontrol/grafana/testdata/rules.test.yaml" >&2
+                      exit 1
+                    }
+                  done
+                  touch $out
+                '';
           }
         );
       }
