@@ -28,3 +28,6 @@ Each file states its own time and setup in its first lines. Secrets are cut to
 | `probe-Z` | a tagged node taken by an untagged login: its user or tag owners |
 | `probe-AA` | untagged nodes on one machine key: client and admin actions      |
 | `probe-AB` | several tagged nodes on one machine key; OAuth keys; API untag   |
+| `probe-AC` | several nodes qualify for one login: which one is taken (runs 1-9) |
+| `probe-AC2` | the same, runs 10-17, with the numeric device ids                |
+| `probe-AD` | who may take a tagged node: groups, autogroups, retag, OAuth, expiry |
