@@ -1,0 +1,67 @@
+groups:
+- name: headscale
+  rules:
+  - alert: HeadscaleDown
+    expr: up{job="headscale"} == 0
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      description: The process is down or metrics_listen_addr is unreachable. Every other Headscale alert is blind until it is back.
+      summary: Prometheus cannot scrape Headscale on {{ $labels.instance }}
+  - alert: HeadscaleUpdatesStalled
+    expr: headscale_node_update_oldest_waiting_seconds{job="headscale"} > 60
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      description: 'Changes stop reaching connected nodes: new devices, routes and policy changes do not arrive. Update delay shows nothing then, as nothing is delivered. Look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
+      summary: A node on {{ $labels.instance }} has waited {{ $value | humanizeDuration }} for a change
+  - alert: HeadscaleUpdatesSlow
+    expr: 1 - (sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le=~"5|5.0"}[5m])) or sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le="+Inf"}[5m])) * 0) / sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le="+Inf"}[5m])) > 0.05
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      description: 'New devices, routes and policy changes reach nodes late. All nodes slow: look for a full CPU, a write backlog or a slow map build. A few: clients on slow links draining their streams. Dashboard: "Update delay".'
+      summary: '{{ $value | humanizePercentage }} of updates on {{ $labels.instance }} take over 5s'
+  - alert: HeadscaleServerErrors
+    expr: (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /metrics", status=~"5..", status!="501"}[5m])) or sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /metrics"}[5m])) * 0) / sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /metrics"}[5m])) > 0.05 and sum by (job, instance) (increase(http_requests_total{job="headscale", endpoint!~"GET /health|GET /metrics", status=~"5..", status!="501"}[10m])) >= 5
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      description: 'Requests are answered 5xx. Each one has an error line in the log with its request ID; Errors by endpoint names the route. Dashboard: "API errors".'
+      summary: Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of HTTP requests
+  - alert: HeadscaleLoginErrors
+    expr: (sum by (job, instance) (rate(headscale_register_requests_total{job="headscale", result="error"}[5m])) or sum by (job, instance) (rate(headscale_register_requests_total{job="headscale"}[5m])) * 0) / sum by (job, instance) (rate(headscale_register_requests_total{job="headscale"}[5m])) > 0.05 and sum by (job, instance) (increase(headscale_register_requests_total{job="headscale", result="error"}[15m])) >= 3
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
+      summary: Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of logins
+  - alert: HeadscaleQueueBacklog
+    expr: headscale_nodestore_queue_depth{job="headscale"} > 10
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      description: 'Node store writes are queueing faster than snapshots are rebuilt: database contention or an overloaded event loop. Dashboard: "Write queue and batches".'
+      summary: Headscale on {{ $labels.instance }} has {{ $value }} node store writes queued
+  - alert: HeadscaleFileDescriptors
+    expr: process_open_fds{job="headscale"} / process_max_fds{job="headscale"} > 0.8
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      description: 'Every connected node holds a descriptor; at the limit new nodes cannot connect. Raise LimitNOFILE. Dashboard: "File descriptors".'
+      summary: Headscale on {{ $labels.instance }} uses {{ $value | humanizePercentage }} of its file descriptors
+  - alert: HeadscaleCPUSaturated
+    expr: rate(process_cpu_seconds_total{job="headscale"}[5m]) / on (job, instance) go_sched_gomaxprocs_threads{job="headscale"} > 0.8
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      description: 'Headscale is near the CPU it may use; updates and requests wait. Give it more CPU. Dashboard: "CPU".'
+      summary: Headscale on {{ $labels.instance }} uses {{ $value | humanizePercentage }} of GOMAXPROCS

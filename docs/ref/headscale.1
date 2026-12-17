@@ -28,7 +28,8 @@ headscale
 |   |\-\- nixos\-options          Print the NixOS options for services.headscale.settings
 |   |\-\- cli\-reference          Print the reference page of the command line
 |   |\-\- man                    Print the man page
-|   \(ga\-\- grafana\-dashboard      Print the Grafana dashboard for the metrics of this version
+|   |\-\- grafana\-dashboard      Print the Grafana dashboard for the metrics of this version
+|   \(ga\-\- prometheus\-rules       Print the Prometheus alert rules for the metrics of this version
 \(ga\-\- completion <shell>         Print the completion script of a shell
 .fi
 .SS "Server commands"
@@ -525,6 +526,37 @@ headscale generate grafana\-dashboard [flags]
 headscale generate grafana\-dashboard > headscale.json
 .fi
 .RE
+.SS "headscale generate prometheus\-rules"
+Print a Prometheus rule file, as YAML, with the alert rules for the metrics that
+this version of headscale serves. Load it with rule_files in the Prometheus
+configuration. Every rule selects the scrape job given with \-\-job; most name
+the panel of the Grafana dashboard that charts what they watch. The
+dashboard\(aqs Alerts panel shows the rules that fire.
+.PP
+It is made from the code that defines the metrics and the dashboard, so take the
+rules of the version you run. It is committed, for the job "headscale", as
+docs/ref/prometheus\-rules.yaml. A check fails when the committed copy is stale.
+.PP
+.B Usage
+.RS 4
+.nf
+headscale generate prometheus\-rules [flags]
+.fi
+.RE
+.PP
+.B Examples
+.RS 4
+.nf
+headscale generate prometheus\-rules > headscale.rules.yaml
+headscale generate prometheus\-rules \-\-job hs\-prod
+.fi
+.RE
+.PP
+.B Flags
+.TP
+\fB\-\-job\fR \fIstring\fR
+The Prometheus scrape job of the headscale servers the rules watch (default
+headscale)
 .SS "headscale completion"
 Print the completion script of a shell to stdout.
 .PP
