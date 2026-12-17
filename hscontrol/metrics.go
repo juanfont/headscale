@@ -11,6 +11,13 @@ var debugHighCardinalityMetrics = envknob.Bool("HEADSCALE_DEBUG_HIGH_CARDINALITY
 var mapResponseLastSentSeconds *prometheus.GaugeVec
 
 func init() {
+	// Every pair starts at 0, so the first failure shows in rate().
+	for _, k := range registerKinds {
+		for _, r := range registerResults {
+			registerRequests.WithLabelValues(k, r)
+		}
+	}
+
 	if debugHighCardinalityMetrics {
 		mapResponseLastSentSeconds = promauto.NewGaugeVec(
 			prometheus.GaugeOpts{
@@ -26,6 +33,16 @@ func init() {
 const prometheusNamespace = "headscale"
 
 var (
+	// registerRequests is the logins, logouts and key refreshes clients
+	// ask for, by [registerKinds] and [registerResults].
+	registerRequests = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Namespace: prometheusNamespace,
+			Name:      "register_requests_total",
+			Help:      "register requests by kind and result",
+		},
+		[]string{"kind", "result"},
+	)
 	mapResponseSent = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Namespace: prometheusNamespace,
