@@ -28,7 +28,8 @@ headscale
 │   ├── config                 Print a configuration file with every key
 │   ├── nixos-options          Print the NixOS options for services.headscale.settings
 │   ├── cli-reference          Print the reference page of the command line
-│   └── man                    Print the man page
+│   ├── man                    Print the man page
+│   └── grafana-dashboard      Print the Grafana dashboard for the metrics of this version
 └── completion <shell>         Print the completion script of a shell
 ```
 
@@ -419,6 +420,24 @@ headscale generate man [flags]
 
 ```shell
 headscale generate man
+```
+
+### headscale generate grafana-dashboard
+
+Print a Grafana dashboard, as JSON, for the Prometheus metrics that this version of headscale serves on `metrics_listen_addr`. Import it in Grafana, or put it in a directory that Grafana provisions dashboards from. It asks for a Prometheus data source and filters on job and instance.
+
+It is made from the code that defines the metrics, so take the dashboard of the version you run. It is committed as docs/ref/grafana-dashboard.json. A check fails when the committed copy is stale.
+
+#### Usage { #headscale-generate-grafana-dashboard-usage }
+
+```text
+headscale generate grafana-dashboard [flags]
+```
+
+#### Examples { #headscale-generate-grafana-dashboard-examples }
+
+```shell
+headscale generate grafana-dashboard > headscale.json
 ```
 
 ### headscale completion
