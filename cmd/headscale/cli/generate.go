@@ -6,6 +6,7 @@ import (
 	"github.com/juanfont/headscale/cmd/headscale/cli/command"
 	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"github.com/juanfont/headscale/hscontrol/config"
+	"github.com/juanfont/headscale/hscontrol/grafana"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"tailscale.com/types/key"
 )
@@ -14,6 +15,7 @@ import (
 // shows as a change after `make generate`.
 //go:generate sh -c "go run .. generate cli-reference > ../../../docs/ref/cli.md"
 //go:generate sh -c "go run .. generate man > ../../../docs/ref/headscale.1"
+//go:generate sh -c "go run .. generate grafana-dashboard > ../../../docs/ref/grafana-dashboard.json"
 
 var generateGroup = command.Group{
 	Name:     "generate",
@@ -25,6 +27,7 @@ var generateGroup = command.Group{
 		generateNixOSOptions,
 		generateCLIReference,
 		generateMan,
+		generateGrafanaDashboard,
 	},
 }
 
@@ -182,5 +185,25 @@ committed page is stale.`,
 	Local:   true,
 	Run: func(c command.Ctx, _ command.NoInput) (command.Text, error) {
 		return command.Text(c.Man()), nil
+	},
+})
+
+var generateGrafanaDashboard = command.New(command.Spec[command.NoInput, command.Text]{
+	Name:  "grafana-dashboard",
+	Short: "Print the Grafana dashboard for the metrics of this version",
+	Long: `Print a Grafana dashboard, as JSON, for the Prometheus metrics that
+this version of headscale serves on metrics_listen_addr. Import it in
+Grafana, or put it in a directory that Grafana provisions dashboards from.
+It asks for a Prometheus data source and filters on job and instance.
+
+It is made from the code that defines the metrics, so take the dashboard of
+the version you run. It is committed as docs/ref/grafana-dashboard.json. A
+check fails when the committed copy is stale.`,
+	Example: []string{"headscale generate grafana-dashboard > headscale.json"},
+	Local:   true,
+	Run: func(command.Ctx, command.NoInput) (command.Text, error) {
+		b, err := grafana.JSON()
+
+		return command.Text(b), err
 	},
 })

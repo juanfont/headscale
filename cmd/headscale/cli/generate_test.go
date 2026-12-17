@@ -210,6 +210,11 @@ var generateCases = []cliCase{
 		args: "generate man",
 		want: committed("../../../docs/ref/headscale.1"),
 	},
+	{
+		name: "grafana-dashboard is the committed dashboard",
+		args: "generate grafana-dashboard",
+		want: committed("../../../docs/ref/grafana-dashboard.json"),
+	},
 
 	{
 		name:   "gen points here",

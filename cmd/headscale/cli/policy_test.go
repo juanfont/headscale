@@ -1794,17 +1794,18 @@ func TestVerbatimCommands(t *testing.T) {
 	check := "a line of the check itself, which names the file as typed"
 	file := "a file it makes: what is written to a file must be what was made"
 	why := map[string]string{
-		"policy get":             "a changed byte is a changed policy: get > file must give back what set took",
-		"check config":           check,
-		"check policy":           check,
-		"check derp-map":         check,
-		"check extra-records":    check,
-		"check all":              "its report, which names the files of the config as written there",
-		"generate private-key":   file,
-		"generate config":        file + "; with --running the server's, which redacts its secrets",
-		"generate nixos-options": file,
-		"generate cli-reference": file,
-		"generate man":           file,
+		"policy get":                 "a changed byte is a changed policy: get > file must give back what set took",
+		"check config":               check,
+		"check policy":               check,
+		"check derp-map":             check,
+		"check extra-records":        check,
+		"check all":                  "its report, which names the files of the config as written there",
+		"generate private-key":       file,
+		"generate config":            file + "; with --running the server's, which redacts its secrets",
+		"generate nixos-options":     file,
+		"generate cli-reference":     file,
+		"generate man":               file,
+		"generate grafana-dashboard": file,
 	}
 
 	for _, c := range Tree().Commands() {
