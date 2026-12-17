@@ -447,6 +447,16 @@
           inherit headscale;
           inherit headscale-docker;
           default = headscale;
+
+          # The dashboard of this headscale's metrics, for Grafana's file
+          # provisioning: `${grafanaDashboards}/headscale.json`.
+          grafanaDashboards = pkgs.runCommand "headscale-grafana-dashboards" {
+            meta = {
+              description = "Grafana dashboard for headscale's Prometheus metrics";
+              homepage = "https://github.com/juanfont/headscale";
+              license = pkgs.lib.licenses.bsd3;
+            };
+          } "mkdir $out && ${headscale}/bin/headscale generate grafana-dashboard > $out/headscale.json";
         }
         // pkgs.lib.optionalAttrs (system == "x86_64-linux") (
           import ./nix/rewind {
