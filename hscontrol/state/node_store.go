@@ -1186,7 +1186,11 @@ func snapshotFromNodes(
 			newSnap.nodesByUser[userID] = append(newSnap.nodesByUser[userID], nodeView)
 		}
 
-		newSnap.nodesByNodeKey[n.NodeKey] = nodeView
+		// A machine re-registered under another user keeps its node key on
+		// both nodes; the client speaks for the newer one, the highest ID.
+		if prev, ok := newSnap.nodesByNodeKey[n.NodeKey]; !ok || prev.ID() < n.ID {
+			newSnap.nodesByNodeKey[n.NodeKey] = nodeView
+		}
 
 		if newSnap.nodesByMachineKey[n.MachineKey] == nil {
 			newSnap.nodesByMachineKey[n.MachineKey] = make(

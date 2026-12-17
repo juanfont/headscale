@@ -4546,8 +4546,9 @@ func TestTaggedPAKWakesPresentedTaggedNode(t *testing.T) {
 // TestPAKRestartWakesTaggedNodeBesideKeyUsersNode: a machine holds a user's
 // node and a node an admin tagged after it joined with that user's key. The
 // tagged node's client restarts with that key, spent if single-use, under its
-// own node key: as on SaaS it is that node restarting, which only wakes, not
-// a re-auth of the user's node the key names.
+// own node key: a node restarting under its unchanged node key only wakes,
+// whatever key it presents (#3312), not a re-auth of the user's node the key
+// names.
 func TestPAKRestartWakesTaggedNodeBesideKeyUsersNode(t *testing.T) {
 	for _, tt := range []struct {
 		name      string
@@ -4647,6 +4648,104 @@ func TestPAKRestartWakesTaggedNodeBesideKeyUsersNode(t *testing.T) {
 			}
 
 			assert.Equal(t, before, s.ListNodes().Len())
+		})
+	}
+}
+
+// TestPAKRestartUnderSharedNodeKeyWakesResolvedNode: a tagged node and a user's
+// node on one machine share a node key, as a re-registration under another
+// user leaves them. A restart with the user's key under that node key wakes
+// the node the map path resolves the key to, the newest, and leaves the other
+// untouched, even when the other is expired.
+func TestPAKRestartUnderSharedNodeKeyWakesResolvedNode(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		taggedFirst bool
+		expireOlder bool
+	}{
+		{"tagged-older", true, false},
+		{"tagged-older-expired", true, true},
+		{"tagged-newer", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newRetagTestState(t)
+
+			_, err := s.SetPolicy([]byte(`{"tagOwners":{"tag:foo":[]}}`))
+			require.NoError(t, err)
+
+			owner := s.CreateUserForTest("owner").TypedID()
+			keyUser := s.CreateUserForTest("keyuser").TypedID()
+			mk := key.NewMachine().Public()
+			nk := key.NewNode().Public()
+
+			ownerPak, err := s.CreatePreAuthKey(owner, true, false, nil, nil)
+			require.NoError(t, err)
+			userPak, err := s.CreatePreAuthKey(keyUser, false, false, nil, nil)
+			require.NoError(t, err)
+
+			reg := func(authKey, hostname string) (types.NodeView, error) {
+				n, _, err := s.HandleNodeFromPreAuthKey(
+					tailcfg.RegisterRequest{
+						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: authKey},
+						NodeKey:  nk,
+						Hostinfo: &tailcfg.Hostinfo{Hostname: hostname},
+						Expiry:   time.Now().Add(24 * time.Hour),
+					},
+					mk,
+				)
+
+				return n, err
+			}
+
+			first, second := ownerPak.Key, userPak.Key
+			if !tc.taggedFirst {
+				first, second = second, first
+			}
+
+			older, err := reg(first, "older")
+			require.NoError(t, err)
+			newer, err := reg(second, "newer")
+			require.NoError(t, err)
+			require.Less(t, older.ID(), newer.ID(), "precondition: two nodes")
+
+			tagged := older
+			if !tc.taggedFirst {
+				tagged = newer
+			}
+
+			_, _, err = s.SetNodeTags(tagged.ID(), []string{"tag:foo"})
+			require.NoError(t, err)
+
+			if tc.expireOlder {
+				_, _, err = s.ExpireNodeAt(older.ID(), time.Now().Add(-time.Hour))
+				require.NoError(t, err)
+			}
+
+			resolved, ok := s.GetNodeByNodeKey(nk)
+			require.True(t, ok)
+			require.Equal(t, newer.ID(), resolved.ID(), "the key resolves to the newest")
+
+			olderBefore, ok := s.GetNodeByID(older.ID())
+			require.True(t, ok)
+
+			// The restart wakes the node the key resolves to.
+			got, err := reg(userPak.Key, "restart")
+			require.NoError(t, err)
+			require.Equal(t, resolved.ID(), got.ID())
+			require.Equal(t, newer.ID() == tagged.ID(), got.IsTagged())
+			require.Equal(t, "restart", got.Hostname())
+
+			if !got.IsTagged() {
+				require.Equal(t, *keyUser, types.UserID(got.UserID().Get()))
+			}
+
+			olderAfter, ok := s.GetNodeByID(older.ID())
+			require.True(t, ok)
+			assert.Equal(t, olderBefore.Hostname(), olderAfter.Hostname())
+			assert.Equal(t, olderBefore.LastSeen(), olderAfter.LastSeen())
+			assert.Equal(t, olderBefore.Expiry(), olderAfter.Expiry())
+			assert.Equal(t, olderBefore.IsTagged(), olderAfter.IsTagged())
+			assert.Equal(t, 2, s.ListNodes().Len())
 		})
 	}
 }
