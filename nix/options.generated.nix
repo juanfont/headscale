@@ -24,7 +24,7 @@ in
   server_url = lib.mkOption {
     type = lib.types.str;
     description = ''
-      The URL clients connect to, with its `http://` or `https://` scheme, e.g. `https://headscale.example.com:443`. A trailing slash is trimmed on load. The hostname cannot be the same as `dns.base_domain` or any sub-domain that would cause the Headscale instance to have a `server_url` inside the MagicDNS namespace.
+      The URL clients connect to, with its `http://` or `https://` scheme, e.g. `https://headscale.example.com`. A trailing slash is trimmed on load. The hostname cannot be the same as `dns.base_domain` or any sub-domain that would cause the Headscale instance to have a `server_url` inside the MagicDNS namespace.
 
       Required.
     '';

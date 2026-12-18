@@ -173,7 +173,7 @@ type NodeConfig struct {
 //   - A listen address ends in listen_addr.
 type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Config value is redacted too
 	// ServerURL is the URL clients connect to, with its `http://` or
-	// `https://` scheme, e.g. `https://headscale.example.com:443`. A trailing
+	// `https://` scheme, e.g. `https://headscale.example.com`. A trailing
 	// slash is trimmed on load. The hostname cannot be the same as
 	// `dns.base_domain` or any sub-domain that would cause the Headscale
 	// instance to have a `server_url` inside the MagicDNS namespace.
@@ -920,7 +920,7 @@ type AutoUpdateConfig struct {
 type CLIConfig struct {
 	// Address is the remote server's host:port or URL; `https://` is
 	// assumed without a scheme. Empty uses `unix_socket`.
-	Address string `example:"\"headscale.example.com:443\"" koanf:"address"`
+	Address string `example:"\"headscale.example.com\"" koanf:"address"`
 
 	// APIKey is the API key the CLI sends to `cli.address`, or
 	// `file:<path>` to read it from a file. Read only by the CLI.
