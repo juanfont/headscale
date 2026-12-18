@@ -320,13 +320,13 @@ type NoiseConfig struct {
 // fd7a:115c:a1e0::/48), which the client assumes.
 type PrefixesConfig struct {
 	// V4 is the IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4
-	// address. Use a prefix inside `100.64.0.0/10`. A range outside it is not
-	// supported and logs a warning.
+	// address. Use a prefix inside `100.64.0.0/10`. A range outside it is
+	// unsupported and headscale will refuse to start.
 	V4 *netip.Prefix `example:"\"100.64.0.0/24\"" koanf:"v4"`
 
 	// V6 is the IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no
 	// IPv6 address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside
-	// it is not supported and logs a warning.
+	// it is unsupported and headscale will refuse to start.
 	V6 *netip.Prefix `example:"\"fd7a:115c:a1e0::/64\"" koanf:"v6"`
 
 	// Allocation is how a new node's addresses are picked.

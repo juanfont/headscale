@@ -320,7 +320,7 @@ The IP ranges node addresses are allocated from. Keep at least one of [`prefixes
 - **Default:** `100.64.0.0/10`
 - **Env:** `HEADSCALE_PREFIXES_V4`
 
-The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use a prefix inside `100.64.0.0/10`. A range outside it is not supported and logs a warning.
+The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use a prefix inside `100.64.0.0/10`. A range outside it is unsupported and headscale will refuse to start.
 
 === "YAML"
 
@@ -349,7 +349,7 @@ Replaces `ip_prefixes` ([removed](#ip_prefixes)).
 - **Default:** `fd7a:115c:a1e0::/48`
 - **Env:** `HEADSCALE_PREFIXES_V6`
 
-The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6 address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is not supported and logs a warning.
+The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6 address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is unsupported and headscale will refuse to start.
 
 === "YAML"
 

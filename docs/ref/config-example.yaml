@@ -50,13 +50,13 @@ noise:
 prefixes:
 
   # The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use
-  # a prefix inside `100.64.0.0/10`. A range outside it is not supported and
-  # logs a warning.
+  # a prefix inside `100.64.0.0/10`. A range outside it is unsupported and
+  # headscale will refuse to start.
   v4: 100.64.0.0/10
 
   # The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6
   # address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is
-  # not supported and logs a warning.
+  # unsupported and headscale will refuse to start.
   v6: fd7a:115c:a1e0::/48
 
   # How a new node's addresses are picked.
