@@ -5,11 +5,11 @@
       "locked": {
         "narHash": "sha256-d6xi4mKdjkX2JFicDIv5niSzpyI0m/Hnm8GGAIU04kY=",
         "type": "file",
-        "url": "https://raw.githubusercontent.com/NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356/nixos/tests/empty-file"
+        "url": "file:///dev/null"
       },
       "original": {
         "type": "file",
-        "url": "https://raw.githubusercontent.com/NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356/nixos/tests/empty-file"
+        "url": "file:///dev/null"
       }
     },
     "root": {

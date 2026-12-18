@@ -5,7 +5,7 @@
   # only let a plain flake `follows` a pin (manic-systems/tack#260).
   inputs = {
     empty = {
-      url = "file+https://raw.githubusercontent.com/NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356/nixos/tests/empty-file";
+      url = "file:///dev/null";
       flake = false;
     };
     nixpkgs.follows = "empty";
