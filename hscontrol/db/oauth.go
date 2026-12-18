@@ -38,6 +38,11 @@ var (
 // maxAccessTokensPerClient bounds the access tokens kept for one OAuth client.
 // Minting needs only the client secret, whatever its scopes, so each mint ends
 // the client's tokens beyond the newest this many.
+//
+// It bounds those of a federated identity too, which mints one for every ID
+// token exchanged: past this many exchanges within a token's lifetime, the
+// oldest tokens end early. A workload uses its token at once, to make an auth
+// key, so one that old has done its work.
 const maxAccessTokensPerClient = 1000
 
 // validateScopes rejects any value outside the vocabulary in [scope.Known]. An
@@ -321,11 +326,47 @@ func revokeOAuthClient(tx *gorm.DB, clientID string) error {
 // MintAccessToken stores a new [types.OAuthAccessToken] for clientID with the
 // given (already narrowed) scopes/tags and expiration, returning the plaintext
 // token (shown ONCE).
+//
+// The mint locks the issuer's row (an OAuth client, or a federated identity)
+// while it is not revoked: a revoke that is open holds the mint until it
+// commits, and the mint then refuses, so no token is minted after the revoke
+// answered.
 func (hsdb *HSDatabase) MintAccessToken(
 	clientID string,
 	scopes, tags []string,
 	expiration *time.Time,
 ) (string, *types.OAuthAccessToken, error) {
+	type minted struct {
+		secret string
+		cred   *types.Credential
+	}
+
+	m, err := Write(hsdb.DB, func(tx *gorm.DB) (minted, error) {
+		err := holdTokenIssuer(tx, clientID)
+		if err != nil {
+			return minted{}, err
+		}
+
+		secret, cred, err := mintAccessToken(tx, clientID, scopes, tags, expiration)
+
+		return minted{secret, cred}, err
+	})
+	if err != nil {
+		return "", nil, fmt.Errorf("saving oauth access token: %w", err)
+	}
+
+	return m.secret, credentialToOAuthAccessToken(m.cred), nil
+}
+
+// mintAccessToken stores a new access token for clientID in tx, whose
+// issuer the caller holds, and ends the issuer's tokens beyond the newest
+// [maxAccessTokensPerClient].
+func mintAccessToken(
+	tx *gorm.DB,
+	clientID string,
+	scopes, tags []string,
+	expiration *time.Time,
+) (string, *types.Credential, error) {
 	tokenStr, prefix, hash := generateSecret(types.AccessTokenPrefix)
 
 	scopes = set.SetOf(scopes).Slice()
@@ -346,60 +387,28 @@ func (hsdb *HSDatabase) MintAccessToken(
 		CreatedAt:  &now,
 	}
 
-	// The mint locks the client's row while it is not revoked: a revoke that
-	// is open holds the mint until it commits, and the mint then refuses, so
-	// no token is minted after the revoke answered.
-	err := hsdb.Write(func(tx *gorm.DB) error {
-		err := holdRow(
-			tx,
-			"kind = ? AND identifier = ?",
-			types.CredentialOAuthClient,
-			clientID,
-		)
-		if errors.Is(err, ErrCredentialEnded) {
-			var n int64
-
-			err = tx.Model(&types.Credential{}).
-				Where("kind = ? AND identifier = ?", types.CredentialOAuthClient, clientID).
-				Count(&n).Error
-			if err != nil {
-				return err
-			}
-
-			if n == 0 {
-				return ErrOAuthClientNotFound
-			}
-
-			return ErrOAuthClientRevoked
-		}
-
-		if err != nil {
-			return err
-		}
-
-		err = tx.Save(&cred).Error
-		if err != nil {
-			return err
-		}
-
-		// Under the limit the subquery is NULL and nothing is deleted.
-		newestSurplus := tx.Model(&types.Credential{}).Select("id").
-			Where("kind = ? AND client_id = ?", types.CredentialOAuthToken, clientID).
-			Order("id DESC").Limit(1).Offset(maxAccessTokensPerClient)
-
-		return tx.Where(
-			"kind = ? AND client_id = ? AND id <= (?)",
-			types.CredentialOAuthToken,
-			clientID,
-			newestSurplus,
-		).
-			Delete(&types.Credential{}).Error
-	})
+	err := tx.Save(&cred).Error
 	if err != nil {
-		return "", nil, fmt.Errorf("saving oauth access token: %w", err)
+		return "", nil, err
 	}
 
-	return tokenStr, credentialToOAuthAccessToken(&cred), nil
+	// Under the limit the subquery is NULL and nothing is deleted.
+	newestSurplus := tx.Model(&types.Credential{}).Select("id").
+		Where("kind = ? AND client_id = ?", types.CredentialOAuthToken, clientID).
+		Order("id DESC").Limit(1).Offset(maxAccessTokensPerClient)
+
+	err = tx.Where(
+		"kind = ? AND client_id = ? AND id <= (?)",
+		types.CredentialOAuthToken,
+		clientID,
+		newestSurplus,
+	).
+		Delete(&types.Credential{}).Error
+	if err != nil {
+		return "", nil, err
+	}
+
+	return tokenStr, &cred, nil
 }
 
 // AuthenticateAccessToken validates a presented bearer token and returns the
@@ -446,20 +455,14 @@ func AuthenticateAccessToken(
 		return nil, ErrAccessTokenExpired
 	}
 
-	// Bind validity to the issuing client: a token whose client has been
-	// revoked or deleted is rejected. This closes a mint/revoke race (where a
-	// token could be inserted after the client's tokens were purged) and any
-	// orphan left by manual deletion or a future soft-revoke path.
-	var client types.Credential
-
-	err = rx.First(
-		&client,
-		"kind = ? AND identifier = ?",
-		types.CredentialOAuthClient,
-		token.ClientID,
-	).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && client.Revoked != nil) {
-		return nil, ErrAccessTokenClientRevoked
+	// Bind validity to the issuer (an OAuth client, or a federated
+	// identity): a token whose issuer has been revoked or deleted is
+	// rejected. This closes a mint/revoke race (where a token could be
+	// inserted after the issuer's tokens were purged) and any orphan left by
+	// manual deletion.
+	err = tokenIssuerValid(rx, token.ClientID)
+	if errors.Is(err, ErrAccessTokenClientRevoked) {
+		return nil, err
 	}
 
 	if err != nil {

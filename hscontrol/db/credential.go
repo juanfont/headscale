@@ -214,13 +214,17 @@ func holdCredential(tx *gorm.DB, id uint64) error {
 		return fmt.Errorf("holding credential %d: %w", id, err)
 	}
 
+	// A token's issuer is an OAuth client or a federated identity; either
+	// ended ends the token.
 	if maker.Kind == types.CredentialOAuthToken {
-		err = holdRow(
-			tx,
-			"kind = ? AND identifier = ?",
-			types.CredentialOAuthClient,
-			maker.ClientID,
-		)
+		err = holdTokenIssuer(tx, maker.ClientID)
+		if errors.Is(err, ErrOAuthClientNotFound) ||
+			errors.Is(err, ErrOAuthClientRevoked) ||
+			errors.Is(err, ErrFederatedIdentityNotFound) ||
+			errors.Is(err, ErrFederatedIdentityRevoked) {
+			return ErrCredentialEnded
+		}
+
 		if err != nil {
 			return err
 		}

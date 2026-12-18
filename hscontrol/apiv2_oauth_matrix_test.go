@@ -391,7 +391,8 @@ func TestAPIv2OAuthMatrix_CreateKeyScopeBeforeBody(t *testing.T) {
 	for _, s := range scope.Known() {
 		held := []scope.Scope{s}
 		mayCreate := scope.Grants(held, scope.AuthKeys) ||
-			scope.Grants(held, scope.OAuthKeys)
+			scope.Grants(held, scope.OAuthKeys) ||
+			scope.Grants(held, scope.FederatedKeys)
 
 		status, body := apiReq(
 			t,

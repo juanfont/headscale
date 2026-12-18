@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/juanfont/headscale/hscontrol/federation"
 	"github.com/juanfont/headscale/hscontrol/scope"
 	"github.com/juanfont/headscale/hscontrol/types"
 )
@@ -29,6 +30,12 @@ const oauthPath = "/api/v2/oauth/token"
 // ponytail: one bespoke OAuth endpoint isn't worth bending Huma around.
 func registerOAuthToken(router chi.Router, b Backend) {
 	router.Post(oauthPath, oauthTokenHandler(b))
+
+	if b.Federation == nil {
+		b.Federation = federation.NewVerifier()
+	}
+
+	router.Post(tokenExchangePath, tokenExchangeHandler(b))
 }
 
 // tokenResponse is the OAuth 2.0 client-credentials success body.

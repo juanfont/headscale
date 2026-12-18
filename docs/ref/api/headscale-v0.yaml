@@ -1315,6 +1315,8 @@ components:
         - auth_keys:read
         - oauth_keys
         - oauth_keys:read
+        - federated_keys
+        - federated_keys:read
         - devices:core
         - devices:core:read
         - devices:routes

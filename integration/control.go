@@ -26,6 +26,12 @@ type ControlServer interface {
 	GetEndpoint() string
 	GetIPEndpoint() string
 	CreateOAuthClient(ctx context.Context, scopes, tags []string) (string, string, error)
+	CreateFederatedIdentity(
+		ctx context.Context,
+		issuer, subject string,
+		claimRules map[string]string,
+		scopes, tags []string,
+	) (string, string, error)
 	WaitForRunning() error
 	Restart() error
 	CreateUser(user string) (*clientv0.User, error)
