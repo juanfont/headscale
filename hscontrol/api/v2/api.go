@@ -24,6 +24,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
+	"github.com/juanfont/headscale/hscontrol/federation"
 	"github.com/juanfont/headscale/hscontrol/scope"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -42,6 +43,9 @@ type Backend struct {
 	// online through the disconnect grace period, but only a stream can
 	// carry a c2n request.
 	Connected func(types.NodeID) bool
+	// Federation verifies the ID tokens of workload identity federation;
+	// nil is a verifier of its own, made when the routes are.
+	Federation *federation.Verifier
 }
 
 // security is the requirement applied to authenticated operations: an API key
@@ -163,6 +167,7 @@ const (
 	ownerUserKey
 	principalScopesKey
 	principalTagsKey
+	makerKey
 )
 
 // WithLocalTrust marks a request as arriving over a locally-trusted transport
@@ -226,6 +231,7 @@ func authMiddleware(api huma.API, b Backend) func(huma.Context, func(huma.Contex
 			// for it to finish the check the static middleware cannot.
 			ctx = huma.WithValue(ctx, principalScopesKey, at.Scopes)
 			ctx = huma.WithValue(ctx, principalTagsKey, at.Tags)
+			ctx = huma.WithValue(ctx, makerKey, at.ID)
 
 			next(ctx)
 
@@ -245,6 +251,8 @@ func authMiddleware(api huma.API, b Backend) func(huma.Context, func(huma.Contex
 		if key.UserID != nil {
 			ctx = huma.WithValue(ctx, ownerUserKey, types.UserID(*key.UserID))
 		}
+
+		ctx = huma.WithValue(ctx, makerKey, key.ID)
 
 		next(ctx)
 	}
@@ -277,6 +285,16 @@ func ownerUser(ctx context.Context) (types.UserID, bool) {
 	uid, ok := ctx.Value(ownerUserKey).(types.UserID)
 
 	return uid, ok
+}
+
+// maker is the credential the request authenticated with, an access token
+// or an API key, or 0 for a locally trusted request. A write that makes a
+// credential holds it (see [db.NewPreAuthKey.Maker]), so that none is made
+// by a credential whose revoke answered before.
+func maker(ctx context.Context) uint64 {
+	id, _ := ctx.Value(makerKey).(uint64)
+
+	return id
 }
 
 // principalScopes returns the scopes granted to the request's OAuth access

@@ -87,19 +87,30 @@ type ClientSupports struct {
 
 // CreateKeyRequest defines model for CreateKeyRequest.
 type CreateKeyRequest struct {
+	// Audience The aud claim an ID token must carry; omitted, the server's host and the client ID. keyType=federated only.
+	Audience     *string          `json:"audience,omitempty"`
 	Capabilities *KeyCapabilities `json:"capabilities,omitempty"`
-	Description  *string          `json:"description,omitempty"`
+
+	// CustomClaimRules Claim names (. separates nested names) and the patterns their values must match; * matches any characters. keyType=federated only.
+	CustomClaimRules *map[string]string `json:"customClaimRules,omitempty"`
+	Description      *string            `json:"description,omitempty"`
 
 	// ExpirySeconds Lifetime in seconds, 0 to 90 days; 0 or omitted means 90 days. Auth keys only.
 	ExpirySeconds *int64 `json:"expirySeconds,omitempty"`
 
-	// KeyType Key kind: "auth" (default) or "client" (OAuth client).
+	// Issuer The https URL of the OIDC issuer of the ID tokens exchanged. keyType=federated only.
+	Issuer *string `json:"issuer,omitempty"`
+
+	// KeyType Key kind: "auth" (default), "client" (OAuth client) or "federated" (federated identity).
 	KeyType *string `json:"keyType,omitempty"`
 
-	// Scopes OAuth scopes granted to the client. keyType=client only.
+	// Scopes OAuth scopes granted to the client. keyType=client and federated only.
 	Scopes *[]string `json:"scopes,omitempty"`
 
-	// Tags Tags the client may assign. keyType=client only.
+	// Subject Pattern the sub claim of an ID token must match; * matches any characters. keyType=federated only.
+	Subject *string `json:"subject,omitempty"`
+
+	// Tags Tags the client may assign. keyType=client and federated only.
 	Tags *[]string `json:"tags,omitempty"`
 }
 
@@ -211,19 +222,23 @@ type ErrorModel struct {
 
 // Key defines model for Key.
 type Key struct {
-	Capabilities  KeyCapabilities `json:"capabilities"`
-	Created       time.Time       `json:"created"`
-	Description   *string         `json:"description,omitempty"`
-	Expires       *time.Time      `json:"expires,omitempty"`
-	ExpirySeconds *int64          `json:"expirySeconds,omitempty"`
-	Id            string          `json:"id"`
-	Invalid       bool            `json:"invalid"`
-	Key           *string         `json:"key,omitempty"`
-	KeyType       string          `json:"keyType"`
-	Revoked       *time.Time      `json:"revoked,omitempty"`
-	Scopes        *[]string       `json:"scopes,omitempty"`
-	Tags          *[]string       `json:"tags,omitempty"`
-	UserId        *string         `json:"userId,omitempty"`
+	Audience         *string            `json:"audience,omitempty"`
+	Capabilities     KeyCapabilities    `json:"capabilities"`
+	Created          time.Time          `json:"created"`
+	CustomClaimRules *map[string]string `json:"customClaimRules,omitempty"`
+	Description      *string            `json:"description,omitempty"`
+	Expires          *time.Time         `json:"expires,omitempty"`
+	ExpirySeconds    *int64             `json:"expirySeconds,omitempty"`
+	Id               string             `json:"id"`
+	Invalid          bool               `json:"invalid"`
+	Issuer           *string            `json:"issuer,omitempty"`
+	Key              *string            `json:"key,omitempty"`
+	KeyType          string             `json:"keyType"`
+	Revoked          *time.Time         `json:"revoked,omitempty"`
+	Scopes           *[]string          `json:"scopes,omitempty"`
+	Subject          *string            `json:"subject,omitempty"`
+	Tags             *[]string          `json:"tags,omitempty"`
+	UserId           *string            `json:"userId,omitempty"`
 }
 
 // KeyCapabilities defines model for KeyCapabilities.
@@ -690,41 +705,41 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v2/tailnet/{tailnet}/devices (the `ListDevices` operationId).
 	ListDevices(ctx context.Context, tailnet string, params *ListDevicesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListKeys List auth keys and OAuth clients
+	// ListKeys List auth keys, OAuth clients and federated identities
 	//
-	// A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients. An admin API key sees every auth key, and OAuth clients only with `all=true`.
+	// A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients, `federated_keys:read` for federated identities. An admin API key sees every auth key, and OAuth clients and federated identities only with `all=true`.
 	//
 	// Corresponds with GET /api/v2/tailnet/{tailnet}/keys (the `ListKeys` operationId).
 	ListKeys(ctx context.Context, tailnet string, params *ListKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateKeyWithBody Create an auth key or OAuth client
+	// CreateKeyWithBody Create an auth key, OAuth client or federated identity
 	//
-	// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+	// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v2/tailnet/{tailnet}/keys (the `CreateKey` operationId).
 	CreateKeyWithBody(ctx context.Context, tailnet string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateKey Create an auth key or OAuth client
+	// CreateKey Create an auth key, OAuth client or federated identity
 	//
-	// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+	// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /api/v2/tailnet/{tailnet}/keys (the `CreateKey` operationId).
 	CreateKey(ctx context.Context, tailnet string, body CreateKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteKey Delete an auth key or OAuth client
+	// DeleteKey Delete an auth key, OAuth client or federated identity
 	//
-	// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+	// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 	//
 	// Corresponds with DELETE /api/v2/tailnet/{tailnet}/keys/{keyId} (the `DeleteKey` operationId).
 	DeleteKey(ctx context.Context, tailnet string, keyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetKey Get an auth key or OAuth client
+	// GetKey Get an auth key, OAuth client or federated identity
 	//
-	// Requires `auth_keys:read` for an auth key, or `oauth_keys:read` for an OAuth client (an admin API key is all-access).
+	// Requires `auth_keys:read` for an auth key, `oauth_keys:read` for an OAuth client, or `federated_keys:read` for a federated identity (an admin API key is all-access).
 	//
 	// Corresponds with GET /api/v2/tailnet/{tailnet}/keys/{keyId} (the `GetKey` operationId).
 	GetKey(ctx context.Context, tailnet string, keyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1196,9 +1211,9 @@ func (c *Client) ListDevices(ctx context.Context, tailnet string, params *ListDe
 	return c.Client.Do(req)
 }
 
-// ListKeys List auth keys and OAuth clients
+// ListKeys List auth keys, OAuth clients and federated identities
 //
-// A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients. An admin API key sees every auth key, and OAuth clients only with `all=true`.
+// A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients, `federated_keys:read` for federated identities. An admin API key sees every auth key, and OAuth clients and federated identities only with `all=true`.
 //
 // Corresponds with GET /api/v2/tailnet/{tailnet}/keys (the `ListKeys` operationId).
 func (c *Client) ListKeys(ctx context.Context, tailnet string, params *ListKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1213,9 +1228,9 @@ func (c *Client) ListKeys(ctx context.Context, tailnet string, params *ListKeysP
 	return c.Client.Do(req)
 }
 
-// CreateKeyWithBody Create an auth key or OAuth client
+// CreateKeyWithBody Create an auth key, OAuth client or federated identity
 //
-// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 //
 // Takes any type of body and a specified content type.
 //
@@ -1232,9 +1247,9 @@ func (c *Client) CreateKeyWithBody(ctx context.Context, tailnet string, contentT
 	return c.Client.Do(req)
 }
 
-// CreateKey Create an auth key or OAuth client
+// CreateKey Create an auth key, OAuth client or federated identity
 //
-// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1251,9 +1266,9 @@ func (c *Client) CreateKey(ctx context.Context, tailnet string, body CreateKeyJS
 	return c.Client.Do(req)
 }
 
-// DeleteKey Delete an auth key or OAuth client
+// DeleteKey Delete an auth key, OAuth client or federated identity
 //
-// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 //
 // Corresponds with DELETE /api/v2/tailnet/{tailnet}/keys/{keyId} (the `DeleteKey` operationId).
 func (c *Client) DeleteKey(ctx context.Context, tailnet string, keyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1268,9 +1283,9 @@ func (c *Client) DeleteKey(ctx context.Context, tailnet string, keyId string, re
 	return c.Client.Do(req)
 }
 
-// GetKey Get an auth key or OAuth client
+// GetKey Get an auth key, OAuth client or federated identity
 //
-// Requires `auth_keys:read` for an auth key, or `oauth_keys:read` for an OAuth client (an admin API key is all-access).
+// Requires `auth_keys:read` for an auth key, `oauth_keys:read` for an OAuth client, or `federated_keys:read` for a federated identity (an admin API key is all-access).
 //
 // Corresponds with GET /api/v2/tailnet/{tailnet}/keys/{keyId} (the `GetKey` operationId).
 func (c *Client) GetKey(ctx context.Context, tailnet string, keyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2861,45 +2876,45 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v2/tailnet/{tailnet}/devices (the `ListDevices` operationId).
 	ListDevicesWithResponse(ctx context.Context, tailnet string, params *ListDevicesParams, reqEditors ...RequestEditorFn) (*ListDevicesResponse, error)
 
-	// ListKeysWithResponse List auth keys and OAuth clients
+	// ListKeysWithResponse List auth keys, OAuth clients and federated identities
 	//
-	// A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients. An admin API key sees every auth key, and OAuth clients only with `all=true`.
+	// A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients, `federated_keys:read` for federated identities. An admin API key sees every auth key, and OAuth clients and federated identities only with `all=true`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v2/tailnet/{tailnet}/keys (the `ListKeys` operationId).
 	ListKeysWithResponse(ctx context.Context, tailnet string, params *ListKeysParams, reqEditors ...RequestEditorFn) (*ListKeysResponse, error)
 
-	// CreateKeyWithBodyWithResponse Create an auth key or OAuth client
+	// CreateKeyWithBodyWithResponse Create an auth key, OAuth client or federated identity
 	//
-	// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+	// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v2/tailnet/{tailnet}/keys (the `CreateKey` operationId).
 	CreateKeyWithBodyWithResponse(ctx context.Context, tailnet string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateKeyResponse, error)
 
-	// CreateKeyWithResponse Create an auth key or OAuth client
+	// CreateKeyWithResponse Create an auth key, OAuth client or federated identity
 	//
-	// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+	// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v2/tailnet/{tailnet}/keys (the `CreateKey` operationId).
 	CreateKeyWithResponse(ctx context.Context, tailnet string, body CreateKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateKeyResponse, error)
 
-	// DeleteKeyWithResponse Delete an auth key or OAuth client
+	// DeleteKeyWithResponse Delete an auth key, OAuth client or federated identity
 	//
-	// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+	// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /api/v2/tailnet/{tailnet}/keys/{keyId} (the `DeleteKey` operationId).
 	DeleteKeyWithResponse(ctx context.Context, tailnet string, keyId string, reqEditors ...RequestEditorFn) (*DeleteKeyResponse, error)
 
-	// GetKeyWithResponse Get an auth key or OAuth client
+	// GetKeyWithResponse Get an auth key, OAuth client or federated identity
 	//
-	// Requires `auth_keys:read` for an auth key, or `oauth_keys:read` for an OAuth client (an admin API key is all-access).
+	// Requires `auth_keys:read` for an auth key, `oauth_keys:read` for an OAuth client, or `federated_keys:read` for a federated identity (an admin API key is all-access).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -5395,9 +5410,9 @@ func (c *ClientWithResponses) ListDevicesWithResponse(ctx context.Context, tailn
 	return ParseListDevicesResponse(rsp)
 }
 
-// ListKeysWithResponse List auth keys and OAuth clients
+// ListKeysWithResponse List auth keys, OAuth clients and federated identities
 //
-// A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients. An admin API key sees every auth key, and OAuth clients only with `all=true`.
+// A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients, `federated_keys:read` for federated identities. An admin API key sees every auth key, and OAuth clients and federated identities only with `all=true`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -5410,9 +5425,9 @@ func (c *ClientWithResponses) ListKeysWithResponse(ctx context.Context, tailnet 
 	return ParseListKeysResponse(rsp)
 }
 
-// CreateKeyWithBodyWithResponse Create an auth key or OAuth client
+// CreateKeyWithBodyWithResponse Create an auth key, OAuth client or federated identity
 //
-// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5425,9 +5440,9 @@ func (c *ClientWithResponses) CreateKeyWithBodyWithResponse(ctx context.Context,
 	return ParseCreateKeyResponse(rsp)
 }
 
-// CreateKeyWithResponse Create an auth key or OAuth client
+// CreateKeyWithResponse Create an auth key, OAuth client or federated identity
 //
-// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5440,9 +5455,9 @@ func (c *ClientWithResponses) CreateKeyWithResponse(ctx context.Context, tailnet
 	return ParseCreateKeyResponse(rsp)
 }
 
-// DeleteKeyWithResponse Delete an auth key or OAuth client
+// DeleteKeyWithResponse Delete an auth key, OAuth client or federated identity
 //
-// Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).
+// Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -5455,9 +5470,9 @@ func (c *ClientWithResponses) DeleteKeyWithResponse(ctx context.Context, tailnet
 	return ParseDeleteKeyResponse(rsp)
 }
 
-// GetKeyWithResponse Get an auth key or OAuth client
+// GetKeyWithResponse Get an auth key, OAuth client or federated identity
 //
-// Requires `auth_keys:read` for an auth key, or `oauth_keys:read` for an OAuth client (an admin API key is all-access).
+// Requires `auth_keys:read` for an auth key, `oauth_keys:read` for an OAuth client, or `federated_keys:read` for a federated identity (an admin API key is all-access).
 //
 // Returns a wrapper object for the known response body format(s).
 //

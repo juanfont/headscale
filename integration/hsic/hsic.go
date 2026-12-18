@@ -1101,6 +1101,18 @@ var (
 	errOAuthStatus = errors.New("the server did not create the OAuth client")
 )
 
+// adminAPIKey mints an admin API key that is good for a day.
+func (t *HeadscaleInContainer) adminAPIKey() (string, error) {
+	apiKey, err := t.Execute(
+		[]string{binHeadscale, "api", "keys", "create", "--expiry", "24h"},
+	)
+	if err != nil {
+		return "", fmt.Errorf("creating admin api key: %w", err)
+	}
+
+	return apiKey, nil
+}
+
 // CreateOAuthClient mints an admin API key and uses it to create an OAuth client
 // via the v2 keys HTTP API (POST /api/v2/tailnet/-/keys, keyType=client),
 // returning the client id and secret. The secret is only returned once, in the
@@ -1110,11 +1122,9 @@ func (t *HeadscaleInContainer) CreateOAuthClient(
 	ctx context.Context,
 	scopes, tags []string,
 ) (string, string, error) {
-	apiKey, err := t.Execute(
-		[]string{binHeadscale, "api", "keys", "create", "--expiry", "24h"},
-	)
+	apiKey, err := t.adminAPIKey()
 	if err != nil {
-		return "", "", fmt.Errorf("creating admin api key: %w", err)
+		return "", "", err
 	}
 
 	return createOAuthClient(
@@ -1187,6 +1197,63 @@ func createOAuthClient(
 	}
 
 	return clientID, clientSecret, nil
+}
+
+var errFederatedStatus = errors.New("the server did not create the federated identity")
+
+// CreateFederatedIdentity mints an admin API key and uses it to create a
+// federated identity via the v2 keys HTTP API (keyType=federated) for ID
+// tokens from issuer whose sub matches subject and whose claims match
+// claimRules, granting scopes and tags. It returns the identity's client
+// ID and audience.
+func (t *HeadscaleInContainer) CreateFederatedIdentity(
+	ctx context.Context,
+	issuer, subject string,
+	claimRules map[string]string,
+	scopes, tags []string,
+) (string, string, error) {
+	apiKey, err := t.adminAPIKey()
+	if err != nil {
+		return "", "", err
+	}
+
+	client, err := clientv2.NewClientWithResponses(
+		t.GetEndpoint(),
+		clientv2.WithHTTPClient(t.httpClient()),
+		clientv2.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
+			req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(apiKey))
+
+			return nil
+		}),
+	)
+	if err != nil {
+		return "", "", dockertestutil.Redactf(err, "building v2 API client: %v", err)
+	}
+
+	keyType := "federated"
+
+	resp, err := client.CreateKeyWithResponse(ctx, "-", clientv2.CreateKeyRequest{
+		KeyType:          &keyType,
+		Issuer:           &issuer,
+		Subject:          &subject,
+		CustomClaimRules: &claimRules,
+		Scopes:           &scopes,
+		Tags:             &tags,
+	})
+	if err != nil {
+		return "", "", dockertestutil.Redactf(err, "creating federated identity: %v", err)
+	}
+
+	if resp.JSON200 == nil || resp.JSON200.Audience == nil {
+		return "", "", fmt.Errorf(
+			"%w: status %s: %s",
+			errFederatedStatus,
+			resp.Status(),
+			strings.TrimSpace(string(resp.Body)),
+		)
+	}
+
+	return resp.JSON200.Id, *resp.JSON200.Audience, nil
 }
 
 // httpClient returns an HTTP client that trusts this Headscale's TLS CA when TLS

@@ -776,6 +776,8 @@ The v2 API uses OAuth 2.0 client credentials, as Tailscale does. An OAuth client
 
 An OAuth client secret also joins nodes, as `tskey-client-…?baseURL=<headscale>`. Use it with `tailscale up`, containers, `tsnet` or the Tailscale GitHub Action. Each join creates a tagged key. `--advertise-tags` leaves the assigned tags unchanged when it requests a subset of the key's tags. Other requests replace tags only when the key's tags or user directly own every requested tag. [#3351](https://github.com/juanfont/headscale/pull/3351)
 
+Workload identity federation joins nodes without a stored secret, as Tailscale's does. A federated identity (`keyType: "federated"` on the keys endpoint, scope `federated_keys`) trusts an OIDC issuer, such as GitHub Actions, for ID tokens whose `sub` and other claims match its patterns. `POST /api/v2/oauth/token-exchange` trades such an ID token, once, for an access token of the identity. `tailscale up --client-id --id-token` and the Tailscale GitHub Action with `oauth-client-id` and `audience` use it. [#3892](https://github.com/juanfont/headscale/pull/3892)
+
 See [the API docs](https://headscale.net/stable/ref/api/).
 
 <details>

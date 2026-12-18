@@ -175,7 +175,12 @@ func newHeadscaleDatabase(
 			}
 		}
 
-		return addDeviceApproval(tx)
+		err = addDeviceApproval(tx)
+		if err != nil {
+			return err
+		}
+
+		return addFederatedIdentities(tx)
 	})
 
 	err = runMigrations(cfg.Database, dbConn, migrations)
@@ -1020,6 +1025,13 @@ WHERE tags IS NOT NULL AND tags != '[]' AND tags != '' AND tags != 'null'
 		{
 			ID:       "202612041500-device-approval",
 			Migrate:  addDeviceApproval,
+			Rollback: func(db *gorm.DB) error { return nil },
+		},
+		{
+			// Workload identity federation: federated identities and the
+			// ID tokens exchanged for their access tokens.
+			ID:       "202612170000-federated-identities",
+			Migrate:  addFederatedIdentities,
 			Rollback: func(db *gorm.DB) error { return nil },
 		},
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -247,7 +248,24 @@ func whoAmI(ctx context.Context, b Backend, c *caller) (Me, error) {
 		me.Credential.Owner = &Owner{User: ownerUser(uv), Tags: []string{}}
 	}
 
-	if cred.clientID != "" {
+	// A token's issuer is an OAuth client, or a federated identity, which
+	// is shown as a client: its ID is the client ID the token was
+	// exchanged for.
+	if strings.HasPrefix(cred.clientID, types.FederatedClientIDPrefix) {
+		fi, err := b.State.GetFederatedIdentity(ctx, cred.clientID)
+		if err != nil {
+			return Me{}, fmt.Errorf(
+				"reading the federated identity of token %d: %w",
+				cred.id,
+				err,
+			)
+		}
+
+		me.Credential.Client = &OAuthClientReference{
+			ID:          fi.ClientID,
+			Description: fi.Description,
+		}
+	} else if cred.clientID != "" {
 		client, err := b.State.GetOAuthClientCredentialContext(ctx, cred.clientID)
 		if err != nil {
 			return Me{}, fmt.Errorf("reading the client of token %d: %w", cred.id, err)

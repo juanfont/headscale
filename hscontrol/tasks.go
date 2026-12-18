@@ -157,6 +157,15 @@ func (h *Headscale) scheduledTasks(ctx context.Context) {
 				log.Info().Int64("count", reaped).Msg("removed revoked credentials")
 			}
 
+			reaped, err = h.state.DestroyRevokedFederatedIdentitiesBefore(cutoff)
+			if err != nil {
+				log.Error().Err(err).Msg("removing revoked federated identities")
+			} else if reaped > 0 {
+				log.Info().
+					Int64("count", reaped).
+					Msg("removed revoked federated identities")
+			}
+
 		case <-accessTokenTicker.C:
 			reaped, err := h.state.DeleteExpiredAccessTokens(time.Now())
 			if err != nil {
@@ -165,6 +174,15 @@ func (h *Headscale) scheduledTasks(ctx context.Context) {
 				log.Debug().
 					Int64("count", reaped).
 					Msg("reaped expired oauth access tokens")
+			}
+
+			reaped, err = h.state.DeleteExpiredFederatedTokenUses(time.Now())
+			if err != nil {
+				log.Error().Err(err).Msg("forgetting expired federated ID tokens")
+			} else if reaped > 0 {
+				log.Debug().
+					Int64("count", reaped).
+					Msg("forgot expired federated ID tokens")
 			}
 
 		case <-expireTicker.C:
