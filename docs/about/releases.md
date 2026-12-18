@@ -5,8 +5,9 @@ releases are available as binaries for various platforms and architectures, pack
 code archives. Container images are available on [Docker Hub](https://hub.docker.com/r/headscale/headscale) and
 [GitHub Container Registry](https://github.com/juanfont/headscale/pkgs/container/headscale).
 
-The release notes of a pre-release (alpha, beta or release candidate) start with the changes since the previous
-pre-release. All changes since the last stable release follow below.
+Be sure to check the [changelog](https://github.com/juanfont/headscale/blob/main/CHANGELOG.md) for version specific
+upgrade instructions and breaking changes. The release notes of a pre-release (alpha, beta or release candidate) start
+with the changes since the previous pre-release. All changes since the last stable release follow below.
 
 An Atom/RSS feed of headscale releases is available [here](https://github.com/juanfont/headscale/releases.atom).
 
