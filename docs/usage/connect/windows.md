@@ -35,26 +35,3 @@ all the time, please enable "Unattended mode":
 
 See also [Keep Tailscale running when I'm not logged in to my
 computer](https://tailscale.com/docs/how-to/run-unattended).
-
-### Failing node registration
-
-If you are seeing repeated messages like:
-
-```
-[GIN] 2022/02/10 - 16:39:34 | 200 |    1.105306ms |       127.0.0.1 | POST     "/machine/redacted"
-```
-
-in your headscale output, turn on `DEBUG` logging and look for:
-
-```
-2022-02-11T00:59:29Z DBG Machine registration has expired. Sending a authurl to register machine=redacted
-```
-
-This typically means that the registry keys above was not set appropriately.
-
-To reset and try again, it is important to do the following:
-
-1. Shut down the Tailscale service (or the client running in the tray)
-1. Delete Tailscale Application data folder, located at `C:\Users\<USERNAME>\AppData\Local\Tailscale` and try to connect again.
-1. Ensure the Windows node is deleted from headscale (to ensure fresh setup)
-1. Start Tailscale on the Windows machine and retry the login.
