@@ -74,6 +74,7 @@ The human owns the release. You prepare each step and ask before every step that
 - Put the changelog text above "## Upgrade".
 - Copy the text from `CHANGELOG.md` at the tag. Do not rewrite it.
 - Use `gh release view <tag> --json body` and `gh release edit <tag> --notes-file <file>`.
+- GitHub cuts a release body at 125,000 characters. When the text does not fit, replace the commit list under "## Changelog" with the compare link: `https://github.com/juanfont/headscale/compare/<previous tag>...<tag>`.
 
 ## Check
 
