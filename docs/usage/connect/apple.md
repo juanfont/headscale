@@ -1,6 +1,6 @@
 # Connecting an Apple client
 
-This page describes how a user can use the official iOS and macOS [Tailscale](https://tailscale.com) clients with headscale.
+This page describes how a user can use the official [iOS](https://tailscale.com/download/ios) and [macOS](https://tailscale.com/download/mac) Tailscale clients with headscale.
 
 !!! info "Instructions on your headscale instance"
 

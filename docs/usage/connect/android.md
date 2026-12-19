@@ -1,6 +1,6 @@
 # Connecting an Android client
 
-This page describes how a user can use the official Android [Tailscale](https://tailscale.com) client with headscale.
+This page describes how a user can use the [official Android Tailscale client](https://tailscale.com/download/android) with headscale.
 
 ## Installation
 
