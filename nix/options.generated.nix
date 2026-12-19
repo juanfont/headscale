@@ -42,7 +42,7 @@ in
     type = t.listenAddr;
     default = "";
     description = ''
-      The host:port serving `/metrics` and `/debug`; keep it private. Empty disables this listener.
+      The host:port serving `/metrics` and `/debug`; keep it private. An empty value disables this listener (default).
     '';
     example = "127.0.0.1:9090";
   };
@@ -68,7 +68,7 @@ in
     type = lib.types.listOf t.prefix;
     default = [ ];
     description = ''
-      The CIDRs of reverse proxies whose `X-Forwarded-For` header is honoured, read from the right past these CIDRs. Empty ignores it. Set without a proxy in front, clients can spoof their source IP in logs and the `ip:publicAddress` posture attribute.
+      The CIDRs of reverse proxies whose `X-Forwarded-For` header is honoured, read from the right past these CIDRs. An empty list ignores it. Set without a proxy in front, clients can spoof their source IP in logs and the `ip:publicAddress` posture attribute.
     '';
     example = [
       "192.0.2.10/32"
@@ -100,7 +100,7 @@ in
       type = t.prefix;
       default = "100.64.0.0/10";
       description = ''
-        The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use a prefix inside `100.64.0.0/10`. A range outside it is unsupported and headscale will refuse to start.
+        The IPv4 range, e.g. `100.64.0.0/10`. An empty prefix disables IPv4 address allocation. Use a prefix inside `100.64.0.0/10`. A range outside it is unsupported and headscale will refuse to start.
       '';
       example = "100.64.0.0/24";
     };
@@ -108,7 +108,7 @@ in
       type = t.prefix;
       default = "fd7a:115c:a1e0::/48";
       description = ''
-        The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6 address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is unsupported and headscale will refuse to start.
+        The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. An empty prefix disables IPv6 address allocation. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is unsupported and headscale will refuse to start.
       '';
       example = "fd7a:115c:a1e0::/64";
     };
@@ -135,7 +135,7 @@ in
       type = t.readFile;
       default = "";
       description = ''
-        The HuJSON policy file read when `policy.mode` is `file`, relative to the configuration file. Empty starts without a policy, which allows all traffic.
+        The HuJSON policy file read when `policy.mode` is `file`, relative to the configuration file. An empty value starts without a policy, which allows all traffic.
 
         On NixOS, paths must be absolute.
       '';
@@ -329,7 +329,7 @@ in
         type = lib.types.str;
         default = "";
         description = ''
-          The server's public IPv4 address. Clients connect to it instead of resolving the `server_url` hostname. Empty leaves them to DNS.
+          The server's public IPv4 address. Clients connect to it instead of resolving the `server_url` hostname. An empty values uses DNS to resolve the IPv4 address.
         '';
         example = "198.51.100.1";
       };
@@ -683,7 +683,7 @@ in
         type = lib.types.str;
         default = "";
         description = ''
-          The public DNS zone challenge records are written to, when `dns.base_domain` sits below the zone apex. It must contain `dns.base_domain`. Empty uses `dns.base_domain`.
+          The public DNS zone challenge records are written to, when `dns.base_domain` sits below the zone apex. It must contain `dns.base_domain`. An empty uses `dns.base_domain`.
         '';
         example = "example.com";
       };
@@ -704,7 +704,7 @@ in
           "149.112.112.112:53"
         ];
         description = ''
-          The servers asked for the zone's nameservers, each an IP or host with an optional port (53 if omitted). Empty uses the default public resolvers. The system resolver is never used: on a host running MagicDNS it answers for `dns.base_domain` itself.
+          The servers asked for the zone's nameservers, each an IP or host with an optional port (53 if omitted). An empty value uses the default public resolvers. The system resolver is never used: on a host running MagicDNS it answers for `dns.base_domain` itself.
         '';
         example = [
           "9.9.9.9:53"
@@ -787,7 +787,7 @@ in
         type = t.httpURL;
         default = "";
         description = ''
-          The CA's ACME directory. Empty uses Let's Encrypt.
+          The CA's ACME directory. An empty value uses Let's Encrypt.
         '';
         example = "https://acme-staging-v02.api.letsencrypt.org/directory";
       };
@@ -888,7 +888,7 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = ''
-        Admits only users whose email address is listed. Empty admits any user.
+        Admits only users whose email address is listed. An empty value admits any user.
       '';
       example = [
         "alice@example.com"
@@ -898,7 +898,7 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = ''
-        Admits only members of at least one listed group, from the provider's `groups` claim: UserInfo first, the ID token as fallback. Empty admits any group.
+        Admits only members of at least one listed group, from the provider's `groups` claim: UserInfo first, the ID token as fallback. An empty value admits any group.
       '';
       example = [
         "headscale-users"
@@ -1010,7 +1010,7 @@ in
         type = lib.types.listOf lib.types.str;
         default = [ ];
         description = ''
-          The origins, `scheme://host[:port]`, whose pages may call `/api/headscale/v0` and `/api/v2` from a browser. Empty sends no CORS headers. `*` is not accepted: this is an admin API. `/api/v1` never sends CORS headers.
+          The origins, `scheme://host[:port]`, whose pages may call `/api/headscale/v0` and `/api/v2` from a browser. An empty value sends no CORS headers. `*` is not accepted: this is an admin API. `/api/v1` never sends CORS headers.
         '';
         example = [
           "https://admin.example.com"

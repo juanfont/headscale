@@ -129,7 +129,7 @@ The host:port the server listens on for clients, the API and the web pages. It s
 - **Default:** `""`
 - **Env:** `HEADSCALE_METRICS_LISTEN_ADDR`
 
-The host:port serving `/metrics` and `/debug`; keep it private. Empty disables this listener.
+The host:port serving `/metrics` and `/debug`; keep it private. An empty value disables this listener (default).
 
 === "YAML"
 
@@ -207,7 +207,7 @@ The file mode of [`unix_socket`](#unix_socket), in quoted octal (`"0770"`): unqu
 - **Default:** `[]`
 - **Env:** `HEADSCALE_TRUSTED_PROXIES` ([space-separated or JSON array](#env))
 
-The CIDRs of reverse proxies whose `X-Forwarded-For` header is honoured, read from the right past these CIDRs. Empty ignores it. Set without a proxy in front, clients can spoof their source IP in logs and the `ip:publicAddress` posture attribute.
+The CIDRs of reverse proxies whose `X-Forwarded-For` header is honoured, read from the right past these CIDRs. An empty list ignores it. Set without a proxy in front, clients can spoof their source IP in logs and the `ip:publicAddress` posture attribute.
 
 === "YAML"
 
@@ -320,7 +320,7 @@ The IP ranges node addresses are allocated from. Keep at least one of [`prefixes
 - **Default:** `100.64.0.0/10`
 - **Env:** `HEADSCALE_PREFIXES_V4`
 
-The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use a prefix inside `100.64.0.0/10`. A range outside it is unsupported and headscale will refuse to start.
+The IPv4 range, e.g. `100.64.0.0/10`. An empty prefix disables IPv4 address allocation. Use a prefix inside `100.64.0.0/10`. A range outside it is unsupported and headscale will refuse to start.
 
 === "YAML"
 
@@ -349,7 +349,7 @@ Replaces `ip_prefixes` ([removed](#ip_prefixes)).
 - **Default:** `fd7a:115c:a1e0::/48`
 - **Env:** `HEADSCALE_PREFIXES_V6`
 
-The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6 address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is unsupported and headscale will refuse to start.
+The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. An empty prefix disables IPv6 address allocation. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is unsupported and headscale will refuse to start.
 
 === "YAML"
 
@@ -422,7 +422,7 @@ Where the access control policy is kept: in a file headscale reads, or in the da
 - **Default:** `""`
 - **Env:** `HEADSCALE_POLICY_PATH`
 
-The HuJSON policy file read when [`policy.mode`](#policy.mode) is `file`, relative to the configuration file. Empty starts without a policy, which allows all traffic.
+The HuJSON policy file read when [`policy.mode`](#policy.mode) is `file`, relative to the configuration file. An empty value starts without a policy, which allows all traffic.
 
 === "YAML"
 
@@ -1044,7 +1044,7 @@ The file holding the DERP server's private key, relative to the configuration fi
 - **Default:** `""`
 - **Env:** `HEADSCALE_DERP_SERVER_IPV4`
 
-The server's public IPv4 address. Clients connect to it instead of resolving the [`server_url`](#server_url) hostname. Empty leaves them to DNS.
+The server's public IPv4 address. Clients connect to it instead of resolving the [`server_url`](#server_url) hostname. An empty values uses DNS to resolve the IPv4 address.
 
 === "YAML"
 
@@ -2166,7 +2166,7 @@ Lets nodes run `tailscale cert`. It requires [`dns.magic_dns`](#dns.magic_dns), 
 - **Default:** `""`
 - **Env:** `HEADSCALE_DNS_CERTIFICATES_ZONE`
 
-The public DNS zone challenge records are written to, when [`dns.base_domain`](#dns.base_domain) sits below the zone apex. It must contain [`dns.base_domain`](#dns.base_domain). Empty uses [`dns.base_domain`](#dns.base_domain).
+The public DNS zone challenge records are written to, when [`dns.base_domain`](#dns.base_domain) sits below the zone apex. It must contain [`dns.base_domain`](#dns.base_domain). An empty uses [`dns.base_domain`](#dns.base_domain).
 
 === "YAML"
 
@@ -2238,7 +2238,7 @@ How long to wait for a challenge record to show up on every authoritative namese
 - **Default:** `['9.9.9.9:53', '149.112.112.112:53']`
 - **Env:** `HEADSCALE_DNS_CHALLENGE_RESOLVERS` ([space-separated or JSON array](#env))
 
-The servers asked for the zone's nameservers, each an IP or host with an optional port (53 if omitted). Empty uses the default public resolvers. The system resolver is never used: on a host running MagicDNS it answers for [`dns.base_domain`](#dns.base_domain) itself.
+The servers asked for the zone's nameservers, each an IP or host with an optional port (53 if omitted). An empty value uses the default public resolvers. The system resolver is never used: on a host running MagicDNS it answers for [`dns.base_domain`](#dns.base_domain) itself.
 
 === "YAML"
 
@@ -2510,7 +2510,7 @@ Replaces `tls_letsencrypt_listen` ([removed](#tls_letsencrypt_listen)).
 - **Default:** `""`
 - **Env:** `HEADSCALE_TLS_ACME_URL`
 
-The CA's ACME directory. Empty uses Let's Encrypt.
+The CA's ACME directory. An empty value uses Let's Encrypt.
 
 === "YAML"
 
@@ -2838,7 +2838,7 @@ Admits only users whose email domain is listed. Empty admits any domain.
 - **Default:** `[]`
 - **Env:** `HEADSCALE_OIDC_ALLOWED_EMAILS` ([space-separated or JSON array](#env))
 
-Admits only users whose email address is listed. Empty admits any user.
+Admits only users whose email address is listed. An empty value admits any user.
 
 === "YAML"
 
@@ -2870,7 +2870,7 @@ Replaces `oidc.allowed_users` ([removed](#oidc.allowed_users)).
 - **Default:** `[]`
 - **Env:** `HEADSCALE_OIDC_ALLOWED_GROUPS` ([space-separated or JSON array](#env))
 
-Admits only members of at least one listed group, from the provider's `groups` claim: UserInfo first, the ID token as fallback. Empty admits any group.
+Admits only members of at least one listed group, from the provider's `groups` claim: UserInfo first, the ID token as fallback. An empty value admits any group.
 
 === "YAML"
 
@@ -3252,7 +3252,7 @@ How the headscale CLI reaches the server: the local [`unix_socket`](#unix_socket
 - **Default:** `""`
 - **Env:** `HEADSCALE_CLI_ADDRESS`
 
-The remote server's host:port or URL; `https://` is assumed without a scheme. Empty uses [`unix_socket`](#unix_socket).
+The remote server's host:port or URL; `https://` is assumed without a scheme. An empty value uses [`unix_socket`](#unix_socket).
 
 === "YAML"
 
@@ -3363,7 +3363,7 @@ Which web pages in a browser may call the API.
 - **Default:** `[]`
 - **Env:** `HEADSCALE_API_CORS_ALLOWED_ORIGINS` ([space-separated or JSON array](#env))
 
-The origins, `scheme://host[:port]`, whose pages may call `/api/headscale/v0` and `/api/v2` from a browser. Empty sends no CORS headers. `*` is not accepted: this is an admin API. `/api/v1` never sends CORS headers.
+The origins, `scheme://host[:port]`, whose pages may call `/api/headscale/v0` and `/api/v2` from a browser. An empty value sends no CORS headers. `*` is not accepted: this is an admin API. `/api/v1` never sends CORS headers.
 
 === "YAML"
 
