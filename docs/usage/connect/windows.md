@@ -1,6 +1,6 @@
 # Connecting a Windows client
 
-This page describes how a user can use the official Windows [Tailscale](https://tailscale.com) client with headscale.
+This page describes how a user can use the [official Windows Tailscale client](https://tailscale.com/download/windows) with headscale.
 
 !!! info "Instructions on your headscale instance"
 
@@ -9,7 +9,7 @@ This page describes how a user can use the official Windows [Tailscale](https://
 
 ## Installation
 
-Download the [Official Windows Client](https://tailscale.com/download/windows) and install it.
+Download the [official Windows Client](https://tailscale.com/download/windows) and install it.
 
 ## Configuring the headscale URL
 
