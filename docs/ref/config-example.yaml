@@ -14,8 +14,8 @@ server_url: ""
 # otherwise. The default listens on every address, IPv4 and IPv6 alike.
 listen_addr: 0.0.0.0:8080
 
-# The host:port serving `/metrics` and `/debug`; keep it private. Empty disables
-# this listener.
+# The host:port serving `/metrics` and `/debug`; keep it private. An empty value
+# disables this listener (default).
 metrics_listen_addr: ""
 
 # Where the server serves the API without authentication, for the CLI on the
@@ -27,8 +27,8 @@ unix_socket: /var/run/headscale/headscale.sock
 unix_socket_permission: "0770"
 
 # The CIDRs of reverse proxies whose `X-Forwarded-For` header is honoured, read
-# from the right past these CIDRs. Empty ignores it. Set without a proxy in
-# front, clients can spoof their source IP in logs and the `ip:publicAddress`
+# from the right past these CIDRs. An empty list ignores it. Set without a proxy
+# in front, clients can spoof their source IP in logs and the `ip:publicAddress`
 # posture attribute.
 trusted_proxies: []
 
@@ -49,14 +49,14 @@ noise:
 # headscale refuses other ranges.
 prefixes:
 
-  # The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use
-  # a prefix inside `100.64.0.0/10`. A range outside it is unsupported and
-  # headscale will refuse to start.
+  # The IPv4 range, e.g. `100.64.0.0/10`. An empty prefix disables IPv4 address
+  # allocation. Use a prefix inside `100.64.0.0/10`. A range outside it is
+  # unsupported and headscale will refuse to start.
   v4: 100.64.0.0/10
 
-  # The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6
-  # address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is
-  # unsupported and headscale will refuse to start.
+  # The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. An empty prefix disables IPv6
+  # address allocation. Use a prefix inside `fd7a:115c:a1e0::/48`. A range
+  # outside it is unsupported and headscale will refuse to start.
   v6: fd7a:115c:a1e0::/48
 
   # How a new node's addresses are picked.
@@ -68,7 +68,8 @@ prefixes:
 policy:
 
   # The HuJSON policy file read when `policy.mode` is `file`, relative to the
-  # configuration file. Empty starts without a policy, which allows all traffic.
+  # configuration file. An empty value starts without a policy, which allows all
+  # traffic.
   path: ""
 
   # Where the policy is kept: in the file `policy.path`, or in the database,
@@ -180,7 +181,8 @@ derp:
     private_key_path: ""
 
     # The server's public IPv4 address. Clients connect to it instead of
-    # resolving the `server_url` hostname. Empty leaves them to DNS.
+    # resolving the `server_url` hostname. An empty values uses DNS to resolve
+    # the IPv4 address.
     ipv4: ""
 
     # The server's public IPv6 address, used like `derp.server.ipv4`.
@@ -358,7 +360,7 @@ dns:
 
     # The public DNS zone challenge records are written to, when
     # `dns.base_domain` sits below the zone apex. It must contain
-    # `dns.base_domain`. Empty uses `dns.base_domain`.
+    # `dns.base_domain`. An empty uses `dns.base_domain`.
     zone: ""
 
   # The DNS provider answering ACME DNS-01 challenges, for node certificates and
@@ -372,9 +374,9 @@ dns:
     propagation_timeout: 2m
 
     # The servers asked for the zone's nameservers, each an IP or host with an
-    # optional port (53 if omitted). Empty uses the default public resolvers.
-    # The system resolver is never used: on a host running MagicDNS it answers
-    # for `dns.base_domain` itself.
+    # optional port (53 if omitted). An empty value uses the default public
+    # resolvers. The system resolver is never used: on a host running MagicDNS
+    # it answers for `dns.base_domain` itself.
     resolvers:
       - 9.9.9.9:53
       - 149.112.112.112:53
@@ -420,7 +422,7 @@ tls:
     # `:http` for port 80. Other requests to it are redirected to `server_url`.
     http_listen_addr: :http
 
-    # The CA's ACME directory. Empty uses Let's Encrypt.
+    # The CA's ACME directory. An empty value uses Let's Encrypt.
     url: ""
 
     # The contact address registered with the CA.
@@ -464,12 +466,13 @@ oidc:
   # Admits only users whose email domain is listed. Empty admits any domain.
   allowed_domains: []
 
-  # Admits only users whose email address is listed. Empty admits any user.
+  # Admits only users whose email address is listed. An empty value admits any
+  # user.
   allowed_emails: []
 
   # Admits only members of at least one listed group, from the provider's
-  # `groups` claim: UserInfo first, the ID token as fallback. Empty admits any
-  # group.
+  # `groups` claim: UserInfo first, the ID token as fallback. An empty value
+  # admits any group.
   allowed_groups: []
 
   # Trusts an email only when the provider marks it verified: an unverified one
@@ -550,7 +553,7 @@ tailsql:
 cli:
 
   # The remote server's host:port or URL; `https://` is assumed without a
-  # scheme. Empty uses `unix_socket`.
+  # scheme. An empty value uses `unix_socket`.
   address: ""
 
   # The API key the CLI sends to `cli.address`, or `file:<path>` to read it from
@@ -571,9 +574,9 @@ api:
   cors:
 
     # The origins, `scheme://host[:port]`, whose pages may call
-    # `/api/headscale/v0` and `/api/v2` from a browser. Empty sends no CORS
-    # headers. `*` is not accepted: this is an admin API. `/api/v1` never sends
-    # CORS headers.
+    # `/api/headscale/v0` and `/api/v2` from a browser. An empty value sends no
+    # CORS headers. `*` is not accepted: this is an admin API. `/api/v1` never
+    # sends CORS headers.
     allowed_origins: []
 
   # Shares one limit across /api/headscale/v0, /api/v2 and /api/v1 per client
