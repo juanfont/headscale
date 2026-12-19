@@ -72,6 +72,39 @@ CREATE TABLE credentials(
 CREATE UNIQUE INDEX idx_credentials_identifier ON credentials(kind, identifier);
 CREATE INDEX idx_credentials_user_id ON credentials(user_id);
 
+-- Workload identity federation. A federated identity has no secret: an OIDC
+-- ID token from issuer, for audience, whose claims match subject and
+-- custom_claim_rules, is exchanged for an access token (a credentials row of
+-- kind oauth_token whose client_id is the identity's). federated_token_uses
+-- holds the ID tokens exchanged until they expire, so each is exchanged once.
+CREATE TABLE federated_identities(
+  id integer PRIMARY KEY AUTOINCREMENT,
+  client_id text NOT NULL,
+  issuer text NOT NULL,
+  audience text NOT NULL,
+  subject text NOT NULL,
+  custom_claim_rules text,
+  scopes text,
+  tags text,
+  description text,
+  user_id integer,
+  created_at datetime,
+  revoked datetime,
+
+  CONSTRAINT fk_federated_identities_user FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX idx_federated_identities_client_id ON federated_identities(client_id);
+CREATE INDEX idx_federated_identities_user_id ON federated_identities(user_id);
+
+CREATE TABLE federated_token_uses(
+  issuer text NOT NULL,
+  jti text NOT NULL,
+  expiration datetime NOT NULL,
+
+  PRIMARY KEY(issuer, jti)
+);
+CREATE INDEX idx_federated_token_uses_expiration ON federated_token_uses(expiration);
+
 CREATE TABLE nodes(
   id integer PRIMARY KEY AUTOINCREMENT,
   machine_key text,
