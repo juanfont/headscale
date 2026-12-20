@@ -22,7 +22,7 @@ func (h *Headscale) WindowsConfigMessage(
 }
 
 // DeviceApprovalMessage tells an administrator how to approve a device. The
-// /admin redirect keeps the link printed by tailscale up working.
+// Tailscale client sends the user of a waiting device to this address.
 func (h *Headscale) DeviceApprovalMessage(
 	writer http.ResponseWriter,
 	req *http.Request,
