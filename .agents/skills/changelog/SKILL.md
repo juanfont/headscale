@@ -97,7 +97,7 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 - Keep the release section complete at all times. It compares with the last release.
 - After the first pre-release, keep one block: `### Changes since <last pre-release>`.
 - Put the block below the intro of the section and above the upgrade checklist.
-- Start the block with: "For people who test pre-releases. This block is removed in the final release."
+- Start with the first non-empty group. Keep release instructions out of the changelog.
 - Give each change one line in the block, with its PR. Put the full text in the section.
 - Use three groups: **New**, **Changed since \<tag\>**, **Fixed since \<tag\>**. Leave out an empty group.
 - Put a change against the last release under **New**. It also gets its entry in the section.
@@ -110,8 +110,6 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 
 ```markdown
 ### Changes since 0.30.0-alpha.1
-
-For people who test pre-releases. This block is removed in the final release.
 
 **New**
 
