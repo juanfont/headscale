@@ -11,7 +11,7 @@ LINE: headscale completion |
 LINE: headscale completion z|
   [zsh ]
 LINE: headscale completion bash |
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale -|
   [--config   (Config file)] [--help     (Show this help)] [--output   (Output format: json (the API object))] [--version  (Print the version line)]
 LINE: headscale version -|
@@ -25,7 +25,7 @@ LINE: headscale api whoami --|
 LINE: headscale -o |
   [json ]
 LINE: headscale -o=|
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale --output=j|
   [--output=json ]
 LINE: headscale debug health -o |
@@ -53,7 +53,7 @@ LINE: headscale versoin --|
 LINE: headscale version --bogus --|
   [--config  (Config file)] [--help    (Show this help)] [--output  (Output format: json)]
 LINE: headscale completion bash -c|
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale users |
   [create  (Create a local user)] [delete  (Delete a user with its keys)] [get     (Show one user)] [list    (List the users)] [set     (Change a local user)]
 LINE: headscale users list --|
@@ -91,7 +91,7 @@ LINE: headscale nodes list --columns id,na|
 LINE: headscale nodes list --columns=id,na|
   [--columns=id`,name]
 LINE: headscale nodes list --columns id,|
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale nodes list --sort la|
   [last-seen ]
 LINE: headscale nodes list --sort -la|
@@ -111,17 +111,17 @@ LINE: headscale generate |
 LINE: headscale serve --|
   [--config  (Config file)] [--help    (Show this help)]
 LINE: headscale nodes list |
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale nodes delete |
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale nodes rm --f|
   [--force ]
 LINE: headscale nodes list -o=|
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale api oauth-clients create devices:core --tags tag:p|
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale api oauth-clients create devices:core --tags tag:ci,tag:p|
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale api oauth-clients create devices:core --|
   [--config       (Config file)] [--description  (What the client is for, shown by list and get)] [--help         (Show this help)] [--output       (Output format: json (the API object))] [--tags         (The tags the client may give its tokens, comma separated, each named in tagOwners of the policy)]
 LINE: headscale api oauth-clients create devices:core --t|
@@ -131,7 +131,7 @@ LINE: headscale nodes list --config |
 LINE: headscale nodes list --config=|
   (none)
 LINE: headscale nodes set 12 --name |
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale nodes routes |
   [clear  (Remove all enabled routes of a node)] [list   (List routes)] [set    (Replace the enabled routes of a node)]
 LINE: headscale nodes list --s|
@@ -145,14 +145,14 @@ LINE: headscale nodes list --bogus --l|
 LINE: headscale policy set --bogus |
   [./config.yaml] [./policy.hujson]
 LINE: headscale nodes list --sort id --s|
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale nodes list --filter id --f|
   [--filter ]
 LINE: headscale nodes delete o |
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale nodes routes set 12 -- --|
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale nodes list --filter -ow|
-  THROWS Exception calling "CompleteInput" with "3" argument(s): "Cannot process argument because the value of argument "completionText" is null. Change the value of argument "completionText" to a non-null value."
+  (none)
 LINE: headscale nodes list --columns id,-ho|
   [id`,-hostname]
