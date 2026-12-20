@@ -114,7 +114,7 @@ LINE: headscale users |
   list	List the users
   set	Change a local user
 LINE: headscale users list --|
-  --columns	Columns to show: a list, or +name and -name to change the default
+  --columns	Column names, '*' for all, or +name and -name to amend defaults
   --config	Config file
   --filter	Keep the rows that match; may be repeated
   --help	Show this help
@@ -172,7 +172,7 @@ LINE: headscale nodes routes ap|
 LINE: headscale -c x no|
   nodes	Manage nodes
 LINE: headscale nodes list --|
-  --columns	Columns to show: a list, or +name and -name to change the default
+  --columns	Column names, '*' for all, or +name and -name to amend defaults
   --config	Config file
   --filter	Keep the rows that match; may be repeated
   --help	Show this help
@@ -302,7 +302,7 @@ LINE: headscale nodes routes |
 LINE: headscale nodes list --s|
   --sort	Column to sort by; -name sorts in reverse
 LINE: headscale nodes list -|
-  --columns	Columns to show: a list, or +name and -name to change the default
+  --columns	Column names, '*' for all, or +name and -name to amend defaults
   --config	Config file
   --filter	Keep the rows that match; may be repeated
   --help	Show this help

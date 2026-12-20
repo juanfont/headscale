@@ -57,7 +57,7 @@ LINE: headscale completion bash -c|
 LINE: headscale users |
   [create  (Create a local user)] [delete  (Delete a user with its keys)] [get     (Show one user)] [list    (List the users)] [set     (Change a local user)]
 LINE: headscale users list --|
-  [--columns       (Columns to show: a list, or +name and -name to change the default)] [--config        (Config file)] [--filter        (Keep the rows that match; may be repeated)] [--help          (Show this help)] [--list-columns  (List the columns, the API field behind each, and exit)] [--output        (Output format: json (the API object))] [--sort          (Column to sort by; -name sorts in reverse)]
+  [--columns       (Column names, '*' for all, or +name and -name to amend defaults)] [--config        (Config file)] [--filter        (Keep the rows that match; may be repeated)] [--help          (Show this help)] [--list-columns  (List the columns, the API field behind each, and exit)] [--output        (Output format: json (the API object))] [--sort          (Column to sort by; -name sorts in reverse)]
 LINE: headscale users list --columns id,na|
   [id`,name]
 LINE: headscale users list --columns +lo|
@@ -81,7 +81,7 @@ LINE: headscale nodes routes ap|
 LINE: headscale -c x no|
   [nodes ]
 LINE: headscale nodes list --|
-  [--columns       (Columns to show: a list, or +name and -name to change the default)] [--config        (Config file)] [--filter        (Keep the rows that match; may be repeated)] [--help          (Show this help)] [--list-columns  (List the columns, the API field behind each, and exit)] [--output        (Output format: json (the API object))] [--sort          (Column to sort by; -name sorts in reverse)]
+  [--columns       (Column names, '*' for all, or +name and -name to amend defaults)] [--config        (Config file)] [--filter        (Keep the rows that match; may be repeated)] [--help          (Show this help)] [--list-columns  (List the columns, the API field behind each, and exit)] [--output        (Output format: json (the API object))] [--sort          (Column to sort by; -name sorts in reverse)]
 LINE: headscale nodes list -o |
   [json ]
 LINE: headscale nodes list --columns |
@@ -137,7 +137,7 @@ LINE: headscale nodes routes |
 LINE: headscale nodes list --s|
   [--sort ]
 LINE: headscale nodes list -|
-  [--columns       (Columns to show: a list, or +name and -name to change the default)] [--config        (Config file)] [--filter        (Keep the rows that match; may be repeated)] [--help          (Show this help)] [--list-columns  (List the columns, the API field behind each, and exit)] [--output        (Output format: json (the API object))] [--sort          (Column to sort by; -name sorts in reverse)]
+  [--columns       (Column names, '*' for all, or +name and -name to amend defaults)] [--config        (Config file)] [--filter        (Keep the rows that match; may be repeated)] [--help          (Show this help)] [--list-columns  (List the columns, the API field behind each, and exit)] [--output        (Output format: json (the API object))] [--sort          (Column to sort by; -name sorts in reverse)]
 LINE: headscale nodes list -c|
   [-c ]
 LINE: headscale nodes list --bogus --l|
