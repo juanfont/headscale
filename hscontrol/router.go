@@ -94,11 +94,7 @@ func (h *Headscale) createRouter(
 	r.Get("/windows", h.WindowsConfigMessage)
 
 	if h.cfg.Node.DeviceApproval {
-		const path = "/admin/machines"
-
-		// tailscale up always links to /admin on a custom control server.
-		r.Get("/admin", http.RedirectHandler(path, http.StatusFound).ServeHTTP)
-		r.Get(path, h.DeviceApprovalMessage)
+		r.Get("/admin", h.DeviceApprovalMessage)
 	}
 
 	r.Post("/verify", h.VerifyHandler)

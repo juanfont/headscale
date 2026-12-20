@@ -155,9 +155,8 @@ A device that waits is registered and connected to Headscale, but it is not part
 peer sees it, its MagicDNS name does not resolve, it gets no DNS configuration or certificate, it serves no routes and the embedded DERP server refuses it when
 `derp.server.verify_clients` is on. On the device, `tailscale status` reports that
 it is not yet approved; it starts to work as soon as it is approved, without a new login.
-`tailscale up` prints a link to `<server_url>/admin`. When `node.device_approval` is enabled, Headscale redirects
-that link to `/admin/machines` for approval instructions. When disabled, both paths return `404`,
-even for a manually unapproved device.
+`tailscale up` prints a link to `<server_url>/admin`. Headscale shows approval instructions there when `node.device_approval`
+is enabled. When the setting is disabled, `/admin` returns `404`, even for a manually unapproved device.
 
 What happens to a new device depends on how it registers:
 
