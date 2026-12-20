@@ -12,7 +12,7 @@ import (
 	"github.com/ory/dockertest/v3/docker"
 )
 
-const filePerm = 0o644
+const filePerm = 0o600
 
 func WriteLog(
 	pool *dockertest.Pool,

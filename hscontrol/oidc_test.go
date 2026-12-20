@@ -2642,8 +2642,13 @@ func answerPaths(
 ) map[string]func() int {
 	t.Helper()
 
-	call := func(method, path string, body []byte) int {
-		req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
+	call := func(path string, body []byte) int {
+		req := httptest.NewRequestWithContext(
+			ctx,
+			http.MethodPost,
+			path,
+			bytes.NewReader(body),
+		)
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -2657,7 +2662,6 @@ func answerPaths(
 	v1 := func(verb string) func() int {
 		return func() int {
 			return call(
-				http.MethodPost,
 				"/api/v1/auth/"+verb,
 				fmt.Appendf(nil, `{"authId":%q}`, id.Raw()),
 			)
@@ -2666,7 +2670,6 @@ func answerPaths(
 	v0 := func(verb string) func() int {
 		return func() int {
 			return call(
-				http.MethodPost,
 				apiv0.Prefix+"/auth-requests/"+id.Raw()+"/"+verb,
 				nil,
 			)
@@ -2681,7 +2684,6 @@ func answerPaths(
 		"v0 reject":  v0("reject"),
 		"v0 register": func() int {
 			return call(
-				http.MethodPost,
 				apiv0.Prefix+"/auth-requests/"+id.Raw()+"/register",
 				fmt.Appendf(nil, `{"userId":"%d"}`, user.ID),
 			)
@@ -2690,14 +2692,12 @@ func answerPaths(
 		"v1 reject":  v1("reject"),
 		"v1 register": func() int {
 			return call(
-				http.MethodPost,
 				"/api/v1/auth/register",
 				fmt.Appendf(nil, `{"authId":%q,"user":%q}`, id.Raw(), user.Name),
 			)
 		},
 		"v1 node register": func() int {
 			return call(
-				http.MethodPost,
 				"/api/v1/node/register?user="+user.Name+"&key="+id.Raw(),
 				nil,
 			)

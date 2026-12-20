@@ -17,36 +17,36 @@
   },
   "go": {
     "type": "fixed",
-    "url": "https://go.dev/dl/go1.27.4.src.tar.gz",
-    "sha256": "sha256-c8+4VxrsDAEXdofbhxY9Rqog6XeWcncokaoXZU2aYJk=",
+    "url": "https://go.dev/dl/go1.27.5.src.tar.gz",
+    "sha256": "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=",
     "unpack": "tarball",
-    "tag": "go1.27.4",
-    "version": "1.27.4"
+    "tag": "go1.27.5",
+    "version": "1.27.5"
   },
   "kranix": {
     "type": "github",
     "owner": "kradalby",
     "repo": "kranix",
-    "rev": "66056ca514f9fd0154e45e3d60a98ab1e8c8ab94",
-    "narHash": "sha256-OLJrzDShFUH1UVmjRC3hEz3qjEpSLcZeFpvfqNcu/2Y=",
-    "lastModified": 1795947606,
+    "rev": "a62475618035170a78fe26ef8f2d4de5955583f4",
+    "narHash": "sha256-e/043u5cALx9FhbjV3R9jeaoh/WSHWGBmZDnVXSwVzQ=",
+    "lastModified": 1796723390,
     "public": true
   },
   "nixpkgs": {
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "9de57ddbd4f8f6001f08020a2db0187e2e499888",
-    "narHash": "sha256-8omOVUM/+vAkYC4l6/ahB3tEN8S4+nAvGnVrnP8Dw+Q=",
-    "lastModified": 1795897506,
+    "rev": "1e69be93f90631933f1b6cb823bc985c152d2575",
+    "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A=",
+    "lastModified": 1797493581,
     "public": true
   },
   "rewind": {
     "type": "fixed",
-    "url": "https://github.com/fzakaria/rewindvm/releases/download/v0.19.0/rewind-x86_64-linux.tar.gz",
-    "sha256": "sha256-DmULp3qdexEKYuEal5fXwrpogqiXMSii8+GeLPgFc/k=",
+    "url": "https://github.com/fzakaria/rewindvm/releases/download/v0.20.0/rewind-x86_64-linux.tar.gz",
+    "sha256": "sha256-EhLEPFHBwCYIPkjZrcw1fJlzgC2BTb2RRHTqzWGEIZc=",
     "unpack": "tarball",
-    "tag": "v0.19.0",
-    "version": "0.19.0"
+    "tag": "v0.20.0",
+    "version": "0.20.0"
   }
 }

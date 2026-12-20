@@ -103,10 +103,7 @@ func cmpOptions() []cmp.Option {
 				panic(fmt.Sprintf("golden RawMessage B unparseable: %v", err))
 			}
 
-			ja, _ := json.Marshal(va)
-			jb, _ := json.Marshal(vb)
-
-			return string(ja) == string(jb)
+			return cmp.Equal(va, vb)
 		}),
 	}
 }
