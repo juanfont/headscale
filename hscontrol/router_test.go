@@ -237,7 +237,7 @@ func TestAccessLogHidesSecrets(t *testing.T) {
 }
 
 func TestDeviceApprovalRoute(t *testing.T) {
-	const page = "/admin/device-approval"
+	const page = "/admin/machines"
 
 	for _, tt := range []struct {
 		name    string
