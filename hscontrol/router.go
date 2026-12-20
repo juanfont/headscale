@@ -92,7 +92,14 @@ func (h *Headscale) createRouter(
 	r.Get("/apple", h.AppleConfigMessage)
 	r.Get("/apple/{platform}", h.ApplePlatformConfig)
 	r.Get("/windows", h.WindowsConfigMessage)
-	r.Get("/admin", h.DeviceApprovalMessage)
+
+	if h.cfg.Node.DeviceApproval {
+		const path = "/admin/device-approval"
+
+		// tailscale up always links to /admin on a custom control server.
+		r.Get("/admin", http.RedirectHandler(path, http.StatusFound).ServeHTTP)
+		r.Get(path, h.DeviceApprovalMessage)
+	}
 
 	r.Post("/verify", h.VerifyHandler)
 

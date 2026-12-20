@@ -235,3 +235,47 @@ func TestAccessLogHidesSecrets(t *testing.T) {
 		types.HideSecrets("/x/tskey-client-"+secret),
 	)
 }
+
+func TestDeviceApprovalRoute(t *testing.T) {
+	const page = "/admin/device-approval"
+
+	for _, tt := range []struct {
+		name    string
+		enabled bool
+		admin   int
+		page    int
+	}{
+		{"disabled", false, http.StatusNotFound, http.StatusNotFound},
+		{"enabled", true, http.StatusFound, http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			app := &Headscale{cfg: &types.Config{}, authProvider: NewAuthProviderWeb("")}
+			app.cfg.Node.DeviceApproval = tt.enabled
+			router := app.createRouter(nil, nil, nil)
+
+			get := func(path string) *httptest.ResponseRecorder {
+				rec := httptest.NewRecorder()
+				req := httptest.NewRequestWithContext(
+					t.Context(),
+					http.MethodGet,
+					path,
+					nil,
+				)
+				router.ServeHTTP(rec, req)
+
+				return rec
+			}
+
+			admin := get("/admin")
+			instructions := get(page)
+
+			assert.Equal(t, tt.admin, admin.Code)
+			assert.Equal(t, tt.page, instructions.Code)
+
+			if tt.enabled {
+				assert.Equal(t, page, admin.Header().Get("Location"))
+				assert.Contains(t, instructions.Body.String(), "headscale nodes approve")
+			}
+		})
+	}
+}
