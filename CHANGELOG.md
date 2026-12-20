@@ -345,6 +345,7 @@ $ headscale users get 3
 # new
 $ headscale nodes list --filter 'last-seen>30d'
 $ headscale nodes list --columns +os,+hostname --sort -last-seen
+$ headscale nodes list --columns='*'
 $ headscale nodes list --list-columns
 $ headscale auth keys list --filter owner=tag:ci
 ```
