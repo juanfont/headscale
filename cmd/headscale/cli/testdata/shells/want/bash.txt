@@ -115,7 +115,7 @@ LISTED: [headscale users  / create  (Create a local user)          delete  (Dele
 FINAL: [headscale users ]
 
 LINE: headscale users list --|
-LISTED: [headscale users list -- / --columns       (Column names, '*' for all, or +name and -name to amend defaults)  --list-columns  (List the columns, the API field behind each, and exit) / --config        (Config file)                                                        --output        (Output format: json (the API object)) / --filter        (Keep the rows that match; may be repeated)                          --sort          (Column to sort by; -name sorts in reverse) / --help          (Show this help)                                                      / $ headscale users list --]
+LISTED: [headscale users list -- / --columns       (Column names, '*' for all, or +name and -name to amend defaults)  --list-columns  (List the columns, the API field behind each, and exit) / --config        (Config file)                                                      --output        (Output format: json (the API object)) / --filter        (Keep the rows that match; may be repeated)                        --sort          (Column to sort by; -name sorts in reverse) / --help          (Show this help)                                                    / $ headscale users list --]
 FINAL: [headscale users list --]
 
 LINE: headscale users list --columns id,na|
@@ -163,7 +163,7 @@ LISTED: [headscale -c x nodes ]
 FINAL: [headscale -c x nodes ]
 
 LINE: headscale nodes list --|
-LISTED: [headscale nodes list -- / --columns       (Column names, '*' for all, or +name and -name to amend defaults)  --list-columns  (List the columns, the API field behind each, and exit) / --config        (Config file)                                                        --output        (Output format: json (the API object)) / --filter        (Keep the rows that match; may be repeated)                          --sort          (Column to sort by; -name sorts in reverse) / --help          (Show this help)                                                      / $ headscale nodes list --]
+LISTED: [headscale nodes list -- / --columns       (Column names, '*' for all, or +name and -name to amend defaults)  --list-columns  (List the columns, the API field behind each, and exit) / --config        (Config file)                                                      --output        (Output format: json (the API object)) / --filter        (Keep the rows that match; may be repeated)                        --sort          (Column to sort by; -name sorts in reverse) / --help          (Show this help)                                                    / $ headscale nodes list --]
 FINAL: [headscale nodes list --]
 
 LINE: headscale nodes list -o |
@@ -275,7 +275,7 @@ LISTED: [headscale nodes list --sort ]
 FINAL: [headscale nodes list --sort ]
 
 LINE: headscale nodes list -|
-LISTED: [headscale nodes list - / --columns       (Column names, '*' for all, or +name and -name to amend defaults)  --list-columns  (List the columns, the API field behind each, and exit) / --config        (Config file)                                                        --output        (Output format: json (the API object)) / --filter        (Keep the rows that match; may be repeated)                          --sort          (Column to sort by; -name sorts in reverse) / --help          (Show this help)                                                      / $ headscale nodes list --]
+LISTED: [headscale nodes list - / --columns       (Column names, '*' for all, or +name and -name to amend defaults)  --list-columns  (List the columns, the API field behind each, and exit) / --config        (Config file)                                                      --output        (Output format: json (the API object)) / --filter        (Keep the rows that match; may be repeated)                        --sort          (Column to sort by; -name sorts in reverse) / --help          (Show this help)                                                    / $ headscale nodes list --]
 FINAL: [headscale nodes list --]
 
 LINE: headscale nodes list -c|
