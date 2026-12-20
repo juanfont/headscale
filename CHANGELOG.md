@@ -24,7 +24,8 @@ It also has many breaking changes: the command line is new, the configuration is
 
 - DERP node order may change once on upgrade. [#3884](https://github.com/juanfont/headscale/pull/3884)
 - `--columns='*'` shows every column on any `list` command. [#3900](https://github.com/juanfont/headscale/pull/3900)
-- `/admin` redirects to `/admin/machines` for approval instructions only when `node.device_approval` is enabled. Otherwise both paths return `404`. [#3899](https://github.com/juanfont/headscale/pull/3899)
+- With `node.device_approval` enabled, the instructions move to `/admin/machines`. `/admin` now redirects there. [#3899](https://github.com/juanfont/headscale/pull/3899)
+- With `node.device_approval` disabled, `/admin` now returns `404`. `/admin/machines` also returns `404`. [#3899](https://github.com/juanfont/headscale/pull/3899)
 
 ### Upgrade checklist
 
