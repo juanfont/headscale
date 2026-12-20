@@ -16,7 +16,7 @@ report() {
 report 'link the pull request, not the issue' \
     "$(grep '/issues/' <<< "$section" || true)"
 report 'entry without a pull request link' \
-    "$(awk '/^[0-9]+: ### (BREAKING|Changes)/{b=1} b&&/^[0-9]+: - /&&!/\/pull\//' <<< "$section")"
+    "$(awk '/^[0-9]+: ### /{b = $0 ~ /^[0-9]+: ### (BREAKING|Changes)( |$)/} b&&/^[0-9]+: - /&&!/\/pull\//' <<< "$section")"
 report 'word the changelog does not use' \
     "$(grep -i 'unreleased\|e\.g\.\|pre-auth key\|Tailscale SaaS' <<< "$section" || true)"
 exit "$status"
