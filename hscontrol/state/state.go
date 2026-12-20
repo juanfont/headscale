@@ -5099,11 +5099,9 @@ func (s *State) createNewNodeFromAuth(
 	})
 }
 
-// HandleNodeFromPreAuthKey handles node registration using a pre-authentication key.
-// findExistingNodeForPAK looks up an existing node by machine key,
-// matching the PAK's ownership. A key with a user finds that user's node,
-// else the machine's tagged node; a tags-only key checks UserID(0) since
-// tagged nodes have no owning user.
+// findExistingNodeForPAK prefers a tagged node presenting its current node key
+// even when the auth key names another node on the machine. Otherwise the
+// auth key determines which node can reauthenticate.
 func (s *State) findExistingNodeForPAK(
 	machineKey key.MachinePublic,
 	pak *types.PreAuthKey,
@@ -5439,10 +5437,8 @@ func (s *State) HandleNodeFromPreAuthKey(
 
 	var before types.NodeView
 
-	// If this node exists for this user, update the node in place. For a
-	// tags-only key (pak.User == nil) this is true when the machine already has
-	// a tagged node (findExistingNodeForPAK matches it under UserID 0); for a
-	// user-owned key it is true when the same user already has the node.
+	// A restart preserves the node's identity even when the auth key belongs
+	// to a user who owns another node on this machine.
 	if existsSameUser && existingNodeSameUser.Valid() {
 		finalNode, before, err = s.reregisterNodeWithPAK(
 			existingNodeSameUser,
