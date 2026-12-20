@@ -135,13 +135,13 @@ func TestDeviceApprovalMessage(t *testing.T) {
 	h := &Headscale{cfg: &types.Config{}}
 
 	r := chi.NewRouter()
-	r.Get("/admin/device-approval", h.DeviceApprovalMessage)
+	r.Get("/admin/machines", h.DeviceApprovalMessage)
 
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 
 	//nolint:noctx // test fixture
-	resp, err := http.Get(srv.URL + "/admin/device-approval")
+	resp, err := http.Get(srv.URL + "/admin/machines")
 	require.NoError(t, err)
 	t.Cleanup(func() { resp.Body.Close() })
 

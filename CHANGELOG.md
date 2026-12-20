@@ -24,6 +24,7 @@ It also has many breaking changes: the command line is new, the configuration is
 
 - DERP node order may change once on upgrade. [#3884](https://github.com/juanfont/headscale/pull/3884)
 - `--columns='*'` shows every column on any `list` command. [#3900](https://github.com/juanfont/headscale/pull/3900)
+- `/admin` redirects to `/admin/machines` for approval instructions only when `node.device_approval` is enabled. Otherwise both paths return `404`. [#3899](https://github.com/juanfont/headscale/pull/3899)
 
 ### Upgrade checklist
 
@@ -973,8 +974,7 @@ off by default. Every device registered before the upgrade is approved.
 - A device that logs in through OIDC or with an ordinary auth key waits.
   `headscale auth register` approves the device it registers. So does a key
   made with `headscale auth keys create <owner> --preapproved`.
-- `tailscale up` on a waiting device prints a link to `<server_url>/admin`.
-  That page explains how to approve the device.
+- `tailscale up` on a waiting device links to `<server_url>/admin`. When `node.device_approval` is enabled, Headscale redirects the link to `/admin/machines` for instructions. Otherwise both paths return `404`. [#3899](https://github.com/juanfont/headscale/pull/3899)
 - The v2 API works as Tailscale does. `POST /api/v2/device/{id}/authorized`
   with `false` unapproves a device. `authorized` on a device shows its
   approval. `GET /api/v2/tailnet/-/settings` shows `devicesApprovalOn`. Change
