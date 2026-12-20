@@ -22,9 +22,6 @@ type exactJSON struct {
 
 func (j exactJSON) Unmarshal(raw []byte, out any) error {
 	err := DecodeResponse(raw, out)
-	if j.rsp.StatusCode/100 != 2 {
-		return nil
-	}
 	// The shape says what is missing before the decoder says a kind, and
 	// a fault of a page's rows comes before one of its token.
 	err = cmp.Or(shape.Check(raw, out), shape.Decoded(err, out))
