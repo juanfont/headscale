@@ -19,10 +19,10 @@ additional-imports:
 output: gen/client/headscale/v0/client.gen.go
 output-options:
   user-templates:
-    # oapi-codegen v2.8.2's own, with a package comment that leads to client.
+    # oapi-codegen v2.9.0's own, with a package comment that leads to client.
     imports.tmpl: cmd/gen-openapi/headscale-v0-imports.tmpl
     typedef.tmpl: cmd/gen-openapi/headscale-v0-types.tmpl
-    # oapi-codegen v2.8.2's own, with the Parse functions reading a body
+    # oapi-codegen v2.9.0's own, with the Parse functions reading a body
     # through DecodeResponse, so the public client holds 002's exact names.
     client-with-responses.tmpl: cmd/gen-openapi/headscale-v0-client-with-responses.tmpl
   nullable-type: true

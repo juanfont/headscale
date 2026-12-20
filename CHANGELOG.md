@@ -1099,6 +1099,7 @@ A policy must list the tag: add `"tag:tailsql": []` to `tagOwners`. Without it, 
 
 #### Server and packaging
 
+- Building Headscale from source requires Go 1.27.5 or newer. [#3699](https://github.com/juanfont/headscale/pull/3699)
 - Headscale's own ACME certificate is managed by CertMagic instead of autocert. The first start registers a new ACME account and obtains a new certificate in `tls.acme.cache_dir`. [#3554](https://github.com/juanfont/headscale/pull/3554)
 - Debug hosts must be localhost, an IP, or the configured `server_url` or `metrics_listen_addr` host. `/metrics` accepts other hosts. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - `/debug/config` prints the configuration as `headscale generate config --running` does, in JSON: key names such as `server_url` instead of Go field names such as `ServerURL`, and durations as text such as `3h` instead of nanoseconds. Update scripts that read it. [#3677](https://github.com/juanfont/headscale/pull/3677)
