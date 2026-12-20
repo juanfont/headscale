@@ -13,6 +13,14 @@
 
 It also has many breaking changes: the command line is new, the configuration is strict and typed, and the old API goes away in 0.33. Read the upgrade checklist first, then the sections that apply to you.
 
+### Changes since 0.30.0-alpha.1
+
+For people who test pre-releases. This block is removed in the final release.
+
+**Changed since 0.30.0-alpha.1**
+
+- DERP node order may change once on upgrade. [#3884](https://github.com/juanfont/headscale/pull/3884)
+
 ### Upgrade checklist
 
 **Before you upgrade**
@@ -1282,7 +1290,7 @@ Every option below is under `services.headscale`.
 
 #### Control protocol
 
-- DERP map refreshes keep the node order. Clients keep their home relay. [#3649](https://github.com/juanfont/headscale/pull/3649)
+- Each installation keeps its DERP node order across refreshes and restarts. Clients keep their home relay. [#3649](https://github.com/juanfont/headscale/pull/3649) [#3884](https://github.com/juanfont/headscale/pull/3884)
 - The embedded STUN server no longer returns IPv4 addresses as IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`). [#3662](https://github.com/juanfont/headscale/pull/3662)
 - Nodes with `disable-ipv4` get their peers over IPv6 only. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - `AllowedIPs` list the node's own addresses first. `tailscale whois` reads them in this order. [#3649](https://github.com/juanfont/headscale/pull/3649)
