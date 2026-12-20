@@ -17,6 +17,10 @@ It also has many breaking changes: the command line is new, the configuration is
 
 For people who test pre-releases. This block is removed in the final release.
 
+**New**
+
+- Invalid extra DNS records now prevent Headscale from starting. [#3901](https://github.com/juanfont/headscale/pull/3901)
+
 **Changed since 0.30.0-alpha.1**
 
 - DERP node order may change once on upgrade. [#3884](https://github.com/juanfont/headscale/pull/3884)
@@ -1098,6 +1102,7 @@ A policy must list the tag: add `"tag:tailsql": []` to `tagOwners`. Without it, 
 
 #### Configuration files
 
+- `dns.extra_records` and `dns.extra_records_path` require a DNS name and an IP address for each record. Remove unknown fields and use `A`, `AAAA` or omit `type`. Run `headscale check all` with the new binary before upgrading. [#3901](https://github.com/juanfont/headscale/pull/3901)
 - The configuration file must end in `.yaml`, `.yml`, `.json` or `.hujson`. [#3674](https://github.com/juanfont/headscale/pull/3674)
 - `derp.paths` and `dns.extra_records_path` files must end in `.yaml`, `.yml`, `.json` or `.hujson`. The extension picks the format. [#3695](https://github.com/juanfont/headscale/pull/3695)
 - A `derp.paths` file fails to load when it has neither regions nor `homeparams`, or a key that `tailcfg.DERPMap` does not have, such as a misspelt `regionscore`. [#2932](https://github.com/juanfont/headscale/pull/2932)
