@@ -10,6 +10,7 @@ import (
 
 	"github.com/ory/dockertest/v3"
 	"github.com/ory/dockertest/v3/docker"
+	"golang.org/x/sys/unix"
 )
 
 const filePerm = 0o600
@@ -59,25 +60,35 @@ func SaveLog(
 
 	// CI uploads these: a container's own log carries what its program
 	// prints, such as tailscaled's AuthURL with an auth ID.
-	err = os.WriteFile(
-		stdoutPath,
-		[]byte(Redact(stdout.String())),
-		filePerm,
-	)
+	err = saveLogFile(stdoutPath, stdout.String())
 	if err != nil {
 		return "", "", err
 	}
 
 	stderrPath := path.Join(basePath, resource.Container.Name+".stderr.log")
 
-	err = os.WriteFile(
-		stderrPath,
-		[]byte(Redact(stderr.String())),
-		filePerm,
-	)
+	err = saveLogFile(stderrPath, stderr.String())
 	if err != nil {
 		return "", "", err
 	}
 
 	return stdoutPath, stderrPath, nil
+}
+
+func saveLogFile(name, data string) error {
+	err := os.WriteFile(name, []byte(Redact(data)), filePerm)
+	if err != nil || os.Geteuid() != 0 {
+		return err
+	}
+
+	// The root test container writes into hi's bind mount. The host
+	// user who owns the directory needs to read the private logs.
+	var dir unix.Stat_t
+
+	err = unix.Stat(path.Dir(name), &dir)
+	if err != nil {
+		return err
+	}
+
+	return os.Lchown(name, int(dir.Uid), -1)
 }
