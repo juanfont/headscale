@@ -501,9 +501,9 @@ func TestCreateUser(t *testing.T) {
 		{"bad JSON", `{"name": `, CodeInvalidRequest, ""},
 		{"a key given twice", `{"name": "frank", "name": "grace"}`, CodeInvalidRequest, ""},
 		{"not UTF-8", "{\"name\": \"fr\xffnk\"}", CodeInvalidRequest, ""},
-		// The validator matches NAME to name and checks only "ok"; the typed
-		// decode must not take the long value.
+		// Huma checks both spellings against name. Only NAME is invalid.
 		{"a key in another case beside the key", `{"name": "frank", "NAME": "` + strings.Repeat("x", 300) + `"}`, CodeInvalidField, "body.NAME"},
+		{"a valid value in another case beside the key", `{"name":"frank","NAME":"grace"}`, CodeInvalidField, "body.NAME"},
 		{"a key in another case", `{"NAME": "frank"}`, CodeInvalidField, ""},
 		{"a name too long", `{"name": "f` + strings.Repeat("x", 254) + `"}`, CodeInvalidField, "body.name"},
 		{"an email too long", `{"name": "frank", "email": "` + strings.Repeat("x", 245) + `@example.com"}`, CodeInvalidField, "body.email"},
@@ -641,6 +641,9 @@ func TestUserFieldErrorsSurviveOtherTypes(t *testing.T) {
 		{"null document", "null", []string{"body"}},
 		{"invalid sibling after type", `{"displayName":4,"name":"valid","email":"bad"}`, []string{"body.displayName", "body.email"}},
 		{"invalid sibling before type", `{"name":"valid","email":"bad","displayName":4}`, []string{"body.displayName", "body.email"}},
+		{"wrong type beside a case variant", `{"name":4,"NAME":"alice"}`, []string{"body.name", "body.NAME"}},
+		{"same wrong type in both spellings", `{"name":4,"NAME":4}`, []string{"body.name", "body.NAME"}},
+		{"two unknown spellings", `{"name":"alice","extra":4,"EXTRA":5}`, []string{"body.extra", "body.EXTRA"}},
 		{"valid sibling", `{"displayName":4,"name":"valid"}`, []string{"body.displayName"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

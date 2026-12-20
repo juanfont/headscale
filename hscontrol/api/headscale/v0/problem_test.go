@@ -178,7 +178,7 @@ func TestFromHumaError(t *testing.T) {
 	}
 }
 
-// humaStatuses are the error statuses huma v2.40.0 answers by itself, read
+// humaStatuses are the error statuses huma v2.41.0 answers by itself, read
 // from its source. Each needs a code. When huma moves, read them again. Not
 // 406: with a default format huma answers JSON whatever Accept asks.
 var humaStatuses = []int{400, 404, 408, 413, 415, 422, 500}
@@ -197,7 +197,7 @@ func TestHumaStatuses(t *testing.T) {
 		if d.Path == "github.com/danielgtaylor/huma/v2" {
 			require.Equal(
 				t,
-				"v2.40.0",
+				"v2.41.0",
 				d.Version,
 				"huma moved: read the statuses it answers again, then update humaStatuses",
 			)
