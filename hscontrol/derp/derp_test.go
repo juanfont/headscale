@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -20,315 +21,64 @@ import (
 	"tailscale.com/tailcfg"
 )
 
-func TestShuffleDERPMapDeterministic(t *testing.T) {
-	tests := []struct {
-		name       string
-		baseDomain string
-		derpMap    *tailcfg.DERPMap
-		expected   *tailcfg.DERPMap
-	}{
-		{
-			name:       "single region with 4 nodes",
-			baseDomain: "test1.example.com",
-			derpMap: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					1: {
-						RegionID:   1,
-						RegionCode: "nyc",
-						RegionName: "New York City",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "1f", RegionID: 1, HostName: "derp1f.tailscale.com"},
-							{Name: "1g", RegionID: 1, HostName: "derp1g.tailscale.com"},
-							{Name: "1h", RegionID: 1, HostName: "derp1h.tailscale.com"},
-							{Name: "1i", RegionID: 1, HostName: "derp1i.tailscale.com"},
-						},
-					},
-				},
-			},
-			expected: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					1: {
-						RegionID:   1,
-						RegionCode: "nyc",
-						RegionName: "New York City",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "1g", RegionID: 1, HostName: "derp1g.tailscale.com"},
-							{Name: "1f", RegionID: 1, HostName: "derp1f.tailscale.com"},
-							{Name: "1i", RegionID: 1, HostName: "derp1i.tailscale.com"},
-							{Name: "1h", RegionID: 1, HostName: "derp1h.tailscale.com"},
-						},
-					},
-				},
-			},
-		},
-		{
-			name:       "multiple regions with nodes",
-			baseDomain: "test2.example.com",
-			derpMap: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					10: {
-						RegionID:   10,
-						RegionCode: "sea",
-						RegionName: "Seattle",
-						Nodes: []*tailcfg.DERPNode{
-							{
-								Name:     "10b",
-								RegionID: 10,
-								HostName: "derp10b.tailscale.com",
-							},
-							{
-								Name:     "10c",
-								RegionID: 10,
-								HostName: "derp10c.tailscale.com",
-							},
-							{
-								Name:     "10d",
-								RegionID: 10,
-								HostName: "derp10d.tailscale.com",
-							},
-						},
-					},
-					2: {
-						RegionID:   2,
-						RegionCode: "sfo",
-						RegionName: "San Francisco",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "2d", RegionID: 2, HostName: "derp2d.tailscale.com"},
-							{Name: "2e", RegionID: 2, HostName: "derp2e.tailscale.com"},
-							{Name: "2f", RegionID: 2, HostName: "derp2f.tailscale.com"},
-						},
-					},
-				},
-			},
-			expected: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					10: {
-						RegionID:   10,
-						RegionCode: "sea",
-						RegionName: "Seattle",
-						Nodes: []*tailcfg.DERPNode{
-							{
-								Name:     "10d",
-								RegionID: 10,
-								HostName: "derp10d.tailscale.com",
-							},
-							{
-								Name:     "10c",
-								RegionID: 10,
-								HostName: "derp10c.tailscale.com",
-							},
-							{
-								Name:     "10b",
-								RegionID: 10,
-								HostName: "derp10b.tailscale.com",
-							},
-						},
-					},
-					2: {
-						RegionID:   2,
-						RegionCode: "sfo",
-						RegionName: "San Francisco",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "2d", RegionID: 2, HostName: "derp2d.tailscale.com"},
-							{Name: "2e", RegionID: 2, HostName: "derp2e.tailscale.com"},
-							{Name: "2f", RegionID: 2, HostName: "derp2f.tailscale.com"},
-						},
-					},
-				},
-			},
-		},
-		{
-			name:       "large region with many nodes",
-			baseDomain: "test3.example.com",
-			derpMap: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					4: {
-						RegionID:   4,
-						RegionCode: "fra",
-						RegionName: "Frankfurt",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "4f", RegionID: 4, HostName: "derp4f.tailscale.com"},
-							{Name: "4g", RegionID: 4, HostName: "derp4g.tailscale.com"},
-							{Name: "4h", RegionID: 4, HostName: "derp4h.tailscale.com"},
-							{Name: "4i", RegionID: 4, HostName: "derp4i.tailscale.com"},
-						},
-					},
-				},
-			},
-			expected: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					4: {
-						RegionID:   4,
-						RegionCode: "fra",
-						RegionName: "Frankfurt",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "4f", RegionID: 4, HostName: "derp4f.tailscale.com"},
-							{Name: "4h", RegionID: 4, HostName: "derp4h.tailscale.com"},
-							{Name: "4g", RegionID: 4, HostName: "derp4g.tailscale.com"},
-							{Name: "4i", RegionID: 4, HostName: "derp4i.tailscale.com"},
-						},
-					},
-				},
-			},
-		},
-		{
-			name:       "same region different base domain",
-			baseDomain: "different.example.com",
-			derpMap: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					4: {
-						RegionID:   4,
-						RegionCode: "fra",
-						RegionName: "Frankfurt",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "4f", RegionID: 4, HostName: "derp4f.tailscale.com"},
-							{Name: "4g", RegionID: 4, HostName: "derp4g.tailscale.com"},
-							{Name: "4h", RegionID: 4, HostName: "derp4h.tailscale.com"},
-							{Name: "4i", RegionID: 4, HostName: "derp4i.tailscale.com"},
-						},
-					},
-				},
-			},
-			expected: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					4: {
-						RegionID:   4,
-						RegionCode: "fra",
-						RegionName: "Frankfurt",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "4g", RegionID: 4, HostName: "derp4g.tailscale.com"},
-							{Name: "4i", RegionID: 4, HostName: "derp4i.tailscale.com"},
-							{Name: "4f", RegionID: 4, HostName: "derp4f.tailscale.com"},
-							{Name: "4h", RegionID: 4, HostName: "derp4h.tailscale.com"},
-						},
-					},
-				},
-			},
-		},
-		{
-			name:       "same dataset with another base domain",
-			baseDomain: "another.example.com",
-			derpMap: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					4: {
-						RegionID:   4,
-						RegionCode: "fra",
-						RegionName: "Frankfurt",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "4f", RegionID: 4, HostName: "derp4f.tailscale.com"},
-							{Name: "4g", RegionID: 4, HostName: "derp4g.tailscale.com"},
-							{Name: "4h", RegionID: 4, HostName: "derp4h.tailscale.com"},
-							{Name: "4i", RegionID: 4, HostName: "derp4i.tailscale.com"},
-						},
-					},
-				},
-			},
-			expected: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					4: {
-						RegionID:   4,
-						RegionCode: "fra",
-						RegionName: "Frankfurt",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "4h", RegionID: 4, HostName: "derp4h.tailscale.com"},
-							{Name: "4f", RegionID: 4, HostName: "derp4f.tailscale.com"},
-							{Name: "4g", RegionID: 4, HostName: "derp4g.tailscale.com"},
-							{Name: "4i", RegionID: 4, HostName: "derp4i.tailscale.com"},
-						},
-					},
-				},
-			},
-		},
-		{
-			name:       "same dataset with yet another base domain",
-			baseDomain: "yetanother.example.com",
-			derpMap: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					4: {
-						RegionID:   4,
-						RegionCode: "fra",
-						RegionName: "Frankfurt",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "4f", RegionID: 4, HostName: "derp4f.tailscale.com"},
-							{Name: "4g", RegionID: 4, HostName: "derp4g.tailscale.com"},
-							{Name: "4h", RegionID: 4, HostName: "derp4h.tailscale.com"},
-							{Name: "4i", RegionID: 4, HostName: "derp4i.tailscale.com"},
-						},
-					},
-				},
-			},
-			expected: &tailcfg.DERPMap{
-				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-					4: {
-						RegionID:   4,
-						RegionCode: "fra",
-						RegionName: "Frankfurt",
-						Nodes: []*tailcfg.DERPNode{
-							{Name: "4i", RegionID: 4, HostName: "derp4i.tailscale.com"},
-							{Name: "4h", RegionID: 4, HostName: "derp4h.tailscale.com"},
-							{Name: "4f", RegionID: 4, HostName: "derp4f.tailscale.com"},
-							{Name: "4g", RegionID: 4, HostName: "derp4g.tailscale.com"},
-						},
-					},
-				},
-			},
-		},
+func testDERPRegion(id tailcfg.DERPRegionID) *tailcfg.DERPRegion {
+	region := &tailcfg.DERPRegion{RegionID: id}
+	for _, name := range []string{"a", "b", "c", "d", "e"} {
+		region.Nodes = append(region.Nodes, &tailcfg.DERPNode{Name: name, RegionID: id})
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			resetDerpRandomForTesting()
-
-			testMap := tt.derpMap.View().AsStruct()
-			shuffleDERPMap(testMap, tt.baseDomain)
-
-			if diff := cmp.Diff(tt.expected, testMap); diff != "" {
-				t.Errorf(
-					"Shuffled DERP map doesn't match expected (-expected +actual):\n%s",
-					diff,
-				)
-			}
-		})
-	}
+	return region
 }
 
-// TestGetDERPMapKeepsOrderAcrossRefreshes: clients close their home relay when
-// its node order changes, so a refresh of the same input must keep the order.
+// Clients close their home relay when its node order changes.
 func TestGetDERPMapKeepsOrderAcrossRefreshes(t *testing.T) {
-	resetDerpRandomForTesting()
-
-	source := &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{}}
-
-	for id := range tailcfg.DERPRegionID(5) {
-		region := &tailcfg.DERPRegion{RegionID: id + 1}
-		for _, name := range []string{"a", "b", "c", "d", "e"} {
-			region.Nodes = append(
-				region.Nodes,
-				&tailcfg.DERPNode{Name: name, RegionID: id + 1},
-			)
-		}
-
-		source.Regions[id+1] = region
-	}
-
-	first, err := GetDERPMap(
-		t.Context(),
-		types.DERPConfig{DERPMap: source},
-		"stable.example.com",
-	)
-	require.NoError(t, err)
-
-	for range 5 {
-		next, err := GetDERPMap(
-			t.Context(),
-			types.DERPConfig{DERPMap: source},
-			"stable.example.com",
-		)
+	source := &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
+		1: testDERPRegion(1),
+		2: testDERPRegion(2),
+	}}
+	original := source.Clone()
+	load := func(seed string) *tailcfg.DERPMap {
+		t.Helper()
+		dm, err := GetDERPMap(t.Context(), types.DERPConfig{DERPMap: source}, seed)
 		require.NoError(t, err)
 
-		if diff := cmp.Diff(first, next); diff != "" {
-			t.Fatalf("refresh changed the DERP map (-first +next):\n%s", diff)
+		return dm
+	}
+
+	first := load("installation-a")
+
+	var order strings.Builder
+	for _, node := range first.Regions[1].Nodes {
+		order.WriteString(node.Name)
+	}
+
+	require.Equal(t, "abedc", order.String())
+	require.NotEqual(t, first, load("installation-b"))
+	require.Equal(t, first, load("installation-a"))
+	require.Equal(t, original, source)
+
+	delete(source.Regions, 1)
+	require.Equal(t, first.Regions[2], load("installation-a").Regions[2])
+}
+
+func TestShuffleDERPMapFirstChoice(t *testing.T) {
+	// Every relay should be first for some installations, including the upstream first.
+	first := map[string]int{}
+
+	for i := range 256 {
+		region := testDERPRegion(1)
+		dm := &tailcfg.DERPMap{
+			Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{1: region},
 		}
+		shuffleDERPMap(dm, strconv.Itoa(i))
+		require.ElementsMatch(t, testDERPRegion(1).Nodes, region.Nodes)
+		first[region.Nodes[0].Name]++
+	}
+
+	require.Len(t, first, len(testDERPRegion(1).Nodes))
+
+	for name, count := range first {
+		require.InDelta(t, 256.0/5, count, 25, "first choice %s", name)
 	}
 }
 
@@ -384,49 +134,6 @@ func TestShuffleDERPMapEdgeCases(t *testing.T) {
 	}
 }
 
-func TestShuffleDERPMapWithoutBaseDomain(t *testing.T) {
-	resetDerpRandomForTesting()
-
-	derpMap := &tailcfg.DERPMap{
-		Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
-			1: {
-				RegionID:   1,
-				RegionCode: "test",
-				RegionName: "Test Region",
-				Nodes: []*tailcfg.DERPNode{
-					{Name: "1a", RegionID: 1, HostName: "derp1a.test.com"},
-					{Name: "1b", RegionID: 1, HostName: "derp1b.test.com"},
-					{Name: "1c", RegionID: 1, HostName: "derp1c.test.com"},
-					{Name: "1d", RegionID: 1, HostName: "derp1d.test.com"},
-				},
-			},
-		},
-	}
-
-	original := derpMap.View().AsStruct()
-	shuffleDERPMap(derpMap, "")
-
-	if len(derpMap.Regions) != 1 || len(derpMap.Regions[1].Nodes) != 4 {
-		t.Error("Shuffle corrupted DERP map structure")
-	}
-
-	originalNodes := make(map[string]bool)
-	for _, node := range original.Regions[1].Nodes {
-		originalNodes[node.Name] = true
-	}
-
-	shuffledNodes := make(map[string]bool)
-	for _, node := range derpMap.Regions[1].Nodes {
-		shuffledNodes[node.Name] = true
-	}
-
-	if diff := cmp.Diff(originalNodes, shuffledNodes); diff != "" {
-		t.Errorf("Shuffle changed node set (-original +shuffled):\n%s", diff)
-	}
-}
-
-// TestLoadDERPMapFromPath covers each file format and the silent-empty trap:
-// keys the decoder doesn't know decode to nothing.
 func TestLoadDERPMapFromPath(t *testing.T) {
 	want := &tailcfg.DERPMap{
 		Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
