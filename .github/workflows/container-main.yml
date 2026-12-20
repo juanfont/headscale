@@ -49,7 +49,7 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: NixOS/nix-installer-action@v1.0.0
+      - uses: NixOS/nix-installer-action@v1.1.1
       - uses: Mic92/hestia@v3.1.0
 
       - name: Set commit timestamp
@@ -103,7 +103,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: NixOS/nix-installer-action@v1.0.0
+      - uses: NixOS/nix-installer-action@v1.1.1
       - uses: Mic92/hestia@v3.1.0
 
       - name: Build binary
