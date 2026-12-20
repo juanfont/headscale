@@ -427,6 +427,26 @@ var userFieldChecks = map[string]struct {
 	},
 }
 
+type userFieldError struct {
+	FieldError
+
+	members map[string]any
+}
+
+func userErrorMembers(details []*huma.ErrorDetail) map[string]any {
+	for _, d := range details {
+		if d == nil {
+			continue
+		}
+
+		if f, ok := d.Value.(userFieldError); ok {
+			return f.members
+		}
+	}
+
+	return nil
+}
+
 // checkUserFields checks each field the body gives, by its name, and
 // returns every one that is not valid, beside the errors of the schema: a
 // member of the wrong type stops the typed decode, not the check of its
@@ -493,7 +513,11 @@ func checkUserFields(raw []byte, patch bool) []error {
 
 	out := make([]error, len(errs))
 	for i, e := range errs {
-		out[i] = &huma.ErrorDetail{Location: e.Location, Message: e.Message, Value: e}
+		out[i] = &huma.ErrorDetail{
+			Location: e.Location,
+			Message:  e.Message,
+			Value:    userFieldError{e, members},
+		}
 	}
 
 	return out

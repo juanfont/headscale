@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -556,6 +557,7 @@ func fromHumaError(em *huma.ErrorModel) *Problem {
 		return p
 	}
 
+	members := userErrorMembers(em.Errors)
 	for _, d := range em.Errors {
 		// huma keeps a nil detail for a nil error. Value is dropped: for an
 		// unknown field it holds the whole body.
@@ -565,15 +567,30 @@ func fromHumaError(em *huma.ErrorModel) *Problem {
 
 		// A resolver gives a field error of its own. The schema's failure at
 		// the same place, which comes first, already names the field.
-		if f, ok := d.Value.(FieldError); ok {
+		if f, ok := d.Value.(userFieldError); ok {
 			if !slices.ContainsFunc(
 				p.Errors,
 				func(prev FieldError) bool { return prev.Location == f.Location },
 			) {
-				p.Errors = append(p.Errors, f)
+				p.Errors = append(p.Errors, f.FieldError)
 			}
 
 			continue
+		}
+
+		// Huma validates case variants under the schema name. Only report
+		// that name when the exact member supplied the failing value.
+		if members != nil {
+			name := strings.TrimPrefix(d.Location, "body.")
+			if _, known := userFieldChecks[name]; known {
+				value, sent := members[name]
+				if !sent || !reflect.DeepEqual(value, d.Value) || slices.ContainsFunc(
+					p.Errors,
+					func(prev FieldError) bool { return prev.Location == d.Location },
+				) {
+					continue
+				}
+			}
 		}
 
 		// The strict decode of bodyFormat names the member in its message.
