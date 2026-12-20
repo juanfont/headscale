@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/require"
 )
@@ -243,4 +244,60 @@ func TestCheckPolicyCounts(t *testing.T) {
 	n, err := CheckPolicyText([]byte(twoTests))
 	require.NoError(t, err)
 	require.Equal(t, 2, n)
+}
+
+func TestCheckExtraRecordsRejectsMalformedRecords(t *testing.T) {
+	for name, data := range map[string]string{
+		"issue 3886": `[
+			{"XnameX":"abcde.example.com","type":"THIS-IS-NO-SUPPORTED-TYPE","value":"unlikely-valid-ipv4"},
+			{"name":"abcdf.example.com","abc abc type":"A","myvalue":"100.64.0.1"}
+		]`,
+		"unknown key":      `[{"name":"a.example.com","type":"A","value":"100.64.0.1","ttl":60}]`,
+		"unsupported type": `[{"name":"a.example.com","type":"TXT","value":"100.64.0.1"}]`,
+		"invalid IP":       `[{"name":"a.example.com","type":"A","value":"unlikely-valid-ipv4"}]`,
+		"missing name":     `[{"type":"A","value":"100.64.0.1"}]`,
+		"invalid name":     `[{"name":"bad name","type":"A","value":"100.64.0.1"}]`,
+		"missing value":    `[{"name":"a.example.com","type":"A"}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Error(t, recordsCheck(".json", data))
+		})
+	}
+}
+
+func TestCheckInlineExtraRecords(t *testing.T) {
+	const prefix = "server_url: https://hs.example.com\ndns:\n  base_domain: ts.example.com\n  extra_records:\n    - "
+	for field, record := range map[string]string{
+		"name":  "{value: 100.64.0.1}",
+		"value": "{name: a.example.com, value: bad}",
+		"type":  "{name: a.example.com, value: 100.64.0.1, type: TXT}",
+	} {
+		err := configCheck(".yaml", prefix+record)
+		require.ErrorContains(t, err, "dns.extra_records[0]."+field)
+	}
+
+	for _, record := range []string{
+		"{name: a.example.com, type: AAAA, value: 100.64.0.1}",
+		"{name: a.example.com, type: A, value: 'fd7a:115c:a1e0::3'}",
+	} {
+		l, err := CheckConfigData("(stdin)", ".yaml", []byte(prefix+record), nil)
+		require.NoError(t, err)
+		require.Contains(t, strings.Join(l.Warnings, "\n"), "dns.extra_records[0].type")
+	}
+}
+
+func TestCheckAllExtraRecords(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "records.json")
+	cfg := &types.Config{DNSConfig: types.DNSConfig{ExtraRecordsPath: path}}
+
+	var report strings.Builder
+
+	write(t, path, `[{"name":"a","value":"100.64.0.1","type":"AAAA"}]`)
+	require.NoError(t, CheckAll(&report, cfg, "config.yaml", nil))
+	require.Contains(t, report.String(), "warning: "+path+"[0].type")
+
+	report.Reset()
+	write(t, path, `[{"name":"a","value":"bad"}]`)
+	require.ErrorIs(t, CheckAll(&report, cfg, "config.yaml", nil), ErrCheckFailed)
+	require.Contains(t, report.String(), path+"[0].value")
 }

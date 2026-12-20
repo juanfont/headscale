@@ -70,6 +70,17 @@ func Validate(c *types.Config) error {
 		}
 	}
 
+	recordErr := dns.ValidateExtraRecords("dns.extra_records", c.DNSConfig.ExtraRecords)
+	if recordErr != nil {
+		v.Add(
+			&types.ConfigError{
+				Reason: recordErr.Error(),
+				Cause:  recordErr,
+				See:    dnsDocsURL,
+			},
+		)
+	}
+
 	if len(c.DNSConfig.ExtraRecords) > 0 && c.DNSConfig.ExtraRecordsPath != "" {
 		v.Add(&types.ConfigError{
 			Reason: "dns.extra_records and dns.extra_records_path are mutually exclusive",
@@ -1135,6 +1146,10 @@ func Warnings(c *types.Config) []string {
 			"Warning: when using tls.acme.hostname with TLS-ALPN-01 as challenge type, headscale must be reachable on port 443, i.e. listen_addr should probably end in :443",
 		)
 	}
+
+	warnings = append(
+		warnings,
+		dns.ExtraRecordWarnings("dns.extra_records", c.DNSConfig.ExtraRecords)...)
 
 	return append(warnings, c.DNSConfig.NameserverWarnings()...)
 }

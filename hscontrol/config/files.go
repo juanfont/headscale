@@ -43,6 +43,10 @@ type File struct {
 // Files lists every file cfg names, in config order, with the check for its
 // kind. Paths are resolved as startup resolves them.
 func Files(cfg *types.Config) []File {
+	return filesWithWarnings(cfg, nil)
+}
+
+func filesWithWarnings(cfg *types.Config, warn func(string)) []File {
 	var files []File
 
 	if cfg.Policy.Mode == types.PolicyModeFile && cfg.Policy.Path != "" {
@@ -74,7 +78,7 @@ func Files(cfg *types.Config) []File {
 			File{
 				Key:   "dns.extra_records_path",
 				Path:  p,
-				Check: func() error { return CheckExtraRecordsFile(p) },
+				Check: func() error { return checkExtraRecordsFile(p, warn) },
 			},
 		)
 	}
@@ -223,12 +227,23 @@ func CheckDERPMapFile(path string) error {
 
 // CheckExtraRecordsFile parses a dns.extra_records_path file.
 func CheckExtraRecordsFile(path string) error {
+	return checkExtraRecordsFile(path, nil)
+}
+
+func checkExtraRecordsFile(path string, warn func(string)) error {
 	b, err := readFile(path, MaxFileSize)
 	if err != nil {
 		return fmt.Errorf("reading path: %s, err: %w", path, err)
 	}
 
-	return CheckExtraRecordsData(path, filepath.Ext(path), b)
+	warnings, err := CheckExtraRecords(path, filepath.Ext(path), b)
+	if warn != nil {
+		for _, message := range warnings {
+			warn(message)
+		}
+	}
+
+	return err
 }
 
 // ReadPrivateKey reads and parses a key file.

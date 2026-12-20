@@ -389,6 +389,20 @@ var checkCases = []cliCase{
 
 	// check extra-records
 	{
+		name:   "extra-records: invalid IP",
+		args:   "check extra-records -",
+		stdin:  `[{"name":"a.example.com","value":"bad"}]`,
+		code:   1,
+		stderr: "Error: (stdin)[0].value must be an IP address\n",
+	},
+	{
+		name:   "extra-records: address family mismatch",
+		args:   "check extra-records -",
+		stdin:  `[{"name":"a.example.com","type":"AAAA","value":"100.64.0.1"}]`,
+		stdout: "Extra records (stdin) are valid.\n",
+		stderr: "warning: (stdin)[0].type is AAAA but clients infer A from the address\n",
+	},
+	{
 		name:   "extra-records: a valid file",
 		args:   "check extra-records records.json",
 		stdout: "Extra records records.json are valid.\n",

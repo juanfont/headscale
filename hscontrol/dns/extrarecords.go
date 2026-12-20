@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"tailscale.com/tailcfg"
+	"tailscale.com/util/dnsname"
 	"tailscale.com/util/set"
 )
 
@@ -264,16 +266,104 @@ func ReadExtraRecordsFromPath(path string) ([]tailcfg.DNSRecord, [32]byte, error
 		return nil, zero, err
 	}
 
+	for _, warning := range ExtraRecordWarnings(path, records) {
+		log.Warn().Msg(warning)
+	}
+
 	return records, hash, nil
 }
 
 // ParseExtraRecords decodes extra records in the format ext names; name
 // names them in errors.
 func ParseExtraRecords(name, ext string, b []byte) ([]tailcfg.DNSRecord, error) {
-	records, err := util.UnmarshalAs[[]tailcfg.DNSRecord](name, ext, b, false)
+	// YAML skips null elements when decoding into a slice of structs.
+	items, err := util.UnmarshalAs[[]*tailcfg.DNSRecord](name, ext, b, true)
 	if err != nil {
 		return nil, fmt.Errorf("unmarshalling records: %w", err)
 	}
 
+	if items == nil {
+		return nil, fmt.Errorf("%s: %w", name, errRecordList)
+	}
+
+	records := make([]tailcfg.DNSRecord, len(items))
+	for i, item := range items {
+		if item == nil {
+			return nil, fmt.Errorf("%s[%d] %w", name, i, errRecordObject)
+		}
+
+		records[i] = *item
+	}
+
+	err = ValidateExtraRecords(name, records)
+	if err != nil {
+		return nil, err
+	}
+
 	return records, nil
+}
+
+var (
+	errRecordList   = errors.New("expected a list of DNS records")
+	errRecordObject = errors.New("must be a DNS record")
+	errRecordName   = errors.New("must be a nonempty DNS name")
+	errRecordType   = errors.New("must be A, AAAA or empty")
+	errRecordValue  = errors.New("must be an IP address")
+)
+
+// ValidateExtraRecords checks inline and file records before clients silently drop them.
+func ValidateExtraRecords(source string, records []tailcfg.DNSRecord) error {
+	for i, record := range records {
+		// ToFQDN treats a missing name as the DNS root.
+		_, err := dnsname.ToFQDN(record.Name)
+		if err != nil || record.Name == "" {
+			return fmt.Errorf("%s[%d].name %w", source, i, errRecordName)
+		}
+
+		switch record.Type {
+		case "", "A", "AAAA":
+		default:
+			return fmt.Errorf("%s[%d].type %w", source, i, errRecordType)
+		}
+
+		_, err = netip.ParseAddr(record.Value)
+		if err != nil {
+			return fmt.Errorf("%s[%d].value %w", source, i, errRecordValue)
+		}
+	}
+
+	return nil
+}
+
+// ExtraRecordWarnings reports type mismatches that clients resolve from the IP.
+func ExtraRecordWarnings(source string, records []tailcfg.DNSRecord) []string {
+	var warnings []string
+
+	for i, record := range records {
+		if record.Type != "A" && record.Type != "AAAA" {
+			continue
+		}
+
+		ip, err := netip.ParseAddr(record.Value)
+		if err != nil {
+			continue
+		}
+
+		inferred := "A"
+		if ip.Is6() {
+			inferred = "AAAA"
+		}
+
+		if record.Type != inferred {
+			warnings = append(warnings, fmt.Sprintf(
+				"%s[%d].type is %s but clients infer %s from the address",
+				source,
+				i,
+				record.Type,
+				inferred,
+			))
+		}
+	}
+
+	return warnings
 }

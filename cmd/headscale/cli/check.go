@@ -157,7 +157,11 @@ reason to stderr and exits 1. It needs no server and no config.`,
 			return "", err
 		}
 
-		err = config.CheckExtraRecordsData(named(in.File), extOf(in.File, b), b)
+		warnings, err := config.CheckExtraRecords(named(in.File), extOf(in.File, b), b)
+		for _, w := range warnings {
+			c.Note(warning(w))
+		}
+
 		if err != nil {
 			return "", err
 		}
