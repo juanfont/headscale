@@ -20,6 +20,7 @@ For people who test pre-releases. This block is removed in the final release.
 **Changed since 0.30.0-alpha.1**
 
 - DERP node order may change once on upgrade. [#3884](https://github.com/juanfont/headscale/pull/3884)
+- `--columns='*'` shows every column on any `list` command. [#3900](https://github.com/juanfont/headscale/pull/3900)
 
 ### Upgrade checklist
 
