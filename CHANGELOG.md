@@ -15,8 +15,6 @@ It also has many breaking changes: the command line is new, the configuration is
 
 ### Changes since 0.30.0-alpha.1
 
-For people who test pre-releases. This block is removed in the final release.
-
 **New**
 
 - Invalid extra DNS records now prevent Headscale from starting. [#3901](https://github.com/juanfont/headscale/pull/3901)
