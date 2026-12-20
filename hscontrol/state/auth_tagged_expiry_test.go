@@ -4549,8 +4549,17 @@ func TestTaggedPAKWakesPresentedTaggedNode(t *testing.T) {
 // own node key: as on SaaS it is that node restarting, which only wakes, not
 // a re-auth of the user's node the key names.
 func TestPAKRestartWakesTaggedNodeBesideKeyUsersNode(t *testing.T) {
-	for _, reusable := range []bool{false, true} {
-		t.Run(fmt.Sprintf("reusable=%t", reusable), func(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		reusable  bool
+		keepOther bool
+	}{
+		{name: "single-use"},
+		{name: "reusable", reusable: true},
+		{name: "single-use with two tagged nodes", keepOther: true},
+		{name: "reusable with two tagged nodes", reusable: true, keepOther: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
 			s := newRetagTestState(t)
 
 			_, err := s.SetPolicy([]byte(`{"tagOwners":{"tag:foo":[]}}`))
@@ -4578,10 +4587,10 @@ func TestPAKRestartWakesTaggedNodeBesideKeyUsersNode(t *testing.T) {
 			}
 
 			// A second tagged node keeps the user's next key from claiming n6, so
-			// the user gets a node of their own beside it; it then leaves.
+			// the user gets a node of their own beside it.
 			other, _ := join(nil, false, []string{"tag:foo"})
 
-			n6, pak := join(user, reusable, nil)
+			n6, pak := join(user, tt.reusable, nil)
 			_, _, err = s.SetNodeTags(n6.ID(), []string{"tag:foo"})
 			require.NoError(t, err)
 
@@ -4593,8 +4602,12 @@ func TestPAKRestartWakesTaggedNodeBesideKeyUsersNode(t *testing.T) {
 				"precondition: two nodes share the machine",
 			)
 
-			_, err = s.DeleteNode(other)
-			require.NoError(t, err)
+			if !tt.keepOther {
+				_, err = s.DeleteNode(other)
+				require.NoError(t, err)
+			}
+
+			before := s.ListNodes().Len()
 
 			n6, ok := s.GetNodeByID(n6.ID())
 			require.True(t, ok)
@@ -4625,7 +4638,15 @@ func TestPAKRestartWakesTaggedNodeBesideKeyUsersNode(t *testing.T) {
 				n5After.NodeKey(),
 				"the user's node is untouched",
 			)
-			assert.Equal(t, 2, s.ListNodes().Len())
+
+			if tt.keepOther {
+				after, ok := s.GetNodeByID(other.ID())
+				require.True(t, ok)
+				require.Equal(t, other.NodeKey(), after.NodeKey())
+				require.True(t, after.IsTagged())
+			}
+
+			assert.Equal(t, before, s.ListNodes().Len())
 		})
 	}
 }
