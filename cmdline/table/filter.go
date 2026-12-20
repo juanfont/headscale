@@ -64,13 +64,17 @@ func (cs Columns[R]) Names() []string {
 	return out
 }
 
-// Pick is the columns that a value of --columns shows: the list as given,
+// Pick is the columns that a value of --columns shows: all for *, the list as given,
 // or the defaults with each +name added and each -name taken away. Adding
 // a column that is shown, or taking away one that is not, changes nothing.
 // The names are checked already; a mixed list is the caller's mistake.
 func (cs Columns[R]) Pick(words []string) Columns[R] {
 	if len(words) == 0 {
 		return cs.defaults()
+	}
+
+	if len(words) == 1 && words[0] == "*" {
+		return cs
 	}
 
 	if w := words[0]; w[0] != '+' && w[0] != '-' {
