@@ -18,14 +18,14 @@ import (
 // list the line reaches, which only it knows, and Tab asks it for the
 // names.
 type listFlags struct {
-	Columns     []columnWord                 `flag:"columns"      help:"Columns to show: a list, or +name and -name to change the default"`
+	Columns     []columnWord                 `flag:"columns"      help:"Column names, '*' for all, or +name and -name to amend defaults"`
 	ListColumns bool                         `flag:"list-columns" help:"List the columns, the API field behind each, and exit"`
 	Filter      cmdline.Repeat[[]filterWord] `flag:"filter"       help:"Keep the rows that match; may be repeated"`
 	Sort        sortWord                     `flag:"sort"         help:"Column to sort by; -name sorts in reverse"`
 }
 
-// columnWord is an item of --columns: a column, or one with + or - to
-// change the default columns.
+// columnWord is an item of --columns: a column, a signed edit to the defaults,
+// or * alone for all columns.
 type columnWord string
 
 // sortWord is the value of --sort: a column, with - to reverse.
@@ -112,6 +112,10 @@ func (t *Tree) columnNames(answer string) string {
 		// and signed items is the one the run refuses that Tab goes on in
 		// (003-cmdline E6, kit Q35).
 		if sealed, ok := strings.CutSuffix(before, ","); ok && l != nil {
+			if mark[0] == columnsMark[1] && strings.TrimSpace(sealed) == "*" {
+				continue
+			}
+
 			flag := map[byte]string{columnsMark[1]: "columns", filterMark[1]: "filter"}[mark[0]]
 			line := &cmdline.Line{
 				Command: &cmdline.Info{},
@@ -255,10 +259,14 @@ func listCheck[R any](
 	return 0, nil
 }
 
-// columnsCheck checks a value of --columns: every name is a column, not
+// columnsCheck checks a value of --columns: * alone, or every name is a column, not
 // both added and taken away, and the list is plain or only + and - entries.
 // A repeated item counts once.
 func columnsCheck[R any](cols table.Columns[R], value string) error {
+	if strings.TrimSpace(value) == "*" {
+		return nil
+	}
+
 	seen := map[string]string{}
 	signs := 0
 	words := strings.Split(value, ",")

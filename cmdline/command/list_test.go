@@ -24,6 +24,15 @@ func TestListFlags(t *testing.T) {
 		code           int
 	}{
 		{
+			line:   "items list --columns=*",
+			stdout: "ID  NAME\n1   apple\n2   -\n",
+		},
+		{
+			line:   "items list --columns=* -o json",
+			stderr: "Error: --columns works on tables only. JSON has the whole object.\nTo pick fields: ... -o json | jq '.[] | {id, name}'\n",
+			code:   1,
+		},
+		{
 			line:   "items list --columns name",
 			stdout: "NAME\napple\n-\n",
 		},
@@ -382,6 +391,7 @@ func TestTabAfterSealedItems(t *testing.T) {
 		{"__complete items list --filter=,na", ""},
 		{"__complete items list --columns=0,", ""},
 		{"__complete items list --columns typo,na", ""},
+		{"__complete items list --columns=*,na", ""},
 		{"__complete items list --columns ++id,na", ""},
 		{"__complete items list --columns +id,-id,na", ""},
 		{"__complete items list --filter=id=1,na", "id=1,name\n"},
@@ -665,5 +675,14 @@ func TestColour(t *testing.T) {
 				stdout.String(),
 			)
 		})
+	}
+}
+
+func TestColumnsWildcard(t *testing.T) {
+	cols := table.Columns[struct{}]{{Name: "id"}, {Name: "name"}}
+	require.NoError(t, columnsCheck(cols, " * "))
+
+	for _, value := range []string{"*,id", "id,*", "*,*", "+*", "-*", "*,-id", "n*"} {
+		require.Error(t, columnsCheck(cols, value), value)
 	}
 }

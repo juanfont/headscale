@@ -82,6 +82,7 @@ func TestPick(t *testing.T) {
 		want  []string
 	}{
 		{nil, []string{"id", "name", "owner", "ip", "online", "last-seen", "expiry"}},
+		{[]string{"*"}, listCols.Names()},
 		{[]string{"name", "id"}, []string{"name", "id"}},
 		{[]string{"+count", "+id"}, []string{"id", "name", "owner", "ip", "online", "last-seen", "expiry", "count"}},
 		{[]string{"-ip", "-count", "-owner"}, []string{"id", "name", "online", "last-seen", "expiry"}},

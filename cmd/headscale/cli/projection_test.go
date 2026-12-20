@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"pgregory.net/rapid"
 )
 
@@ -547,4 +548,34 @@ func TestRapidNodeFieldValues(t *testing.T) {
 		emptyIPs,
 		severalIPs,
 	)
+}
+
+func TestListAllColumns(t *testing.T) {
+	for _, tc := range []struct {
+		command string
+		setup   func(testing.TB, *fixture)
+		columns []string
+	}{
+		{"users list", people, userColumns.Names()},
+		{"nodes list", fleet, nodeColumns.Names()},
+		{"nodes routes list", fleet, routeColumns.Names()},
+		{"nodes tags list", fleet, tagColumns.Names()},
+		{"auth keys list", keyring, authKeyColumns.Names()},
+		{"api keys list", credring, apiKeyColumns.Names()},
+		{"api oauth-clients list", credring, oauthClientColumns.Names()},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			f := newFixture(t, true)
+			tc.setup(t, f)
+
+			args := tc.command + " --columns="
+			want := f.run(t, cliCase{args: args + strings.Join(tc.columns, ",")})
+			require.Zero(t, want.code, want.stderr)
+			require.NotEmpty(t, want.stdout)
+
+			got := f.run(t, cliCase{args: args + "*"})
+			require.Zero(t, got.code, got.stderr)
+			require.Equal(t, want.stdout, got.stdout)
+		})
+	}
 }
