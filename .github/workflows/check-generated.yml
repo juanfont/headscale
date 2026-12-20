@@ -47,7 +47,7 @@ jobs:
               - 'docs/ref/api/problems.md'
               - 'docs/ref/cli.md'
               - 'docs/ref/headscale.1'
-      - uses: NixOS/nix-installer-action@v1.0.0
+      - uses: NixOS/nix-installer-action@v1.1.1
         if: steps.changed-files.outputs.files == 'true'
       - uses: Mic92/hestia@v3.1.0
         if: steps.changed-files.outputs.files == 'true'
@@ -94,7 +94,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: NixOS/nix-installer-action@v1.0.0
+      - uses: NixOS/nix-installer-action@v1.1.1
       # The flake's own nixpkgs, so the tack lock moves the version rather than
       # a second pin someone has to remember.
       - name: Verify actions.lock

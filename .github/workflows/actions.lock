@@ -9,23 +9,23 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'dorny/paths-filter@v4.0.3'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/check-generated.yml':
         - 'actions/checkout@v7.0.1'
         - 'dorny/paths-filter@v4.0.3'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/check-tests.yaml':
         - 'actions/checkout@v7.0.1'
         - 'dorny/paths-filter@v4.0.3'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/container-main.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'docker/login-action@v4.8.0'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/docs-deploy.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
@@ -36,7 +36,7 @@ workflows:
     '.github/workflows/gc.yml':
         - 'actions/checkout@v7.0.1'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/integration-android-template.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
@@ -58,35 +58,35 @@ workflows:
     '.github/workflows/nix-checks.yml':
         - 'actions/checkout@v7.0.1'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/nix-module-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'dorny/paths-filter@v4.0.3'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/release-check.yml':
         - 'actions/checkout@v7.0.1'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'docker/login-action@v4.8.0'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/rewind.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/servertest.yml':
         - 'actions/checkout@v7.0.1'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/soak.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/stale.yml':
         - 'actions/stale@v11.0.0'
     '.github/workflows/support-request.yml':
@@ -94,7 +94,7 @@ workflows:
     '.github/workflows/tailscale-action-integration.yaml':
         - 'actions/checkout@v7.0.1'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
         - 'tailscale/github-action@v4.4.0'
     '.github/workflows/test-integration-android.yaml':
         - 'actions/cache@v6.1.0'
@@ -102,29 +102,29 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'dorny/paths-filter@v4.0.3'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/test-integration.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'docker/login-action@v4.8.0'
         - 'dorny/paths-filter@v4.0.3'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/version-bump.yml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/create-github-app-token@v3.3.0'
+        - 'actions/create-github-app-token@v3.5.0'
         - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.0.0'
+        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/vouch-check-pr.yml':
         - 'actions/checkout@v7.0.1'
         - 'mitchellh/vouch@v1.5.0'
     '.github/workflows/vouch-manage-by-issue.yml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/create-github-app-token@v3.3.0'
+        - 'actions/create-github-app-token@v3.5.0'
         - 'mitchellh/vouch@v1.5.0'
     '.github/workflows/vouch-sync-codeowners.yml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/create-github-app-token@v3.3.0'
+        - 'actions/create-github-app-token@v3.5.0'
         - 'mitchellh/vouch@v1.5.0'
 dependencies:
     'actions/cache@v6.1.0':
@@ -137,9 +137,9 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
-    'actions/create-github-app-token@v3.3.0':
-        ref: 'v3.3.0'
-        commit: 'sha1-64ab729a6294000f5aa4a4bc0b73d1f32bc45510'
+    'actions/create-github-app-token@v3.5.0':
+        ref: 'v3.5.0'
+        commit: 'sha1-acaece7d8da19e4b5d04e168913c70a76932682e'
         owner_id: 44036562
         repo_id: 642580244
     'actions/download-artifact@v8.0.2':
@@ -199,9 +199,9 @@ dependencies:
         repo_id: 1150912706
         uses:
             - 'hustcer/setup-nu@920172d92eb04671776f3ba69d605d3b09351c30'
-    'nixos/nix-installer-action@v1.0.0':
-        ref: 'v1.0.0'
-        commit: 'sha1-62c1943b776c509394b550f3f983adc14e9212d6'
+    'nixos/nix-installer-action@v1.1.1':
+        ref: 'v1.1.1'
+        commit: 'sha1-a327cb1833c3e1477682d112e58a40b219d22b78'
         owner_id: 487568
         repo_id: 1140751168
     'self-actuated/block-with-tmux@master':
