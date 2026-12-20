@@ -484,7 +484,7 @@ headscale nodes list --filter problems=node_expiry_invalid
 
 | Flag             | Short | Value  | Default | Description                                                           |
 | ---------------- | ----- | ------ | ------- | --------------------------------------------------------------------- |
-| `--columns`      |       | string |         | Columns to show: a list, or `+name` and `-name` to change the default |
+| `--columns`      |       | string |         | Column names, `'*'` for all, or `+name` and `-name` to amend defaults |
 | `--list-columns` |       |        |         | List the columns, the API field behind each, and exit                 |
 | `--filter`       |       | string |         | Keep the rows that match, such as owner=alice; may be repeated        |
 | `--sort`         |       | string |         | Column to sort by; `-name` sorts in reverse                           |
@@ -762,7 +762,7 @@ headscale nodes routes ls --filter enabled-routes=exit
 
 | Flag             | Short | Value  | Default | Description                                                            |
 | ---------------- | ----- | ------ | ------- | ---------------------------------------------------------------------- |
-| `--columns`      |       | string |         | Columns to show: a list, or `+name` and `-name` to change the default  |
+| `--columns`      |       | string |         | Column names, `'*'` for all, or `+name` and `-name` to amend defaults  |
 | `--list-columns` |       |        |         | List the columns, the API field behind each, and exit                  |
 | `--filter`       |       | string |         | Keep the rows that match, such as enabled-routes=exit; may be repeated |
 | `--sort`         |       | string |         | Column to sort by; `-name` sorts in reverse                            |
@@ -899,7 +899,7 @@ headscale nodes tags ls --filter in-policy=no
 
 | Flag             | Short | Value  | Default | Description                                                           |
 | ---------------- | ----- | ------ | ------- | --------------------------------------------------------------------- |
-| `--columns`      |       | string |         | Columns to show: a list, or `+name` and `-name` to change the default |
+| `--columns`      |       | string |         | Column names, `'*'` for all, or `+name` and `-name` to amend defaults |
 | `--list-columns` |       |        |         | List the columns, the API field behind each, and exit                 |
 | `--filter`       |       | string |         | Keep the rows that match, such as in-policy=no; may be repeated       |
 | `--sort`         |       | string |         | Column to sort by; `-name` sorts in reverse                           |
@@ -983,7 +983,7 @@ headscale users list --filter email=carol@example.com -o json
 
 | Flag             | Short | Value  | Default | Description                                                           |
 | ---------------- | ----- | ------ | ------- | --------------------------------------------------------------------- |
-| `--columns`      |       | string |         | Columns to show: a list, or `+name` and `-name` to change the default |
+| `--columns`      |       | string |         | Column names, `'*'` for all, or `+name` and `-name` to amend defaults |
 | `--list-columns` |       |        |         | List the columns, the API field behind each, and exit                 |
 | `--filter`       |       | string |         | Keep the rows that match, such as provider=oidc; may be repeated      |
 | `--sort`         |       | string |         | Column to sort by; `-name` sorts in reverse                           |
@@ -1266,7 +1266,7 @@ headscale auth keys ls --filter 'expiry<7d' -o json
 
 | Flag             | Short | Value  | Default | Description                                                           |
 | ---------------- | ----- | ------ | ------- | --------------------------------------------------------------------- |
-| `--columns`      |       | string |         | Columns to show: a list, or `+name` and `-name` to change the default |
+| `--columns`      |       | string |         | Column names, `'*'` for all, or `+name` and `-name` to amend defaults |
 | `--list-columns` |       |        |         | List the columns, the API field behind each, and exit                 |
 | `--filter`       |       | string |         | Keep the rows that match, such as owner=tag:ci; may be repeated       |
 | `--sort`         |       | string |         | Column to sort by; `-name` sorts in reverse                           |
@@ -1460,7 +1460,7 @@ headscale api keys ls --filter 'last-seen>30d' -o json
 
 | Flag             | Short | Value  | Default | Description                                                           |
 | ---------------- | ----- | ------ | ------- | --------------------------------------------------------------------- |
-| `--columns`      |       | string |         | Columns to show: a list, or `+name` and `-name` to change the default |
+| `--columns`      |       | string |         | Column names, `'*'` for all, or `+name` and `-name` to amend defaults |
 | `--list-columns` |       |        |         | List the columns, the API field behind each, and exit                 |
 | `--filter`       |       | string |         | Keep the rows that match, such as owner=alice; may be repeated        |
 | `--sort`         |       | string |         | Column to sort by; `-name` sorts in reverse                           |
@@ -1616,7 +1616,7 @@ headscale api oauth-clients ls --filter tags=tag:ci -o json
 
 | Flag             | Short | Value  | Default | Description                                                           |
 | ---------------- | ----- | ------ | ------- | --------------------------------------------------------------------- |
-| `--columns`      |       | string |         | Columns to show: a list, or `+name` and `-name` to change the default |
+| `--columns`      |       | string |         | Column names, `'*'` for all, or `+name` and `-name` to amend defaults |
 | `--list-columns` |       |        |         | List the columns, the API field behind each, and exit                 |
 | `--filter`       |       | string |         | Keep the rows that match, such as tags=tag:ci; may be repeated        |
 | `--sort`         |       | string |         | Column to sort by; `-name` sorts in reverse                           |

@@ -115,7 +115,7 @@ LISTED: [headscale users <BEL> / create  -- Create a local user / delete  -- Del
 FINAL: [headscale users ]
 
 LINE: headscale users list --|
-LISTED: [headscale users list --<BEL> / --columns       -- Columns to show: a list, or +name and -name to change the default / --config        -- Config file / --filter        -- Keep the rows that match; may be repeated / --help          -- Show this help / --list-columns  -- List the columns, the API field behind each, and exit / --output        -- Output format: json (the API object) / --sort          -- Column to sort by; -name sorts in reverse / $ headscale users list --]
+LISTED: [headscale users list --<BEL> / --columns       -- Column names, '*' for all, or +name and -name to amend defaults / --config        -- Config file / --filter        -- Keep the rows that match; may be repeated / --help          -- Show this help / --list-columns  -- List the columns, the API field behind each, and exit / --output        -- Output format: json (the API object) / --sort          -- Column to sort by; -name sorts in reverse / $ headscale users list --]
 FINAL: [headscale users list --]
 
 LINE: headscale users list --columns id,na|
@@ -163,7 +163,7 @@ LISTED: [headscale -c x nodes ]
 FINAL: [headscale -c x nodes]
 
 LINE: headscale nodes list --|
-LISTED: [headscale nodes list --<BEL> / --columns       -- Columns to show: a list, or +name and -name to change the default / --config        -- Config file / --filter        -- Keep the rows that match; may be repeated / --help          -- Show this help / --list-columns  -- List the columns, the API field behind each, and exit / --output        -- Output format: json (the API object) / --sort          -- Column to sort by; -name sorts in reverse / $ headscale nodes list --]
+LISTED: [headscale nodes list --<BEL> / --columns       -- Column names, '*' for all, or +name and -name to amend defaults / --config        -- Config file / --filter        -- Keep the rows that match; may be repeated / --help          -- Show this help / --list-columns  -- List the columns, the API field behind each, and exit / --output        -- Output format: json (the API object) / --sort          -- Column to sort by; -name sorts in reverse / $ headscale nodes list --]
 FINAL: [headscale nodes list --]
 
 LINE: headscale nodes list -o |
