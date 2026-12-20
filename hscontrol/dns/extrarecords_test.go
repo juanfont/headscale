@@ -90,3 +90,42 @@ func TestNewExtraRecordsManagerReadsFormats(t *testing.T) {
 		})
 	}
 }
+
+func TestExtraRecordsValidation(t *testing.T) {
+	for _, tt := range []struct {
+		ext, data, want string
+	}{
+		{".json", "null", "list"},
+		{".yaml", "- null", "[0]"},
+		{".hujson", `[{"name":"a","value":"1.2.3.4","ttl":1,}]`, "ttl"},
+		{".yml", "- {name: a, value: 1.2.3.4, ttl: 1}", "ttl"},
+		{".yaml", "- {name: a, value: 1.2.3.4}\n- {name: b, value: bad}", "[1].value"},
+	} {
+		_, err := ParseExtraRecords("records", tt.ext, []byte(tt.data))
+		require.ErrorContains(t, err, tt.want)
+		require.ErrorContains(t, err, "records")
+	}
+}
+
+func TestExtraRecordsInvalidUpdate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "records.json")
+	bad := []byte(`[{"name":"a","value":"bad"}]`)
+	require.NoError(t, os.WriteFile(path, bad, 0o600))
+	_, err := NewExtraRecordsManager(path)
+	require.ErrorContains(t, err, "[0].value")
+
+	good := []byte(`[{"name":"a","value":"100.64.0.1"}]`)
+	require.NoError(t, os.WriteFile(path, good, 0o600))
+	manager, err := NewExtraRecordsManager(path)
+	require.NoError(t, err)
+	t.Cleanup(manager.Close)
+
+	before := manager.Records()
+	require.Len(t, before, 1)
+	require.NoError(t, os.WriteFile(path, bad, 0o600))
+
+	manager.updateCh = make(chan []tailcfg.DNSRecord, 1)
+	manager.updateRecords()
+	require.Empty(t, manager.UpdateCh())
+	require.Equal(t, before, manager.Records())
+}
