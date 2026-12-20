@@ -14,7 +14,6 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"tailscale.com/tsnet"
 )
 
 var errUnexpectedDial = errors.New("unexpected system dial")
@@ -43,7 +42,7 @@ func TestEmbeddedNode(t *testing.T) {
 		return nil, fmt.Errorf("%w to %s", errUnexpectedDial, addr)
 	}
 
-	start := func(t *testing.T) (*tsnet.Server, context.CancelFunc) {
+	start := func(t *testing.T) context.CancelFunc {
 		t.Helper()
 
 		// The context bounds the node's whole life, rejoin watcher included.
@@ -60,7 +59,7 @@ func TestEmbeddedNode(t *testing.T) {
 		)
 		require.NoError(t, err)
 
-		return ts, func() {
+		return func() {
 			cancel()
 			ts.Close()
 		}
@@ -90,7 +89,7 @@ func TestEmbeddedNode(t *testing.T) {
 	var firstID types.NodeID
 
 	t.Run("join", func(t *testing.T) {
-		_, stop := start(t)
+		stop := start(t)
 		defer stop()
 
 		nodes := embeddedNodes()
@@ -110,7 +109,7 @@ func TestEmbeddedNode(t *testing.T) {
 	t.Run("restart_keeps_identity", func(t *testing.T) {
 		keysBefore := keyCount(t)
 
-		_, stop := start(t)
+		stop := start(t)
 		defer stop()
 
 		nodes := embeddedNodes()
@@ -120,7 +119,7 @@ func TestEmbeddedNode(t *testing.T) {
 	})
 
 	t.Run("rejoins_after_delete", func(t *testing.T) {
-		_, stop := start(t)
+		stop := start(t)
 		defer stop()
 
 		nv, ok := srv.State().GetNodeByID(firstID)

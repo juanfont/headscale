@@ -1512,8 +1512,12 @@ func TestTimeout(t *testing.T) {
 					wait(2 * timeout / 3)
 
 					w.WriteHeader(http.StatusCreated)
-					_ = json.NewEncoder(w).
+
+					err := json.NewEncoder(w).
 						Encode(clientv0.User{Id: "3", Name: "alice", Nodes: []clientv0.NodeReference{}})
+					if err != nil {
+						t.Errorf("encode user: %v", err)
+					}
 				case r.Method == http.MethodPatch:
 					wait(2 * timeout)
 				case r.URL.Path == "/api/headscale/v0/users" && token == "slow":
