@@ -4,6 +4,10 @@ A [DERP (Designated Encrypted Relay for Packets) server](https://tailscale.com/d
 used to relay traffic between two nodes in case a direct connection can't be established. Headscale provides an embedded
 DERP server to ensure seamless connectivity between nodes.
 
+Headscale shuffles the nodes in each configured DERP region to spread relay traffic across installations.
+All clients of one installation receive the same order. It stays stable across refreshes and restarts as long as
+the region's node list and the server's Noise key stay the same. Rotating the key can change the order.
+
 ## Configuration
 
 DERP related settings are configured within the `derp` section of the [configuration file](configuration.md). The

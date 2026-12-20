@@ -557,58 +557,6 @@ func TestServesRoute(t *testing.T) {
 	)
 }
 
-// TestDERPShuffleSeed: servers left on the default base domain do not all
-// share one DERP order; any other domain seeds it.
-func TestDERPShuffleSeed(t *testing.T) {
-	tests := []struct {
-		name       string
-		serverURL  string
-		baseDomain string
-		want       string
-	}{
-		{
-			name:       "default domain a",
-			serverURL:  "https://a.example.com",
-			baseDomain: DefaultBaseDomain,
-			want:       "a.example.com",
-		},
-		{
-			name:       "default domain b",
-			serverURL:  "https://b.example.com:8443",
-			baseDomain: DefaultBaseDomain,
-			want:       "b.example.com",
-		},
-		{
-			name:       "default domain unparsable url",
-			serverURL:  "https://a.example.com/%zz",
-			baseDomain: DefaultBaseDomain,
-			want:       "",
-		},
-		{
-			name:       "operator domain",
-			serverURL:  "https://a.example.com",
-			baseDomain: "corp.example.com",
-			want:       "corp.example.com",
-		},
-		{
-			name:       "empty domain",
-			serverURL:  "https://a.example.com",
-			baseDomain: "",
-			want:       "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			c := &Config{
-				ServerURL: tt.serverURL,
-				DNSConfig: DNSConfig{BaseDomain: tt.baseDomain},
-			}
-			assert.Equal(t, tt.want, c.DERPShuffleSeed())
-		})
-	}
-}
-
 // TestDNSDomainsCompat: SaaS sends the tailnet domain as a search domain with
 // MagicDNS on and leaves it out with MagicDNS off.
 func TestDNSDomainsCompat(t *testing.T) {

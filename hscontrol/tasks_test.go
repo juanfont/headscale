@@ -10,11 +10,48 @@ import (
 	"testing"
 	"time"
 
+	"github.com/juanfont/headscale/hscontrol/derp"
 	"github.com/juanfont/headscale/hscontrol/dns"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"tailscale.com/tailcfg"
 )
+
+func TestInitialDERPMapFollowsNoiseKey(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "noise.key")
+
+	region := &tailcfg.DERPRegion{RegionID: 1}
+	for _, name := range []string{"a", "b", "c", "d", "e"} {
+		region.Nodes = append(region.Nodes, &tailcfg.DERPNode{Name: name, RegionID: 1})
+	}
+
+	start := func(domain string) *tailcfg.DERPMap {
+		t.Helper()
+		app := createTestApp(t, func(c *types.Config) {
+			c.Noise.PrivateKeyPath = path
+			c.DNSConfig.BaseDomain = domain
+			c.DERP.URLs = nil
+			c.DERP.DERPMap = &tailcfg.DERPMap{
+				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{1: region},
+			}
+		})
+		require.NoError(t, app.loadInitialDERPMap(t.Context()))
+		want, err := derp.GetDERPMap(
+			t.Context(),
+			app.cfg.DERP,
+			app.NoisePublicKey().String(),
+		)
+		require.NoError(t, err)
+
+		got := app.state.DERPMap().AsStruct()
+		require.Equal(t, want, got)
+
+		return got
+	}
+
+	require.Equal(t, start(""), start("example.com"))
+}
 
 // TestDERPRefreshDoesNotBlockScheduledTasks: a DERP refresh stuck on an
 // unreachable source leaves the other scheduled tasks running.

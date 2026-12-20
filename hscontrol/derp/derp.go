@@ -1,7 +1,6 @@
 package derp
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,16 +9,14 @@ import (
 	"io"
 	"maps"
 	"math"
-	"math/rand"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
-	"sync"
 	"syscall"
-	"time"
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
@@ -282,8 +279,8 @@ func ApplyPolicy(base, pol *tailcfg.DERPMap) *tailcfg.DERPMap {
 // load is skipped rather than failing the rest, as a derp.urls server is often
 // a third party's: the map always holds what did load, and the error joins
 // every failure for the caller to judge. Once ctx ends, the sources not read
-// yet are skipped and its cause joins the error. shuffleSeed orders DERP
-// nodes the same on every server of a tailnet.
+// yet are skipped and its cause joins the error. shuffleSeed is the server's
+// Noise public key, stable across restarts and DNS changes.
 func GetDERPMap(
 	ctx context.Context,
 	cfg types.DERPConfig,
@@ -356,57 +353,18 @@ func shuffleDERPMap(dm *tailcfg.DERPMap, seed string) {
 		return
 	}
 
-	// Collect region IDs and sort them to ensure deterministic iteration order.
-	// Map iteration order is non-deterministic in Go, which would cause the
-	// shuffle to be non-deterministic even with a fixed seed.
-	ids := make([]tailcfg.DERPRegionID, 0, len(dm.Regions))
-	for id := range dm.Regions {
-		ids = append(ids, id)
-	}
+	// Independent shuffles keep clients on their home relay when other
+	// regions change. All clients of one installation prefer the same node.
+	installation := crc64.Checksum([]byte(seed), crc64Table)
 
-	slices.Sort(ids)
-
-	// A new generator per call gives the same input the same order. Clients
-	// close their home relay when its node order changes, so a refresh that
-	// finds no change must not reorder anything.
-	//nolint:gosec // weak random is fine for DERP scrambling
-	rng := rand.New(rand.NewSource(derpShuffleSeed(seed)))
-
-	for _, id := range ids {
-		region := dm.Regions[id]
-		if len(region.Nodes) == 0 {
+	for id, region := range dm.Regions {
+		if len(region.Nodes) < 2 {
 			continue
 		}
-
+		//nolint:gosec // Relay ordering needs reproducibility, not secrecy.
+		rng := rand.New(rand.NewPCG(installation, uint64(id)))
 		rng.Shuffle(len(region.Nodes), reflect.Swapper(region.Nodes))
 	}
 }
 
 var crc64Table = crc64.MakeTable(crc64.ISO)
-
-var (
-	derpSeed    int64
-	derpSeedSet bool
-	derpSeedMu  sync.Mutex
-)
-
-func derpShuffleSeed(seed string) int64 {
-	derpSeedMu.Lock()
-	defer derpSeedMu.Unlock()
-
-	if !derpSeedSet {
-		seed = cmp.Or(seed, time.Now().String())
-		//nolint:gosec // only a seed, overflow is harmless
-		derpSeed = int64(crc64.Checksum([]byte(seed), crc64Table))
-		derpSeedSet = true
-	}
-
-	return derpSeed
-}
-
-func resetDerpRandomForTesting() {
-	derpSeedMu.Lock()
-	defer derpSeedMu.Unlock()
-
-	derpSeedSet = false
-}

@@ -258,7 +258,7 @@ func (h *Headscale) refreshDERPMap(ctx context.Context) {
 		log.Info().Msg("fetching DERPMap updates")
 
 		derpMap, err := backoff.Retry(ctx, func() (*tailcfg.DERPMap, error) {
-			derpMap, err := derp.GetDERPMap(ctx, h.cfg.DERP, h.cfg.DERPShuffleSeed())
+			derpMap, err := derp.GetDERPMap(ctx, h.cfg.DERP, h.NoisePublicKey().String())
 			if err != nil {
 				return nil, err
 			}
@@ -286,7 +286,7 @@ func (h *Headscale) refreshDERPMap(ctx context.Context) {
 // sources that loaded; only a map with no region at all, after the embedded
 // region and the policy's derpMap, is fatal.
 func (h *Headscale) loadInitialDERPMap(ctx context.Context) error {
-	derpMap, derpErr := derp.GetDERPMap(ctx, h.cfg.DERP, h.cfg.DERPShuffleSeed())
+	derpMap, derpErr := derp.GetDERPMap(ctx, h.cfg.DERP, h.NoisePublicKey().String())
 	if derpErr != nil {
 		log.Warn().Err(derpErr).Msg("skipping DERP map sources that failed to load")
 	}

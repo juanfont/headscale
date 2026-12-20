@@ -1043,23 +1043,6 @@ func (t Tuning) BatcherWorkerCount() int {
 	return DefaultBatcherWorkers()
 }
 
-// DERPShuffleSeed seeds the DERP node order: dns.base_domain, or the
-// server_url host while dns.base_domain is [DefaultBaseDomain]. Empty
-// seeds randomly on each start.
-func (c *Config) DERPShuffleSeed() string {
-	if c.DNSConfig.BaseDomain != DefaultBaseDomain {
-		return c.DNSConfig.BaseDomain
-	}
-
-	// A shared default domain would give every such server the same relay order.
-	u, err := url.Parse(c.ServerURL)
-	if err != nil {
-		return ""
-	}
-
-	return u.Hostname()
-}
-
 // Domain returns the hostname/domain part of the [Config.ServerURL].
 // If the [Config.ServerURL] is not a valid URL, it returns dns.base_domain.
 func (c *Config) Domain() string {
