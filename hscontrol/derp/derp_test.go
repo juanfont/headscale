@@ -47,18 +47,56 @@ func TestGetDERPMapKeepsOrderAcrossRefreshes(t *testing.T) {
 
 	first := load("installation-a")
 
-	var order strings.Builder
-	for _, node := range first.Regions[1].Nodes {
-		order.WriteString(node.Name)
-	}
-
-	require.Equal(t, "abedc", order.String())
 	require.NotEqual(t, first, load("installation-b"))
 	require.Equal(t, first, load("installation-a"))
 	require.Equal(t, original, source)
 
 	delete(source.Regions, 1)
 	require.Equal(t, first.Regions[2], load("installation-a").Regions[2])
+}
+
+func derpNodeOrder(region *tailcfg.DERPRegion) string {
+	var order strings.Builder
+	for _, node := range region.Nodes {
+		order.WriteString(node.Name)
+	}
+
+	return order.String()
+}
+
+// Pin the order so upgrades don't silently move clients to a different relay.
+func TestShuffleDERPMapDeterministic(t *testing.T) {
+	for _, tt := range []struct {
+		seed string
+		id   tailcfg.DERPRegionID
+		want string
+	}{
+		{"installation-a", 1, "abedc"},
+		{"installation-a", 2, "cdeba"},
+		{"installation-b", 1, "ceabd"},
+		{"installation-b", 2, "bcdea"},
+	} {
+		region := testDERPRegion(tt.id)
+		dm := &tailcfg.DERPMap{
+			Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{tt.id: region},
+		}
+		shuffleDERPMap(dm, tt.seed)
+
+		if got := derpNodeOrder(region); got != tt.want {
+			t.Errorf("%s region %d: got %q, want %q", tt.seed, tt.id, got, tt.want)
+		}
+	}
+}
+
+func TestShuffleDERPMapUsesRegionID(t *testing.T) {
+	dm := &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
+		1: testDERPRegion(1),
+		2: testDERPRegion(2),
+	}}
+	shuffleDERPMap(dm, "installation-a")
+
+	// Compare names only. The node records always differ by RegionID.
+	require.NotEqual(t, derpNodeOrder(dm.Regions[1]), derpNodeOrder(dm.Regions[2]))
 }
 
 func TestShuffleDERPMapFirstChoice(t *testing.T) {
