@@ -260,6 +260,7 @@ func TestDeviceApprovalRoute(t *testing.T) {
 			router.ServeHTTP(rec, req)
 
 			require.Equal(t, tt.status, rec.Code)
+
 			if tt.enabled {
 				assert.Contains(t, rec.Body.String(), "headscale nodes approve")
 			}
