@@ -139,7 +139,7 @@ var configFieldDocs = map[string]string{
 	"Tuning.NodeStoreBatchSize":             "How many node changes are batched before the in-memory node state, peer relationships included, is rebuilt; must be positive. Higher values save CPU on bulk changes but delay each change until its batch is full or `tuning.node_store_batch_timeout` passes.",
 	"Tuning.NodeStoreBatchTimeout":          "The longest a partial batch of node changes waits before the rebuild; must be positive. Lower values answer single changes faster at the cost of more rebuilds.",
 	"Tuning.RegisterCacheExpiration":        "How long a pending registration waits to be completed. Zero uses the default.",
-	"Tuning.RegisterCacheMaxEntries":        "Bounds pending registrations. At capacity, new registrations are refused without evicting pending ones; SSH checks have a small reserve beyond it. Zero uses the default. See [Pending authentication limits](https://headscale.net/stable/ref/registration/#pending-authentication-limits).",
+	"Tuning.RegisterCacheMaxEntries":        "Bounds pending registrations. At capacity, new registrations are refused without evicting pending ones; SSH checks have a small reserve beyond it. Zero uses the default.",
 }
 
 var configValueDocs = map[string]string{

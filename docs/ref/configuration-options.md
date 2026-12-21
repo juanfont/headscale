@@ -3588,7 +3588,7 @@ How long a pending registration waits to be completed. Zero uses the default.
 - **Default:** `1024`
 - **Env:** `HEADSCALE_TUNING_REGISTER_CACHE_MAX_ENTRIES`
 
-Bounds pending registrations. At capacity, new registrations are refused without evicting pending ones; SSH checks have a small reserve beyond it. Zero uses the default. See [Pending authentication limits](registration.md#pending-authentication-limits).
+Bounds pending registrations. At capacity, new registrations are refused without evicting pending ones; SSH checks have a small reserve beyond it. Zero uses the default.
 
 === "YAML"
 

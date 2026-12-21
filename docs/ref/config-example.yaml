@@ -611,8 +611,7 @@ tuning:
 
   # Bounds pending registrations. At capacity, new registrations are refused
   # without evicting pending ones; SSH checks have a small reserve beyond it.
-  # Zero uses the default. See [Pending authentication
-  # limits](https://headscale.net/stable/ref/registration/#pending-authentication-limits).
+  # Zero uses the default.
   register_cache_max_entries: 1024
 
   # How many node changes are batched before the in-memory node state, peer

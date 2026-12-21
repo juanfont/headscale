@@ -1074,7 +1074,7 @@ in
       type = lib.types.int;
       default = 1024;
       description = ''
-        Bounds pending registrations. At capacity, new registrations are refused without evicting pending ones; SSH checks have a small reserve beyond it. Zero uses the default. See [Pending authentication limits](https://headscale.net/stable/ref/registration/#pending-authentication-limits).
+        Bounds pending registrations. At capacity, new registrations are refused without evicting pending ones; SSH checks have a small reserve beyond it. Zero uses the default.
       '';
       example = 4096;
     };
