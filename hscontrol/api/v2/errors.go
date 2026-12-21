@@ -32,7 +32,8 @@ type apiError struct {
 // RateLimited answers a request over `api.rate_limit`, in front of v2, in
 // the Tailscale error shape.
 func RateLimited(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodPost && r.URL.Path == oauthPath {
+	if r.Method == http.MethodPost &&
+		(r.URL.Path == oauthPath || r.URL.Path == tokenExchangePath) {
 		writeOAuthError(
 			w,
 			http.StatusTooManyRequests,
@@ -219,6 +220,11 @@ func mapError(msg string, err error) error {
 	}
 
 	switch {
+	// The credential was revoked while its request ran; the write it asked
+	// for was refused. Answered as a request with a revoked credential is.
+	case errors.Is(err, db.ErrCredentialEnded):
+		return huma.Error401Unauthorized("unauthorized")
+
 	case errors.Is(err, gorm.ErrRecordNotFound),
 		errors.Is(err, db.ErrPreAuthKeyNotFound),
 		errors.Is(err, db.ErrUserNotFound),

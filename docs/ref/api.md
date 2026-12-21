@@ -179,6 +179,264 @@ GitHub Action, with the whole string stored as a repository secret:
 Use `authkey` even though upstream marks it deprecated: `oauth-secret` appends its
 own `?…` to the secret, which corrupts `baseURL`.
 
+## Join nodes with workload identity federation
+
+A workload that has an OIDC ID token from its platform (a GitHub Actions job, a
+cloud VM, a Kubernetes pod) can join without a stored secret. A **federated
+identity** names the issuer it trusts, and the claims a token must have. The
+Tailscale client exchanges the ID token for an access token of the identity
+(`POST /api/v2/oauth/token-exchange`), mints a single-use tagged auth key with
+it, and registers, as it does with an
+[OAuth client](#join-nodes-with-an-oauth-client).
+
+Create a federated identity through the API, with an API key or an access token
+with the `federated_keys` scope. The `headscale` CLI has no command for federated
+identities.
+
+```shell
+curl -X POST https://headscale.example.com/api/v2/tailnet/-/keys \
+  -H "Authorization: Bearer $HEADSCALE_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "keyType": "federated",
+    "issuer": "https://token.actions.githubusercontent.com",
+    "subject": "repo:example-org/example-repo:*",
+    "customClaimRules": {"repository_id": "123456789"},
+    "scopes": ["auth_keys"],
+    "tags": ["tag:ci"]
+  }'
+```
+
+The answer holds the identity's client ID (`id`, starting `fed-`) and the
+audience its ID tokens must be for (`audience`). Neither is secret.
+
+| Field              | Meaning                                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer`           | The `iss` of the ID tokens: an `https` URL. Headscale fetches its signing keys through OIDC discovery.                                        |
+| `subject`          | A [pattern](#patterns) the `sub` claim must match.                                                                                            |
+| `customClaimRules` | Optional [claim rules](#claim-rules): names of other claims and the pattern each must match.                                                  |
+| `audience`         | Optional. The `aud` the tokens must carry. Without it, the server's host and the client ID, such as `headscale.example.com/fed-0123456789ab`. |
+| `scopes`, `tags`   | What the access token may do, as for an OAuth client.                                                                                         |
+
+The `subject` pattern and every claim rule must match: an ID token that fails
+one of them is refused, and so is a token without a `sub`. There is no "or"; for
+a second set of workloads, create a second federated identity.
+
+### Patterns
+
+`subject` and the value of each claim rule are patterns:
+
+- `*` matches any run of characters, an empty one too. It can stand anywhere in
+  the pattern, and more than once: `repo:example-org/*:ref:refs/tags/v*`.
+- Every other character matches itself, in the same case. There is no `?`, no
+  character class and no regular expression, and no way to write a `*` that
+  matches only itself.
+- The pattern must match the whole value: `main` does not match
+  `refs/heads/main`, `*/main` does.
+- `*` matches `/` and `:` too, so end a name with the separator that follows it:
+  `repo:example-org/app*` also matches the repository `example-org/app-fork`,
+  `repo:example-org/app:*` does not.
+
+### Claim rules
+
+`customClaimRules` is an object. Each name in it names a claim of the ID token,
+and its value is the pattern that claim must match.
+
+- A name is a claim at the top of the token. `.` goes into a claim that is an
+  object: `run.number` is the claim `number` inside the claim `run`.
+- Put a name that itself holds a `.` in double quotes: `"kubernetes.io".namespace`
+  is the claim `namespace` inside the claim `kubernetes.io`. In JSON, the quotes
+  are written `\"`.
+- A string claim is matched as it is. A number is matched as its digits in the
+  token, and a boolean as `true` or `false`: the patterns are strings either way.
+- A claim that is an array, an object or `null`, and a claim the token does not
+  have, match no pattern, not even `*`.
+
+For a token with these claims:
+
+```json
+{
+  "environment": "production",
+  "attempt": 2,
+  "protected": true,
+  "groups": ["dev", "ops"],
+  "kubernetes.io": {
+    "namespace": "ci",
+    "serviceaccount": {"name": "deployer"}
+  }
+}
+```
+
+| Rule                                                 | Matches | Why                                                    |
+| ---------------------------------------------------- | ------- | ------------------------------------------------------ |
+| `"environment": "production"`                        | yes     |                                                        |
+| `"environment": "prod*"`                             | yes     |                                                        |
+| `"environment": "prod"`                              | no      | A pattern matches the whole value.                     |
+| `"environment": "Production"`                        | no      | Case matters.                                          |
+| `"attempt": "2"`                                     | yes     | A number is matched as its digits.                     |
+| `"attempt": "2.0"`                                   | no      | The token says `2`.                                    |
+| `"protected": "true"`                                | yes     | A boolean is matched as `true` or `false`.             |
+| `"groups": "*"`                                      | no      | An array matches nothing.                              |
+| `"team": "*"`                                        | no      | The token has no such claim.                           |
+| `"\"kubernetes.io\".namespace": "ci"`                | yes     |                                                        |
+| `"\"kubernetes.io\".serviceaccount.name": "deploy*"` | yes     |                                                        |
+| `"kubernetes.io.namespace": "ci"`                    | no      | Unquoted, this is `namespace` in `io` in `kubernetes`. |
+
+Match on claims an outsider cannot choose, and look at a real token of the
+workload before writing the rules. This prints the claims of one:
+
+```shell
+echo "$ID_TOKEN" | jq -R 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson'
+```
+
+### GitHub Actions
+
+The issuer is `https://token.actions.githubusercontent.com`. The claims of a job
+on the `main` branch that names no environment, in part (the IDs are strings,
+and so is `ref_protected`):
+
+```json
+{
+  "sub": "repo:example-org/example-repo:ref:refs/heads/main",
+  "repository": "example-org/example-repo",
+  "repository_id": "123456789",
+  "repository_owner": "example-org",
+  "repository_owner_id": "1234",
+  "ref": "refs/heads/main",
+  "ref_type": "branch",
+  "ref_protected": "true",
+  "event_name": "push",
+  "job_workflow_ref": "example-org/example-repo/.github/workflows/deploy.yml@refs/heads/main",
+  "runner_environment": "github-hosted"
+}
+```
+
+| To allow                                  | `subject`                         | `customClaimRules`                                                                           |
+| ----------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
+| Any job of one repository                 | `repo:example-org/example-repo:*` | `{"repository_id": "123456789"}`                                                             |
+| Only jobs on `main`                       | `repo:example-org/example-repo:*` | `{"repository_id": "123456789", "ref": "refs/heads/main"}`                                   |
+| Only jobs on a tag `v…`                   | `repo:example-org/example-repo:*` | `{"repository_id": "123456789", "ref": "refs/tags/v*"}`                                      |
+| Only jobs in the environment `production` | `repo:example-org/example-repo:*` | `{"repository_id": "123456789", "environment": "production"}`                                |
+| Any repository of one organization        | `repo:example-org/*`              | `{"repository_owner_id": "1234"}`                                                            |
+| Only jobs that call one reusable workflow | `repo:example-org/*`              | `{"job_workflow_ref": "example-org/workflows/.github/workflows/deploy.yml@refs/heads/main"}` |
+
+A repository name can be taken over after a rename or deletion, which
+`repository_id` and `repository_owner_id` cannot: they stay the same through
+renames, so keep a rule on one of them. `job_workflow_ref` names a workflow file
+and a ref: it is as trustworthy as that ref is protected.
+
+A job that names an environment has that in `sub` in place of the ref, and an
+`environment` claim; the ref is still in `ref`:
+
+```json
+{
+  "sub": "repo:example-org/example-repo:environment:production",
+  "environment": "production",
+  "ref": "refs/heads/main"
+}
+```
+
+So a `subject` that ends in `:ref:refs/heads/main` refuses the jobs on `main`
+that name an environment. The subjects in the table end in `:*` and tell
+branches, tags and environments apart by rules, which hold for either form.
+
+The format of `sub` depends on the repository:
+
+| Repository                                                           | `sub` of a job on `main`                                           | `subject`                                        |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------ |
+| Created before July 15, 2026                                         | `repo:example-org/example-repo:ref:refs/heads/main`                | `repo:example-org/example-repo:*`                |
+| Created, renamed or transferred after July 15, 2026, or one opted in | `repo:example-org@1234/example-repo@123456789:ref:refs/heads/main` | `repo:example-org@1234/example-repo@123456789:*` |
+
+A job triggered by a pull request has `pull_request` in place of the ref: its
+`sub` ends in `:pull_request`. One that also names an environment ends in
+`:environment:<name>` like any other, since the environment comes first. A
+repository can also set a format of its own.
+
+### AWS
+
+A workload on AWS gets its token from
+[outbound identity federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound_token_claims.html)
+(`sts:GetWebIdentityToken`). The issuer is the account's own, shown in the IAM
+console, of the form `https://<id>.tokens.sts.global.api.aws`. `sub` is the ARN
+of the IAM role, and what AWS knows of the workload is inside one claim named
+`https://sts.amazonaws.com/`. The claims of an EC2 instance, in part:
+
+```json
+{
+  "sub": "arn:aws:iam::123456789012:role/ci-runner",
+  "https://sts.amazonaws.com/": {
+    "aws_account": "123456789012",
+    "source_region": "eu-north-1",
+    "ec2_source_instance_arn": "arn:aws:ec2:eu-north-1:123456789012:instance/i-0abc123def456",
+    "ec2_instance_source_vpc": "vpc-0abc123def456"
+  }
+}
+```
+
+That claim's name holds dots, so it is quoted in a rule. An identity for the
+instances with the role `ci-runner` in one VPC:
+
+```json
+{
+  "keyType": "federated",
+  "issuer": "https://<id>.tokens.sts.global.api.aws",
+  "subject": "arn:aws:iam::123456789012:role/ci-runner",
+  "customClaimRules": {
+    "\"https://sts.amazonaws.com/\".aws_account": "123456789012",
+    "\"https://sts.amazonaws.com/\".ec2_instance_source_vpc": "vpc-0abc123def456"
+  },
+  "scopes": ["auth_keys"],
+  "tags": ["tag:ci"]
+}
+```
+
+A rule on `ec2_source_instance_arn` with the pattern
+`arn:aws:ec2:eu-north-1:123456789012:instance/*` allows the instances of one
+region; a token from Lambda has no such claim, and is refused by it.
+
+### Audience and issuer
+
+Keep the default audience unless the workload's platform cannot ask for one.
+It is the identity's own, so a token for it was made for this exchange. An
+audience that another service also accepts lets whoever runs that service
+exchange the tokens workloads send it.
+
+Headscale fetches from the issuer's URL, and from the URLs its discovery
+document names, when a token is exchanged. Whoever may create federated
+identities chooses those URLs, so grant `federated_keys` as you would access to
+the server's network.
+
+Each ID token is exchanged once: a token that was exchanged before is refused
+until it expires. A token is told apart by its `jti` claim, or by all of its
+claims when it has none, so a platform that hands a workload the same token
+again while it is valid, as a cloud's metadata server may, gets one exchange
+out of it. Deleting a federated identity ends its access tokens; auth keys and
+nodes created with them stay.
+
+GitHub Action, with `permissions: id-token: write` on the job:
+
+{% raw %}
+
+```yaml
+- uses: tailscale/github-action@v4
+  with:
+    oauth-client-id: fed-0123456789ab
+    audience: headscale.example.com/fed-0123456789ab
+    tags: tag:ci
+    args: --login-server=https://headscale.example.com
+```
+
+{% endraw %}
+
+`tailscale up`, with an ID token from elsewhere (`--id-token` also takes
+`file:/path/to/token`), or with `--audience` in place of `--id-token` to fetch
+one on GitHub Actions, AWS, GCP or Azure:
+
+```shell
+tailscale up --login-server https://headscale.example.com --advertise-tags tag:ci \
+  --client-id fed-0123456789ab --id-token "$ID_TOKEN"
+```
+
 ## Remote control
 
 The `headscale` binary can control a Headscale instance from a remote machine over the HTTP API.

@@ -476,6 +476,8 @@ const (
 	ScopeDevicesRoutesRead            Scope = "devices:routes:read"
 	ScopeFeatureSettings              Scope = "feature_settings"
 	ScopeFeatureSettingsRead          Scope = "feature_settings:read"
+	ScopeFederatedKeys                Scope = "federated_keys"
+	ScopeFederatedKeysRead            Scope = "federated_keys:read"
 	ScopeOauthKeys                    Scope = "oauth_keys"
 	ScopeOauthKeysRead                Scope = "oauth_keys:read"
 	ScopePolicyFile                   Scope = "policy_file"
@@ -510,6 +512,10 @@ func (e Scope) Valid() bool {
 	case ScopeFeatureSettings:
 		return true
 	case ScopeFeatureSettingsRead:
+		return true
+	case ScopeFederatedKeys:
+		return true
+	case ScopeFederatedKeysRead:
 		return true
 	case ScopeOauthKeys:
 		return true

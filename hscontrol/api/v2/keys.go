@@ -2,6 +2,7 @@ package apiv2
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -66,7 +67,7 @@ type CreateKeyRequest struct {
 	// Unknown properties are ignored, as Tailscale's API does.
 	_ struct{} `additionalProperties:"true"`
 
-	KeyType string `doc:"Key kind: \"auth\" (default) or \"client\" (OAuth client)." json:"keyType,omitempty"`
+	KeyType string `doc:"Key kind: \"auth\" (default), \"client\" (OAuth client) or \"federated\" (federated identity)." json:"keyType,omitempty"`
 	// Capabilities is optional: an auth key carries device-create capabilities,
 	// but an OAuth client (keyType:"client") has none and the Tailscale clients
 	// omit the field entirely, so it must not be required.
@@ -74,9 +75,17 @@ type CreateKeyRequest struct {
 	ExpirySeconds int64            `doc:"Lifetime in seconds, 0 to 90 days; 0 or omitted means 90 days. Auth keys only." json:"expirySeconds,omitempty"`
 	Description   string           `json:"description,omitempty"                                                         maxLength:"50"`
 	// Scopes and Tags are top-level and apply only to keyType "client" (an OAuth
-	// client). Auth-key tags live under Capabilities.Devices.Create.Tags.
-	Scopes []string `doc:"OAuth scopes granted to the client. keyType=client only." json:"scopes,omitempty"`
-	Tags   []string `doc:"Tags the client may assign. keyType=client only."         json:"tags,omitempty"`
+	// client) and "federated". Auth-key tags live under
+	// Capabilities.Devices.Create.Tags.
+	Scopes []string `doc:"OAuth scopes granted to the client. keyType=client and federated only." json:"scopes,omitempty"`
+	Tags   []string `doc:"Tags the client may assign. keyType=client and federated only."         json:"tags,omitempty"`
+
+	// Issuer, Subject, Audience and CustomClaimRules apply only to keyType
+	// "federated".
+	Issuer           string            `doc:"The https URL of the OIDC issuer of the ID tokens exchanged. keyType=federated only."                                               json:"issuer,omitempty"`
+	Subject          string            `doc:"Pattern the sub claim of an ID token must match; * matches any characters. keyType=federated only."                                 json:"subject,omitempty"`
+	Audience         string            `doc:"The aud claim an ID token must carry; omitted, the server's host and the client ID. keyType=federated only."                        json:"audience,omitempty"`
+	CustomClaimRules map[string]string `doc:"Claim names (. separates nested names) and the patterns their values must match; * matches any characters. keyType=federated only." json:"customClaimRules,omitempty"`
 }
 
 // Key is the Tailscale key response, shared by auth keys and OAuth clients.
@@ -96,6 +105,12 @@ type Key struct {
 	Scopes        []string        `json:"scopes,omitempty"`
 	Tags          []string        `json:"tags,omitempty"`
 	UserID        string          `json:"userId,omitempty"`
+
+	// The federated identity's, keyType "federated" only.
+	Issuer           string            `json:"issuer,omitempty"`
+	Subject          string            `json:"subject,omitempty"`
+	Audience         string            `json:"audience,omitempty"`
+	CustomClaimRules map[string]string `json:"customClaimRules,omitempty"`
 }
 
 type (
@@ -140,8 +155,8 @@ func registerKeys(api huma.API, b Backend) {
 		OperationID:  "createKey",
 		Method:       http.MethodPost,
 		Path:         "/api/v2/tailnet/{tailnet}/keys",
-		Summary:      "Create an auth key or OAuth client",
-		Description:  "Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).",
+		Summary:      "Create an auth key, OAuth client or federated identity",
+		Description:  "Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).",
 		Tags:         keysTags,
 		Security:     security,
 		Middlewares:  huma.Middlewares{requireCreateKeyScope(api)},
@@ -161,6 +176,8 @@ func registerKeys(api huma.API, b Backend) {
 		switch in.Body.KeyType {
 		case keyTypeClient:
 			return createOAuthClient(ctx, b, in.Body)
+		case keyTypeFederated:
+			return createFederatedIdentity(ctx, b, in.Body)
 		case "", keyTypeAuth:
 			return createAuthKey(ctx, b, in.Body)
 		default:
@@ -176,8 +193,8 @@ func registerKeys(api huma.API, b Backend) {
 		OperationID: "listKeys",
 		Method:      http.MethodGet,
 		Path:        "/api/v2/tailnet/{tailnet}/keys",
-		Summary:     "List auth keys and OAuth clients",
-		Description: "A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients. An admin API key sees every auth key, and OAuth clients only with `all=true`.",
+		Summary:     "List auth keys, OAuth clients and federated identities",
+		Description: "A token sees the kinds it can read: `auth_keys:read` for auth keys, `oauth_keys:read` for OAuth clients, `federated_keys:read` for federated identities. An admin API key sees every auth key, and OAuth clients and federated identities only with `all=true`.",
 		Tags:        keysTags,
 		Security:    security,
 		Errors: []int{
@@ -193,8 +210,8 @@ func registerKeys(api huma.API, b Backend) {
 		OperationID: "getKey",
 		Method:      http.MethodGet,
 		Path:        "/api/v2/tailnet/{tailnet}/keys/{keyId}",
-		Summary:     "Get an auth key or OAuth client",
-		Description: "Requires `auth_keys:read` for an auth key, or `oauth_keys:read` for an OAuth client (an admin API key is all-access).",
+		Summary:     "Get an auth key, OAuth client or federated identity",
+		Description: "Requires `auth_keys:read` for an auth key, `oauth_keys:read` for an OAuth client, or `federated_keys:read` for a federated identity (an admin API key is all-access).",
 		Tags:        keysTags,
 		Security:    security,
 		Errors: []int{
@@ -220,6 +237,20 @@ func registerKeys(api huma.API, b Backend) {
 			}
 		}
 
+		// Likewise a federated identity, whose ID starts with "fed-". Only
+		// one that is not there falls through: a lookup that failed says
+		// nothing of the identity, and is not answered as not found.
+		if requireKeyScope(ctx, scope.FederatedKeysRead) == nil {
+			fi, err := b.State.GetFederatedIdentity(ctx, in.KeyID)
+
+			switch {
+			case err == nil:
+				return &keyOutput{Body: federatedIdentityToKey(fi)}, nil
+			case !errors.Is(err, db.ErrFederatedIdentityNotFound):
+				return nil, mapError("looking up federated identity", err)
+			}
+		}
+
 		err = requireKeyScope(ctx, scope.AuthKeysRead)
 		if err != nil {
 			return nil, err
@@ -237,8 +268,8 @@ func registerKeys(api huma.API, b Backend) {
 		OperationID:   "deleteKey",
 		Method:        http.MethodDelete,
 		Path:          "/api/v2/tailnet/{tailnet}/keys/{keyId}",
-		Summary:       "Delete an auth key or OAuth client",
-		Description:   "Requires the `auth_keys` scope for an auth key, or `oauth_keys` for an OAuth client (an admin API key is all-access).",
+		Summary:       "Delete an auth key, OAuth client or federated identity",
+		Description:   "Requires the `auth_keys` scope for an auth key, `oauth_keys` for an OAuth client, or `federated_keys` for a federated identity (an admin API key is all-access).",
 		Tags:          keysTags,
 		Security:      security,
 		DefaultStatus: http.StatusOK,
@@ -269,6 +300,29 @@ func registerKeys(api huma.API, b Backend) {
 				}
 
 				return &deleteKeyOutput{}, nil
+			}
+		}
+
+		if requireKeyScope(ctx, scope.FederatedKeysRead) == nil {
+			_, err = b.State.GetFederatedIdentity(ctx, in.KeyID)
+
+			// As for GET: a lookup that failed is not an identity that is
+			// gone, which would tell the caller its tokens had ended.
+			switch {
+			case err == nil:
+				err = requireKeyScope(ctx, scope.FederatedKeys)
+				if err != nil {
+					return nil, err
+				}
+
+				err = b.State.RevokeFederatedIdentity(in.KeyID)
+				if err != nil {
+					return nil, mapError("deleting federated identity", err)
+				}
+
+				return &deleteKeyOutput{}, nil
+			case !errors.Is(err, db.ErrFederatedIdentityNotFound):
+				return nil, mapError("looking up federated identity", err)
 			}
 		}
 
@@ -307,9 +361,11 @@ func listKeys(
 	scopes, isOAuth := principalScopes(ctx)
 	readAuth := !isOAuth || scope.Grants(scope.Parse(scopes), scope.AuthKeysRead)
 	readClients := !isOAuth || scope.Grants(scope.Parse(scopes), scope.OAuthKeysRead)
+	readFederated := !isOAuth ||
+		scope.Grants(scope.Parse(scopes), scope.FederatedKeysRead)
 
 	// As Tailscale (probe-U U5m): a token that can read no kind of key.
-	if !readAuth && !readClients {
+	if !readAuth && !readClients && !readFederated {
 		return nil, huma.Error403Forbidden(errNotEnoughPermissions)
 	}
 
@@ -354,6 +410,26 @@ func listKeys(
 		}
 	}
 
+	// Federated identities are listed as OAuth clients are: to an admin key
+	// only with all=true, and never a revoked one.
+	if readFederated && (isOAuth || in.All) {
+		identities, err := b.State.ListFederatedIdentities(ctx)
+		if err != nil {
+			return nil, huma.Error500InternalServerError(
+				"listing federated identities",
+				err,
+			)
+		}
+
+		for i := range identities {
+			if identities[i].Revoked != nil {
+				continue
+			}
+
+			out.Body.Keys = append(out.Body.Keys, federatedIdentityToKey(&identities[i]))
+		}
+	}
+
 	return out, nil
 }
 
@@ -385,10 +461,12 @@ func requireKeyScope(ctx context.Context, need scope.Scope) error {
 func requireCreateKeyScope(api huma.API) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		if requireKeyScope(ctx.Context(), scope.AuthKeys) != nil &&
-			requireKeyScope(ctx.Context(), scope.OAuthKeys) != nil {
+			requireKeyScope(ctx.Context(), scope.OAuthKeys) != nil &&
+			requireKeyScope(ctx.Context(), scope.FederatedKeys) != nil {
 			status, message := http.StatusNotFound, "not found"
 			if requireKeyScope(ctx.Context(), scope.AuthKeysRead) == nil ||
-				requireKeyScope(ctx.Context(), scope.OAuthKeysRead) == nil {
+				requireKeyScope(ctx.Context(), scope.OAuthKeysRead) == nil ||
+				requireKeyScope(ctx.Context(), scope.FederatedKeysRead) == nil {
 				status, message = http.StatusForbidden, errNotEnoughPermissions
 			}
 
@@ -493,6 +571,7 @@ func createAuthKey(
 		Expiration:  &expiration,
 		Description: body.Description,
 		ByToken:     isOAuth,
+		Maker:       maker(ctx),
 	}
 
 	// The maker, for /api/headscale/v0's createdBy; no answer here shows it.
@@ -568,6 +647,7 @@ func createOAuthClient(
 		Scopes:      body.Scopes,
 		Tags:        body.Tags,
 		Description: body.Description,
+		Maker:       maker(ctx),
 	}
 
 	if uid, ok := ownerUser(ctx); ok {
