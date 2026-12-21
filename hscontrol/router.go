@@ -93,7 +93,10 @@ func (h *Headscale) createRouter(
 	r.Get("/apple/{platform}", h.ApplePlatformConfig)
 	r.Get("/windows", h.WindowsConfigMessage)
 
-	if h.cfg.Node.DeviceApproval {
+	switch {
+	case h.cfg.WebUI.Enabled:
+		h.mountWebUI(r, headscaleAPI)
+	case h.cfg.Node.DeviceApproval:
 		r.Get("/admin", h.DeviceApprovalMessage)
 	}
 

@@ -95,7 +95,9 @@ type Headscale struct {
 	// Things that generate changes
 	extraRecordMan *dns.ExtraRecordsMan
 	authProvider   AuthProvider
-	mapBatcher     *mapper.Batcher
+	// webUI is the admin panel when web_ui.enabled and OIDC is up.
+	webUI      *webUI
+	mapBatcher *mapper.Batcher
 
 	// One per long-poll session, held through its Disconnect cleanup, so
 	// shutdown can close state after waiting on it.

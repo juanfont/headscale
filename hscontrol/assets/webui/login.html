@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Log in · headscale</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/admin/static/app.css" />
+  </head>
+  <body class="login-page">
+    <main class="login-card">
+      <img src="/admin/static/logo.svg" alt="headscale" height="40" />
+      <h1>Admin console</h1>
+      <p class="muted">Log in with your organization's identity provider to manage this tailnet.</p>
+      {{if .Error}}
+      <p class="alert alert-error" role="alert">{{.Error}}</p>
+      {{end}} {{if .ApprovalHelp}}
+      <p class="muted">
+        Waiting for your device to be approved? Ask an administrator of this tailnet. There is nothing to do here.
+      </p>
+      {{end}}
+      <a class="btn btn-primary btn-block" href="/admin/login">Log in with SSO</a>
+    </main>
+  </body>
+</html>

@@ -516,3 +516,40 @@ cli:
 
 	require.NotContains(t, err.Error(), "dns.challenge.provider.name")
 }
+
+func TestValidateWebUI(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		mod    func(*types.Config)
+		reason string
+	}{
+		{"off", func(c *types.Config) { c.WebUI.Enabled = false }, ""},
+		{"ok", func(*types.Config) {}, ""},
+		{"loopback http", func(c *types.Config) { c.ServerURL = "http://127.0.0.1:8080" }, ""},
+		{"localhost http", func(c *types.Config) { c.ServerURL = "http://localhost:8080" }, ""},
+		{"no oidc", func(c *types.Config) { c.OIDC.Issuer = "" }, "web_ui.enabled needs oidc.issuer"},
+		{"nobody allowed", func(c *types.Config) { c.WebUI.AdminEmails = nil }, "needs web_ui.admin_emails or web_ui.admin_groups"},
+		{"groups only", func(c *types.Config) { c.WebUI.AdminEmails, c.WebUI.AdminGroups = nil, []string{"ops"} }, ""},
+		{"plain http", func(c *types.Config) { c.ServerURL = "http://headscale.example.com" }, "needs an https server_url"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := Default()
+			c.ServerURL = "https://headscale.example.com"
+			c.OIDC.Issuer = "https://idp.example.com"
+			c.WebUI = types.WebUIConfig{
+				Enabled:     true,
+				AdminEmails: []string{"alice@example.com"},
+			}
+			tt.mod(&c)
+
+			v := &configValidator{}
+			validateWebUI(&c, v)
+
+			if tt.reason == "" {
+				require.NoError(t, v.Err())
+			} else {
+				require.ErrorContains(t, v.Err(), tt.reason)
+			}
+		})
+	}
+}

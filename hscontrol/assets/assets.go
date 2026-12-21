@@ -4,7 +4,7 @@
 package assets
 
 import (
-	_ "embed"
+	"embed"
 )
 
 // Favicon is the embedded favicon.png file served at /favicon.ico
@@ -22,3 +22,8 @@ var CSS string
 //
 //go:embed headscale.svg
 var SVG string
+
+// WebUI holds the admin panel: the page templates and its static files.
+//
+//go:embed webui
+var WebUI embed.FS

@@ -47,6 +47,7 @@ var configFieldDocs = map[string]string{
 	"Config.Tuning":                         "Holds performance settings that rarely need changing.",
 	"Config.UnixSocket":                     "Where the server serves the API without authentication, for the CLI on the same host. The CLI connects to it when `cli.address` is empty.",
 	"Config.UnixSocketPermission":           "The file mode of `unix_socket`, in quoted octal (`\"0770\"`): unquoted, YAML reads `0770` as the number 504.",
+	"Config.WebUI":                          "The admin panel at `/admin`: machines, users, access controls and keys, behind an OIDC login. It needs `oidc.issuer`, and the provider must allow the redirect URI `<server_url>/admin/oidc/callback`.",
 	"CredentialsConfig.RevokedRetention":    "How long a revoked auth key, API key or OAuth client is kept readable, with its state revoked, before an hourly job removes it. An auth key that a node still refers to is kept until the node is deleted. A zero or negative duration keeps revoked records for ever.",
 	"DERPConfig.Paths":                      "DERP map files. The extension picks the format: `.yaml` or `.yml`, or Tailscale JSON as `.json` or `.hujson`, both accepting comments and trailing commas.",
 	"DERPConfig.RefreshInterval":            "How often `derp.urls` and `derp.paths` are reloaded. Zero disables reloading.",
@@ -140,6 +141,9 @@ var configFieldDocs = map[string]string{
 	"Tuning.NodeStoreBatchTimeout":          "The longest a partial batch of node changes waits before the rebuild; must be positive. Lower values answer single changes faster at the cost of more rebuilds.",
 	"Tuning.RegisterCacheExpiration":        "How long a pending registration waits to be completed. Zero uses the default.",
 	"Tuning.RegisterCacheMaxEntries":        "Bounds pending registrations. At capacity, new registrations are refused without evicting pending ones; SSH checks have a small reserve beyond it. Zero uses the default.",
+	"WebUIConfig.AdminEmails":               "Admits the people with a listed email to the panel, case ignored. The email must pass `oidc.require_verified_email`. A person must also pass `oidc.allowed_domains`, `oidc.allowed_emails` and `oidc.allowed_groups`.",
+	"WebUIConfig.AdminGroups":               "Admits members of at least one listed group to the panel, from the provider's `groups` claim.",
+	"WebUIConfig.Enabled":                   "Serves the admin panel at `/admin`. It needs `oidc.issuer` and at least one of `web_ui.admin_emails` and `web_ui.admin_groups`.",
 }
 
 var configValueDocs = map[string]string{

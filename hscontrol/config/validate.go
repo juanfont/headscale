@@ -277,6 +277,7 @@ func Validate(c *types.Config) error {
 	validateDERP(c, v)
 	validateDatabase(c, v)
 	validateTailSQL(c, v)
+	validateWebUI(c, v)
 	validatePolicy(c, v)
 	validateLog(c, v)
 	validateMagicDNS(c, v)
@@ -869,6 +870,47 @@ func validateTailSQL(c *types.Config, v *configValidator) {
 			Current: []types.KV{{Key: "tailsql.state_dir", Value: ""}},
 			Hint:    `set tailsql.state_dir, e.g. "/var/lib/headscale/tailsql"`,
 		})
+	}
+}
+
+// validateWebUI records a ConfigError when the admin panel is enabled
+// without OIDC, without anyone allowed in, or on plain HTTP to another host.
+func validateWebUI(c *types.Config, v *configValidator) {
+	if !c.WebUI.Enabled {
+		return
+	}
+
+	if c.OIDC.Issuer == "" {
+		v.Add(&types.ConfigError{
+			Reason:  "web_ui.enabled needs oidc.issuer: the panel signs in through OIDC",
+			Current: []types.KV{{Key: "oidc.issuer", Value: ""}},
+			Hint:    "configure oidc, or set web_ui.enabled: false",
+		})
+	}
+
+	if len(c.WebUI.AdminEmails) == 0 && len(c.WebUI.AdminGroups) == 0 {
+		v.Add(&types.ConfigError{
+			Reason: "web_ui.enabled needs web_ui.admin_emails or web_ui.admin_groups",
+			Current: []types.KV{
+				{Key: "web_ui.admin_emails", Value: "[]"},
+				{Key: "web_ui.admin_groups", Value: "[]"},
+			},
+			Hint: `list who may sign in, e.g. web_ui.admin_emails: ["alice@example.com"]`,
+		})
+	}
+
+	// The session cookie must not travel in clear text; browsers treat
+	// http://localhost as a secure context, so local testing still works.
+	u, err := url.Parse(c.ServerURL)
+	if err == nil && u.Scheme != "https" {
+		ip, _ := netip.ParseAddr(u.Hostname())
+		if u.Hostname() != "localhost" && !ip.IsLoopback() {
+			v.Add(&types.ConfigError{
+				Reason:  "web_ui.enabled needs an https server_url",
+				Current: []types.KV{{Key: "server_url", Value: c.ServerURL}},
+				Hint:    "serve headscale over https, directly or behind a reverse proxy",
+			})
+		}
 	}
 }
 

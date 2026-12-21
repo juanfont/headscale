@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content="{{.CSRF}}" />
+    <meta name="user-email" content="{{.Email}}" />
+    <meta name="user-name" content="{{.Name}}" />
+    <meta name="server-url" content="{{.ServerURL}}" />
+    <title>Admin console · headscale</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/admin/static/app.css" />
+    <script src="/admin/static/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/admin/machines"><img src="/admin/static/logo.svg" alt="headscale" height="26" /></a>
+        <span class="tailnet" id="tailnet"></span>
+        <div class="spacer"></div>
+        <div class="usermenu">
+          <button
+            type="button"
+            class="avatar"
+            id="avatar-btn"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            title="{{.Email}}"
+          ></button>
+          <div class="menu" id="user-menu" role="menu" hidden>
+            <div class="menu-head"><strong>{{.Name}}</strong><span>{{.Email}}</span></div>
+            <button type="button" role="menuitem" id="logout-btn">Log out</button>
+          </div>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Sections">
+        <a href="/admin/machines" data-page="machines">Machines</a>
+        <a href="/admin/users" data-page="users">Users</a>
+        <a href="/admin/acls" data-page="acls">Access controls</a>
+        <a href="/admin/settings" data-page="settings">Settings</a>
+      </nav>
+    </header>
+    <main id="main" class="container" tabindex="-1"></main>
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+    <dialog id="dialog"></dialog>
+    <footer class="container footer" id="footer"></footer>
+  </body>
+</html>

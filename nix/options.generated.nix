@@ -948,6 +948,36 @@ in
       };
     };
   };
+  web_ui = {
+    enabled = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Serves the admin panel at `/admin`. It needs `oidc.issuer` and at least one of `web_ui.admin_emails` and `web_ui.admin_groups`.
+      '';
+      example = true;
+    };
+    admin_emails = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = ''
+        Admits the people with a listed email to the panel, case ignored. The email must pass `oidc.require_verified_email`. A person must also pass `oidc.allowed_domains`, `oidc.allowed_emails` and `oidc.allowed_groups`.
+      '';
+      example = [
+        "alice@example.com"
+      ];
+    };
+    admin_groups = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = ''
+        Admits members of at least one listed group to the panel, from the provider's `groups` claim.
+      '';
+      example = [
+        "headscale-admins"
+      ];
+    };
+  };
   logtail = {
     enabled = lib.mkOption {
       type = lib.types.bool;

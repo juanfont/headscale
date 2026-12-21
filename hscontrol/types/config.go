@@ -263,6 +263,12 @@ type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Confi
 	// [OpenID Connect](https://headscale.net/stable/ref/oidc/).
 	OIDC OIDCConfig `koanf:"oidc"`
 
+	// WebUI is the admin panel at `/admin`: machines, users, access
+	// controls and keys, behind an OIDC login. It needs `oidc.issuer`, and
+	// the provider must allow the redirect URI
+	// `<server_url>/admin/oidc/callback`.
+	WebUI WebUIConfig `koanf:"web_ui"`
+
 	// LogTail is whether nodes send their logs to Tailscale.
 	LogTail LogTailConfig `koanf:"logtail"`
 
@@ -882,6 +888,23 @@ type TaildropConfig struct {
 	// Enabled gives every node the file-sharing capability. False omits
 	// it from the baseline; a policy `nodeAttrs` grant can still give it.
 	Enabled bool `koanf:"enabled"`
+}
+
+// WebUIConfig is the admin panel and who may sign in to it.
+type WebUIConfig struct {
+	// Enabled serves the admin panel at `/admin`. It needs `oidc.issuer`
+	// and at least one of `web_ui.admin_emails` and `web_ui.admin_groups`.
+	Enabled bool `koanf:"enabled"`
+
+	// AdminEmails admits the people with a listed email to the panel, case
+	// ignored. The email must pass `oidc.require_verified_email`. A person
+	// must also pass `oidc.allowed_domains`, `oidc.allowed_emails` and
+	// `oidc.allowed_groups`.
+	AdminEmails []string `example:"[\"alice@example.com\"]" koanf:"admin_emails"`
+
+	// AdminGroups admits members of at least one listed group to the
+	// panel, from the provider's `groups` claim.
+	AdminGroups []string `example:"[\"headscale-admins\"]" koanf:"admin_groups"`
 }
 
 // TailSQLConfig controls the embedded TailSQL node.

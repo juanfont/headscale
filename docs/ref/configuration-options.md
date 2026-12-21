@@ -3024,6 +3024,106 @@ How the code challenge is derived from the verifier. The verifier is sent as is 
     services.headscale.settings.oidc.pkce.method = "plain";
     ```
 
+## `web_ui` { #web_ui data-toc-label="web_ui" }
+
+The admin panel at `/admin`: machines, users, access controls and keys, behind an OIDC login. It needs [`oidc.issuer`](#oidc.issuer), and the provider must allow the redirect URI `<server_url>/admin/oidc/callback`.
+
+??? example "All `web_ui` keys and defaults"
+
+    ```yaml
+    web_ui:
+      enabled: false
+      admin_emails: []
+      admin_groups: []
+    ```
+
+### `web_ui.enabled` { #web_ui.enabled data-toc-label="enabled" }
+
+- **Type:** [boolean](#type-boolean)
+- **Default:** `false`
+- **Env:** `HEADSCALE_WEB_UI_ENABLED`
+
+Serves the admin panel at `/admin`. It needs [`oidc.issuer`](#oidc.issuer) and at least one of [`web_ui.admin_emails`](#web_ui.admin_emails) and [`web_ui.admin_groups`](#web_ui.admin_groups).
+
+=== "YAML"
+
+    ```yaml
+    web_ui:
+      enabled: true
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_WEB_UI_ENABLED=true
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.web_ui.enabled = true;
+    ```
+
+### `web_ui.admin_emails` { #web_ui.admin_emails data-toc-label="admin_emails" }
+
+- **Type:** [list of strings](#type-list)
+- **Default:** `[]`
+- **Env:** `HEADSCALE_WEB_UI_ADMIN_EMAILS` ([space-separated or JSON array](#env))
+
+Admits the people with a listed email to the panel, case ignored. The email must pass [`oidc.require_verified_email`](#oidc.require_verified_email). A person must also pass [`oidc.allowed_domains`](#oidc.allowed_domains), [`oidc.allowed_emails`](#oidc.allowed_emails) and [`oidc.allowed_groups`](#oidc.allowed_groups).
+
+=== "YAML"
+
+    ```yaml
+    web_ui:
+      admin_emails:
+        - alice@example.com
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_WEB_UI_ADMIN_EMAILS='["alice@example.com"]'
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.web_ui.admin_emails = [
+      "alice@example.com"
+    ];
+    ```
+
+### `web_ui.admin_groups` { #web_ui.admin_groups data-toc-label="admin_groups" }
+
+- **Type:** [list of strings](#type-list)
+- **Default:** `[]`
+- **Env:** `HEADSCALE_WEB_UI_ADMIN_GROUPS` ([space-separated or JSON array](#env))
+
+Admits members of at least one listed group to the panel, from the provider's `groups` claim.
+
+=== "YAML"
+
+    ```yaml
+    web_ui:
+      admin_groups:
+        - headscale-admins
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_WEB_UI_ADMIN_GROUPS='["headscale-admins"]'
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.web_ui.admin_groups = [
+      "headscale-admins"
+    ];
+    ```
+
 ## `logtail` { #logtail data-toc-label="logtail" }
 
 Whether nodes send their logs to Tailscale.

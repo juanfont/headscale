@@ -497,6 +497,24 @@ oidc:
     # One of: `plain`, `S256`.
     method: S256
 
+# The admin panel at `/admin`: machines, users, access controls and keys, behind
+# an OIDC login. It needs `oidc.issuer`, and the provider must allow the
+# redirect URI `<server_url>/admin/oidc/callback`.
+web_ui:
+
+  # Serves the admin panel at `/admin`. It needs `oidc.issuer` and at least one
+  # of `web_ui.admin_emails` and `web_ui.admin_groups`.
+  enabled: false
+
+  # Admits the people with a listed email to the panel, case ignored. The email
+  # must pass `oidc.require_verified_email`. A person must also pass
+  # `oidc.allowed_domains`, `oidc.allowed_emails` and `oidc.allowed_groups`.
+  admin_emails: []
+
+  # Admits members of at least one listed group to the panel, from the
+  # provider's `groups` claim.
+  admin_groups: []
+
 # Whether nodes send their logs to Tailscale.
 logtail:
 
