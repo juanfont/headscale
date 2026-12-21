@@ -1017,8 +1017,7 @@ type Tuning struct {
 
 	// RegisterCacheMaxEntries bounds pending registrations. At capacity,
 	// new registrations are refused without evicting pending ones; SSH
-	// checks have a small reserve beyond it. Zero uses the default. See
-	// [Pending authentication limits](https://headscale.net/stable/ref/registration/#pending-authentication-limits).
+	// checks have a small reserve beyond it. Zero uses the default.
 	RegisterCacheMaxEntries int `example:"4096" koanf:"register_cache_max_entries"`
 
 	// NodeStoreBatchSize is how many node changes are batched before the
