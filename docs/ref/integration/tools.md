@@ -36,3 +36,8 @@ This page collects third-party tools, client libraries, and scripts related to h
       ![GitHub last commit](https://img.shields.io/github/last-commit/adinhodovic/tailscale-exporter)
     - A Prometheus exporter for Headscale that provides network-level metrics using
       the Headscale API.
+- [VPNSmith Headscale config generator](https://www.vpnsmith.com/en/tools/headscale-config-generator)
+    - Web form, no signup, runs in the browser
+    - Generates `config.yaml`, docker-compose or .deb install steps, a reverse proxy
+      block (Caddy, nginx or built-in Let's Encrypt), MagicDNS, embedded DERP and
+      exit node auto-approval for a single-VPS Headscale 0.29 setup
