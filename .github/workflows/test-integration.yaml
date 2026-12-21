@@ -424,6 +424,7 @@ jobs:
           - TestTS2021WebSocketGET
           - TestTS2021WASMClientUnderNode
           - TestTailscaleRustAxum
+          - TestWebUIAdminRenamesNode
     uses: $/.github/workflows/integration-test-template.yml
     secrets:
       TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
