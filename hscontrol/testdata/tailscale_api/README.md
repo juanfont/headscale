@@ -33,3 +33,4 @@ Each file states its own time and setup in its first lines. Secrets are cut to
 | `probe-AD` | who may take a tagged node: groups, autogroups, retag, OAuth, expiry |
 | `probe-AE` | the second user as a plain member: API key, keys minted as admin, takeovers |
 | `probe-IA` | browser logins on one machine key: which node is taken, untag, expiry |
+| `probe-IB` | browser logins with the second user as member: tagged node takeover |
