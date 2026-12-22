@@ -118,7 +118,7 @@ func detectGoVersion() string {
 
 	content, err := os.ReadFile(goModPath)
 	if err != nil {
-		return "1.27.3"
+		return "1.27.5"
 	}
 
 	lines := splitLines(string(content))
@@ -133,7 +133,7 @@ func detectGoVersion() string {
 		}
 	}
 
-	return "1.27.3"
+	return "1.27.5"
 }
 
 // splitLines splits a string into lines without using [strings.Split].

@@ -26,11 +26,21 @@
       overlays.default = _: prev:
         let
           pkgs = nixpkgs.legacyPackages.${prev.stdenv.hostPlatform.system};
+          # nixpkgs lags Go security releases; drop once it ships this version.
+          go = pkgs.go_latest.overrideAttrs (_: rec {
+            version = "1.27.5";
+            src = pkgs.fetchurl {
+              url = "https://go.dev/dl/go${version}.src.tar.gz";
+              hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
+            };
+          });
           # Use the same Go toolchain for Nix builds and the release shell.
-          buildGo = pkgs.buildGoLatestModule;
+          buildGo = pkgs.buildGoLatestModule.override { inherit go; };
           vendorHash = (builtins.fromJSON (builtins.readFile ./flakehashes.json)).vendor.sri;
         in
         {
+          go_latest = go;
+
           headscale = buildGo {
             pname = "headscale";
             version = headscaleVersion;
