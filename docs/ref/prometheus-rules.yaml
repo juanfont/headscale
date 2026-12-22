@@ -26,7 +26,7 @@ groups:
       description: 'New devices, routes and policy changes reach nodes late. All nodes slow: look for a full CPU, a write backlog or a slow map build. A few: clients on slow links draining their streams. Dashboard: "Update delay".'
       summary: '{{ $value | humanizePercentage }} of updates on {{ $labels.instance }} take over 5s'
   - alert: HeadscaleServerErrors
-    expr: (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /metrics", status=~"5..", status!="501"}[5m])) or sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /metrics"}[5m])) * 0) / sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /metrics"}[5m])) > 0.05 and sum by (job, instance) (increase(http_requests_total{job="headscale", endpoint!~"GET /health|GET /metrics", status=~"5..", status!="501"}[10m])) >= 5
+    expr: (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", status=~"5..", status!="501"}[5m])) or sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready"}[5m])) * 0) / sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready"}[5m])) > 0.05 and sum by (job, instance) (increase(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", status=~"5..", status!="501"}[10m])) >= 5
     for: 10m
     labels:
       severity: warning
@@ -41,6 +41,14 @@ groups:
     annotations:
       description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
       summary: Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of logins
+  - alert: HeadscaleOIDCErrors
+    expr: sum by (job, instance) (increase(http_requests_total{job="headscale", endpoint="GET /oidc/callback", status=~"5..", status!="501"}[15m])) >= 3
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      description: 'Users come back from the OIDC provider, but Headscale cannot finish their login: the provider does not answer or refuses the client ID and secret, or the user cannot be saved. The log has the cause. Dashboard: "Errors by endpoint".'
+      summary: OIDC logins fail on {{ $labels.instance }}
   - alert: HeadscaleQueueBacklog
     expr: headscale_nodestore_queue_depth{job="headscale"} > 10
     for: 10m

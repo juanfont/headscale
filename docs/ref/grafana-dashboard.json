@@ -164,7 +164,7 @@
       "type": "stat",
       "targets": [
         {
-          "expr": "(sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /metrics\", status=~\"5..\", status!=\"501\"}[$__rate_interval])) or sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /metrics\"}[$__rate_interval])) * 0) / sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /metrics\"}[$__rate_interval]))",
+          "expr": "(sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /ready\", status=~\"5..\", status!=\"501\"}[$__rate_interval])) or sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /ready\"}[$__rate_interval])) * 0) / sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /ready\"}[$__rate_interval]))",
           "instant": true,
           "legendFormat": "API errors",
           "range": false
@@ -776,7 +776,7 @@
       "type": "timeseries",
       "targets": [
         {
-          "expr": "(sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /metrics\", status=~\"5..\", status!=\"501\"}[$__rate_interval])) or sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /metrics\"}[$__rate_interval])) * 0) / sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /metrics\"}[$__rate_interval]))",
+          "expr": "(sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /ready\", status=~\"5..\", status!=\"501\"}[$__rate_interval])) or sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /ready\"}[$__rate_interval])) * 0) / sum(rate(http_requests_total{job=\"$job\", instance=\"$instance\", endpoint!~\"GET /health|GET /ready\"}[$__rate_interval]))",
           "instant": false,
           "legendFormat": "HTTP requests",
           "range": true
