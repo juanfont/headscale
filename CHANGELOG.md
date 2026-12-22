@@ -1367,6 +1367,15 @@ Every option below is under `services.headscale`.
 - `headscale generate nixos-options` is new. Each release attaches its output as `headscale-nixos-options.nix`. [#3680](https://github.com/juanfont/headscale/pull/3680)
 - The NixOS unit no longer has `CAP_CHOWN`: its capability set is empty unless `listen_addr` needs `CAP_NET_BIND_SERVICE`. [#3682](https://github.com/juanfont/headscale/pull/3682)
 
+## 0.29.9 (2026-12-22)
+
+**Minimum supported Tailscale client version: v1.80.0**
+
+### Changes
+
+- Build with Go 1.27.5 and update dependencies, which fixes vulnerabilities in `net/http`, `encoding/json` and `mime`. [#3914](https://github.com/juanfont/headscale/pull/3914)
+- Headscale accepts OIDC ID tokens signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 when the provider advertises the algorithm. [#3914](https://github.com/juanfont/headscale/pull/3914)
+
 ## 0.29.8 (2026-11-26)
 
 **Minimum supported Tailscale client version: v1.80.0**
