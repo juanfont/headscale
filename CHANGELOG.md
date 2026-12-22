@@ -21,6 +21,7 @@ It also has many breaking changes: the command line is new, the configuration is
 - Tagged nodes reconnect on shared devices with single-use auth keys. [#3883](https://github.com/juanfont/headscale/pull/3883)
 - Headscale accepts OIDC ID tokens signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 when the provider advertises the algorithm. [#3699](https://github.com/juanfont/headscale/pull/3699)
 - Building Headscale from source requires Go 1.27.5 or newer. [#3699](https://github.com/juanfont/headscale/pull/3699)
+- `headscale generate` prints a Grafana dashboard and Prometheus alert rules. [#3910](https://github.com/juanfont/headscale/pull/3910)
 
 **Changed since 0.30.0-alpha.1**
 
@@ -883,9 +884,9 @@ The docs come from the same source, so they are correct for their version:
 
 ### Grafana dashboard
 
-`headscale generate grafana-dashboard` prints a Grafana dashboard for the Prometheus metrics of the version you run. Its top shows what users feel and the headroom left; the rows below show the cost per node, map updates, sessions, HTTP, the node store, the Go runtime and the host (from node_exporter). `headscale generate prometheus-rules` prints the alert rules that go with it, for one scrape job. Both are made from the code that defines the metrics; the copies of each version are in [the documentation](https://headscale.net/stable/ref/debug/#grafana-dashboard). The flake has the dashboard as `packages.<system>.grafanaDashboards` and the rules as `lib.prometheusRules { pkgs, job }`.
+`headscale generate grafana-dashboard` prints a Grafana dashboard for the metrics of your version. `headscale generate prometheus-rules` prints the matching Prometheus alert rules. [The documentation](https://headscale.net/stable/ref/debug/#grafana-dashboard) shows how to load both, also with Nix. [#3910](https://github.com/juanfont/headscale/pull/3910)
 
-New metrics: `headscale_node_update_delay_seconds`, the time from a change to the nodes getting it; `headscale_mapresponse_build_duration_seconds`, the time to build the map responses of one change for one node; `headscale_register_requests_total`, register requests by kind and result; `headscale_nodes_connected`, the nodes with an open map stream; and `headscale_node_update_oldest_waiting_seconds`, how long the oldest undelivered change has waited.
+New metrics show how long changes take to reach nodes, how long map responses take to build, how many nodes are connected, and how logins end. [#3910](https://github.com/juanfont/headscale/pull/3910)
 
 ### NixOS module
 
