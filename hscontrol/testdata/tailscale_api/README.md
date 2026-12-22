@@ -40,3 +40,4 @@ and the second user's to `REDACTED-USER2`; their user ids to `REDACTED-USER-ID`,
 | `probe-FE` | soak case F38: reusable key, API-tagged second profile, force-reauth |
 | `probe-ID` | browser logins: OAuth, expired, logged-out, other user, force-reauth, retag, unowned tags |
 | `probe-IE` | browser logins with two candidates; a member advertising tags |
+| `probe-EG` | ephemeral nodes taken by another user; a tag owned by a tag |
