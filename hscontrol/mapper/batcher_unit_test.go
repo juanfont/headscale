@@ -609,6 +609,9 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 	}
 
 	b.AddWork(change.PingNode(otherID, &tailcfg.PingRequest{URL: "https://other"}))
+
+	queued := nc.waitingSince()
+	require.False(t, queued.IsZero())
 	b.processBatchedChanges()
 
 	// Requeuing at the first blocked change costs one send window; waiting on
@@ -647,6 +650,19 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 		require.Equal(t, 2, nc.getActiveConnectionCount())
 
 		resp := expectReceive(t, slow, "every queued change must reach the slow session")
+		if i < 8 {
+			require.True(
+				t,
+				queued.Equal(nc.waitingSince()),
+				"a partly delivered bundle keeps its start",
+			)
+			require.GreaterOrEqual(
+				t,
+				oldestWaiting(b, queued.Add(time.Minute)),
+				time.Minute,
+			)
+		}
+
 		if i == 0 {
 			require.Equal(t, []tailcfg.NodeID{999}, resp.PeersRemoved)
 		} else {
@@ -657,6 +673,8 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 
 	_, tracked = nc.lastSentPeers.Load(999)
 	require.False(t, tracked, "delivered removal must update peer tracking")
+	require.True(t, nc.waitingSince().IsZero(), "nothing waits once all is delivered")
+	require.Zero(t, oldestWaiting(b, time.Now()))
 	require.Empty(t, nc.drainPending())
 	require.Zero(t, b.workErrors.Load())
 }

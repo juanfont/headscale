@@ -379,9 +379,8 @@ type work struct {
 	nodeID   types.NodeID
 	resultCh chan<- workResult // optional channel for synchronous operations
 
-	// since is when the oldest of changes was queued, for [updateDelay];
-	// taken is when the bundle left pending.
-	since, taken time.Time
+	// since is when the oldest of changes was queued, for [updateDelay].
+	since time.Time
 }
 
 // Batcher errors.
@@ -842,22 +841,15 @@ func (b *Batcher) worker(workerID int) {
 				}
 				nc.workMu.Unlock()
 
-				// Only a bundle that reached the node counts: one that rendered
-				// nothing for it or found no connection is no update.
-				sent := nc.delivered.Load() != delivered
-				if sent {
-					updateDelay.Observe(time.Since(w.since).Seconds())
-				}
-
 				if len(retry) > 0 {
-					// After a delivered prefix the rest is newer than the
-					// bundle's oldest change; it was queued by the take.
-					since := w.since
-					if sent {
-						since = w.taken
-					}
-
-					nc.prependPending(since, retry...)
+					// The rest keeps the bundle's start, also after a delivered
+					// prefix: a clock that restarts on progress never shows a
+					// node that drains slower than it is sent to.
+					nc.prependPending(w.since, retry...)
+				} else if nc.delivered.Load() != delivered {
+					// Only a bundle that reached the node counts: one that rendered
+					// nothing for it or found no connection is no update.
+					updateDelay.Observe(time.Since(w.since).Seconds())
 				}
 
 				nc.inFlightSince.Store(0)
@@ -991,7 +983,6 @@ func (b *Batcher) processBatchedChanges() {
 			changes: pending,
 			nodeID:  nodeID,
 			since:   since,
-			taken:   time.Now(),
 		})
 
 		return true
