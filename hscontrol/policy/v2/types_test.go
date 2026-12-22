@@ -2182,23 +2182,6 @@ func TestUnmarshalPolicy(t *testing.T) {
 `,
 			wantErr: `test entry must have at least one of "accept" or "deny"`,
 		},
-		// Tests can only describe connection-oriented reachability, so
-		// proto must be tcp, udp, sctp, or empty. Tailscale rejects
-		// proto=icmp on a test entry even though icmp is valid in rules.
-		{
-			name: "tests-proto-icmp-not-allowed",
-			input: `
-{
-	"acls": [
-		{"action": "accept", "proto": "icmp", "src": ["*"], "dst": ["*:*"]}
-	],
-	"tests": [
-		{"src": "*", "proto": "icmp", "accept": ["*:*"]}
-	]
-}
-`,
-			wantErr: `test protocol must be tcp, udp, sctp, or empty`,
-		},
 		// A test asserts one connection attempt to one specific port.
 		// Port ranges, lists, and wildcards conflate multiple attempts
 		// and have no single answer; Tailscale rejects them in tests.

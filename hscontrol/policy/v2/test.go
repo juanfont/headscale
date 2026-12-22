@@ -45,8 +45,7 @@ type PolicyTest struct {
 	// Tailscale only supports a single src per test entry.
 	Src string `json:"src"`
 
-	// Proto restricts the test to one protocol. Empty matches the default
-	// set the client applies when proto is omitted (TCP/UDP/ICMP).
+	// Proto restricts the test to one protocol. Empty asks for TCP or UDP.
 	Proto Protocol `json:"proto,omitempty"`
 
 	// Accept lists destinations in `host:port` form that must be reachable
@@ -392,7 +391,8 @@ func (pm *PolicyManager) RunTests() error {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
 
-	results := runPolicyTests(pm.resolvedPol, pm.filter, pm.users, pm.nodes)
+	rules := slices.Concat(pm.filter, pm.resolvedPol.viaTestRules(pm.users, pm.nodes))
+	results := runPolicyTests(pm.resolvedPol, rules, pm.users, pm.nodes)
 
 	return wrapTestResult(errPolicyTestsFailed, results.AllPassed, results)
 }
@@ -419,9 +419,36 @@ func evaluateTests(
 		filter = globalFilterRules(grants)
 	}
 
-	results := runPolicyTests(pol, filter, users, nodes)
+	rules := slices.Concat(filter, pol.viaTestRules(users, nodes))
+	results := runPolicyTests(pol, rules, users, nodes)
 
 	return wrapTestResult(errPolicyTestsFailed, results.AllPassed, results)
+}
+
+// viaTestRules are the rules of pol's via grants for its tests. Which router
+// serves such a grant is routing: the global filter leaves its rules out, but
+// it does let its sources reach its destinations.
+func (pol *Policy) viaTestRules(
+	users types.Users,
+	nodes views.Slice[types.NodeView],
+) []tailcfg.FilterRule {
+	var rules []tailcfg.FilterRule
+
+	for _, g := range pol.Grants {
+		if !g.HasVia() {
+			continue
+		}
+
+		g.Via, g.App = nil, nil
+
+		// The compile refused what fails here before the tests run.
+		cg, err := pol.compileOneGrant(g, users, nodes, sourceCache{})
+		if err == nil && cg != nil {
+			rules = append(rules, cg.rules...)
+		}
+	}
+
+	return rules
 }
 
 // runPolicyTests is the pure evaluation function: given a policy, the
@@ -467,7 +494,7 @@ func runPolicyTest(
 		Passed: true,
 	}
 
-	srcPrefixes, err := resolveTestSource(test.Src, pol, users, nodes)
+	srcs, err := resolveTestSource(test.Src, pol, users, nodes)
 	if err != nil {
 		res.Passed = false
 		res.Errors = append(
@@ -479,7 +506,7 @@ func runPolicyTest(
 		return res
 	}
 
-	if len(srcPrefixes) == 0 {
+	if len(srcs) == 0 {
 		res.Passed = false
 		res.Errors = append(
 			res.Errors,
@@ -492,7 +519,7 @@ func runPolicyTest(
 	check := func(dsts []string, wantAllowed bool, ok, fail *[]string) {
 		for _, dst := range dsts {
 			allowed, err := evalReachability(
-				srcPrefixes,
+				srcs,
 				dst,
 				test.Proto,
 				pol,
@@ -527,15 +554,16 @@ func runPolicyTest(
 	return res
 }
 
-// resolveTestSource resolves the Src alias of a [PolicyTest] into a slice of
-// [netip.Prefix]. [parseAlias] + [Alias.Resolve] cover every alias type the rest
+// resolveTestSource resolves the Src alias of a [PolicyTest] into the
+// addresses of each node behind it, see [nodeTargets].
+// [parseAlias] + [Alias.Resolve] cover every alias type the rest
 // of the policy engine supports, so tests inherit alias semantics for free.
 func resolveTestSource(
 	src string,
 	pol *Policy,
 	users []types.User,
 	nodes views.Slice[types.NodeView],
-) ([]netip.Prefix, error) {
+) ([][]netip.Prefix, error) {
 	alias, err := parseAlias(src)
 	if err != nil {
 		return nil, fmt.Errorf("invalid alias: %w", err)
@@ -574,20 +602,18 @@ func resolveTestSource(
 		return nil, nil
 	}
 
-	return addrs.Prefixes(), nil
+	return nodeTargets(addrs, nodes), nil
 }
 
-// evalReachability reports whether traffic from every srcPrefix to dst (in
+// evalReachability reports whether traffic from every source to dst (in
 // `host:port` form) is allowed by rules for the requested protocol. With
 // everyNode, as an accept asks, each node behind dst must be reached, as on
 // Tailscale SaaS; otherwise any address of dst will do, so a deny passes only
 // when none is reached.
 //
-// Empty proto means the default set the client applies when proto is
-// omitted (TCP/UDP/ICMP) — we accept a rule whose IPProto list contains
-// any of those, or rules with no IPProto restriction at all.
+// Empty proto asks for either TCP or UDP, as on Tailscale SaaS.
 func evalReachability(
-	srcPrefixes []netip.Prefix,
+	srcs [][]netip.Prefix,
 	dst string,
 	proto Protocol,
 	pol *Policy,
@@ -615,9 +641,10 @@ func evalReachability(
 		targets = nodeTargets(dstAddrs, nodes)
 	}
 
-	// Tailscale's tests semantics: ALL src prefixes must reach the dst for
-	// the test to consider it allowed. A partial allow is a fail.
-	for _, src := range srcPrefixes {
+	// Tailscale's tests semantics: ALL sources must reach the dst for the
+	// test to consider it allowed. A partial allow is a fail. A node reaches
+	// it from any of its addresses.
+	for _, src := range srcs {
 		for _, target := range targets {
 			if !srcReachesDst(src, target, awp.Ports, proto, rules) {
 				return false, nil
@@ -669,14 +696,24 @@ func nodeTargets(
 
 // parseDestinationAlias is a thin wrapper over [AliasWithPorts.UnmarshalJSON]
 // so callers can hand it a bare `"host:port"` string without re-implementing
-// the parse logic.
+// the parse logic. A test may name port 0, as one of a protocol without ports
+// does; a rule may not.
 func parseDestinationAlias(dst string) (*AliasWithPorts, error) {
 	var awp AliasWithPorts
+
+	host, zero := strings.CutSuffix(dst, ":0")
+	if zero {
+		dst = host + ":1"
+	}
 
 	// [AliasWithPorts.UnmarshalJSON] expects a quoted JSON string, so wrap.
 	err := awp.UnmarshalJSON([]byte(`"` + dst + `"`))
 	if err != nil {
 		return nil, err
+	}
+
+	if zero {
+		awp.Ports = []tailcfg.PortRange{{}}
 	}
 
 	return &awp, nil
@@ -783,91 +820,80 @@ func buildTestAddrs(b *netipx.IPSetBuilder) testAddrs {
 	return set.Ranges()
 }
 
-// srcReachesDst walks the parsed filter rules and reports whether
-// traffic from src to any prefix in dstPrefixes on at least one of ports
-// (or any port when ports is empty) is allowed under proto.
+// srcReachesDst reports whether rules allow traffic under proto from any
+// prefix in srcPrefixes to any in dstPrefixes on one of ports, as the
+// client's packet filter would, which Tailscale SaaS answers alike:
 //
-// An empty test proto means the Tailscale client default set
-// {TCP, UDP, ICMP, ICMPv6} — the protocols the client tries when proto
-// is omitted. The captured Tailscale matches show these four IANA
-// numbers explicitly when no proto is set, so a rule restricted to any
-// of them satisfies an empty-proto test.
+//   - an empty proto asks for either TCP or UDP;
+//   - ICMP of the packet's own family passes wherever any rule reaches,
+//     whatever its protocols and ports;
+//   - another protocol without ports needs a rule for all of them.
+//
+// A packet has one address family, so only prefixes of the same one pair.
 func srcReachesDst(
-	src netip.Prefix,
+	srcPrefixes []netip.Prefix,
 	dstPrefixes []netip.Prefix,
 	ports []tailcfg.PortRange,
 	proto Protocol,
 	rules []testRule,
 ) bool {
-	requestedProtos := proto.toIANAProtocolNumbers()
-	if len(requestedProtos) == 0 {
-		requestedProtos = []int{ProtocolTCP, ProtocolUDP, ProtocolICMP, ProtocolIPv6ICMP}
+	protos := proto.toIANAProtocolNumbers()
+
+	switch proto { //nolint:exhaustive // the rest have no ports
+	case "":
+		protos = []int{ProtocolTCP, ProtocolUDP}
+	case ProtocolNameTCP, ProtocolNameUDP, ProtocolNameSCTP:
+	default:
+		ports = []tailcfg.PortRange{tailcfg.PortRangeAny}
 	}
 
 	for _, rule := range rules {
-		if !rule.srcs.overlapsPrefix(src) {
-			continue
-		}
+		matches := ruleMatchesProto(rule, protos)
 
-		if !ruleMatchesProto(rule, requestedProtos) {
-			continue
-		}
+		for _, src := range srcPrefixes {
+			if !rule.srcs.overlapsPrefix(src) {
+				continue
+			}
 
-		if ruleAllowsAnyDest(rule, dstPrefixes, ports) {
-			return true
-		}
-	}
+			is4 := src.Addr().Is4()
+			icmp := proto == ProtocolNameICMP && is4 ||
+				proto == ProtocolNameIPv6ICMP && !is4
 
-	return false
-}
+			for _, dst := range rule.dsts {
+				if !icmp && (!matches || !portsAllowed(ports, dst.ports)) {
+					continue
+				}
 
-// ruleMatchesProto reports whether the rule permits any of requestedProtos.
-// An unset [tailcfg.FilterRule.IPProto] means "any protocol" and matches
-// everything. requestedProtos is the per-test protocol set: a single proto
-// for an explicit [PolicyTest.Proto], or the default set when
-// [PolicyTest.Proto] is empty.
-func ruleMatchesProto(rule testRule, requestedProtos []int) bool {
-	if len(rule.protos) == 0 {
-		return true
-	}
-
-	for _, ruleProto := range rule.protos {
-		if slices.Contains(requestedProtos, ruleProto) {
-			return true
+				if slices.ContainsFunc(dstPrefixes, func(p netip.Prefix) bool {
+					return p.Addr().Is4() == is4 && dst.ips.overlapsPrefix(p)
+				}) {
+					return true
+				}
+			}
 		}
 	}
 
 	return false
 }
 
-// ruleAllowsAnyDest reports whether at least one destination prefix in
-// dstPrefixes is allowed by at least one of the rule's destinations
-// for at least one of ports (or any port when ports is empty).
-func ruleAllowsAnyDest(
-	rule testRule,
-	dstPrefixes []netip.Prefix,
-	ports []tailcfg.PortRange,
-) bool {
-	for _, dst := range rule.dsts {
-		if !portsAllowed(ports, dst.ports) {
-			continue
-		}
-
-		if slices.ContainsFunc(dstPrefixes, dst.ips.overlapsPrefix) {
-			return true
-		}
+// ruleMatchesProto reports whether the rule permits any of protos. An unset
+// [tailcfg.FilterRule.IPProto] means the client's default set, TCP, UDP and
+// ICMP of either family.
+func ruleMatchesProto(rule testRule, protos []int) bool {
+	allowed := rule.protos
+	if len(allowed) == 0 {
+		allowed = []int{ProtocolTCP, ProtocolUDP, ProtocolICMP, ProtocolIPv6ICMP}
 	}
 
-	return false
+	return slices.ContainsFunc(
+		allowed,
+		func(p int) bool { return slices.Contains(protos, p) },
+	)
 }
 
 // portsAllowed reports whether at least one requested port is contained
-// in allowed. Empty requested means "any port".
+// in allowed.
 func portsAllowed(requested []tailcfg.PortRange, allowed tailcfg.PortRange) bool {
-	if len(requested) == 0 {
-		return true
-	}
-
 	for _, r := range requested {
 		if r.First >= allowed.First && r.Last <= allowed.Last {
 			return true

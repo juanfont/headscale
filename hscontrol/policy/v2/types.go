@@ -267,9 +267,6 @@ var (
 	ErrTestEmptyAssertions = errors.New(
 		"test entry must have at least one of \"accept\" or \"deny\"",
 	)
-	ErrTestProtocolNotAllowed = errors.New(
-		"test protocol must be tcp, udp, sctp, or empty",
-	)
 	ErrTestDestinationMultiPort = errors.New(
 		"test destination port must be a single port",
 	)
@@ -3979,10 +3976,10 @@ func validateDERPMap(dm *tailcfg.DERPMap) []error {
 	return errs
 }
 
-// validateTests enforces the four shape rules a tests-block entry must
+// validateTests enforces the shape rules a tests-block entry must
 // follow: a tests entry describes one connection attempt to one specific
-// destination port over a connection-oriented protocol and asserts
-// whether that attempt is allowed or denied. The same shapes remain
+// destination port and asserts whether that attempt is allowed or denied.
+// The same shapes remain
 // valid inside [ACL] or [Grant] destinations where the rule does not apply.
 func validateTests(pol *Policy, tests []PolicyTest) error {
 	var errs []error
@@ -3990,21 +3987,6 @@ func validateTests(pol *Policy, tests []PolicyTest) error {
 	for i, t := range tests {
 		if len(t.Accept) == 0 && len(t.Deny) == 0 {
 			errs = append(errs, testEntryErr("tests", i, "", ErrTestEmptyAssertions))
-		}
-
-		if t.Proto != "" &&
-			t.Proto != ProtocolNameTCP &&
-			t.Proto != ProtocolNameUDP &&
-			t.Proto != ProtocolNameSCTP {
-			errs = append(
-				errs,
-				testEntryErr(
-					"tests",
-					i,
-					"",
-					fmt.Errorf("%w: %q", ErrTestProtocolNotAllowed, t.Proto),
-				),
-			)
 		}
 
 		for _, dst := range t.Accept {

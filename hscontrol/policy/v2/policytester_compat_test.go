@@ -39,18 +39,12 @@ import (
 // policyTesterSkipReasons lists checks where headscale's evaluator
 // differs from Tailscale SaaS, keyed <test_id>/<check>.
 var policyTesterSkipReasons = map[string]string{
-	"policytest-accept-fail-proto-icmp-not-allowed/breakdown": testEntryErrors,
-	"policytest-proto-icmp/breakdown":                         testEntryErrors,
-
 	"policytest-dst-unknown-group/breakdown":      testUnknownAlias,
 	"policytest-src-unknown-group/breakdown":      testUnknownAlias,
 	"policytest-src-unknown-user-email/breakdown": testUnknownAlias,
 }
 
-const (
-	testEntryErrors  = "TEST_ENTRY_ERRORS: SaaS reports the first shape error of a tests entry, headscale every one"
-	testUnknownAlias = "TEST_UNKNOWN_ALIAS: SaaS reports a test naming an unknown user or group as not reached, headscale as an evaluation error"
-)
+const testUnknownAlias = "TEST_UNKNOWN_ALIAS: SaaS reports a test naming an unknown user or group as not reached, headscale as an evaluation error"
 
 // TestPolicyTesterCompat replays every capture under
 // testdata/policytest_results/ against the engine.
@@ -304,7 +298,9 @@ func testWant(accept bool) string {
 func testerBreakdown(pm *PolicyManager) []string {
 	var out []string
 
-	for _, res := range runPolicyTests(pm.pol, pm.filter, pm.users, pm.nodes).Results {
+	rules := slices.Concat(pm.filter, pm.pol.viaTestRules(pm.users, pm.nodes))
+
+	for _, res := range runPolicyTests(pm.pol, rules, pm.users, pm.nodes).Results {
 		for range res.Errors {
 			out = append(out, res.Src+": error")
 		}
@@ -406,9 +402,6 @@ func compatChecksNotRun(t *testing.T, skips map[string]string, keys ...string) {
 // unregistered user passes the breakdown here: its stand-in is not reached,
 // as on SaaS.
 var standInTesterSkipReasons = map[string]string{
-	"policytest-accept-fail-proto-icmp-not-allowed/breakdown": testEntryErrors,
-	"policytest-proto-icmp/breakdown":                         testEntryErrors,
-
 	"policytest-dst-unknown-group/breakdown": testUnknownAlias,
 	"policytest-src-unknown-group/breakdown": testUnknownAlias,
 
@@ -559,7 +552,13 @@ func TestSaaSPolicyTests(t *testing.T) {
 
 // saasPolicyTestSkipReasons lists the exchanges headscale answers otherwise,
 // keyed <name>/report.
-var saasPolicyTestSkipReasons = map[string]string{}
+var saasPolicyTestSkipReasons = map[string]string{
+	"source-of-ipv6-alone/report":      "IPV6_ALONE: a rule for IPv6 alone reaches a dual-stack node here; SaaS's made-up device has no IPv6 address",
+	"group-reached-in-part/report":     testGroupInPart,
+	"ssh-group-reached-in-part/report": testGroupInPart,
+}
+
+const testGroupInPart = "GROUP_IN_PART: SaaS tests a group as one device; headscale tests every device of its members"
 
 var (
 	saasWantGotRE = regexp.MustCompile(
