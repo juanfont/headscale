@@ -70,15 +70,13 @@ type SSHPolicyTest struct {
 	// rejected at parse time.
 	Dst SSHTestDestinations `json:"dst"`
 
-	// Accept lists users that must reach every Dst via an accept- or
-	// check-action rule.
+	// Accept lists users that must reach every Dst without a check.
 	Accept []SSHUser `json:"accept,omitempty"`
 
 	// Deny lists users that must NOT reach any Dst.
 	Deny []SSHUser `json:"deny,omitempty"`
 
-	// Check lists users that must reach every Dst via a check-action
-	// rule specifically; an accept-action rule does not satisfy this.
+	// Check lists users that must reach every Dst through a check.
 	Check []SSHUser `json:"check,omitempty"`
 }
 

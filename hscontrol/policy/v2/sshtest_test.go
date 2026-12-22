@@ -346,7 +346,7 @@ func TestRunSSHTests(t *testing.T) {
 			wantPass: true,
 		},
 		{
-			name: "accept-passes-on-check-rule",
+			name: "accept-fail-rule-is-check",
 			policy: `{
 				"tagOwners": { "tag:server": ["alice@headscale.net"] },
 				"ssh": [{
@@ -361,7 +361,10 @@ func TestRunSSHTests(t *testing.T) {
 					"accept": ["root"]
 				}]
 			}`,
-			wantPass: true,
+			wantPass: false,
+			wantErrSub: []string{
+				"alice@headscale.net/root -> tag:server: expected ALLOWED, got ALLOWED via check",
+			},
 		},
 		{
 			name: "multi-dst-all-must-reach",

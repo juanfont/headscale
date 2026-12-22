@@ -251,7 +251,7 @@ func TestSetPolicyInvalid(t *testing.T) {
   "acls": [{"action": "accept", "src": ["bob@"], "dst": ["*:22"]}],
   "ssh": [{"action": "check", "src": ["bob@"], "dst": ["bob@"], "users": ["root"]}],
   "tests": [{"src": "bob@", "accept": ["bob@:80"], "deny": ["bob@:22"]}],
-  "sshTests": [{"src": "bob@", "dst": ["bob@"], "accept": ["root"], "deny": ["root"]}]
+  "sshTests": [{"src": "bob@", "dst": ["bob@"], "check": ["root"], "deny": ["root"]}]
 }`,
 			errors: []any{},
 		},

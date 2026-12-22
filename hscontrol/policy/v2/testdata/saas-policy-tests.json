@@ -1,0 +1,176 @@
+[
+  {
+    "Name": "ssh-check-and-accept",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"],
+        "tag:t3": ["autogroup:admin"]
+      },
+      "groups": {
+        "group:g": ["alice@example.com", "bob@example.com"]
+      },
+      "acls": [
+        {
+          "action": "accept",
+          "src": ["tag:t1"],
+          "dst": ["tag:t2:22"]
+        }
+      ],
+      "ssh": [
+        {
+          "action": "check",
+          "src": ["group:g"],
+          "dst": ["tag:t2"],
+          "users": ["root"]
+        },
+        {
+          "action": "accept",
+          "src": ["tag:t1"],
+          "dst": ["tag:t2"],
+          "users": ["root"]
+        },
+        {
+          "action": "accept",
+          "src": ["group:g"],
+          "dst": ["tag:t3"],
+          "users": ["root"]
+        },
+        {
+          "action": "check",
+          "src": ["group:g"],
+          "dst": ["tag:t3"],
+          "users": ["root"]
+        }
+      ],
+      "sshTests": [
+        {
+          "src": "group:g",
+          "dst": ["tag:t2"],
+          "accept": ["root"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["tag:t2"],
+          "deny": ["root"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["tag:t2"],
+          "check": ["root"]
+        },
+        {
+          "src": "tag:t1",
+          "dst": ["tag:t2"],
+          "accept": ["root"]
+        },
+        {
+          "src": "tag:t1",
+          "dst": ["tag:t2"],
+          "check": ["root"]
+        },
+        {
+          "src": "alice@example.com",
+          "dst": ["tag:t3"],
+          "accept": ["root"]
+        },
+        {
+          "src": "alice@example.com",
+          "dst": ["tag:t3"],
+          "check": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "group:g",
+          "errors": [
+            "[ssh test error]: src \"group:g\" at \"100.64.0.2\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"root\": want: \"accept\" got: \"check\""
+          ]
+        },
+        {
+          "user": "group:g",
+          "errors": [
+            "[ssh test error]: src \"group:g\" at \"100.64.0.2\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"root\": want: \"deny\" got: \"check\""
+          ]
+        },
+        {
+          "user": "tag:t1",
+          "errors": [
+            "[ssh test error]: src \"tag:t1\" at \"100.64.0.0\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"root\": want: \"check\" got: \"accept\""
+          ]
+        },
+        {
+          "user": "alice@example.com",
+          "errors": [
+            "[ssh test error]: src \"alice@example.com\" at \"100.64.0.3\", dst \"tag:t3\" at \"100.64.0.5\", ssh user \"root\": want: \"accept\" got: \"check\""
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "ssh-all-lists",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "ssh": [
+        {
+          "action": "accept",
+          "src": ["tag:t1"],
+          "dst": ["tag:t2"],
+          "users": ["autogroup:nonroot"]
+        },
+        {
+          "action": "accept",
+          "src": ["autogroup:member"],
+          "dst": ["autogroup:self"],
+          "users": ["root"]
+        }
+      ],
+      "tests": [
+        {
+          "src": "tag:t1",
+          "deny": ["tag:t2:22"]
+        }
+      ],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["tag:t2"],
+          "accept": ["bin"],
+          "deny": ["root", "bin"],
+          "check": ["root", "bin"]
+        },
+        {
+          "src": "tag:t2",
+          "dst": ["tag:t2", "tag:t1"],
+          "deny": ["root"]
+        },
+        {
+          "src": "tag:t1",
+          "dst": ["tag:t2"],
+          "accept": ["autogroup:nonroot"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "tag:t1",
+          "errors": [
+            "[ssh test error]: src \"tag:t1\" at \"100.64.0.0\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"root\": want: \"check\" got: \"deny\"",
+            "[ssh test error]: src \"tag:t1\" at \"100.64.0.0\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"bin\": want: \"check\" got: \"accept\"",
+            "[ssh test error]: src \"tag:t1\" at \"100.64.0.0\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"bin\": want: \"deny\" got: \"accept\""
+          ]
+        }
+      ]
+    }
+  }
+]

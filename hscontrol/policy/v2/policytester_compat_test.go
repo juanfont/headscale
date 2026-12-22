@@ -16,9 +16,11 @@
 package v2
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -503,4 +505,131 @@ func TestStandInsVerdict(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestSaaSPolicyTests replays /acl/validate exchanges, stored as answered in
+// testdata/saas-policy-tests.json. SaaS tests a policy against one made-up
+// device for each name in it, as [CheckPolicy] does. The tag owner sent,
+// autogroup:admin, is one headscale does not take, and no test depends on it.
+func TestSaaSPolicyTests(t *testing.T) {
+	data, err := os.ReadFile("testdata/saas-policy-tests.json")
+	require.NoError(t, err)
+
+	var exchanges []struct {
+		Name     string
+		Document json.RawMessage
+		Response testcapture.APIResponseBody
+	}
+	require.NoError(t, json.Unmarshal(data, &exchanges))
+
+	for _, tc := range exchanges {
+		t.Run(tc.Name, func(t *testing.T) {
+			compatCheck(t, saasPolicyTestSkipReasons, tc.Name+"/report", func() string {
+				doc := bytes.ReplaceAll(
+					tc.Document,
+					[]byte("autogroup:admin"),
+					[]byte("owner@"),
+				)
+
+				err := CheckPolicy(doc)
+				if err == nil {
+					return "SaaS refused; headscale accepted"
+				}
+
+				if len(tc.Response.Data) == 0 {
+					if strings.Contains(err.Error(), tc.Response.Message) {
+						return ""
+					}
+
+					return fmt.Sprintf(
+						"tailscale wants: %q\nheadscale got:   %q",
+						tc.Response.Message,
+						err.Error(),
+					)
+				}
+
+				return cmp.Diff(
+					saasFailures(tc.Response.Data),
+					explainedFailures(Explain(doc, err)),
+				)
+			})
+		})
+	}
+}
+
+// saasPolicyTestSkipReasons lists the exchanges headscale answers otherwise,
+// keyed <name>/report.
+var saasPolicyTestSkipReasons = map[string]string{}
+
+var (
+	saasWantGotRE = regexp.MustCompile(
+		`^\[acl test error\]: address "(.+)" \(protocol "[^"]*"\): want: (Accept|Drop), got: (Accept|Drop)$`,
+	)
+	saasSSHWantGotRE = regexp.MustCompile(
+		`^\[ssh test error\]: src ".*" at ".*", dst "([^"]*)" at "[^"]*", ssh user "(.*)": want: "([a-z]+)" got: "([a-z]+)"$`,
+	)
+)
+
+// saasFailures is every line of data, sorted: who, what, want and got, or
+// that the entry cannot be tested.
+func saasFailures(data []tsapi.APIErrorData) []string {
+	word := map[string]string{"Accept": testAccept, "Drop": testDeny}
+
+	var out []string
+
+	for _, d := range data {
+		for _, line := range d.Errors {
+			if m := saasWantGotRE.FindStringSubmatch(line); m != nil {
+				out = append(
+					out,
+					fmt.Sprintf(
+						"%s -> %s: want %s, got %s",
+						d.User,
+						m[1],
+						word[m[2]],
+						word[m[3]],
+					),
+				)
+			} else if m := saasSSHWantGotRE.FindStringSubmatch(line); m != nil {
+				out = append(
+					out,
+					fmt.Sprintf(
+						"%s/%s -> %s: want %s, got %s",
+						d.User,
+						m[2],
+						m[1],
+						m[3],
+						m[4],
+					),
+				)
+			} else {
+				out = append(out, "cannot be tested")
+			}
+		}
+	}
+
+	slices.Sort(out)
+
+	return out
+}
+
+// explainedFailures is e as [saasFailures] renders SaaS's answer.
+func explainedFailures(e Explanation) []string {
+	out := slices.Repeat([]string{"cannot be tested"}, len(e.Errors))
+
+	for _, f := range e.FailedTests {
+		who := f.Src
+		if f.Kind == "ssh" {
+			who += "/" + f.User
+		}
+
+		out = append(
+			out,
+			fmt.Sprintf("%s -> %s: want %s, got %s", who, f.Dst, f.Want, f.Got),
+		)
+	}
+
+	slices.Sort(out)
+
+	return out
 }
