@@ -51,12 +51,13 @@ type (
 // the server.
 //
 //nolint:staticcheck // a sentence of the CLI
-var errNoJob = errors.New(
-	"--job must not be empty: the rules would select no series and never fire.",
-)
-
 var errMinimalRunning = errors.New(
 	"--minimal and --running cannot be given together: the running configuration has every key.",
+)
+
+//nolint:staticcheck // a sentence of the CLI
+var errNoJob = errors.New(
+	"--job must not be empty: the rules would select no series and never fire.",
 )
 
 var generatePrivateKey = command.New(command.Spec[command.NoInput, command.Text]{
