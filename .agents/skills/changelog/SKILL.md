@@ -103,6 +103,7 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 - Put a change against the last release under **New**. It also gets its entry in the section.
 - Put a change to an unreleased feature under **Changed since**. In the section, edit the existing text. Add no entry.
 - Put a fix of a bug that only a pre-release had under **Fixed since**. The section gets nothing.
+- When a patch release ships a change after the first pre-release, remove its entry from the section. Keep its line in the block: it is new to a tester.
 - Put the block first in the GitHub release text of a pre-release, above the full section.
 - Check the block against `git log <last tag>..HEAD` before each tag.
 - Empty and rename the block in the first commit after each pre-release tag.
