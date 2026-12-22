@@ -38,3 +38,4 @@ and the second user's to `REDACTED-USER2`; their user ids to `REDACTED-USER-ID`,
 | `probe-IB` | browser logins with the second user as member: tagged node takeover |
 | `probe-IC` | browser logins by an admin onto tagged nodes it does not own |
 | `probe-FE` | soak case F38: reusable key, API-tagged second profile, force-reauth |
+| `probe-ID` | browser logins: OAuth, expired, logged-out, other user, force-reauth, retag, unowned tags |
