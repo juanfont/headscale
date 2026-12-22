@@ -43,3 +43,28 @@ and the second user's to `REDACTED-USER2`; their user ids to `REDACTED-USER-ID`,
 | `probe-EG` | ephemeral nodes taken by another user; a tag owned by a tag |
 | `probe-AP` | device approval on: waiting state, /admin URL, takeovers of approved nodes |
 | `probe-TW` | login onto two untagged nodes of its user; OAuth node retagged; two logins at once |
+
+## Index of logins
+
+`logins.jsonl` lists every client command of `probe-X` to `probe-AE`, `EG`, `FE`,
+`AP`, `TW` and `IA` to `IE`, one JSON object per line. It names what the row labels
+say in free text; the states stay in the probe files.
+
+- `file`, `line`: the command. `before`, `after`: lines of the device rows around it
+  (JSON after `: `), 0 when there was none.
+- `login`: `key`, `oauth` (key minted by an OAuth client), `browser`, or empty for a
+  command without a login (switch, restart, logout). `user`, `tags`: of that login.
+  `role` is given where it was not constant: `odin` is the owner, `thor` else an admin.
+- `nodeKey`, `oldNodeKey`: from the client's register request. Labels are unique within
+  one run of a file; compare them only between a row and its own states.
+- `outcome`: `new` node, `took` an existing one, `kept` (key ignored, node key still
+  valid), `refused`, `overwritten` (accepted, then replaced by the login at the same
+  moment), `unclear` (two commands before one device row), `reconnect`, `none`.
+  `node` is the node the client got.
+- `sharesSnapshot`, `apiBetweenBeforeAndLogin`, `apiBetweenLoginAndAfter`: something
+  else happened between `before` and `after`.
+
+Tag owners in all of them: `tag:server`, `tag:client`, `tag:router` odin;
+`tag:slotm-thor` thor; `tag:slotm-both` odin and thor; `tag:slotm-any`
+`autogroup:member`; `tag:slotm-grp` a group of thor; `tag:slotm-adm`
+`autogroup:admin`; `tag:slotm-tt` `tag:slotm-thor`.
