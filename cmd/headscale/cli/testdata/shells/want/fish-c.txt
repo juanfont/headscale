@@ -261,9 +261,11 @@ LINE: headscale check |
 LINE: headscale generate |
   cli-reference	Print the reference page of the command line
   config	Print a configuration file with every key
+  grafana-dashboard	Print the Grafana dashboard for the metrics of this version
   man	Print the man page
   nixos-options	Print the NixOS options for services.headscale.settings
   private-key	Print a new private key
+  prometheus-rules	Print the Prometheus alert rules for the metrics of this version
 LINE: headscale serve --|
   --config	Config file
   --help	Show this help
