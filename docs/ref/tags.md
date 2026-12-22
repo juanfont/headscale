@@ -6,7 +6,7 @@ to learn how tags work and how to use them.
 Tags can be applied during [node registration](registration.md):
 
 - using the `--advertise-tags` flag, see [web authentication for tagged devices](registration.md#__tabbed_1_2)
-- using a tagged pre authenticated key, see [how to create and use it](registration.md#__tabbed_2_2)
+- using a tagged auth key, see [how to create and use it](registration.md#__tabbed_2_2)
 
 Administrators can manage tags with:
 
