@@ -59,5 +59,9 @@ Headscale doesn't provide a built-in web interface but users may pick one from t
       ![GitHub last commit](https://img.shields.io/github/last-commit/headscale-panel/panel)
     - A modern Headscale management panel with a clean, network-operations-focused
       UI
+- [Head-Control](https://github.com/Panagiotis1226/Head-Control)
+    - ![GitHub stars](https://img.shields.io/github/stars/Panagiotis1226/Head-Control?style=flat)
+      ![GitHub last commit](https://img.shields.io/github/last-commit/Panagiotis1226/Head-Control)
+    - Admin console with a visual ACL editor; the API key stays on the server
 
 You can ask for support on our [Discord server](https://discord.gg/c84AZQhmpx) in the "web-interfaces" channel.
