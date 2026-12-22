@@ -4652,20 +4652,30 @@ func TestPAKRestartWakesTaggedNodeBesideKeyUsersNode(t *testing.T) {
 	}
 }
 
-// TestPAKRestartUnderSharedNodeKeyWakesResolvedNode: a tagged node and a user's
-// node on one machine share a node key, as a re-registration under another
-// user leaves them. A restart with the user's key under that node key wakes
-// the node the map path resolves the key to, the newest, and leaves the other
-// untouched, even when the other is expired.
+// TestPAKRestartUnderSharedNodeKeyWakesResolvedNode: two nodes on one machine
+// share a node key, as a re-registration under another user leaves them. A
+// restart under that node key never wakes the node the key does not resolve
+// to, whichever key it sends, even when that node could be the key's. The
+// answer is the node the map path resolves the key to: the newest, or, for
+// the older owner's key beside the key user's newer node, a new node of the
+// owner, as for any other user's key under a user's node key.
 func TestPAKRestartUnderSharedNodeKeyWakesResolvedNode(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		taggedFirst bool
 		expireOlder bool
+		restartWith string // "user", "owner" or "tagged"
+		wantNew     bool
 	}{
-		{"tagged-older", true, false},
-		{"tagged-older-expired", true, true},
-		{"tagged-newer", false, false},
+		{"tagged-older", true, false, "user", false},
+		{"tagged-older-expired", true, true, "user", false},
+		{"tagged-newer", false, false, "user", false},
+		{"tagged-older/owner-key", true, false, "owner", true},
+		{"tagged-older-expired/owner-key", true, true, "owner", true},
+		{"tagged-newer/owner-key", false, false, "owner", false},
+		{"tagged-older/tagged-key", true, false, "tagged", false},
+		{"tagged-older-expired/tagged-key", true, true, "tagged", false},
+		{"tagged-newer/tagged-key", false, false, "tagged", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newRetagTestState(t)
@@ -4681,6 +4691,14 @@ func TestPAKRestartUnderSharedNodeKeyWakesResolvedNode(t *testing.T) {
 			ownerPak, err := s.CreatePreAuthKey(owner, true, false, nil, nil)
 			require.NoError(t, err)
 			userPak, err := s.CreatePreAuthKey(keyUser, false, false, nil, nil)
+			require.NoError(t, err)
+			taggedPak, err := s.CreatePreAuthKey(
+				nil,
+				true,
+				false,
+				nil,
+				[]string{"tag:foo"},
+			)
 			require.NoError(t, err)
 
 			reg := func(authKey, hostname string) (types.NodeView, error) {
@@ -4728,24 +4746,54 @@ func TestPAKRestartUnderSharedNodeKeyWakesResolvedNode(t *testing.T) {
 			olderBefore, ok := s.GetNodeByID(older.ID())
 			require.True(t, ok)
 
-			// The restart wakes the node the key resolves to.
-			got, err := reg(userPak.Key, "restart")
+			newerBefore, ok := s.GetNodeByID(newer.ID())
+			require.True(t, ok)
+
+			restartKey := map[string]string{
+				"user":   userPak.Key,
+				"owner":  ownerPak.Key,
+				"tagged": taggedPak.Key,
+			}[tc.restartWith]
+
+			got, err := reg(restartKey, "restart")
 			require.NoError(t, err)
-			require.Equal(t, resolved.ID(), got.ID())
-			require.Equal(t, newer.ID() == tagged.ID(), got.IsTagged())
 			require.Equal(t, "restart", got.Hostname())
 
-			if !got.IsTagged() {
-				require.Equal(t, *keyUser, types.UserID(got.UserID().Get()))
+			// The answer is the node the map path resolves the key to.
+			afterResolved, ok := s.GetNodeByNodeKey(nk)
+			require.True(t, ok)
+			require.Equal(
+				t,
+				afterResolved.ID(),
+				got.ID(),
+				"answered node is the resolved node",
+			)
+
+			if tc.wantNew {
+				require.Greater(t, got.ID(), newer.ID(), "a new node")
+				assert.Equal(t, *owner, types.UserID(got.UserID().Get()))
+				assert.Equal(t, 3, s.ListNodes().Len())
+			} else {
+				require.Equal(t, resolved.ID(), got.ID(), "wakes the resolved node")
+				require.Equal(t, resolved.IsTagged(), got.IsTagged())
+				require.Equal(t, resolved.UserID(), got.UserID())
+				assert.Equal(t, 2, s.ListNodes().Len())
 			}
 
-			olderAfter, ok := s.GetNodeByID(older.ID())
-			require.True(t, ok)
-			assert.Equal(t, olderBefore.Hostname(), olderAfter.Hostname())
-			assert.Equal(t, olderBefore.LastSeen(), olderAfter.LastSeen())
-			assert.Equal(t, olderBefore.Expiry(), olderAfter.Expiry())
-			assert.Equal(t, olderBefore.IsTagged(), olderAfter.IsTagged())
-			assert.Equal(t, 2, s.ListNodes().Len())
+			// No node but the answered one is touched.
+			for _, before := range []types.NodeView{olderBefore, newerBefore} {
+				if before.ID() == got.ID() {
+					continue
+				}
+
+				after, ok := s.GetNodeByID(before.ID())
+				require.True(t, ok)
+				assert.Equal(t, before.Hostname(), after.Hostname())
+				assert.Equal(t, before.LastSeen(), after.LastSeen())
+				assert.Equal(t, before.Expiry(), after.Expiry())
+				assert.Equal(t, before.IsTagged(), after.IsTagged())
+				assert.Equal(t, before.NodeKey(), after.NodeKey())
+			}
 		})
 	}
 }
