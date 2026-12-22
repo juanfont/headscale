@@ -13,23 +13,7 @@
 
 It also has many breaking changes: the command line is new, the configuration is strict and typed, and the old API goes away in 0.33. Read the upgrade checklist first, then the sections that apply to you.
 
-### Changes since 0.30.0-alpha.1
-
-**New**
-
-- Invalid extra DNS records now prevent Headscale from starting. [#3901](https://github.com/juanfont/headscale/pull/3901)
-- Tagged nodes reconnect on shared devices with single-use auth keys. [#3883](https://github.com/juanfont/headscale/pull/3883)
-- Headscale accepts OIDC ID tokens signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 when the provider advertises the algorithm. [#3699](https://github.com/juanfont/headscale/pull/3699)
-- Building Headscale from source requires Go 1.27.5 or newer. [#3699](https://github.com/juanfont/headscale/pull/3699)
-
-**Changed since 0.30.0-alpha.1**
-
-- DERP node order may change once on upgrade. [#3884](https://github.com/juanfont/headscale/pull/3884)
-- `--columns='*'` shows every column on any `list` command. [#3900](https://github.com/juanfont/headscale/pull/3900)
-
-**Fixed since 0.30.0-alpha.1**
-
-- `/admin` now returns `404` when `node.device_approval` is disabled. [#3899](https://github.com/juanfont/headscale/pull/3899)
+### Changes since 0.30.0-beta.1
 
 ### Upgrade checklist
 
