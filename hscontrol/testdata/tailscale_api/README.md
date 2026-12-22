@@ -7,8 +7,10 @@ their row IDs (`probe-U U5k`) in the comments that explain why Headscale
 answers as it does.
 
 Each file states its own time and setup in its first lines. Secrets are cut to
-`…-REDACTED`, the public IP to `REDACTED-IP`, and the tailnet owner's login to
-`REDACTED-USER`. Keep every file as it is; a new recording is a new file.
+`…-REDACTED`, IPs to `REDACTED-IP`, the tailnet owner's login to `REDACTED-USER`
+and the second user's to `REDACTED-USER2`; their user ids to `REDACTED-USER-ID`,
+`REDACTED-USER2-ID` and their numeric client ids to `REDACTED-USER-UID`,
+`REDACTED-USER2-UID`. Keep every file as it is; a new recording is a new file.
 
 | File      | What it records                                                  |
 | --------- | ---------------------------------------------------------------- |
