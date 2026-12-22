@@ -42,3 +42,4 @@ and the second user's to `REDACTED-USER2`; their user ids to `REDACTED-USER-ID`,
 | `probe-IE` | browser logins with two candidates; a member advertising tags |
 | `probe-EG` | ephemeral nodes taken by another user; a tag owned by a tag |
 | `probe-AP` | device approval on: waiting state, /admin URL, takeovers of approved nodes |
+| `probe-TW` | login onto two untagged nodes of its user; OAuth node retagged; two logins at once |
