@@ -1118,7 +1118,6 @@ A policy must list the tag: add `"tag:tailsql": []` to `tagOwners`. Without it, 
 
 #### Server and packaging
 
-- Building Headscale from source requires Go 1.27.5 or newer. [#3699](https://github.com/juanfont/headscale/pull/3699)
 - Headscale's own ACME certificate is managed by CertMagic instead of autocert. The first start registers a new ACME account and obtains a new certificate in `tls.acme.cache_dir`. [#3554](https://github.com/juanfont/headscale/pull/3554)
 - Debug hosts must be localhost, an IP, or the configured `server_url` or `metrics_listen_addr` host. `/metrics` accepts other hosts. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - `/debug/config` prints the configuration as `headscale generate config --running` does, in JSON: key names such as `server_url` instead of Go field names such as `ServerURL`, and durations as text such as `3h` instead of nanoseconds. Update scripts that read it. [#3677](https://github.com/juanfont/headscale/pull/3677)
@@ -1299,7 +1298,6 @@ Every option below is under `services.headscale`.
 - Deleting a user that still owns nodes lists the nodes (ID and hostname) that must be deleted first. [#3475](https://github.com/juanfont/headscale/pull/3475)
 - User renames and OIDC updates refresh node users and clients without restarting Headscale. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Two clients of a new OIDC user that log in at the same time both succeed. Before, one got a `500`. [#3675](https://github.com/juanfont/headscale/pull/3675)
-- Headscale accepts OIDC ID tokens signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 when the provider advertises the algorithm. [#3699](https://github.com/juanfont/headscale/pull/3699)
 
 #### Control protocol
 
