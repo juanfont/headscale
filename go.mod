@@ -21,7 +21,7 @@ require (
 	github.com/go-chi/httprate v0.16.1
 	github.com/go-chi/metrics v0.1.1
 	github.com/go-gormigrate/gormigrate/v2 v2.1.7
-	github.com/go-viper/mapstructure/v2 v2.5.0
+	github.com/go-viper/mapstructure/v2 v2.6.0
 	github.com/google/go-cmp v0.7.0
 	github.com/hashicorp/golang-lru/v2 v2.0.8-0.20261012062354-235099c106fc
 	github.com/jagottsicher/termcolor v1.0.2
@@ -64,7 +64,7 @@ require (
 	go.yaml.in/yaml/v4 v4.0.0
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb
 	golang.org/x/crypto v0.62.0
-	golang.org/x/exp v0.0.0-20261218190411-d2ce13eaf1d9
+	golang.org/x/exp v0.0.0-20261221221335-b60be12c2001
 	golang.org/x/mod v0.44.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
@@ -95,7 +95,7 @@ require (
 	// go get modernc.org/libc@v1.55.3 modernc.org/sqlite@v1.33.1
 	modernc.org/sqlite v1.64.0
 	pgregory.net/rapid v1.3.0
-	tailscale.com v1.107.0-pre.0.20261219012530-6f3a7a0da922
+	tailscale.com v1.107.0-pre.0.20261221195949-d8f26741e3e1
 	tailscale.com/client/tailscale/v2 v2.13.0
 	zombiezen.com/go/postgrestest v1.0.1
 )
