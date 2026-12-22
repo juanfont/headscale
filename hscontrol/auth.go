@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/rs/zerolog/log"
@@ -630,8 +631,17 @@ func (h *Headscale) handleRegisterWithAuthKey(
 			}, nil
 		}
 
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, gorm.ErrRecordNotFound) ||
+			errors.Is(err, db.ErrPreAuthKeyFailedToParse) {
 			return nil, NewHTTPError(http.StatusUnauthorized, "invalid pre auth key", nil)
+		}
+
+		if errors.Is(err, state.ErrNodeKeyInUse) {
+			return nil, NewHTTPError(
+				http.StatusConflict,
+				state.ErrNodeKeyInUse.Error(),
+				nil,
+			)
 		}
 
 		if perr, ok := errors.AsType[types.PAKError](err); ok {
