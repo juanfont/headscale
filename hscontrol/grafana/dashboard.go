@@ -27,7 +27,7 @@ const shortLived = `endpoint!~"POST /machine/map|POST /machine/register|` +
 
 // served are the requests the error share counts: all but health probes,
 // whose volume would hide the failures of real requests.
-const served = `endpoint!~"GET /health|GET /metrics"`
+const served = `endpoint!~"GET /health|GET /ready"`
 
 // serverError is a 5xx Headscale did not mean as an answer: 501 is the
 // deliberate reply to client features Headscale does not implement.

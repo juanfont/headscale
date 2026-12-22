@@ -147,6 +147,27 @@ var rules = []Rule{
 		Panel: "API errors",
 	},
 	{
+		// The node only sees its login time out, so these are missing from
+		// headscale_register_requests_total.
+		Alert: "HeadscaleOIDCErrors",
+		Expr: sumBy("job, instance", "increase("+
+			metric(
+				"http_requests_total",
+				`endpoint="GET /oidc/callback"`,
+				serverError,
+			)+"[15m])") + " >= 3",
+		For:    "10m",
+		Labels: warning,
+		Annotations: about(
+			"OIDC logins fail on {{ $labels.instance }}",
+			"Users come back from the OIDC provider, but Headscale cannot "+
+				"finish their login: the provider does not answer or refuses "+
+				"the client ID and secret, or the user cannot be saved. The "+
+				"log has the cause.",
+		),
+		Panel: "Errors by endpoint",
+	},
+	{
 		Alert:  "HeadscaleQueueBacklog",
 		Expr:   metric("headscale_nodestore_queue_depth") + " > " + num(queueBacklog),
 		For:    "10m",

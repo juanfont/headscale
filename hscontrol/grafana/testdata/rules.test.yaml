@@ -100,6 +100,8 @@ tests:
         values: "0+6x40"
       - series: 'http_requests_total{endpoint="GET /health", status="200", instance="hs:9090", job="headscale"}'
         values: "0+6000x40"
+      - series: 'http_requests_total{endpoint="GET /ready", status="200", instance="hs:9090", job="headscale"}'
+        values: "0+6000x40"
     alert_rule_test:
       - eval_time: 10m
         alertname: HeadscaleServerErrors
@@ -173,6 +175,41 @@ tests:
     alert_rule_test:
       - eval_time: 30m
         alertname: HeadscaleLoginErrors
+        exp_alerts: []
+
+  - name: the OIDC provider does not answer
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{endpoint="GET /oidc/callback", status="502", instance="hs:9090", job="headscale"}'
+        values: "0x5 1+1x40"
+      - series: 'http_requests_total{endpoint="POST /machine/register", status="200", instance="hs:9090", job="headscale"}'
+        values: "0+6000x45"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+            exp_annotations:
+              summary: "OIDC logins fail on hs:9090"
+              description: 'Users come back from the OIDC provider, but Headscale cannot finish their login: the provider does not answer or refuses the client ID and secret, or the user cannot be saved. The log has the cause. Dashboard: "Errors by endpoint".'
+      - eval_time: 30m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+
+  - name: users who may not log in are no OIDC errors
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{endpoint="GET /oidc/callback", status="403", instance="hs:9090", job="headscale"}'
+        values: "0+5x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleOIDCErrors
         exp_alerts: []
 
   - name: writes stay queued
