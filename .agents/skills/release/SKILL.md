@@ -75,6 +75,7 @@ The human owns the release. You prepare each step and ask before every step that
 - Copy the text from `CHANGELOG.md` at the tag. Do not rewrite it.
 - Use `gh release view <tag> --json body` and `gh release edit <tag> --notes-file <file>`.
 - Check the complete body against GitHub’s 125,000-character limit before writing the draft. When the text does not fit, replace the commit list under "## Changelog" with the compare link: `https://github.com/juanfont/headscale/compare/<previous tag>...<tag>`.
+- If the body still exceeds the limit, remove the padding spaces from the table cells and shorten the table rules to `---`. Outside code blocks only. The rendered text must not change.
 - If the body still exceeds the limit, attach the full list as `CONTRIBUTORS.md` and link it below the thank-you in place of the inline list. Check the link and size again. Never truncate the list.
 
 ## Contributors
@@ -92,7 +93,7 @@ Thank you to everyone who opened a pull request, wrote or co-authored a commit, 
 Choose the range for `git log <base>..<tag>` by release kind.
 
 - First pre-release and final release: use the merge base of the previous stable minor’s latest patch (or its initial release) and the target tag. The final credits the whole cycle, including all pre-releases.
-- Later pre-release: use the preceding pre-release of this minor. For example, `v0.30.0-alpha.1..v0.30.0-beta.1`.
+- Later pre-release: use the preceding pre-release of this minor. For example, `v0.30.0-alpha.1..v0.30.0-beta.1`. When no earlier pre-release of this minor credited contributors, use the range of the first pre-release.
 - Patch: use the preceding stable tag on this release branch. Trace backports to the original PR and credit both the original work and the backport.
 
 Build the list from public evidence. Keep source links for review.
