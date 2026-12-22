@@ -884,5 +884,263 @@
         }
       ]
     }
+  },
+  {
+    "Name": "tests-dst-names-many",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "tests": [
+        {
+          "src": "tag:t1",
+          "deny": ["autogroup:member:22"]
+        },
+        {
+          "src": "tag:t1",
+          "deny": ["autogroup:tagged:22"]
+        },
+        {
+          "src": "tag:t1",
+          "deny": ["*:22"]
+        },
+        {
+          "src": "tag:t1",
+          "deny": ["user:*@example.com:22"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address autogroup:member:22: too many colons in address"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address autogroup:tagged:22: too many colons in address"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"*\""]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address user:*@example.com:22: too many colons in address"]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "tests-src-names-many",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "tests": [
+        {
+          "src": "autogroup:self",
+          "deny": ["tag:t2:22"]
+        },
+        {
+          "src": "autogroup:danger-all",
+          "deny": ["tag:t2:22"]
+        },
+        {
+          "src": "user:*@example.com",
+          "deny": ["tag:t2:22"]
+        },
+        {
+          "src": "192.0.2.1/32",
+          "deny": ["tag:t2:22"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "autogroup:self",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"autogroup:self\""]
+        },
+        {
+          "user": "autogroup:danger-all",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"autogroup:danger-all\""]
+        },
+        {
+          "user": "user:*@example.com",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"user:*@example.com\""]
+        },
+        {
+          "user": "192.0.2.1/32",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"192.0.2.1/32\""]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "ssh-src-member",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "autogroup:member",
+          "dst": ["tag:t2"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests src contains disallowed element \"autogroup:member\""
+    }
+  },
+  {
+    "Name": "ssh-src-tagged",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "autogroup:tagged",
+          "dst": ["tag:t1"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests src contains disallowed element \"autogroup:tagged\""
+    }
+  },
+  {
+    "Name": "ssh-src-wildcard",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "*",
+          "dst": ["tag:t1"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests src contains disallowed element \"*\""
+    }
+  },
+  {
+    "Name": "ssh-src-domain",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "user:*@example.com",
+          "dst": ["tag:t2"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests src contains disallowed element \"user:*@example.com\""
+    }
+  },
+  {
+    "Name": "ssh-dst-tagged",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["autogroup:tagged"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests dst contains disallowed element \"autogroup:tagged\""
+    }
+  },
+  {
+    "Name": "ssh-dst-self",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["autogroup:self"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests dst contains disallowed element \"autogroup:self\""
+    }
+  },
+  {
+    "Name": "ssh-dst-wildcard",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["*"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests dst contains disallowed element \"*\""
+    }
+  },
+  {
+    "Name": "ssh-dst-domain",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["user:*@example.com"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests dst contains disallowed element \"user:*@example.com\""
+    }
   }
 ]

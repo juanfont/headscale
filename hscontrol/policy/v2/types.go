@@ -4096,6 +4096,22 @@ func validateSSHTests(pol *Policy, tests []SSHPolicyTest) error {
 	return nil
 }
 
+// namesOne reports whether alias is what a test may name: one user, group,
+// tag, host or address. Tailscale SaaS refuses a range, "*", an autogroup and
+// the users of a domain on either side of a tests or sshTests entry. Running
+// the tests checks it, not the parse, so that a stored policy with such a
+// test still loads.
+func namesOne(pol *Policy, alias Alias) bool {
+	switch a := alias.(type) {
+	case Asterix, *AutoGroup:
+		return false
+	case *Username:
+		return !strings.HasPrefix(string(*a), "user:*@")
+	}
+
+	return !isAddressRange(pol, alias)
+}
+
 // isAddressRange reports whether alias is a CIDR, or a hosts: entry
 // holding one, that names more than one address. A bare IP parses as a
 // `/BitLen` prefix and names one.
@@ -4142,7 +4158,7 @@ func validateSSHTestDestination(pol *Policy, alias Alias) error {
 
 	switch a := alias.(type) {
 	case *AutoGroup:
-		// tagged/self/nonroot pass to engine evaluation.
+		// The rest are refused when the test runs, see [namesOne].
 		if *a == AutoGroupInternet || *a == AutoGroupMember {
 			return fmt.Errorf("%w %q", ErrSSHTestDstDisallowedElement, dst)
 		}

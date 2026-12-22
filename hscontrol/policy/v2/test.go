@@ -37,6 +37,9 @@ var (
 	errSSHPolicyTestsFailed = errors.New("test(s) failed")
 	errTestDestinationNoIP  = errors.New("destination resolved to no IP addresses")
 	errTestSourceUnknown    = errors.New("unknown user or host")
+	errTestDestinationMany  = errors.New(
+		"a test destination must be one user, group, tag, host or IP address",
+	)
 )
 
 // PolicyTest is one entry in the policy's `tests` block.
@@ -571,16 +574,8 @@ func resolveTestSource(
 
 	// Tailscale SaaS finds no user or host behind these, so a test from
 	// them fails, whether it accepts or denies.
-	unknown := isAddressRange(pol, alias)
-
-	switch a := alias.(type) {
-	case Asterix:
-		unknown = true
-	case *AutoGroup:
-		unknown = a.Is(AutoGroupTagged) || a.Is(AutoGroupMember)
-	}
-
-	if unknown {
+	_, prefix := alias.(*Prefix)
+	if !namesOne(pol, alias) || prefix && strings.Contains(src, "/") {
 		return nil, fmt.Errorf("%w: %q", errTestSourceUnknown, src)
 	}
 
@@ -625,6 +620,10 @@ func evalReachability(
 	awp, err := parseDestinationAlias(dst)
 	if err != nil {
 		return false, fmt.Errorf("invalid destination %q: %w", dst, err)
+	}
+
+	if !namesOne(pol, awp.Alias) {
+		return false, errTestDestinationMany
 	}
 
 	dstAddrs, err := awp.Resolve(pol, users, nodes)

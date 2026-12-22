@@ -845,8 +845,7 @@ func TestStandIns(t *testing.T) {
 
 	t.Run("user:*@domain", func(t *testing.T) {
 		b := []byte(`{
-			"acls":  [{"action": "accept", "src": ["alice@"], "dst": ["user:*@example.com:22"]}],
-			"tests": [{"src": "alice@", "accept": ["user:*@example.com:22"]}]
+			"acls":  [{"action": "accept", "src": ["alice@"], "dst": ["user:*@example.com:22"]}]
 		}`)
 
 		pol, err := ParsePolicy(b)
@@ -863,7 +862,6 @@ func TestStandIns(t *testing.T) {
 		}
 
 		require.Len(t, inDomain, 1, "one stand-in in the domain")
-		require.NoError(t, CheckPolicy(b), "the test reaches the domain's stand-in")
 	})
 }
 
