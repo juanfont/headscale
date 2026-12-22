@@ -15,7 +15,7 @@ Install the official Tailscale Android client from the [Google Play Store](https
 - The client connects automatically as soon as the node registration is complete on headscale. Until then, nothing is
   visible in the server logs.
 
-## Connect using a pre authenticated key
+## Connect using an auth key
 
 - Open the app and select the settings menu in the upper-right corner
 - Tap on `Accounts`
@@ -24,10 +24,10 @@ Install the official Tailscale Android client from the [Google Play Store](https
 - Open the settings menu in the upper-right corner
 - Tap on `Accounts`
 - In the kebab menu icon (three dots) in the upper-right corner select `Use an auth key`
-- Enter your [preauthkey generated from headscale](../../ref/registration.md#pre-authenticated-key)
+- Enter your [auth key generated from headscale](../../ref/registration.md#auth-key)
 - If needed, tap `Connect` on the main screen. You should now be connected to your headscale.
 
-!!! warning "The app does not remember the preauthkey"
+!!! warning "The app does not remember the auth key"
 
-    `Log in` on the main screen and `Reauthenticate` restart the login without the preauthkey and open the web
-    authentication instead. `Log out` also removes the alternate server: set it again before entering a preauthkey.
+    `Log in` on the main screen and `Reauthenticate` restart the login without the auth key and uses the web
+    authentication instead. `Log out` also removes the alternate server: set it again before entering an auth key.

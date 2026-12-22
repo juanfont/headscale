@@ -7,7 +7,7 @@ provides on overview of Headscale's feature and compatibility with the Tailscale
 - [x] Full "base" support of Tailscale's features
 - [x] [Node registration](../ref/registration.md)
     - [x] [Web authentication](../ref/registration.md#web-authentication)
-    - [x] [Pre authenticated key](../ref/registration.md#pre-authenticated-key)
+    - [x] [Auth key](../ref/registration.md#auth-key)
 - [x] [DNS](../ref/dns.md)
     - [x] [MagicDNS](https://tailscale.com/docs/features/magicdns)
     - [x] [Global and restricted nameservers (split DNS)](https://tailscale.com/docs/reference/dns-in-tailscale#nameservers)

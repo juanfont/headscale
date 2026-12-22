@@ -125,9 +125,9 @@ your headscale server and it also prints the Auth ID required to approve the nod
       headscale auth register <AUTH_ID> <USER>
     ```
 
-### [Pre authenticated key](../ref/registration.md#pre-authenticated-key)
+### [Auth key](../ref/registration.md#auth-key)
 
-It is also possible to generate a preauthkey and register a node non-interactively. First, generate a preauthkey on the
+It is also possible to generate an auth key and register a node non-interactively. First, generate an auth key on the
 headscale instance. By default, the key is valid for one hour and can only be used once (see `headscale auth keys create --help` for other options):
 
 === "Native"
@@ -143,7 +143,7 @@ headscale instance. By default, the key is valid for one hour and can only be us
       headscale auth keys create <USER>
     ```
 
-The command returns the preauthkey on success which is used to connect a node to the headscale instance via the
+The command returns the auth key on success which is used to connect a node to the headscale instance via the
 `tailscale up` command:
 
 ```shell
