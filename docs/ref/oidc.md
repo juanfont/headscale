@@ -155,9 +155,9 @@ reauthenticate. The default node expiration can be configured via the top-level 
       expiry: 30d   # Use 0 to disable node expiration
     ```
 
-=== "Use expiration from Access Token"
+=== "Use expiration from ID token"
 
-    Please keep in mind that the Access Token is typically a short-lived token that expires within a few minutes. You
+    Please keep in mind that the ID token is typically a short-lived token that expires within a few minutes. You
     will have to configure token expiration in your identity provider to avoid frequent re-authentication.
 
     ```yaml hl_lines="5"
