@@ -105,7 +105,7 @@ best suited for automation.
     headscale users create <USER>
     ```
 
-    Create a new auth key for your user, by name or by the `<USER_ID>` that `headscale users list` shows:
+    Create a new auth key for your user, either by user name or user id (see `headscale users list`):
 
     ```console
     headscale auth keys create <USER>
