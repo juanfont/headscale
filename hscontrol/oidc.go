@@ -564,10 +564,19 @@ func (a *AuthProviderOIDC) getOauth2Token(
 
 	oauth2Token, err := a.oauth2Config.Exchange(ctx, code, exchangeOpts...)
 	if err != nil {
+		err = fmt.Errorf("exchanging code for token: %w", err)
+
+		// Only invalid_grant is about the user's code. Anything else is the
+		// provider failing, or refusing Headscale's own client.
+		refused, ok := errors.AsType[*oauth2.RetrieveError](err)
+		if ok && refused.ErrorCode == "invalid_grant" {
+			return nil, NewHTTPError(http.StatusForbidden, "invalid code", err)
+		}
+
 		return nil, NewHTTPError(
-			http.StatusForbidden,
-			"invalid code",
-			fmt.Errorf("exchanging code for token: %w", err),
+			http.StatusBadGateway,
+			"exchanging code with the OIDC provider failed",
+			err,
 		)
 	}
 

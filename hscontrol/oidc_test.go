@@ -3137,3 +3137,43 @@ func TestOIDCConfirmWhoseBrowserLeft(t *testing.T) {
 		})
 	}
 }
+
+// Only a code the provider refuses is the user's fault; the rest is a 5xx,
+// which the alerts watch.
+func TestOIDCTokenExchangeStatus(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		want   int
+	}{
+		{"code refused", http.StatusBadRequest, `{"error":"invalid_grant"}`, http.StatusForbidden},
+		{"client refused", http.StatusUnauthorized, `{"error":"invalid_client"}`, http.StatusBadGateway},
+		{"provider down", http.StatusServiceUnavailable, "down", http.StatusBadGateway},
+		{"provider unreachable", 0, "", http.StatusBadGateway},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			provider := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(tt.status)
+					_, _ = io.WriteString(w, tt.body)
+				}),
+			)
+			t.Cleanup(provider.Close)
+
+			if tt.status == 0 {
+				provider.Close()
+			}
+
+			a := newOIDCPendingProvider(t, 1)
+			a.oauth2Config.Endpoint.TokenURL = provider.URL
+
+			_, err := a.getOauth2Token(t.Context(), "code", &AuthInfo{})
+
+			var httpErr HTTPError
+			require.ErrorAs(t, err, &httpErr)
+			assert.Equal(t, tt.want, httpErr.Code)
+		})
+	}
+}
