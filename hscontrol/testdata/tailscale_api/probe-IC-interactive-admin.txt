@@ -1,0 +1,64 @@
+# IC. Follow-up to probe-IB: browser login by an admin (not owner) onto a tagged node whose tags it does not own. (2026-12-22T20:35:43Z)
+# odin = tailnet owner (REDACTED-USER); thor = second user, role admin throughout (REDACTED-USER2).
+# tagOwners: tag:server = odin; tag:slotm-adm = autogroup:admin. tailscaled 1.107.0-ERR-BuildInfo.
+# Numeric "user" in a tagged node's local row is that node's id, not a user id (as in probe-AC).
+# Setup nodes join by auth key; each machine key holds one node. The probed login: tailscale login (new profile), no auth key.
+mint a-o (by odin)                                        : {"id":"kAXL5bftm111CNTRL","userId":"odin","reusable":false,"ephemeral":false,"tags":["tag:server"]}
+mint b-o (by odin)                                        : {"id":"k6jSh1DcPi11CNTRL","userId":"odin","reusable":false,"ephemeral":false,"tags":["tag:slotm-adm"]}
+A1 up tagged (odin's key, tag:server)                     : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK1] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: slotm-ic-a-t.tail78f774.ts.net
+A1 local                                                  : {"BackendState":"Running","id":"nqEgMjzr9k11CNTRL","nodeKey":"nodekey:NK1","host":"slotm-ic-a-t","tags":["tag:server"],"user":5526279644812606}
+A1 profiles                                               : ID Tailnet Account|aa76 REDACTED-USER slotm-ic-a-t.tail78f774.ts.net*
+A1 devices slotm-ic-a-*                                   : [{"nodeId":"nqEgMjzr9k11CNTRL","hostname":"slotm-ic-a-t","name":"slotm-ic-a-t.tail78f774.ts.net","tags":["tag:server"],"user":"REDACTED-USER","created":"2026-12-22T20:35:51Z","expires":"2027-06-20T20:35:51Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK1","machineKey":"mkey:MK1","connectedToControl":true}]
+B1 up tagged (odin's key, tag:slotm-adm)                  : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK2] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: slotm-ic-b-t.tail78f774.ts.net
+B1 local                                                  : {"BackendState":"Running","id":"nQ9J1db5Gm11CNTRL","nodeKey":"nodekey:NK2","host":"slotm-ic-b-t","tags":["tag:slotm-adm"],"user":5668070356457803}
+B1 profiles                                               : ID Tailnet Account|b0f4 REDACTED-USER slotm-ic-b-t.tail78f774.ts.net*
+B1 devices slotm-ic-b-*                                   : [{"nodeId":"nQ9J1db5Gm11CNTRL","hostname":"slotm-ic-b-t","name":"slotm-ic-b-t.tail78f774.ts.net","tags":["tag:slotm-adm"],"user":"REDACTED-USER","created":"2026-12-22T20:36:00Z","expires":"2027-06-20T20:36:00Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK2","machineKey":"mkey:MK2","connectedToControl":true}]
+before GET /tailnet/-/users (odin API key)                : [{"id":"REDACTED-USER-ID","role":"owner","status":"active"},{"id":"REDACTED-USER2-ID","role":"admin","status":"active"}]
+A2 new profile: tailscale login (browser) as thor (admin) : {"exit": 0}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK3] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode= node=[NK3] fup=true nks=false
+   log: Received error: register request: http 410: auth path not found
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: http 410: auth path not found
+   log: control: RegisterReq: onode= node=[NK3] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER2
+A2 local                                                  : {"BackendState":"Running","id":"nqEgMjzr9k11CNTRL","nodeKey":"nodekey:NK3","host":"slotm-ic-a-x","tags":null,"user":"REDACTED-USER2-UID"}
+A2 profiles                                               : ID Tailnet Account|aa76 REDACTED-USER REDACTED-USER2*
+A2 devices slotm-ic-a-*                                   : [{"nodeId":"nqEgMjzr9k11CNTRL","hostname":"slotm-ic-a-x","name":"slotm-ic-a-x.tail78f774.ts.net","tags":null,"user":"REDACTED-USER2","created":"2026-12-22T20:35:51Z","expires":"0001-01-01T00:00:00Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK3","machineKey":"mkey:MK1","connectedToControl":true}]
+B2 new profile: tailscale login (browser) as thor (admin) : {"exit": 0}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK4] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode= node=[NK4] fup=true nks=false
+   log: Received error: register request: http 410: auth path not found
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: http 410: auth path not found
+   log: control: RegisterReq: onode= node=[NK4] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER2
+B2 local                                                  : {"BackendState":"Running","id":"nQ9J1db5Gm11CNTRL","nodeKey":"nodekey:NK4","host":"slotm-ic-b-x","tags":null,"user":"REDACTED-USER2-UID"}
+B2 profiles                                               : ID Tailnet Account|b0f4 REDACTED-USER REDACTED-USER2*
+B2 devices slotm-ic-b-*                                   : [{"nodeId":"nQ9J1db5Gm11CNTRL","hostname":"slotm-ic-b-x","name":"slotm-ic-b-x.tail78f774.ts.net","tags":null,"user":"REDACTED-USER2","created":"2026-12-22T20:36:00Z","expires":"0001-01-01T00:00:00Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK4","machineKey":"mkey:MK2","connectedToControl":true}]
+after GET /tailnet/-/users (odin API key)                 : [{"id":"REDACTED-USER-ID","role":"owner","status":"active"},{"id":"REDACTED-USER2-ID","role":"admin","status":"active"}]
+
+-- A2: thor as ADMIN (not owner), browser login on a node tagged [tag:server] (owner odin only): takeover, same nodeId, tags removed, user thor, expires zero, keyExpiryDisabled true.
+-- B2: thor as admin on a node tagged [tag:slotm-adm] (owner autogroup:admin): takeover, the same way.
+-- With probe-IA C2 and probe-IB: a browser login by the owner or an admin takes a tagged node whatever its tags' owners; a member takes it only if it owns every tag. By auth key, admins and the owner too need to own the tags (probe-Z, probe-AD).
+
+## cleanup: only what this probe made, by ID
+ device nQ9J1db5Gm11CNTRL: DELETE -> 200
+ device nqEgMjzr9k11CNTRL: DELETE -> 200
+ key k6jSh1DcPi11CNTRL: DELETE -> 200
+ key kAXL5bftm111CNTRL: DELETE -> 200
+done 2026-12-22T20:49:45Z
