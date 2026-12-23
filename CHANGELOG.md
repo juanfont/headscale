@@ -17,6 +17,7 @@ It also has many breaking changes: the command line is new, the configuration is
 
 **New**
 
+- A login takes over the node Tailscale would: the oldest one on the device that its user last logged in or owns every tag of. See [Nodes and routes](#nodes-and-routes). [#3930](https://github.com/juanfont/headscale/pull/3930)
 - Invalid extra DNS records now prevent Headscale from starting. [#3901](https://github.com/juanfont/headscale/pull/3901)
 - Tagged nodes reconnect on shared devices with single-use auth keys. [#3883](https://github.com/juanfont/headscale/pull/3883)
 - Headscale accepts OIDC ID tokens signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 when the provider advertises the algorithm. [#3699](https://github.com/juanfont/headscale/pull/3699)
@@ -1031,10 +1032,17 @@ A policy must list the tag: add `"tag:tailsql": []` to `tagOwners`. Without it, 
 
 #### Nodes and routes
 
+- A login on a device that already holds nodes takes over a node only if its user was the last to log that node in, or owns every tag on it in `tagOwners`, as Tailscale does. It takes the oldest such node, and adds a new node when there is none. Before, any user's browser login took over a tagged node that had joined in a browser, and a tagged auth key took over the tagged node of the device or its only user-owned one. [#3930](https://github.com/juanfont/headscale/pull/3930)
+- A tagged auth key takes over nodes for the user who made it. A key made with `headscale auth keys create tag:<tag>` records no user: it takes over only a node that such a key made, and adds a node beside a user's. Use `headscale nodes tags set` to turn a user's node into a tagged one. [#3930](https://github.com/juanfont/headscale/pull/3930)
+- An auth key made by an OAuth client always adds a new node, as Tailscale does. A client that restarts with its state kept stays the same node, whatever auth key it sends. [#3930](https://github.com/juanfont/headscale/pull/3930)
+- A tagged node that joined in a browser before this upgrade does not record who logged it in. Only a user who owns every tag on it can take it over. [#3930](https://github.com/juanfont/headscale/pull/3930)
 - An auth key is refused at registration once the policy no longer defines one of its tags, as Tailscale does. The client reports `key tagged with non-existent tag: <tag>`. Define the tag in `tagOwners` again or make a new key. [#3755](https://github.com/juanfont/headscale/pull/3755)
-- A user who takes back a tagged node with a key of their own keeps its key expiry off and gets no expiry time, as Tailscale does. Before, the node got the configured `node.expiry` from now. Turn key expiry on for the node if you want it. [#3756](https://github.com/juanfont/headscale/pull/3756)
+- A user who takes back a tagged node, with a key of their own or in a browser, keeps its key expiry off and gets no expiry time, as Tailscale does. Before, the node got the configured `node.expiry` from now. Turn key expiry on for the node if you want it. [#3756](https://github.com/juanfont/headscale/pull/3756) [#3930](https://github.com/juanfont/headscale/pull/3930)
+- A login on a tagged node that stays tagged replaces its expiry time, as Tailscale does. The node gets no time while its key expiry is off, else a new one. A time from `headscale nodes set --expiry` is lost at the next login, so set it again after one. [#3930](https://github.com/juanfont/headscale/pull/3930)
+- A login with the tagged auth key a node joined with gives the node the tags of the key again, as Tailscale does. Tags set with `headscale nodes tags set` are lost at such a login. A client that restarts with its state kept is not a new login, and keeps them. [#3930](https://github.com/juanfont/headscale/pull/3930)
+- A browser login on a tagged node cannot give it a tag that only `autogroup:tagged` owns, as a login with a user's auth key already could not. Before, the tags the node had allowed it. [#3930](https://github.com/juanfont/headscale/pull/3930)
 - Deleting a user keeps tagged auth keys they created. Revoke them separately. Headscale clears only their creator reference. [#3619](https://github.com/juanfont/headscale/pull/3619)
-- Nodes keep their creation key's ephemeral flag across key changes and key deletion. A user claim that removes tags makes the node permanent. Otherwise, delete and register the node again to change its lifetime. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Nodes keep the ephemeral flag of the key they first joined with, across key changes, key deletion and a takeover by any login, as Tailscale does. A user who takes over an ephemeral tagged node loses it once it has been offline for `node.ephemeral.inactivity_timeout`. Delete the node and register it again to change its lifetime. [#3619](https://github.com/juanfont/headscale/pull/3619) [#3930](https://github.com/juanfont/headscale/pull/3930)
 - Clients can shorten expiry, including on tagged nodes. Logout expires tagged nodes. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Reusing a node key keeps its expiry. Expired nodes must rotate node keys before login. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Spent, expired, or revoked auth keys can only wake existing live nodes. They cannot change ownership, tags, keys, or expiry. [#3619](https://github.com/juanfont/headscale/pull/3619)
@@ -1277,7 +1285,7 @@ Every option below is under `services.headscale`.
 - Refused requested tags return the error text without a prefix. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A key expiry write that leaves what peers see unchanged sends them no update: the switch set to the value it has, `POST /device/{id}/expire` while key expiry is off, or turning key expiry off on a node whose expiry is the zero time. The time is still stored. [#3736](https://github.com/juanfont/headscale/pull/3736)
 - A node keeps its expiry time when its key expiry is turned off, as Tailscale does. The time counts again when key expiry is turned on. [#3718](https://github.com/juanfont/headscale/pull/3718)
-- After the upgrade, a tagged node keeps an expiry that it got on 0.29.3 or later, from `headscale nodes expire` or a logout. A tagged node without one gets key expiry off. A login with a tagged key turns key expiry off and keeps the time. [#3735](https://github.com/juanfont/headscale/pull/3735)
+- After the upgrade, a tagged node keeps an expiry that it got on 0.29.3 or later, from `headscale nodes expire` or a logout. A tagged node without one gets key expiry off. A login with a tagged key turns key expiry off. [#3735](https://github.com/juanfont/headscale/pull/3735)
 - A registration request from a client below the minimum supported version is rejected before it can log a node out, use an auth key or start a login. [#3519](https://github.com/juanfont/headscale/pull/3519)
 - A node re-registering with a spent, expired or revoked auth key is rejected if it expired or changed node key while the re-registration was in flight. [#3525](https://github.com/juanfont/headscale/pull/3525)
 - Renaming a node stores the name in lowercase. A node renamed with uppercase letters before gets no certificate name until it is renamed again. [#3554](https://github.com/juanfont/headscale/pull/3554)
