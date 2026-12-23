@@ -319,13 +319,41 @@ func TestNodeForLoginTakesOldest(t *testing.T) {
 		nodes []types.Node
 		want  types.NodeID
 	}{
-		{"none", nil, 0},
-		{"none of hers", []types.Node{other(201)}, 0},
-		{"a number, not a text", []types.Node{own(1000), own(999)}, 999},
-		{"tagged before untagged", []types.Node{own(303), held(302)}, 302},
-		{"untagged before tagged", []types.Node{held(403), own(402)}, 402},
-		{"two untagged of one user", []types.Node{own(503), own(502)}, 502},
-		{"not another's older one", []types.Node{other(601), own(602), held(603)}, 602},
+		{
+			"none",
+			nil,
+			0,
+		},
+		{
+			"none of hers",
+			[]types.Node{other(201)},
+			0,
+		},
+		{
+			"a number, not a text",
+			[]types.Node{own(1000), own(999)},
+			999,
+		},
+		{
+			"tagged before untagged",
+			[]types.Node{own(303), held(302)},
+			302,
+		},
+		{
+			"untagged before tagged",
+			[]types.Node{held(403), own(402)},
+			402,
+		},
+		{
+			"two untagged of one user",
+			[]types.Node{own(503), own(502)},
+			502,
+		},
+		{
+			"not another's older one",
+			[]types.Node{other(601), own(602), held(603)},
+			602,
+		},
 		{
 			"expired before live",
 			[]types.Node{expired(own(701)), own(702)},
