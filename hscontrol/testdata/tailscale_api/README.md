@@ -56,6 +56,9 @@ say in free text; the states stay in the probe files.
 - `login`: `key`, `oauth` (key minted by an OAuth client), `browser`, or empty for a
   command without a login (switch, restart, logout). `user`, `tags`: of that login.
   `role` is given where it was not constant: `odin` is the owner, `thor` else an admin.
+- `key`: the auth key of that login, by the name its `mint` line gives it. The same name
+  within one case (`hosts`) is the same key used again. Absent for a browser login, and
+  where the file does not tell which of several single-use keys it was.
 - `nodeKey`, `oldNodeKey`: from the client's register request. Labels are unique within
   one run of a file; compare them only between a row and its own states.
 - `outcome`: `new` node, `took` an existing one, `kept` (key ignored, node key still
