@@ -125,6 +125,9 @@ type SSHCheckBinding struct {
 	// Src is the source node as the check was asked. State sets it when it
 	// admits the request: the check is for the owner and login it had then.
 	Src NodeView
+	// SrcExpired is whether its node key had expired by then. Src cannot say:
+	// it answers for the time it is read.
+	SrcExpired bool
 }
 
 // PendingRegistrationConfirmation captures the server-side state needed

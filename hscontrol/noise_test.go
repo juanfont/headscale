@@ -1315,42 +1315,65 @@ func TestSSHActionFollowUp_RejectsVerdictAfterCheckRemoved(t *testing.T) {
 // TestSSHActionFollowUp_HoldsForTheOwnerAsked: an SSH check is for the owner
 // and the login the source node had when it was asked. Once either is another,
 // the approval lets nobody in and is not remembered: the source is checked
-// again.
+// again, and that check ends.
 func TestSSHActionFollowUp_HoldsForTheOwnerAsked(t *testing.T) {
 	t.Parallel()
 
 	const alice, bob = "ssh-owner-alice", "ssh-owner-bob"
 
+	expire := func(src *types.Node, _ *types.User) {
+		src.Expiry = new(time.Now().Add(-time.Hour))
+	}
+
 	for name, tc := range map[string]struct {
-		// after is what became of the source node after the check was asked.
-		after func(src *types.Node, bob *types.User)
-		holds bool
+		// before is what the source node was when the check was asked, after
+		// what became of it since.
+		before func(src *types.Node, bob *types.User)
+		after  func(src *types.Node, bob *types.User)
+		holds  bool
 	}{
 		"unchanged": {
-			func(*types.Node, *types.User) {},
+			nil,
+			nil,
 			true,
 		},
 		"renamed": {
+			nil,
 			func(src *types.Node, _ *types.User) { src.GivenName = "other" },
 			true,
 		},
 		"another user's": {
+			nil,
 			func(src *types.Node, bob *types.User) {
 				src.UserID, src.User = &bob.ID, bob
 			},
 			false,
 		},
 		"logged in again": {
+			nil,
 			func(src *types.Node, _ *types.User) {
 				src.NodeKey = key.NewNode().Public()
 			},
 			false,
 		},
 		"expired": {
+			nil,
+			expire,
+			false,
+		},
+		"expired by itself": {
 			func(src *types.Node, _ *types.User) {
-				src.Expiry = new(time.Now().Add(-time.Hour))
+				src.Expiry = new(time.Now().Add(time.Second))
+			},
+			func(src *types.Node, _ *types.User) {
+				<-time.After(time.Until(*src.Expiry) + time.Millisecond)
 			},
 			false,
+		},
+		"expired when asked": {
+			expire,
+			nil,
+			true,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1383,6 +1406,11 @@ func TestSSHActionFollowUp_HoldsForTheOwnerAsked(t *testing.T) {
 			))
 			require.NoError(t, err)
 
+			if tc.before != nil {
+				tc.before(src, other)
+				app.state.PutNodeInStoreForTest(*src)
+			}
+
 			authID := types.MustAuthID()
 			require.NoError(
 				t,
@@ -1391,12 +1419,11 @@ func TestSSHActionFollowUp_HoldsForTheOwnerAsked(t *testing.T) {
 					types.NewSSHCheckAuthRequest(src.ID, dst.ID),
 				),
 			)
-			require.NoError(
-				t,
-				app.state.AnswerAuthRequest(t.Context(), authID, nil, true),
-			)
 
-			tc.after(src, other)
+			if tc.after != nil {
+				tc.after(src, other)
+			}
+
 			app.state.PutNodeInStoreForTest(*src)
 			require.NoError(t, app.state.UpdatePolicyManagerNodesForTest())
 
@@ -1404,29 +1431,55 @@ func TestSSHActionFollowUp_HoldsForTheOwnerAsked(t *testing.T) {
 			require.True(t, checked, "test setup: the policy still checks the source")
 
 			ns := &noiseServer{headscale: app, machineKey: dst.MachineKey}
-			action, err := ns.sshActionFollowUp(
-				t.Context(),
-				zerolog.Nop(),
-				&tailcfg.SSHAction{},
-				authID.Raw(),
-				src.ID,
-				dst.ID,
-				sshTestLocalUser,
-			)
-			require.NoError(t, err)
+			approve := func(authID types.AuthID) *tailcfg.SSHAction {
+				t.Helper()
 
-			_, recorded := app.state.GetLastSSHAuth(src.ID, dst.ID)
+				require.NoError(
+					t,
+					app.state.AnswerAuthRequest(t.Context(), authID, nil, true),
+				)
 
+				action, err := ns.sshActionFollowUp(
+					t.Context(),
+					zerolog.Nop(),
+					&tailcfg.SSHAction{},
+					authID.Raw(),
+					src.ID,
+					dst.ID,
+					sshTestLocalUser,
+				)
+				require.NoError(t, err)
+				assert.False(t, action.Reject)
+
+				return action
+			}
+
+			action := approve(authID)
 			assert.Equal(t, tc.holds, action.Accept)
-			assert.Equal(t, tc.holds, recorded, "auth recorded for auto-approval")
-			assert.False(t, action.Reject)
 
 			if tc.holds {
 				assert.Empty(t, action.HoldAndDelegate)
 			} else {
-				assert.NotEmpty(t, action.HoldAndDelegate, "a new check")
-				assert.NotContains(t, action.HoldAndDelegate, authID.Raw())
+				_, recorded := app.state.GetLastSSHAuth(src.ID, dst.ID)
+				assert.False(t, recorded)
+
+				hold, err := url.Parse(action.HoldAndDelegate)
+				require.NoError(t, err)
+				next, err := types.AuthIDFromString(hold.Query().Get("auth_id"))
+				require.NoError(t, err)
+				require.NotEqual(t, authID, next, "a new check")
+
+				action = approve(next)
+				assert.True(t, action.Accept, "nothing changed since the new check")
 			}
+
+			// A longer expiry must not bring back an approval of an expired source.
+			expired := src.IsExpired()
+			src.Expiry = nil
+			app.state.PutNodeInStoreForTest(*src)
+
+			_, recorded := app.state.GetLastSSHAuth(src.ID, dst.ID)
+			assert.Equal(t, !expired, recorded, "auth recorded for auto-approval")
 		})
 	}
 }

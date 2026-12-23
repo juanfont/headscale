@@ -3900,6 +3900,7 @@ func (s *State) SetAuthCacheEntry(id types.AuthID, entry *types.AuthRequest) err
 	if entry.IsSSHCheck() {
 		binding := entry.SSHCheckBinding()
 		binding.Src, _ = s.nodeStore.GetNode(binding.SrcNodeID)
+		binding.SrcExpired = binding.Src.Valid() && binding.Src.IsExpired()
 	} else {
 		s.authCacheRegularEntries.Add(1)
 	}
@@ -4061,15 +4062,19 @@ func (s *State) DeleteAuthCacheEntryForTest(id types.AuthID) {
 // AcceptSSHCheck reports whether an approved SSH check still lets its source
 // node in, and if so records it for auto-approval. It is for the owner and the
 // login the source had when the check was asked: with either changed, or the
-// node key expired, someone else could use what that owner approved.
+// node key expired since, someone else could use what that owner approved. A
+// source that was expired already is let in, but not recorded.
 func (s *State) AcceptSSHCheck(check *types.SSHCheckBinding) bool {
 	s.sshCheckMu.Lock()
 	defer s.sshCheckMu.Unlock()
 
 	node, ok := s.nodeStore.GetNode(check.SrcNodeID)
-	if !ok || !sameOwner(check.Src, node) || check.Src.NodeKey() != node.NodeKey() ||
-		node.IsExpired() {
+	if !ok || !sameOwner(check.Src, node) || check.Src.NodeKey() != node.NodeKey() {
 		return false
+	}
+
+	if node.IsExpired() {
+		return check.SrcExpired
 	}
 
 	s.sshCheckAuth[sshCheckPair{Src: check.SrcNodeID, Dst: check.DstNodeID}] = sshCheckAuthRecord{
