@@ -5530,3 +5530,69 @@ func TestOrdinarySaveKeepsDeletedCreatorCleared(t *testing.T) {
 		"an ordinary save wrote the deleted creator back",
 	)
 }
+
+// TestStoredPolicyWithRefusedTestBoots pins that a stored policy starts the
+// server and is served whatever its tests say, while writing the same text is
+// refused: only a write is held to its tests.
+func TestStoredPolicyWithRefusedTestBoots(t *testing.T) {
+	const rules = `{
+		"tagOwners": {"tag:a": ["bob@"]},
+		"acls": [{"action": "accept", "src": ["bob@"], "dst": ["carol@:*"]}],
+		"ssh": [{"action": "check", "src": ["bob@"], "dst": ["autogroup:self"], "users": ["root"]}],
+		`
+
+	tests := map[string]string{}
+
+	for _, name := range []string{"*", "autogroup:member", "autogroup:tagged", "autogroup:self", "autogroup:danger-all", "user:*@example.com"} {
+		tests["tests dst "+name] = `"tests": [{"src": "bob@", "deny": ["` + name + `:22"]}]}`
+		tests["tests src "+name] = `"tests": [{"src": "` + name + `", "deny": ["bob@:22"]}]}`
+		tests["sshTests src "+name] = `"sshTests": [{"src": "` + name + `", "dst": ["carol@"], "deny": ["root"]}]}`
+
+		// The parse has always refused autogroup:member here.
+		if name != "autogroup:member" {
+			tests["sshTests dst "+name] = `"sshTests": [{"src": "bob@", "dst": ["` + name + `"], "deny": ["root"]}]}`
+		}
+	}
+
+	tests["sshTests accept on a check rule"] = `"sshTests": [{"src": "bob@", "dst": ["bob@"], "accept": ["root"]}]}`
+	tests["tests assertion that fails"] = `"tests": [{"src": "bob@", "deny": ["carol@:22"]}]}`
+
+	for name, block := range tests {
+		t.Run(name, func(t *testing.T) {
+			dbPath := t.TempDir() + "/headscale.db"
+			pol := rules + block
+
+			database, err := db.NewHeadscaleDatabase(
+				t.Context(),
+				persistTestConfig(dbPath),
+			)
+			require.NoError(t, err)
+
+			ids := map[string]types.NodeID{}
+
+			for _, name := range []string{"bob", "carol"} {
+				user := database.CreateUserForTest(name)
+				ids[name] = database.CreateRegisteredNodeForTest(user, name+"-node").ID
+			}
+
+			_, err = database.SetPolicy(pol)
+			require.NoError(t, err)
+			require.NoError(t, database.Close())
+
+			s, err := NewState(t.Context(), persistTestConfig(dbPath))
+			require.NoError(t, err, "a test must not block boot")
+			t.Cleanup(func() { _ = s.Close() })
+
+			require.Equal(t, pol, string(s.inForceText()))
+
+			peers := s.ListPeers(ids["carol"])
+			require.Equal(t, 1, peers.Len(), "its rules are served")
+			assert.Equal(t, ids["bob"], peers.At(0).ID())
+
+			_, _, err = s.UpdatePolicy([]byte(pol))
+			require.ErrorContains(t, err, "test(s) failed")
+
+			assert.Equal(t, pol, string(s.inForceText()))
+		})
+	}
+}
