@@ -3451,7 +3451,7 @@ func TestPAKReregisterRollbackKeepsConcurrentWrites(t *testing.T) {
 
 					go func() {
 						_, err := s.UpdateNodeFromMapRequest(
-							b.node.ID(),
+							t.Context(), b.node.ID(),
 							tailcfg.MapRequest{
 								NodeKey:   b.regReq.NodeKey,
 								Endpoints: []netip.AddrPort{endpoint},
@@ -3630,10 +3630,14 @@ func TestSingleUseKeyPublishesOnlyOneRegistration(t *testing.T) {
 				return
 			}
 
-			_, err := s.UpdateNodeFromMapRequest(c.node.ID(), tailcfg.MapRequest{
-				NodeKey:   cur.NodeKey(),
-				Endpoints: []netip.AddrPort{endpoint},
-			})
+			_, err := s.UpdateNodeFromMapRequest(
+				t.Context(),
+				c.node.ID(),
+				tailcfg.MapRequest{
+					NodeKey:   cur.NodeKey(),
+					Endpoints: []netip.AddrPort{endpoint},
+				},
+			)
 			mapResults <- err
 		})
 	}
@@ -3705,7 +3709,7 @@ func TestPAKWakeupKeepsEphemeralKey(t *testing.T) {
 	original, err := s.CreatePreAuthKey(nil, false, true, nil, []string{"tag:prod"})
 	require.NoError(t, err)
 	c := registerForPAKRereg(t, s, original)
-	_, err = s.UpdateNodeFromMapRequest(c.node.ID(), tailcfg.MapRequest{
+	_, err = s.UpdateNodeFromMapRequest(t.Context(), c.node.ID(), tailcfg.MapRequest{
 		NodeKey: c.regReq.NodeKey,
 		Hostinfo: &tailcfg.Hostinfo{
 			Hostname: "h0",

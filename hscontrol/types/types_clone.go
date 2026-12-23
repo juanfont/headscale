@@ -121,6 +121,7 @@ var _NodeCloneNeedsRegeneration = Node(struct {
 	Unhealthy          bool
 	ActiveSessions     int
 	SessionEpoch       uint64
+	ReportsAs          key.NodePublic
 	SessionStart       time.Time
 	CapVer             tailcfg.CapabilityVersion
 }{})
