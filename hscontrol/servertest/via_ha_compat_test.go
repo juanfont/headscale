@@ -13,6 +13,7 @@ package servertest_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -821,6 +822,9 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 
 	for i, a := range step.Actions {
 		switch a.Kind {
+		case "device-order":
+			// What SaaS's numeric IDs say, not something done.
+
 		case "policy":
 			require.Equal(
 				t,
@@ -893,6 +897,11 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 			// starts empty.
 			hi := r.hostinfo[a.Node].Clone()
 			hi.Hostname = a.Hostname
+			hi.RequestTags = nil
+
+			if a.RequestTags != nil {
+				hi.RequestTags = *a.RequestTags
+			}
 
 			cl := r.clients[a.Node]
 
@@ -1189,13 +1198,24 @@ func (r *stepReplay) remember(alias string) {
 
 // v2Path maps a SaaS API path onto headscale's v2 API, and its device and
 // key labels onto the replay's IDs. A device is its machine's one node, or
-// the last one it held. It reports false for a label the replay never
-// created and for a machine holding several nodes.
+// the last one it held; of several, {device:x#2} is the second it made. It
+// reports false for a label the replay never created.
 func (r *stepReplay) v2Path(path string) (string, bool) {
 	if rest, ok := strings.CutPrefix(path, "/device/{device:"); ok {
 		alias, tail, _ := strings.Cut(rest, "}")
-		if len(r.machineNodes(alias)) > 1 {
-			return "", false
+		alias, nth, _ := strings.Cut(alias, "#")
+
+		if nodes := r.machineNodes(alias); len(nodes) > 1 {
+			slices.SortFunc(nodes, func(a, b types.NodeView) int {
+				return cmp.Compare(a.ID(), b.ID())
+			})
+
+			n, err := strconv.Atoi(cmp.Or(nth, "1"))
+			if err != nil || n > len(nodes) {
+				return "", false
+			}
+
+			return "/api/v2/device/" + nodes[n-1].StringID() + tail, true
 		}
 
 		r.remember(alias)
@@ -1241,10 +1261,36 @@ func (r *stepReplay) approver(
 	}
 }
 
+// withoutAdminGroup names the capture's admins where policy says
+// autogroup:admin: headscale has no user roles. All three users are admins on
+// SaaS but for one a step makes a member, which it does before any login.
+func (r *stepReplay) withoutAdminGroup(policy string) string {
+	admins := []string{"odin@example.com", "thor@example.org", "freya@example.com"}
+
+	for _, step := range r.c.Steps {
+		for _, a := range step.Actions {
+			if user, ok := strings.CutSuffix(a.Path, "}/role"); ok {
+				user = strings.TrimPrefix(user, "/users/{user:")
+				admins = slices.DeleteFunc(admins, func(name string) bool {
+					return strings.HasPrefix(name, user+"@")
+				})
+			}
+		}
+	}
+
+	return strings.ReplaceAll(
+		policy,
+		strconv.Quote("autogroup:admin"),
+		`"`+strings.Join(admins, `", "`)+`"`,
+	)
+}
+
 func (r *stepReplay) setPolicy(t *testing.T, stepName, policy string) {
 	t.Helper()
 
-	changed, err := r.srv.State().SetPolicy(convertPolicyEmails(t, r.c.TestID, policy))
+	changed, err := r.srv.State().SetPolicy(
+		convertPolicyEmails(t, r.c.TestID, r.withoutAdminGroup(policy)),
+	)
 	require.NoError(t, err, "%s: policy", stepName)
 
 	if changed {

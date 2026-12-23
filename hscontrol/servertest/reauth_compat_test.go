@@ -203,30 +203,7 @@ func runReauthCompat(t *testing.T, id string, viaLogin bool) {
 	t.Helper()
 
 	c := readStepCapture(t, id)
-
-	days := c.Input.Tailnet.Settings.DevicesKeyDurationDays
-	require.NotNil(t, days, "%s: no key duration", id)
-
-	run := &reauthRun{
-		c: c,
-		r: newStepReplay(
-			t,
-			c,
-			servertest.WithNodeExpiry(time.Duration(*days)*24*time.Hour),
-		),
-		viaLogin:  viaLogin,
-		loggedOut: map[string]bool{},
-		saasFirst: map[string]deviceView{},
-		hsFirst:   map[string]deviceView{},
-		saasPrev:  map[string]deviceView{},
-		evaluated: map[string]bool{},
-	}
-
-	if viaLogin {
-		run.r.interactive = func(step testcapture.Step, a testcapture.Action) bool {
-			return loginReplayable(step, a, run.r.keyTags, run.loggedOut[a.Node])
-		}
-	}
+	run := newReauthRun(t, c, viaLogin)
 
 	for _, step := range c.Steps {
 		// The replay mints an OAuth client's keys through State and has no
@@ -280,6 +257,10 @@ type reauthRun struct {
 	r        *stepReplay
 	viaLogin bool
 
+	// differsAt names the step a known difference shows at; see
+	// [holdDiffers].
+	differsAt string
+
 	loggedOut map[string]bool
 
 	// saasFirst and hsFirst hold each cell's first device; saasPrev each
@@ -296,6 +277,41 @@ type before struct {
 	attempts map[string]int
 	views    map[string]deviceView
 	disco    map[string]string
+}
+
+func newReauthRun(
+	t *testing.T,
+	c *testcapture.Capture,
+	viaLogin bool,
+	opts ...servertest.ServerOption,
+) *reauthRun {
+	t.Helper()
+
+	days := c.Input.Tailnet.Settings.DevicesKeyDurationDays
+	require.NotNil(t, days, "%s: no key duration", c.TestID)
+
+	run := &reauthRun{
+		c: c,
+		r: newStepReplay(
+			t,
+			c,
+			append(opts, servertest.WithNodeExpiry(time.Duration(*days)*24*time.Hour))...,
+		),
+		viaLogin:  viaLogin,
+		loggedOut: map[string]bool{},
+		saasFirst: map[string]deviceView{},
+		hsFirst:   map[string]deviceView{},
+		saasPrev:  map[string]deviceView{},
+		evaluated: map[string]bool{},
+	}
+
+	if viaLogin {
+		run.r.interactive = func(step testcapture.Step, a testcapture.Action) bool {
+			return loginReplayable(step, a, run.r.keyTags, run.loggedOut[a.Node])
+		}
+	}
+
+	return run
 }
 
 func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
@@ -386,7 +402,11 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 		run.evaluated[prefix+ch.name] = true
 	}
 
-	if len(checks) > 0 {
+	switch {
+	case len(checks) == 0:
+	case run.differsAt == step.Name:
+		holdDiffers(t, prefix, checks)
+	default:
 		t.Run(step.Name, func(t *testing.T) {
 			holdChecks(t, reauthSkipReasons, prefix, checks, run.evaluated)
 		})
@@ -589,10 +609,8 @@ func stepCells(step testcapture.Step) ([]string, map[string]testcapture.Action) 
 			add(a.Node)
 		case "api":
 			if strings.HasPrefix(a.Path, "/device/") {
-				alias, _, _ := strings.Cut(
-					strings.TrimPrefix(a.Path, "/device/{device:"),
-					"}",
-				)
+				label := strings.TrimPrefix(a.Path, "/device/{device:")
+				alias := label[:strings.IndexAny(label, "#}")]
 				add(alias)
 			}
 		}
