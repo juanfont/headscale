@@ -102,7 +102,7 @@ jobs:
           RAPID_CHECKS: "1000"
           HA: TestRapidHAProber
           # Below this the soak lost properties: renamed away from TestRapid.
-          MIN_PROPERTIES: "52"
+          MIN_PROPERTIES: "53"
         run: |
           mapfile -t packages < packages.txt
           testcmd=(go test)

@@ -4373,6 +4373,20 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 func createTestApp(t *testing.T, options ...func(*types.Config)) *Headscale {
 	t.Helper()
 
+	app, stop := startTestApp(t, options...)
+	t.Cleanup(stop)
+
+	return app
+}
+
+// startTestApp is [createTestApp] for a test that makes many apps and stops
+// each before the next.
+func startTestApp(
+	t *testing.T,
+	options ...func(*types.Config),
+) (*Headscale, func()) {
+	t.Helper()
+
 	cfg := validConfig(t)
 
 	for _, option := range options {
@@ -4382,22 +4396,22 @@ func createTestApp(t *testing.T, options ...func(*types.Config)) *Headscale {
 	app, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err)
 
-	// Each close is registered as its part is made, so the parts close in
-	// reverse, the batcher before the state, as the server shuts down. They
-	// close what this helper made, not what app holds at the end: a test that
-	// swaps app.state or app.mapBatcher owns what it puts there, nil from a
-	// failed reopen included. Both are safe to close again.
 	st := app.state
-
-	t.Cleanup(func() { _ = st.Close() })
 
 	// Initialize and start the mapBatcher to handle Change() calls
 	batcher := mapper.NewBatcherAndMapper(&cfg, app.state)
 	app.mapBatcher = batcher
 	app.mapBatcher.Start()
-	t.Cleanup(batcher.Close)
 
-	return app
+	// The batcher before the state, as the server shuts down. It closes what
+	// this helper made, not what app holds at the end: a test that swaps
+	// app.state or app.mapBatcher owns what it puts there, nil from a failed
+	// reopen included. Both are safe to close again.
+	return app, func() {
+		batcher.Close()
+
+		_ = st.Close()
+	}
 }
 
 // httpResult is one HTTP exchange captured for comparison.
@@ -5778,8 +5792,8 @@ func TestDeletedPreAuthKeyNotRecreatedOnNodeUpdate(t *testing.T) {
 
 // TestTaggedNodeWithoutUserToDifferentUser tests that a user's login on the
 // machine of a node registered with a tags-only PreAuthKey (no user) works
-// without panicking (#3038). No user made the key, so the login gets a device
-// of its own and the tagged node stays.
+// without panicking (#3038). She owns none of its tags, so she gets a device of
+// her own and the tagged node stays.
 func TestTaggedNodeWithoutUserToDifferentUser(t *testing.T) {
 	t.Parallel()
 
