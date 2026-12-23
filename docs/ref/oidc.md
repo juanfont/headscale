@@ -78,6 +78,7 @@ are configured, a user needs to pass all of them.
     - Check the email domain of each authenticating user against the list of allowed domains and only authorize users
       whose email domain matches `example.com`.
     - A verified email address is required [unless email verification is disabled](#control-email-verification).
+    - Domains match in any case: `alice@Example.COM` is allowed too.
     - Access allowed: `alice@example.com`
     - Access denied: `bob@example.net`
 
