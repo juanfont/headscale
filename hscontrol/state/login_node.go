@@ -2,12 +2,14 @@ package state
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/juanfont/headscale/hscontrol/util/zlog/zf"
 	"github.com/rs/zerolog"
 	"tailscale.com/types/key"
+	"tailscale.com/types/views"
 )
 
 // This file is the one place that decides which node a login takes over, as
@@ -26,8 +28,8 @@ var ErrLoginNodeChanged = errors.New(
 	"the node this login takes over has changed, log in again",
 )
 
-// loginAttempts bounds how often a login chooses again because its node was
-// retagged under it, so that it ends as if it came after that. A delete waits
+// loginAttempts bounds how often a login chooses again because a node of its
+// device was retagged under it, so that it ends as if it came after that. A delete waits
 // for the machine's registration lock, or for ownersMu, so none comes between.
 const loginAttempts = 5
 
@@ -117,18 +119,67 @@ func operatorMade(node types.NodeView) bool {
 }
 
 // nodeForLogin is the node a login by who on machine takes over; false means
-// the login makes a new one.
+// the login makes a new one. The policy, which knows the users, is asked after
+// the nodes were read. A retag and a rename in between can together deny what
+// each state allows, so a retag since then has it choose again.
 func (s *State) nodeForLogin(
 	machine key.MachinePublic,
 	who loginActor,
 ) (types.NodeView, bool) {
-	for _, node := range s.nodeStore.GetNodesByMachineKey(machine) {
-		if s.mayTake(who, node) {
-			return node, true
+	var (
+		chosen types.NodeView
+		ok     bool
+	)
+
+	nodes := s.nodeStore.GetNodesByMachineKey(machine)
+
+	for range loginAttempts {
+		i := slices.IndexFunc(
+			nodes,
+			func(node types.NodeView) bool { return s.mayTake(who, node) },
+		)
+
+		chosen, ok = types.NodeView{}, i >= 0
+		if ok {
+			chosen = nodes[i]
 		}
+
+		now := s.nodeStore.GetNodesByMachineKey(machine)
+		if slices.EqualFunc(nodes, now, sameForLogins) {
+			break
+		}
+
+		nodes = now
 	}
 
-	return types.NodeView{}, false
+	return chosen, ok
+}
+
+// sameForLogins reports whether a and b are a node that the same logins may
+// take over.
+func sameForLogins(a, b types.NodeView) bool {
+	userA, okA := a.LoginUser()
+	userB, okB := b.LoginUser()
+
+	return a.ID() == b.ID() && okA == okB && userA == userB &&
+		views.SliceEqual(a.Tags(), b.Tags()) && operatorMade(a) == operatorMade(b)
+}
+
+// stillTakes reports whether a login by who on machine would now choose node id
+// again, or, for 0, still none. The chosen node alone does not tell: an older
+// one can have become theirs to take since.
+//
+// A write asks it as late as it can, but the row is stored before the NodeStore
+// has the login. A retag in between is seen before the login, and does not
+// count.
+func (s *State) stillTakes(
+	machine key.MachinePublic,
+	who loginActor,
+	id types.NodeID,
+) bool {
+	node, ok := s.nodeForLogin(machine, who)
+
+	return ok == (id != 0) && (!ok || node.ID() == id)
 }
 
 // restartingNode is the node of machine that nodeKey is the current key of.

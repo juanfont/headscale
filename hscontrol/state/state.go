@@ -4257,7 +4257,7 @@ func (s *State) applyAuthNodeUpdate(
 	before, updatedNodeView, err := s.persistThenPublish(
 		params.ExistingNode.ID(),
 		func(node *types.Node) error {
-			if !s.mayTake(userActor(authUser), node.View()) {
+			if !s.stillTakes(node.MachineKey, userActor(authUser), node.ID) {
 				return ErrLoginNodeChanged
 			}
 
@@ -4524,6 +4524,17 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 	// result is empty (pure non-ASCII / punctuation input).
 	if nodeToRegister.GivenName == "" {
 		nodeToRegister.GivenName = dnsname.SanitizeHostname(nodeToRegister.Hostname)
+	}
+
+	who := userActor(params.User.View())
+	if params.PreAuthKey != nil {
+		who = keyActor(params.PreAuthKey)
+	}
+
+	if !s.stillTakes(params.MachineKey, who, 0) {
+		s.ipAlloc.FreeIPs(nodeToRegister.IPs())
+
+		return types.NodeView{}, ErrLoginNodeChanged
 	}
 
 	// New node - database first to get ID, then [NodeStore]
@@ -4878,43 +4889,35 @@ func (s *State) registerAuthRequest(
 			machineKey,
 			userActor(user.View()),
 		)
-		if !nodeExists {
-			err = nil
-
-			break
+		if nodeExists {
+			finalNode, before, err = s.applyAuthNodeUpdate(updateParams)
+		} else {
+			finalNode, err = s.createNewNodeFromAuth(
+				logger,
+				user,
+				regData,
+				hostname,
+				hostinfo,
+				expiry,
+				registrationMethod,
+				approve,
+				s.siblingNode(machineKey, logger),
+			)
 		}
 
-		finalNode, before, err = s.applyAuthNodeUpdate(updateParams)
 		if !choosesAgain(err) {
 			break
 		}
 	}
 
-	if err != nil {
+	if err != nil && (nodeExists || !finalNode.Valid()) {
 		return types.NodeView{}, s.policyChangeSince(genBefore), err
 	}
 
-	if nodeExists {
-		if !before.IsTagged() {
-			changed = reloginChanged(before, finalNode, time.Now())
-		}
-	} else {
-		finalNode, err = s.createNewNodeFromAuth(
-			logger,
-			user,
-			regData,
-			hostname,
-			hostinfo,
-			expiry,
-			registrationMethod,
-			approve,
-			s.siblingNode(machineKey, logger),
-		)
-		if err != nil && !finalNode.Valid() {
-			return types.NodeView{}, s.policyChangeSince(genBefore), err
-		}
+	committed = err
 
-		committed = err
+	if nodeExists && !before.IsTagged() {
+		changed = reloginChanged(before, finalNode, time.Now())
 	}
 
 	// The entry stays cached so a follow-up that looks it up after this
@@ -5427,7 +5430,7 @@ func (s *State) reregisterNodeWithPAK(
 				node.View(),
 				pak,
 				regReq.NodeKey,
-				s.mayTake(keyActor(pak), node.View()),
+				s.stillTakes(node.MachineKey, keyActor(pak), node.ID),
 				now,
 			)
 			if errors.Is(authErr, ErrNodeKeyExpired) {

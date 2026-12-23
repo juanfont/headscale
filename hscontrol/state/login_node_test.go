@@ -3,6 +3,7 @@ package state
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/netip"
 	"strings"
 	"sync"
@@ -11,8 +12,11 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/loginmodel"
+	"github.com/juanfont/headscale/hscontrol/policy"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -1420,6 +1424,126 @@ func TestOAuthKeyAlwaysAddsNode(t *testing.T) {
 			after, ok := s.GetNodeByID(n.ID())
 			require.True(t, ok)
 			assert.Equal(t, n.AsStruct(), after.AsStruct())
+		}
+	}
+}
+
+// denyOnce runs f before the first question who may give a tag.
+type denyOnce struct {
+	policy.PolicyManager
+
+	once sync.Once
+	f    func()
+}
+
+func (p *denyOnce) UserCanHaveTag(user types.UserView, tag string) bool {
+	p.once.Do(p.f)
+
+	return p.PolicyManager.UserCanHaveTag(user, tag)
+}
+
+// TestLoginDecidesOnOneState: a node that a user may take over before, between
+// and after a retag and a rename of the user is theirs, though the tags of
+// before and the users of after would deny it.
+func TestLoginDecidesOnOneState(t *testing.T) {
+	s, alice, _ := loginState(t)
+	_, err := s.SetPolicy([]byte(
+		`{"tagOwners": {"tag:named": ["alice@"], "tag:all": ["autogroup:member"]}}`,
+	))
+	require.NoError(t, err)
+
+	mk := loginNodes(s, types.Node{ID: 901, Tags: []string{"tag:named"}})
+
+	s.polMan = &denyOnce{PolicyManager: s.polMan, f: func() {
+		_, ok := s.nodeStore.UpdateNode(901, func(n *types.Node) {
+			n.Tags = []string{"tag:all"}
+		})
+		assert.True(t, ok)
+
+		_, _, err := s.RenameUser(types.UserID(alice.ID), "alicia")
+		assert.NoError(t, err)
+	}}
+
+	got, ok := s.LoginNode(mk, alice.View())
+	require.True(t, ok)
+	assert.Equal(t, types.NodeID(901), got.ID())
+}
+
+// chosenHook runs f as a login logs, once, that it has chosen.
+type chosenHook struct {
+	once    sync.Once
+	message string
+	f       func()
+}
+
+func (h *chosenHook) Run(_ *zerolog.Event, _ zerolog.Level, message string) {
+	if strings.Contains(message, h.message) {
+		h.once.Do(h.f)
+	}
+}
+
+// TestLoginTakesANodeThatBecameTheirs: a login that chose a newer node, or none,
+// takes the oldest one after all if a retag makes it theirs before the write.
+func TestLoginTakesANodeThatBecameTheirs(t *testing.T) {
+	logger, level := log.Logger, zerolog.GlobalLevel()
+	quiet := func() {
+		log.Logger = logger
+
+		zerolog.SetGlobalLevel(level)
+	}
+	t.Cleanup(quiet)
+
+	for _, by := range []string{"key", "browser"} {
+		for _, has := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/has another=%t", by, has), func(t *testing.T) {
+				s, alice, bob := loginState(t)
+				mk := key.NewMachine().Public()
+
+				older, err := s.loginForTest(mk, bob, "tag:bob")
+				require.NoError(t, err)
+
+				// What a login logs once it has chosen.
+				message := "Creating new node: the login may take over no node"
+
+				if has {
+					own, err := s.loginForTest(mk, alice)
+					require.NoError(t, err)
+					require.Less(t, older.ID(), own.ID())
+
+					message = map[string]string{
+						"key":     "Node re-registering with existing machine key",
+						"browser": "Updating existing node registration via reauth",
+					}[by]
+				}
+
+				retagged := false
+				hook := &chosenHook{message: message, f: func() {
+					retagged = true
+
+					_, _, err := s.SetNodeTags(older.ID(), []string{"tag:alice"})
+					assert.NoError(t, err)
+				}}
+
+				var got types.NodeView
+
+				pak, err := s.CreatePreAuthKey(alice.TypedID(), true, false, nil, nil)
+				require.NoError(t, err)
+
+				zerolog.SetGlobalLevel(zerolog.TraceLevel)
+
+				log.Logger = zerolog.New(io.Discard).Hook(hook)
+
+				if by == "browser" {
+					got, err = s.loginForTest(mk, alice)
+				} else {
+					got, err = s.keyLoginForTest(mk, pak.Key)
+				}
+
+				quiet()
+				require.NoError(t, err)
+				require.True(t, retagged)
+				assert.Equal(t, older.ID(), got.ID())
+			})
 		}
 	}
 }
