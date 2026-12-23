@@ -475,7 +475,15 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BRANCH: ${{ github.ref_name }}
           FAILED: ${{ contains(needs.*.result, 'failure') }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
+          # A first failure is often the runner's network, not Headscale:
+          # integration-nightly.yml reruns the failed jobs, and this job
+          # with them, so only a failure that repeats is reported.
+          if [ "$FAILED" = "true" ] && [ "$ATTEMPT" = "1" ]; then
+            echo "::warning::failed on the first attempt; reported if the retry fails too"
+            exit 0
+          fi
           export MARKER="<!-- headscale-nightly-integration $BRANCH -->"
           title="Nightly integration is failing on $BRANCH"
           found=$(gh issue list --state all --limit 100 \

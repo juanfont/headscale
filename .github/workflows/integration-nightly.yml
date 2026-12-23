@@ -13,13 +13,17 @@ on:
   schedule:
     # Off-peak (UTC), away from gc.yml, soak.yml and version-bump.yml.
     - cron: "23 2 * * *"
+    # Retries the night's failures once; see the retry job.
+    - cron: "23 6 * * *"
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: github.event_name == 'workflow_dispatch' || github.repository == 'juanfont/headscale'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.repository == 'juanfont/headscale' && github.event.schedule == '23 2 * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -45,5 +49,29 @@ jobs:
           status=0
           for branch in main "release-branch/$minor"; do
             gh workflow run test-integration.yaml --ref "$branch" -f "report=$REPORT" || status=1
+          done
+          exit "$status"
+
+  # The tracking issue is updated only from a second attempt, so one bad
+  # minute of GitHub's network (an artifact upload, a download in the build)
+  # opens no issue. A rerun of the failed jobs runs the report job again.
+  retry:
+    if: github.repository == 'juanfont/headscale' && github.event.schedule == '23 6 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Rerun the night's failed jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ids=$(gh run list --workflow test-integration.yaml --event workflow_dispatch \
+            --created ">=$(date -u +%F)" --json databaseId,attempt,conclusion \
+            --jq '.[] | select(.attempt == 1 and .conclusion == "failure") | .databaseId')
+          status=0
+          for id in $ids; do
+            gh run rerun "$id" --failed || status=1
           done
           exit "$status"
