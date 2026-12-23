@@ -870,3 +870,41 @@ func TestStartWithSameKeyKeepsNode(t *testing.T) {
 		}
 	}
 }
+
+// TestLogoutWaitsForLogin: a logout under the old node key that meets a login
+// of its machine under a new one does not log the new one out.
+func TestLogoutWaitsForLogin(t *testing.T) {
+	s, alice, _ := loginState(t)
+	mk := key.NewMachine().Public()
+
+	old, err := s.loginForTest(mk, alice)
+	require.NoError(t, err)
+
+	unlock := s.lockRegistration(mk)
+	logout := make(chan error, 1)
+
+	go func() {
+		_, _, err := s.LogoutNode(old, time.Now())
+		logout <- err
+	}()
+
+	require.Never(
+		t,
+		func() bool { return len(logout) > 0 },
+		50*time.Millisecond,
+		time.Millisecond,
+	)
+
+	// What a login under the lock writes.
+	_, ok := s.nodeStore.UpdateNode(old.ID(), func(n *types.Node) {
+		n.NodeKey = key.NewNode().Public()
+	})
+	require.True(t, ok)
+	unlock()
+
+	require.ErrorIs(t, <-logout, ErrNodeKeyNotCurrent)
+
+	node, ok := s.GetNodeByID(old.ID())
+	require.True(t, ok)
+	assert.False(t, node.IsExpired())
+}

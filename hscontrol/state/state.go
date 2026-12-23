@@ -2081,6 +2081,10 @@ func (s *State) LogoutNode(
 		return types.NodeView{}, nil, err
 	}
 
+	// A login of the machine under a new node key either comes first, and the
+	// key below is then gone, or sees the node logged out.
+	defer s.lockRegistration(node.MachineKey())()
+
 	nodeKey := node.NodeKey()
 	holdsKey := func(n *types.Node) error {
 		if n.NodeKey != nodeKey {
