@@ -2,11 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/juanfont/headscale/hscontrol/config"
+	"github.com/juanfont/headscale/hscontrol/grafana"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/stretchr/testify/require"
 )
@@ -211,9 +213,22 @@ var generateCases = []cliCase{
 		want: committed("../../../docs/ref/headscale.1"),
 	},
 	{
-		name: "grafana-dashboard is the committed dashboard",
+		name: "grafana-dashboard is a dashboard",
 		args: "generate grafana-dashboard",
-		want: committed("../../../docs/ref/grafana-dashboard.json"),
+		want: func(tb testing.TB, _ *fixture, r result) string {
+			tb.Helper()
+
+			var d struct {
+				UID    string            `json:"uid"`
+				Panels []json.RawMessage `json:"panels"`
+			}
+
+			require.NoError(tb, json.Unmarshal([]byte(r.stdout), &d))
+			require.Equal(tb, grafana.UID, d.UID)
+			require.NotEmpty(tb, d.Panels)
+
+			return r.stdout
+		},
 	},
 	{
 		name: "prometheus-rules is the committed rule file",

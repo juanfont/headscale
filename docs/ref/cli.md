@@ -427,7 +427,7 @@ headscale generate man
 
 Print a Grafana dashboard, as JSON, for the Prometheus metrics that this version of headscale serves on `metrics_listen_addr`. Import it in Grafana, or put it in a directory that Grafana provisions dashboards from. It asks for a Prometheus data source and filters on job and instance.
 
-It is made from the code that defines the metrics, so take the dashboard of the version you run. It is committed as docs/ref/grafana-dashboard.json. A check fails when the committed copy is stale.
+It is made from the code that defines the metrics, so it matches the version that prints it. Run this from the script that upgrades headscale, and the dashboard follows every upgrade.
 
 #### Usage { #headscale-generate-grafana-dashboard-usage }
 

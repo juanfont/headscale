@@ -131,14 +131,17 @@ file descriptors, the write queue). Below it, the capacity row shows what each c
 The rows further down are for finding why: map updates, sessions, HTTP, the node store, the process, the Go runtime and
 the host, from [node_exporter](https://github.com/prometheus/node_exporter).
 
-Take the dashboard of the version you run, as metrics change between versions:
+Metrics change between versions, so the dashboard comes from the `headscale` you run. There is no file to download:
 
 ```console
 headscale generate grafana-dashboard > headscale.json
 ```
 
+Put this command in the script that upgrades Headscale, so the dashboard follows every upgrade. It needs no server and
+no configuration.
+
 Import the file in Grafana (Dashboards → New → Import), or put it in a directory that Grafana provisions dashboards
-from. The dashboard of this version is also [here](grafana-dashboard.json). It is in Grafana's classic JSON model.
+from. It is in Grafana's classic JSON model.
 Select the Prometheus data source, the job and the Headscale server at the top; with several servers in one Prometheus,
 switch between them there. Each panel's info icon says what it shows and what to do when it looks wrong.
 

@@ -186,8 +186,7 @@
             # The reference page and the man page, compared with the tree.
             ./docs/ref/cli.md
             ./docs/ref/headscale.1
-            # The Grafana dashboard and alert rules, compared with the tree.
-            ./docs/ref/grafana-dashboard.json
+            # The alert rules, compared with the tree.
             ./docs/ref/prometheus-rules.yaml
             # The heading MigrationGuide links to (TestMigrationGuideAnchor).
             ./CHANGELOG.md

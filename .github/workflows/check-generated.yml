@@ -47,7 +47,6 @@ jobs:
               - 'docs/ref/api/problems.md'
               - 'docs/ref/cli.md'
               - 'docs/ref/headscale.1'
-              - 'docs/ref/grafana-dashboard.json'
               - 'docs/ref/prometheus-rules.yaml'
       - uses: NixOS/nix-installer-action@v1.1.1
         if: steps.changed-files.outputs.files == 'true'
