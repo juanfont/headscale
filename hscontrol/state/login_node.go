@@ -27,13 +27,13 @@ var ErrLoginNodeChanged = errors.New(
 )
 
 // loginAttempts bounds how often a login chooses again because its node was
-// retagged or deleted under it, so that it ends as if it came after that. Only
-// an administrator changes a node outside the machine's registration lock.
+// retagged under it, so that it ends as if it came after that. A delete waits
+// for the machine's registration lock, or for ownersMu, so none comes between.
 const loginAttempts = 5
 
 // choosesAgain reports whether err is one a new choice of the node may end.
 func choosesAgain(err error) bool {
-	return errors.Is(err, ErrLoginNodeChanged) || errors.Is(err, ErrNodeNotInNodeStore)
+	return errors.Is(err, ErrLoginNodeChanged)
 }
 
 // loginActor is who a login acts for: a user, the server's operator, or, as

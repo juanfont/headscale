@@ -14,6 +14,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 )
@@ -907,4 +908,98 @@ func TestLogoutWaitsForLogin(t *testing.T) {
 	node, ok := s.GetNodeByID(old.ID())
 	require.True(t, ok)
 	assert.False(t, node.IsExpired())
+}
+
+// TestLoginDuringDelete: a login that comes while the node it would take over
+// is being deleted adds a new one, as after the delete. The delete is held
+// where the row is gone and the NodeStore still has the node.
+func TestLoginDuringDelete(t *testing.T) {
+	for _, how := range []string{"DeleteNode", "DeleteNodeIf"} {
+		for _, by := range []string{"browser", "key"} {
+			t.Run(how+"/"+by, func(t *testing.T) {
+				s, alice, _ := loginState(t)
+				mk := key.NewMachine().Public()
+
+				old, err := s.loginForTest(mk, alice)
+				require.NoError(t, err)
+
+				pak, err := s.CreatePreAuthKey(alice.TypedID(), true, false, nil, nil)
+				require.NoError(t, err)
+
+				held, release := make(chan struct{}), make(chan struct{})
+				letGo := sync.OnceFunc(func() { close(release) })
+
+				t.Cleanup(letGo)
+
+				// The NodeStore asks for the peers before it shows a write.
+				hold := sync.OnceFunc(func() { close(held) })
+
+				s.nodeStore.Stop()
+				s.nodeStore = NewNodeStore(
+					types.Nodes{old.AsStruct()},
+					func(nodes []types.NodeView) map[types.NodeID][]types.NodeID {
+						if len(nodes) == 0 {
+							hold()
+							<-release
+						}
+
+						return nil
+					},
+					TestBatchSize,
+					TestBatchTimeout,
+				)
+				s.nodeStore.Start()
+
+				deleted := make(chan error, 1)
+
+				go func() {
+					var err error
+					if how == "DeleteNode" {
+						_, err = s.DeleteNode(old)
+					} else {
+						_, err = s.DeleteNodeIf(old.ID(), "")
+					}
+
+					deleted <- err
+				}()
+
+				<-held
+
+				_, err = s.db.GetNodeByID(old.ID())
+				require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+				_, ok := s.GetNodeByID(old.ID())
+				require.True(t, ok)
+
+				type result struct {
+					node types.NodeView
+					err  error
+				}
+
+				login := make(chan result, 1)
+
+				go func() {
+					var r result
+					if by == "browser" {
+						r.node, r.err = s.loginForTest(mk, alice)
+					} else {
+						r.node, r.err = s.keyLoginForTest(mk, pak.Key)
+					}
+
+					login <- r
+				}()
+
+				// Long enough for a login that does not wait to give up.
+				time.AfterFunc(50*time.Millisecond, letGo)
+				require.NoError(t, <-deleted)
+
+				got := <-login
+				require.NoError(t, got.err)
+				assert.NotEqual(t, old.ID(), got.node.ID())
+
+				_, ok = s.GetNodeByID(old.ID())
+				assert.False(t, ok)
+			})
+		}
+	}
 }

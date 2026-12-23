@@ -1662,6 +1662,10 @@ func (s *State) SaveNode(node types.NodeView) (types.NodeView, change.Change, er
 // [ErrNodeNotInNodeStore], and only the call that removed the row frees the
 // addresses.
 func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
+	// A login must not choose the node after its row is gone and before the
+	// NodeStore knows.
+	defer s.lockRegistration(node.MachineKey())()
+
 	s.ownersMu.RLock()
 	defer s.ownersMu.RUnlock()
 
@@ -2392,13 +2396,18 @@ func (s *State) DeleteNodeIf(
 	nodeID types.NodeID,
 	revision string,
 ) ([]change.Change, error) {
+	// As in DeleteNode. A node that is not there is refused by the claim.
+	if node, ok := s.nodeStore.GetNode(nodeID); ok {
+		defer s.lockRegistration(node.MachineKey())()
+	}
+
 	return s.deleteClaimed(nodeID, func() (types.NodeView, error) {
 		return s.nodeStore.BeginDeleteIf(nodeID, revision)
 	})
 }
 
 // deleteClaimed deletes the node that claim claims in the NodeStore, as
-// [State.DeleteNodeIf] describes.
+// [State.DeleteNodeIf] describes, under the registration lock of its machine.
 func (s *State) deleteClaimed(
 	nodeID types.NodeID,
 	claim func() (types.NodeView, error),

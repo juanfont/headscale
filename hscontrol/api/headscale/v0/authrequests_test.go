@@ -886,7 +886,7 @@ func TestRegistrationErrorsAnswered(t *testing.T) {
 		"ErrTaggedNodeHasUser":            "the ownership the server built is wrong",
 		"ErrInvalidNodeView":              "the server lost the node it was writing",
 		"ErrNodeNotFound":                 "the server lost the node it was writing",
-		"ErrNodeNotInNodeStore":           "a node of the machine went away beside each attempt of the registration",
+		"ErrNodeNotInNodeStore":           "the server lost the node it was writing",
 		"ErrLoginNodeChanged":             "a node of the machine was retagged beside each attempt of the registration",
 		"ErrNodeStoreStopped":             "the server is shutting down",
 		"ErrRegistrationExpired":          "never returned: the machine's verdict when its request timed out under an answer that failed",
