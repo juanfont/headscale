@@ -5000,7 +5000,7 @@ func TestRegistrationRefusesAKeyEndedAfterItsCheck(t *testing.T) {
 					view, ok := s.GetNodeByID(node.ID())
 					require.True(t, ok)
 
-					reauth, err := pakReregister(view, pak, req.NodeKey, time.Now())
+					reauth, err := pakReregister(view, pak, req.NodeKey, true, time.Now())
 					require.NoError(t, err)
 					require.True(t, reauth, "precondition: the login writes the key")
 

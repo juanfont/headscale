@@ -195,13 +195,6 @@ var ErrExpiryExtension = errors.New("extending key is not allowed")
 // ErrNodeKeyNotCurrent is returned when a map request uses a replaced node key.
 var ErrNodeKeyNotCurrent = errors.New("node key is no longer current")
 
-// ErrAmbiguousNodeOwnership is returned when a machine key maps to a set of
-// nodes from which the correct one to update or convert cannot be determined:
-// multiple user-owned candidates for a tagged conversion, or a tagged node and
-// a user-owned node coexisting (impossible per validateNodeOwnership). The
-// registration is rejected rather than mutating an arbitrarily-picked node.
-var ErrAmbiguousNodeOwnership = errors.New("machine key maps to ambiguous node ownership")
-
 // sshCheckPair identifies a (source, destination) node pair for
 // SSH check auth tracking.
 type sshCheckPair struct {
@@ -1608,8 +1601,13 @@ func sameKeyRef(a, b *types.Node) bool {
 func (s *State) persistNodeAndRefreshPolicy(
 	node types.NodeView,
 	genBefore uint64,
+	extraColumns ...string,
 ) (types.NodeView, change.Change, error) {
-	fresh, err := s.persistNode(node)
+	fresh, err := s.persistNodeWith(
+		node,
+		append(slices.Clone(nodeUpdateColumns), extraColumns...),
+		nil,
+	)
 	if err != nil {
 		return types.NodeView{}, nodeWriteFailed(
 			node.ID(),
@@ -1851,13 +1849,9 @@ func (s *State) GetNodeByNodeKey(nodeKey key.NodePublic) (types.NodeView, bool) 
 	return s.nodeStore.GetNodeByNodeKey(nodeKey)
 }
 
-// GetNodesByMachineKeyAllUsers returns every node sharing the machine key,
-// keyed by owning UserID (tagged nodes under UserID(0)). See
-// [NodeStore.GetNodesByMachineKeyAllUsers].
-func (s *State) GetNodesByMachineKeyAllUsers(
-	machineKey key.MachinePublic,
-) map[types.UserID]types.NodeView {
-	return s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey)
+// GetNodesByMachineKey returns every node sharing the machine key, by ID.
+func (s *State) GetNodesByMachineKey(machineKey key.MachinePublic) []types.NodeView {
+	return s.nodeStore.GetNodesByMachineKey(machineKey)
 }
 
 // ResolveNode looks up a node by numeric ID, IPv4/IPv6 address, given
@@ -2554,6 +2548,13 @@ func (s *State) setNodeTags(
 		false,
 		func(node *types.Node) error {
 			node.Tags = validatedTags
+
+			// The user keeps the right to log the node in again, as on
+			// Tailscale SaaS; a node older than the record gets it here.
+			if node.UserID != nil {
+				node.CreatedByUserID = new(*node.UserID)
+			}
+
 			// Tagged nodes are owned by their tags, not a user.
 			node.UserID = nil
 			node.User = nil
@@ -2565,7 +2566,7 @@ func (s *State) setNodeTags(
 		return types.NodeView{}, change.Change{}, nodeWriteRefused(nodeID, err)
 	}
 
-	nodeView, c, err := s.persistNodeAndRefreshPolicy(n, genBefore)
+	nodeView, c, err := s.persistNodeAndRefreshPolicy(n, genBefore, "CreatedByUserID")
 	if err != nil {
 		return nodeView, c, err
 	}
@@ -4151,10 +4152,8 @@ type authNodeUpdateParams struct {
 	User *types.User
 	// Overrides RegData.Expiry.
 	Expiry *time.Time
-	// Only used when IsConvertFromTag=true.
+	// Only used when the node is tagged.
 	RegisterMethod string
-	// Set true for tagged->user conversion. Affects RegisterMethod and expiry.
-	IsConvertFromTag bool
 }
 
 // sameOwner reports whether a and b have one owner: the same tag set for
@@ -4181,7 +4180,7 @@ func (s *State) applyAuthNodeUpdate(
 ) (types.NodeView, types.NodeView, error) {
 	regData := params.RegData
 	// Log the operation type
-	if params.IsConvertFromTag {
+	if params.ExistingNode.IsTagged() {
 		log.Info().
 			EmbedObject(params.ExistingNode).
 			Strs("old.tags", params.ExistingNode.Tags().AsSlice()).
@@ -4246,6 +4245,10 @@ func (s *State) applyAuthNodeUpdate(
 	before, updatedNodeView, err := s.persistThenPublish(
 		params.ExistingNode.ID(),
 		func(node *types.Node) error {
+			if !s.mayTake(userActor(authUser), node.View()) {
+				return ErrLoginNodeChanged
+			}
+
 			hostinfo := cmp.Or(node.Hostinfo.Clone(), &tailcfg.Hostinfo{})
 
 			hostinfo.Hostname = params.Hostname
@@ -4276,20 +4279,24 @@ func (s *State) applyAuthNodeUpdate(
 			// not appear offline before the client restarts its map stream.
 			node.LastSeen = new(time.Now())
 
-			// On conversion (tagged → user) we set the new register method.
-			// On plain reauth we preserve the existing node.RegisterMethod;
-			// the cached RegistrationData no longer carries it because the
-			// producer never populated it.
-			if params.IsConvertFromTag {
-				node.RegisterMethod = params.RegisterMethod
-			}
-
 			// Track tagged status BEFORE processing tags
 			wasTagged := node.IsTagged()
 
-			// Process tags - may change node.Tags and node.UserID
-			// Tags were pre-validated, so this will always succeed (no rejected tags)
-			_ = s.processReauthTags(node, requestTags, params.User, oldTags)
+			// A login of a tagged node sets the new register method: the key it
+			// joined with no longer says who logged it in. On plain reauth we
+			// preserve the existing node.RegisterMethod; the cached
+			// RegistrationData no longer carries it because the producer never
+			// populated it.
+			if wasTagged {
+				node.RegisterMethod = params.RegisterMethod
+			}
+
+			// Process tags - may change node.Tags and node.UserID. An admin's
+			// tag change since the check above can take a tag back.
+			rejected := s.processReauthTags(node, requestTags, params.User, oldTags)
+			if len(rejected) > 0 {
+				return &TagsNotPermittedError{Tags: rejected}
+			}
 
 			// The login that keeps the device makes it its user's, as on
 			// Tailscale (tag-claim).
@@ -4365,7 +4372,7 @@ func (s *State) applyAuthNodeUpdate(
 	}
 
 	// Log completion
-	if params.IsConvertFromTag {
+	if before.IsTagged() {
 		log.Trace().
 			EmbedObject(updatedNodeView).
 			Msg("Tagged node converted to user-owned")
@@ -4383,6 +4390,10 @@ func (s *State) applyAuthNodeUpdate(
 // one, which the legacy APIs record as the owner and v0 apart; none for a
 // key a token made.
 func keyUser(k *types.PreAuthKey) *uint {
+	if k.CreatedByToken {
+		return nil
+	}
+
 	uid := cmp.Or(k.UserID, k.CreatedByUserID)
 	if uid == nil {
 		return nil
@@ -4901,29 +4912,6 @@ func (s *State) registerAuthRequest(
 
 	*by = user
 
-	all := s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey)
-	tagged := s.nodeStore.GetTaggedNodesByMachineKey(machineKey)
-
-	// Named conditions - describe WHAT we found, not HOW we check it.
-	existingNode, nodeExists := loginNode(
-		all,
-		tagged,
-		types.UserID(user.ID),
-		regData.NodeKey,
-		regData.OldNodeKey,
-	)
-
-	var existingNodeOtherUser types.NodeView
-
-	existingNodeOwnedByOtherUser := false
-
-	for uid, n := range all {
-		if isOtherUserOwnedNode(n, uid, types.UserID(user.ID)) {
-			existingNodeOtherUser = n
-			existingNodeOwnedByOtherUser = true
-		}
-	}
-
 	// Create logger with common fields for all auth operations
 	logger := log.With().
 		Str(zf.RegistrationID, authID.Hidden()).
@@ -4951,53 +4939,33 @@ func (s *State) registerAuthRequest(
 		committed error
 	)
 
-	if nodeExists && !existingNode.IsTagged() {
-		updateParams.ExistingNode = existingNode
+	var nodeExists bool
 
-		finalNode, before, err = s.applyAuthNodeUpdate(updateParams)
-		if err != nil {
-			return types.NodeView{}, s.policyChangeSince(genBefore), err
-		}
-
-		changed = reloginChanged(before, finalNode, time.Now())
-	} else if nodeExists {
-		updateParams.ExistingNode = existingNode
-		updateParams.IsConvertFromTag = true
-
-		finalNode, before, err = s.applyAuthNodeUpdate(updateParams)
-		if err != nil {
-			return types.NodeView{}, s.policyChangeSince(genBefore), err
-		}
-	} else if existingNodeOwnedByOtherUser {
-		oldUser := existingNodeOtherUser.User()
-
-		oldUserName := ""
-		if oldUser.Valid() {
-			oldUserName = oldUser.Name()
-		}
-
-		logger.Info().
-			Str(zf.ExistingNodeName, existingNodeOtherUser.Hostname()).
-			Uint64(zf.ExistingNodeID, existingNodeOtherUser.ID().Uint64()).
-			Str(zf.OldUser, oldUserName).
-			Msg("Creating new node for different user (same machine key exists for another user)")
-
-		finalNode, err = s.createNewNodeFromAuth(
-			logger,
-			user,
-			regData,
-			hostname,
-			hostinfo,
-			expiry,
-			registrationMethod,
-			approve,
-			existingNodeOtherUser,
+	for range loginAttempts {
+		updateParams.ExistingNode, nodeExists = s.nodeForLogin(
+			machineKey,
+			userActor(user.View()),
 		)
-		if err != nil && !finalNode.Valid() {
-			return types.NodeView{}, s.policyChangeSince(genBefore), err
+		if !nodeExists {
+			err = nil
+
+			break
 		}
 
-		committed = err
+		finalNode, before, err = s.applyAuthNodeUpdate(updateParams)
+		if !choosesAgain(err) {
+			break
+		}
+	}
+
+	if err != nil {
+		return types.NodeView{}, s.policyChangeSince(genBefore), err
+	}
+
+	if nodeExists {
+		if !before.IsTagged() {
+			changed = reloginChanged(before, finalNode, time.Now())
+		}
 	} else {
 		finalNode, err = s.createNewNodeFromAuth(
 			logger,
@@ -5008,7 +4976,7 @@ func (s *State) registerAuthRequest(
 			expiry,
 			registrationMethod,
 			approve,
-			types.NodeView{},
+			s.siblingNode(machineKey, logger),
 		)
 		if err != nil && !finalNode.Valid() {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
@@ -5099,146 +5067,6 @@ func (s *State) createNewNodeFromAuth(
 	})
 }
 
-// findExistingNodeForPAK prefers a tagged node presenting its current node key
-// even when the auth key names another node on the machine. Otherwise the
-// auth key determines which node can reauthenticate.
-func (s *State) findExistingNodeForPAK(
-	machineKey key.MachinePublic,
-	pak *types.PreAuthKey,
-	nodeKey, oldNodeKey key.NodePublic,
-) (types.NodeView, bool, error) {
-	all := s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey)
-	tagged, hasTagged := machineTaggedNode(
-		s.nodeStore.GetTaggedNodesByMachineKey(machineKey),
-		nodeKey,
-		oldNodeKey,
-	)
-
-	// A tagged key, whether or not it records its creator, re-registers the
-	// same machine regardless of how it is currently owned. An existing tagged node is a plain re-registration. A
-	// single user-owned node is converted to tagged in place (handled by the
-	// caller). More than one user-owned node is ambiguous - we cannot know
-	// which to convert - so reject rather than convert an arbitrary one and
-	// orphan the rest.
-	if pak.IsTagged() {
-		if hasTagged {
-			return tagged, true, nil
-		}
-
-		var userOwned types.NodeView
-
-		count := 0
-
-		for uid, node := range all {
-			if uid != 0 && !node.IsTagged() {
-				userOwned = node
-				count++
-			}
-		}
-
-		switch count {
-		case 0:
-			return types.NodeView{}, false, nil
-		case 1:
-			return userOwned, true, nil
-		default:
-			return types.NodeView{}, false, ErrAmbiguousNodeOwnership
-		}
-	}
-
-	if pak.User != nil {
-		// Under its own node key the machine's tagged node is that node
-		// restarting, whatever key it sends (#3312), even beside a node of the
-		// key's user; pakReregister lets that key only wake it.
-		if hasTagged && tagged.NodeKey() == nodeKey {
-			return tagged, true, nil
-		}
-
-		node, ok := all[types.UserID(pak.User.ID)]
-		if !ok {
-			// The machine's tagged node, when the key speaks for it.
-			node, ok = tagged, hasTagged && pak.CanReauthenticate(tagged)
-		}
-
-		return node, ok, nil
-	}
-
-	return types.NodeView{}, false, nil
-}
-
-// LoginNode returns the node that a login by userID on machineKey
-// re-authenticates. False means the login adds a new device.
-func (s *State) LoginNode(
-	regData *types.RegistrationData,
-	userID types.UserID,
-) (types.NodeView, bool) {
-	return loginNode(
-		s.nodeStore.GetNodesByMachineKeyAllUsers(regData.MachineKey),
-		s.nodeStore.GetTaggedNodesByMachineKey(regData.MachineKey),
-		userID,
-		regData.NodeKey,
-		regData.OldNodeKey,
-	)
-}
-
-// loginNode picks, from a machine's nodes, the one a login by userID
-// re-authenticates: the user's own node, else the machine's tagged node when
-// the user can claim it. A tagged node that joined by login records no former
-// owner, so any login re-authenticates it, as before; the tags the login asks
-// for decide whether it stays tagged. Otherwise another user's login on a
-// tagged machine adds a device for that user beside it, as on Tailscale SaaS.
-func loginNode(
-	all map[types.UserID]types.NodeView,
-	tagged []types.NodeView,
-	userID types.UserID,
-	presented ...key.NodePublic,
-) (types.NodeView, bool) {
-	if node, ok := all[userID]; ok {
-		return node, true
-	}
-
-	if node, ok := machineTaggedNode(
-		tagged,
-		presented...); ok &&
-		canClaimTaggedNode(node, userID) {
-		return node, true
-	}
-
-	return types.NodeView{}, false
-}
-
-// machineTaggedNode picks, from a machine's tagged nodes, the one a client
-// is: the node holding a key it presents, as node keys identify a node, or
-// the machine's only tagged node. Several, none of them presented, name no
-// node.
-func machineTaggedNode(
-	tagged []types.NodeView,
-	presented ...key.NodePublic,
-) (types.NodeView, bool) {
-	for _, n := range tagged {
-		for _, k := range presented {
-			if !k.IsZero() && n.NodeKey() == k {
-				return n, true
-			}
-		}
-	}
-
-	if len(tagged) == 1 {
-		return tagged[0], true
-	}
-
-	return types.NodeView{}, false
-}
-
-func isOtherUserOwnedNode(node types.NodeView, ownerID, userID types.UserID) bool {
-	return ownerID != 0 && ownerID != userID && !node.IsTagged()
-}
-
-func canClaimTaggedNode(node types.NodeView, userID types.UserID) bool {
-	return node.IsTagged() &&
-		(node.ClaimableBy(userID) || node.RegisterMethod() != util.RegisterMethodAuthKey)
-}
-
 // pakReregister reports whether re-registering n with pak at now logs it in
 // (true) or only wakes it (false). As on Tailscale SaaS, the machine and node
 // keys prove a node's identity and a pre-auth key only authorises a new node
@@ -5249,12 +5077,14 @@ func canClaimTaggedNode(node types.NodeView, userID types.UserID) bool {
 // reregisterNodeWithPAK). A new node key needs a valid key that speaks for
 // the node; an expired node is asked for one first.
 //
-// It is a pure function of the node so the NodeStore writer can decide again
-// on the node it actually replaces.
+// It is a pure function of the node, and mayTake of whether the key may take
+// it ([State.mayTake]), so the write can decide again on the node it actually
+// replaces.
 func pakReregister(
 	n types.NodeView,
 	pak *types.PreAuthKey,
 	nodeKey key.NodePublic,
+	mayTake bool,
 	now time.Time,
 ) (bool, error) {
 	if n.NodeKey() == nodeKey {
@@ -5270,8 +5100,8 @@ func pakReregister(
 		return false, err
 	}
 
-	if !pak.CanReauthenticate(n) {
-		return false, types.PAKError("authkey cannot re-authenticate this node")
+	if !mayTake {
+		return false, ErrLoginNodeChanged
 	}
 
 	return true, nil
@@ -5330,8 +5160,34 @@ func requestedTagsErrorTakesPrecedence(tagsErr, keyErr error, reauth bool) bool 
 		(reauth || keyErr != nil)
 }
 
-//nolint:gocyclo // sequential validation/update/create paths with security-sensitive ordering
+// HandleNodeFromPreAuthKey registers the client of machineKey with the auth
+// key it sends: it wakes the node its node key names, or logs in.
 func (s *State) HandleNodeFromPreAuthKey(
+	regReq tailcfg.RegisterRequest,
+	machineKey key.MachinePublic,
+) (types.NodeView, change.Change, error) {
+	var (
+		node types.NodeView
+		c    change.Change
+		err  error
+	)
+
+	for range loginAttempts {
+		var attempt change.Change
+
+		node, attempt, err = s.registerWithPreAuthKey(regReq, machineKey)
+		c = c.Merge(attempt)
+
+		if !choosesAgain(err) {
+			break
+		}
+	}
+
+	return node, c, err
+}
+
+//nolint:gocyclo // sequential validation/update/create paths with security-sensitive ordering
+func (s *State) registerWithPreAuthKey(
 	regReq tailcfg.RegisterRequest,
 	machineKey key.MachinePublic,
 ) (types.NodeView, change.Change, error) {
@@ -5372,22 +5228,20 @@ func (s *State) HandleNodeFromPreAuthKey(
 
 	requestedTags, tagsErr := s.requestedTagsForPreAuthKey(regReq.Hostinfo, pak)
 
-	existingNodeSameUser, existsSameUser, err := s.findExistingNodeForPAK(
-		machineKey,
-		pak,
-		regReq.NodeKey,
-		regReq.OldNodeKey,
-	)
-	if err != nil {
-		return types.NodeView{}, s.policyChangeSince(genBefore), err
-	}
+	existingNode, nodeExists := s.nodeForKey(machineKey, pak, regReq.NodeKey)
 
 	// This decision is only an early reject that keeps a key error ahead of
 	// ErrNodeKeyInUse. An in-place re-registration decides again in the
 	// NodeStore writer, on the node it replaces; see reregisterNodeWithPAK.
 	reauth := true
-	if existsSameUser {
-		reauth, err = pakReregister(existingNodeSameUser, pak, regReq.NodeKey, time.Now())
+	if nodeExists {
+		reauth, err = pakReregister(
+			existingNode,
+			pak,
+			regReq.NodeKey,
+			true, // as nodeForKey chose it
+			time.Now(),
+		)
 	} else {
 		err = pak.Validate()
 	}
@@ -5437,11 +5291,9 @@ func (s *State) HandleNodeFromPreAuthKey(
 
 	var before types.NodeView
 
-	// A restart preserves the node's identity even when the auth key belongs
-	// to a user who owns another node on this machine.
-	if existsSameUser && existingNodeSameUser.Valid() {
+	if nodeExists {
 		finalNode, before, err = s.reregisterNodeWithPAK(
-			existingNodeSameUser,
+			existingNode,
 			pak,
 			requestedTags,
 			regReq,
@@ -5455,45 +5307,6 @@ func (s *State) HandleNodeFromPreAuthKey(
 
 		changed = reloginChanged(before, finalNode, time.Now())
 	} else {
-		// Node does not exist for this user with this machine key.
-		// For a user-owned key, check whether the machine key is already held
-		// by a node belonging to a different user (tags-only keys skip this;
-		// tagged nodes have no owning user). Any such node yields the same
-		// outcome - create a new node for the new user, do not transfer - so a
-		// single representative is enough.
-		var differentUserNode types.NodeView
-
-		belongsToDifferentUser := false
-
-		if pak.User != nil {
-			for uid, node := range s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey) {
-				if isOtherUserOwnedNode(node, uid, types.UserID(pak.User.ID)) {
-					differentUserNode = node
-					belongsToDifferentUser = true
-				}
-			}
-		}
-
-		if belongsToDifferentUser {
-			// Node exists but belongs to a different user.
-			// Create a new node for the new user (do not transfer).
-			oldUser := differentUserNode.User()
-
-			oldUserName := ""
-			if oldUser.Valid() {
-				oldUserName = oldUser.Name()
-			}
-
-			log.Info().
-				Caller().
-				Str(zf.ExistingNodeName, differentUserNode.Hostname()).
-				Uint64(zf.ExistingNodeID, differentUserNode.ID().Uint64()).
-				Str(zf.MachineKey, machineKey.ShortString()).
-				Str(zf.OldUser, oldUserName).
-				Str(zf.NewUser, pak.Username()).
-				Msg("Creating new node for different user (same machine key exists for another user)")
-		}
-
 		// This is a new node - create it
 		// For user-owned keys: create for the user
 		// For tags-only keys: create as tagged node (createAndSaveNewNode handles this via PreAuthKey)
@@ -5528,7 +5341,7 @@ func (s *State) HandleNodeFromPreAuthKey(
 			RegisterMethod:         util.RegisterMethodAuthKey,
 			PreAuthKey:             pak,
 			Tags:                   requestedTags,
-			ExistingNodeForNetinfo: differentUserNode,
+			ExistingNodeForNetinfo: s.siblingNode(machineKey, log.Logger),
 		})
 		if err != nil {
 			c := s.policyChangeSince(genBefore)
@@ -5626,10 +5439,10 @@ func shouldConsumePreAuthKey(pak *types.PreAuthKey) bool {
 // expiry, a node key reconcile, a retag or a deletion can land in between, and
 // the key or the node can expire. So the write decides whether the key must be
 // valid on the node as it reads it under persistMu, at its own clock, and
-// leaves the node untouched when it is not. existingNodeSameUser is used only
+// leaves the node untouched when it is not. existingNode is used only
 // for its ID and for logging. It also returns the node the publish replaced.
 func (s *State) reregisterNodeWithPAK(
-	existingNodeSameUser types.NodeView,
+	existingNode types.NodeView,
 	pak *types.PreAuthKey,
 	requestedTags []string,
 	regReq tailcfg.RegisterRequest,
@@ -5639,10 +5452,10 @@ func (s *State) reregisterNodeWithPAK(
 ) (types.NodeView, types.NodeView, error) {
 	log.Trace().
 		Caller().
-		Str(zf.NodeName, existingNodeSameUser.Hostname()).
-		Uint64(zf.NodeID, existingNodeSameUser.ID().Uint64()).
+		Str(zf.NodeName, existingNode.Hostname()).
+		Uint64(zf.NodeID, existingNode.ID().Uint64()).
 		Str(zf.MachineKey, machineKey.ShortString()).
-		Str(zf.NodeKey, existingNodeSameUser.NodeKey().ShortString()).
+		Str(zf.NodeKey, existingNode.NodeKey().ShortString()).
 		Str(zf.UserName, pak.Username()).
 		Msg("Node re-registering with existing machine key and user, updating in place")
 
@@ -5670,7 +5483,7 @@ func (s *State) reregisterNodeWithPAK(
 	var siblings []types.NodeID
 
 	before, updatedNodeView, err := s.persistThenPublish(
-		existingNodeSameUser.ID(),
+		existingNode.ID(),
 		func(node *types.Node) error {
 			written = node
 
@@ -5679,11 +5492,17 @@ func (s *State) reregisterNodeWithPAK(
 
 			prior := node.Clone()
 
-			reauth, authErr = pakReregister(node.View(), pak, regReq.NodeKey, now)
+			reauth, authErr = pakReregister(
+				node.View(),
+				pak,
+				regReq.NodeKey,
+				s.mayTake(keyActor(pak), node.View()),
+				now,
+			)
 			if authErr != nil {
 				log.Debug().
 					Caller().
-					Uint64(zf.NodeID, existingNodeSameUser.ID().Uint64()).
+					Uint64(zf.NodeID, existingNode.ID().Uint64()).
 					Str(zf.MachineKey, machineKey.ShortString()).
 					Uint64(zf.AuthKeyID, pak.ID).
 					Err(authErr).

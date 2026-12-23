@@ -2381,10 +2381,10 @@ func TestAuthenticationFlows(t *testing.T) {
 			},
 		},
 		// TEST: Re-authentication with different user's auth key
-		// WHAT: Tests node transfer when re-authenticating with a different user's auth key
-		// INPUT: Node registered with user1's auth key, re-authenticates with user2's auth key
-		// EXPECTED: Node is transferred to user2 (updates UserID and related fields)
-		// WHY: Validates device reassignment scenarios where a machine moves between users
+		// WHAT: Another user's auth key under a new node key, as a client that
+		// logs in again sends
+		// EXPECTED: A new node for user2 beside user1's
+		// WHY: A user never takes another user's untagged node
 		{
 			name: "reauth_existing_node_different_user_auth_key",
 			//nolint:thelper
@@ -2446,7 +2446,7 @@ func TestAuthenticationFlows(t *testing.T) {
 					Auth: &tailcfg.RegisterResponseAuth{
 						AuthKey: user2AuthKey,
 					},
-					NodeKey: nodeKey1.Public(),
+					NodeKey: key.NewNode().Public(),
 					Hostinfo: &tailcfg.Hostinfo{
 						Hostname: "context-node-user2",
 					},
@@ -2461,7 +2461,7 @@ func TestAuthenticationFlows(t *testing.T) {
 				assert.False(t, resp.NodeKeyExpired)
 
 				// Verify NEW node was created for user2
-				node2, found := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(2)]
+				node2, found := userNode(app, machineKey1.Public(), types.UserID(2))
 				require.True(t, found, "new node should exist for user2")
 				assert.Equal(
 					t,
@@ -2479,7 +2479,7 @@ func TestAuthenticationFlows(t *testing.T) {
 				)
 
 				// Verify original node still exists for user1
-				node1, found := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(1)]
+				node1, found := userNode(app, machineKey1.Public(), types.UserID(1))
 				require.True(t, found, "original node should still exist for user1")
 				assert.Equal(
 					t,
@@ -2572,7 +2572,7 @@ func TestAuthenticationFlows(t *testing.T) {
 			//nolint:thelper
 			validate: func(t *testing.T, resp *tailcfg.RegisterResponse, app *Headscale) {
 				// User1's original node should STILL exist (not transferred)
-				node1, found1 := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(1)]
+				node1, found1 := userNode(app, machineKey1.Public(), types.UserID(1))
 				require.True(t, found1, "user1's original node should still exist")
 				assert.Equal(
 					t,
@@ -2588,7 +2588,7 @@ func TestAuthenticationFlows(t *testing.T) {
 				)
 
 				// User2 should have a NEW node created
-				node2, found2 := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(2)]
+				node2, found2 := userNode(app, machineKey1.Public(), types.UserID(2))
 				require.True(t, found2, "user2 should have new node created")
 				assert.Equal(
 					t,
@@ -3978,7 +3978,7 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 			Auth: &tailcfg.RegisterResponseAuth{
 				AuthKey: newPak1.Key,
 			},
-			NodeKey: node.nodeKey.Public(),
+			NodeKey: key.NewNode().Public(), // a client that logged out makes a new one
 			Hostinfo: &tailcfg.Hostinfo{
 				Hostname: node.hostname,
 			},
@@ -4030,7 +4030,11 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 	for i := range 2 {
 		node := nodes[i]
 		// User1's original nodes should still be owned by user1
-		registeredNode, found := app.state.GetNodesByMachineKeyAllUsers(node.machineKey.Public())[types.UserID(user1.ID)]
+		registeredNode, found := userNode(
+			app,
+			node.machineKey.Public(),
+			types.UserID(user1.ID),
+		)
 		require.True(
 			t,
 			found,
@@ -4054,7 +4058,11 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 	for i := 2; i < 4; i++ {
 		node := nodes[i]
 		// User2's original nodes should still be owned by user2
-		registeredNode, found := app.state.GetNodesByMachineKeyAllUsers(node.machineKey.Public())[types.UserID(user2.ID)]
+		registeredNode, found := userNode(
+			app,
+			node.machineKey.Public(),
+			types.UserID(user2.ID),
+		)
 		require.True(
 			t,
 			found,
@@ -4081,7 +4089,7 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 	for i := 2; i < 4; i++ {
 		node := nodes[i]
 		// Should be able to find a node with user1 and this machine key (the new one)
-		newNode, found := app.state.GetNodesByMachineKeyAllUsers(node.machineKey.Public())[types.UserID(user1.ID)]
+		newNode, found := userNode(app, node.machineKey.Public(), types.UserID(user1.ID))
 		require.True(
 			t,
 			found,
@@ -4144,7 +4152,7 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 	require.True(t, resp1.MachineAuthorized, "Should be authorized via pre-auth key")
 
 	// Verify node exists for user1
-	user1Node, found := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user1.ID)]
+	user1Node, found := userNode(app, machineKey.Public(), types.UserID(user1.ID))
 	require.True(t, found, "Node should exist for user1")
 	require.Equal(t, user1.ID, user1Node.UserID().Get(), "Node should belong to user1")
 	user1NodeID := user1Node.ID()
@@ -4160,7 +4168,7 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 	require.NoError(t, err)
 
 	// Verify node is expired
-	user1Node, found = app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user1.ID)]
+	user1Node, found = userNode(app, machineKey.Public(), types.UserID(user1.ID))
 	require.True(t, found, "Node should still exist after logout")
 	require.True(t, user1Node.IsExpired(), "Node should be expired after logout")
 	t.Logf("✓ User1 node expired (logged out)")
@@ -4209,7 +4217,11 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 
 	t.Run("user1_original_node_still_exists", func(t *testing.T) {
 		// User1's original node should STILL exist (not transferred to user2)
-		user1NodeAfter, found1 := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user1.ID)]
+		user1NodeAfter, found1 := userNode(
+			app,
+			machineKey.Public(),
+			types.UserID(user1.ID),
+		)
 		assert.True(
 			t,
 			found1,
@@ -4244,7 +4256,7 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 
 	t.Run("user2_has_new_node_created", func(t *testing.T) {
 		// User2 should have a NEW node created (not transfer from user1)
-		user2Node, found2 := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user2.ID)]
+		user2Node, found2 := userNode(app, machineKey.Public(), types.UserID(user2.ID))
 		assert.True(t, found2, "User2 should have a new node created")
 
 		if !found2 {
@@ -4302,8 +4314,16 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 
 	t.Run("both_nodes_share_machine_key", func(t *testing.T) {
 		// Both nodes should have the same machine key (same physical device)
-		user1NodeFinal, found1 := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user1.ID)]
-		user2NodeFinal, found2 := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user2.ID)]
+		user1NodeFinal, found1 := userNode(
+			app,
+			machineKey.Public(),
+			types.UserID(user1.ID),
+		)
+		user2NodeFinal, found2 := userNode(
+			app,
+			machineKey.Public(),
+			types.UserID(user2.ID),
+		)
 
 		require.True(t, found1, "User1 node should exist")
 		require.True(t, found2, "User2 node should exist")
@@ -4621,7 +4641,7 @@ func TestFollowupAcrossApprovalIsRegistered(t *testing.T) {
 		"a decided login must not be approved again",
 	)
 
-	_, found = app.state.GetNodesByMachineKeyAllUsers(machineKey)[types.UserID(other.ID)]
+	_, found = userNode(app, machineKey, types.UserID(other.ID))
 	assert.False(t, found)
 }
 
@@ -6678,4 +6698,19 @@ func TestDelayedLogoutKeepsReregisteredNode(t *testing.T) {
 			)
 		})
 	}
+}
+
+// userNode is the user-owned node of user on machine.
+func userNode(
+	app *Headscale,
+	machine key.MachinePublic,
+	user types.UserID,
+) (types.NodeView, bool) {
+	for _, n := range app.state.GetNodesByMachineKey(machine) {
+		if !n.IsTagged() && n.TypedUserID() == user {
+			return n, true
+		}
+	}
+
+	return types.NodeView{}, false
 }

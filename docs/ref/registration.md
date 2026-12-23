@@ -140,6 +140,28 @@ best suited for automation.
     The registration of a tagged node is complete and it should be listed as "online" in the output of
     `headscale nodes list`. The `OWNER` column displays the tags that own the node.
 
+## Log in again on the same device
+
+A device can hold several nodes, one for each `tailscale` profile that logged in on it. A new login on the device takes
+over an existing node instead of adding one if the user of the login:
+
+- was the last to log that node in, or
+- owns every tag of that node in [`tagOwners`](https://tailscale.com/docs/reference/syntax/policy-file#tag-owners). A tag
+  that owns a tag does not count.
+
+If several nodes qualify, the login takes the oldest one. If none does, it adds a new node and leaves the others alone.
+The node keeps its ID and its addresses. It then belongs to the user, or to the tags of the auth key or
+`--advertise-tags`.
+
+The user of a login with an auth key is the user the key belongs to, or the user who made a tagged key:
+
+- A tagged key made with `headscale auth keys create tag:<TAG>` has no user. It takes over only a node that another such
+  key made.
+- A key made by an [OAuth client](api.md) always adds a new node.
+
+A client that restarts and kept its state is not a new login. It stays the node it was, even if it sends an auth key that
+is used, expired or revoked.
+
 ## Device approval
 
 With device approval a new device registers but waits until an administrator approves it. It is off by default. Turn it

@@ -431,6 +431,39 @@ func TestNodeRenameCommand(t *testing.T) {
 	assert.Contains(t, listAllAfterRenameAttempt[4].Name, "node-5")
 }
 
+// assertTaggedNodeBeside: a key for tags records no user, so its login takes no
+// node of user's. The device's old node stays as the logout left it, and the
+// tagged node is a new one beside it.
+func assertTaggedNodeBeside(
+	c *assert.CollectT,
+	headscale ControlServer,
+	userNodeID, user string,
+	tags []string,
+) {
+	nodes, err := headscale.ListNodes()
+	require.NoError(c, err)
+	require.Len(c, nodes, 2, "the user's node and the tagged one")
+
+	old, tagged := nodes[0], nodes[1]
+	if old.Id != userNodeID {
+		old, tagged = tagged, old
+	}
+
+	assert.Equal(c, userNodeID, old.Id)
+	assert.Equal(c, user, integrationutil.OwnerUser(old.Owner).Name)
+	assert.True(
+		c,
+		old.Expired,
+		"the user's node stays logged out",
+	)
+	assert.True(
+		c,
+		tagged.Owner.MustGet().User.IsNull(),
+		"a tagged node has no user: its tags own it",
+	)
+	assert.ElementsMatch(c, tags, integrationutil.OwnerTags(tagged.Owner))
+}
+
 func TestPreAuthKeyCorrectUserLoggedInCommand(t *testing.T) {
 	IntegrationSkip(t)
 
@@ -556,37 +589,13 @@ func TestPreAuthKeyCorrectUserLoggedInCommand(t *testing.T) {
 	}, integrationutil.StatusReadyTimeout, 2*time.Second)
 
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
-		var err error
-
-		listNodes, err = headscale.ListNodes()
-		assert.NoError(ct, err)
-		// A tagged key converts the machine's user-owned node in place,
-		// whoever made the key, so its tags own it.
-		assert.Len(
+		assertTaggedNodeBeside(
 			ct,
-			listNodes,
-			1,
-			"Should still have 1 node after re-login with a tagged key",
+			headscale,
+			userNodeID,
+			user1,
+			[]string{"tag:test1", "tag:test2"},
 		)
-
-		if len(listNodes) == 1 {
-			assert.Equal(
-				ct,
-				userNodeID,
-				listNodes[0].Id,
-				"The node should be converted, not replaced",
-			)
-			assert.True(
-				ct,
-				listNodes[0].Owner.MustGet().User.IsNull(),
-				"a tagged node has no user: its tags own it",
-			)
-			assert.ElementsMatch(
-				ct,
-				[]string{"tag:test1", "tag:test2"},
-				integrationutil.OwnerTags(listNodes[0].Owner),
-			)
-		}
 	}, integrationutil.ScaledTimeout(20*time.Second), 1*time.Second)
 }
 
@@ -702,30 +711,14 @@ func TestTaggedNodesCLIOutput(t *testing.T) {
 		)
 	}, integrationutil.StatusReadyTimeout, 2*time.Second)
 
-	// A tagged key converts the machine's user-owned node in place.
 	assert.EventuallyWithT(t, func(ct *assert.CollectT) {
-		listNodes, err := headscale.ListNodes()
-		assert.NoError(ct, err)
-		assert.Len(
+		assertTaggedNodeBeside(
 			ct,
-			listNodes,
-			1,
-			"Should still have 1 node after re-login with tagged key",
+			headscale,
+			userNodeID,
+			user1,
+			[]string{"tag:test1", "tag:test2"},
 		)
-
-		if len(listNodes) == 1 {
-			assert.Equal(
-				ct,
-				userNodeID,
-				listNodes[0].Id,
-				"The node should be converted, not replaced",
-			)
-			assert.True(
-				ct,
-				listNodes[0].Owner.MustGet().User.IsNull(),
-				"a tagged node has no user: its tags own it",
-			)
-		}
 	}, integrationutil.ScaledTimeout(20*time.Second), 1*time.Second)
 
 	// Test: tailscale status names a tagged node, not "userid:<n>". This is the

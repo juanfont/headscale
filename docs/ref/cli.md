@@ -618,7 +618,7 @@ headscale nodes expire mynode
 
 ### headscale nodes approve
 
-Let the device of a node join the tailnet. A device that waits for approval is registered but reaches no peer. Every node registered from the same device, one for each user that logged in on it, is approved with it. nodes list `--filter` approved=false shows the nodes that wait.
+Let the device of a node join the tailnet. A device that waits for approval is registered but reaches no peer. Every node registered from the same device is approved with it. nodes list `--filter` approved=false shows the nodes that wait.
 
 With `-o` json the command prints the node after the change.
 

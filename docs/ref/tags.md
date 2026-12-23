@@ -55,3 +55,7 @@ headscale auth register <AUTH_ID> <USER>
 ```
 
 All previously assigned tags get removed and the node is now owned by the user specified in the above command.
+
+The user must own every tag of the node in `tagOwners`, or be the last user who logged the node in. For any other user the
+login adds a new node and leaves the tagged one as it is, see
+[log in again on the same device](registration.md#log-in-again-on-the-same-device).

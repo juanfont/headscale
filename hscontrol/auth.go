@@ -538,7 +538,6 @@ func registrationDataFromRequest(
 	regData := &types.RegistrationData{
 		MachineKey: machineKey,
 		NodeKey:    req.NodeKey,
-		OldNodeKey: req.OldNodeKey,
 		Hostname:   hostname,
 		Hostinfo:   hostinfo,
 	}

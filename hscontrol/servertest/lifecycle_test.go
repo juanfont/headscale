@@ -447,7 +447,7 @@ func TestReloginKeepsNodeKeyUnlessForced(t *testing.T) {
 
 	assert.Len(
 		t,
-		srv.State().GetNodesByMachineKeyAllUsers(client.MachineKey()),
+		srv.State().GetNodesByMachineKey(client.MachineKey()),
 		1,
 		"relogin keeps one node per machine",
 	)
@@ -502,7 +502,7 @@ func TestLoginProfilesAndRestart(t *testing.T) {
 	)
 	assert.Empty(
 		t,
-		srv.State().GetNodesByMachineKeyAllUsers(refused.MachineKey()),
+		srv.State().GetNodesByMachineKey(refused.MachineKey()),
 		"a refused login leaves no node",
 	)
 
@@ -522,7 +522,7 @@ func TestLoginProfilesAndRestart(t *testing.T) {
 	)
 	assert.Len(
 		t,
-		srv.State().GetNodesByMachineKeyAllUsers(client.MachineKey()),
+		srv.State().GetNodesByMachineKey(client.MachineKey()),
 		2,
 		"another user's profile adds a node on the machine",
 	)

@@ -47,38 +47,6 @@ var reauthSkipReasons = map[string]string{
 	"ephemeral-lifecycle/late-expired/late-exp/text":        refusalText,
 	"ephemeral-lifecycle/late-expired/late-exp/legacy-text": refusalText,
 
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/devices":       ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/owner":         ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/node-key":      ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/expiry":        ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/expires":       ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/expiry-switch": ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/ephemeral":     ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/peer-obs":      ownerOverride,
-	"tag-claim/tc-thor-own-relogin/obs/filter":                ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/login-devices": ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/login-owner":   ownerOverride,
-
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/devices":       ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/owner":         ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/node-key":      ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/expiry":        ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/expires":       ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/expiry-switch": ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/ephemeral":     ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/peer-obs":      ownerOverride,
-	"tag-claim/tc-oc-own-relogin/obs/filter":              ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/login-devices": ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/login-owner":   ownerOverride,
-
-	"tag-claim/tc-self-kris-relogin/tc-self-kris/login-devices":    loginTagged,
-	"tag-claim/tc-self-kris-relogin/tc-self-kris/login-owner":      loginTagged,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/created-by":         ownerOverride,
-	"tag-claim/tc-thor-own-relogin/tc-thor-own/login-created-by":   ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/created-by":             ownerOverride,
-	"tag-claim/tc-oc-own-relogin/tc-oc-own/login-created-by":       ownerOverride,
-	"tag-claim/tc-self-kris-relogin/tc-self-kris/login-created-by": loginTagged,
-
 	"tag-claim/tc-adm-own-tags-relogin/tc-adm-own-tags/expires": expiryTimeKept,
 	"reauth-wake/wk-force-other-relogin/wk-force-other/expires": expiryTimeKept,
 
@@ -110,11 +78,7 @@ var reauthSkipReasons = map[string]string{
 }
 
 const (
-	ownerOverride = "OWNER_OVERRIDE: SaaS lets the tailnet Owner take back any tagged device; headscale has no " +
-		"Owner role, so only the user of the key the device joined with takes it back"
-	refusalText = "REFUSAL_TEXT: SaaS refuses a key by naming its ID; headscale says why the key is refused"
-	loginTagged = "LOGIN_TAGGED: a node tagged at an interactive join records no user, so any login takes it " +
-		"back; SaaS keeps the joining user as the device's user and gives anyone else a second device"
+	refusalText    = "REFUSAL_TEXT: SaaS refuses a key by naming its ID; headscale says why the key is refused"
 	expiryTimeKept = "EXPIRY_TIME_KEPT: SaaS drops the expiry time of a tagged device with key expiry off when " +
 		"another login rekeys it; headscale keeps the stored time, which may be one an admin set"
 	tagsAwake = "TAGS_AWAKE: SaaS takes the tags a node asks for under its own node key, with any key or none " +

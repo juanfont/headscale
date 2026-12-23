@@ -168,7 +168,7 @@ func TestAuthIDNotLogged(t *testing.T) {
 
 	// Each line that named an auth request is reached.
 	for _, line := range []string{
-		"starting node registration", "new followup node registration", "Creating new node for different user",
+		"starting node registration", "new followup node registration", "Creating new node: the login may take over no node",
 		"SSH check pending", "SSH check auth session missing", "auth session is not for SSH check",
 		"OIDC user is not the owner", "non-registration path", "registration path with auth request that is not",
 		"auth session expired before authorization", "src node has no user owner", "src node no longer exists",
