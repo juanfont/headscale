@@ -1291,8 +1291,21 @@ func TestBrowserLoginAskingForTagsTurnsKeyExpiryOff(t *testing.T) {
 // name and approved routes, and leaves the other nodes of the machine as they
 // are, those the user could have taken too (rules R4, R5 and R12).
 func TestTakeoverKeepsTheRest(t *testing.T) {
-	for _, by := range []string{"browser", "key"} {
-		t.Run(by, func(t *testing.T) {
+	for _, tt := range []struct {
+		by string
+		// The tags of the node before the login, and those the login asks for.
+		had, asks []string
+	}{
+		{"browser", nil, nil},
+		{"browser", nil, []string{"tag:member"}},
+		{"browser", []string{"tag:alice"}, nil},
+		{"browser", []string{"tag:alice"}, []string{"tag:member"}},
+		{"key", nil, nil},
+		{"key", nil, []string{"tag:member"}},
+		{"key", []string{"tag:alice"}, nil},
+		{"key", []string{"tag:alice"}, []string{"tag:member"}},
+	} {
+		t.Run(fmt.Sprintf("%s/%v to %v", tt.by, tt.had, tt.asks), func(t *testing.T) {
 			s, alice, bob := loginState(t)
 			mk := key.NewMachine().Public()
 
@@ -1324,7 +1337,7 @@ func TestTakeoverKeepsTheRest(t *testing.T) {
 				return nv.AsStruct(), row
 			}
 
-			taken := add(alice)
+			taken := add(alice, tt.had...)
 			others := []types.NodeID{
 				add(alice), add(alice, "tag:alice"), add(bob), add(bob, "tag:bob"),
 			}
@@ -1347,18 +1360,19 @@ func TestTakeoverKeepsTheRest(t *testing.T) {
 
 			var got types.NodeView
 
-			if by == "browser" {
-				got, err = s.loginForTest(mk, alice)
+			if tt.by == "browser" {
+				got, err = s.loginForTest(mk, alice, tt.asks...)
 			} else {
 				pak, kerr := s.CreatePreAuthKey(alice.TypedID(), false, false, nil, nil)
 				require.NoError(t, kerr)
 
-				got, err = s.keyLoginForTest(mk, pak.Key)
+				got, err = s.keyLoginForTest(mk, pak.Key, tt.asks...)
 			}
 
 			require.NoError(t, err)
 			require.Equal(t, taken, got.ID())
 			require.NotEqual(t, before.NodeKey, got.NodeKey())
+			require.ElementsMatch(t, tt.asks, got.Tags().AsSlice())
 
 			node, row := look(taken)
 			for _, n := range []*types.Node{node, row} {
