@@ -1,14 +1,17 @@
 package state
 
 import (
+	"fmt"
 	"net/netip"
+	"sync"
 	"testing"
 
 	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 )
@@ -68,59 +71,6 @@ func TestRouteApprovalWaitsForAnnouncement(t *testing.T) {
 		approved(),
 		"a new announcement runs approvers over every announced route",
 	)
-}
-
-// TestAutoApproveKeepsCurrentManualRoutes: registration approval runs on
-// the node the writer replaces, so an admin write that lands after the
-// caller read its view survives.
-func TestAutoApproveKeepsCurrentManualRoutes(t *testing.T) {
-	manual := netip.MustParsePrefix("10.0.0.0/24")
-	automatic := netip.MustParsePrefix("10.1.0.0/24")
-	addition := netip.MustParsePrefix("10.2.0.0/24")
-
-	for _, tt := range []struct {
-		name        string
-		replacement []netip.Prefix
-		want        []netip.Prefix
-	}{
-		{name: "revoke", want: []netip.Prefix{automatic}},
-		{name: "add", replacement: []netip.Prefix{manual, addition}, want: []netip.Prefix{manual, automatic, addition}},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			_, s, nodeID := persistTestSetup(t)
-			t.Cleanup(func() { _ = s.Close() })
-
-			_, err := s.SetPolicy([]byte(`{
-				"autoApprovers": {"routes": {"10.1.0.0/24": ["persist-user@"]}},
-				"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]
-			}`))
-			require.NoError(t, err)
-
-			_, ok := s.nodeStore.UpdateNode(nodeID, func(n *types.Node) {
-				n.Hostinfo = &tailcfg.Hostinfo{
-					RoutableIPs: []netip.Prefix{manual, automatic},
-				}
-			})
-			require.True(t, ok)
-
-			stale, _, err := s.SetApprovedRoutes(nodeID, []netip.Prefix{manual})
-			require.NoError(t, err)
-
-			_, _, err = s.SetApprovedRoutes(nodeID, tt.replacement)
-			require.NoError(t, err)
-
-			_, err = s.AutoApproveRoutes(stale)
-			require.NoError(t, err)
-
-			current, ok := s.GetNodeByID(nodeID)
-			require.True(t, ok)
-			assert.ElementsMatch(t, tt.want, current.ApprovedRoutes().AsSlice())
-
-			stored, err := s.db.GetNodeByID(nodeID)
-			require.NoError(t, err)
-			assert.ElementsMatch(t, tt.want, stored.ApprovedRoutes.List())
-		})
-	}
 }
 
 // TestRegistrationApprovesOnlyWithNewNodeKey: a registration runs route
@@ -229,7 +179,7 @@ func TestRegistrationApprovalComparesReplacedNode(t *testing.T) {
 
 	req := c.regReq
 	req.Hostinfo = hi.Clone()
-	node, replaced, err := s.reregisterNodeWithPAK(
+	_, _, err = s.reregisterNodeWithPAK(
 		stale,
 		stalePAK,
 		nil,
@@ -240,8 +190,6 @@ func TestRegistrationApprovalComparesReplacedNode(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	_, _, err = s.approveRoutesAfterRegistration(replaced, node, change.Change{})
-	require.NoError(t, err)
 	assert.Empty(t, approvedRoutes(t, s, c.node.ID()), "the admin revoke stands")
 }
 
@@ -436,4 +384,153 @@ func TestAdminTagChangeApprovesRoutes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []netip.Prefix{route}, node.ApprovedRoutes().AsSlice())
 	assert.Equal(t, []netip.Prefix{route}, approvedRoutes(t, s, id))
+}
+
+// TestApprovalIsPartOfTheWrite: a retag right after a login or another retag
+// finds the routes approved for the owner that write gave. With the approval in
+// a write of its own, the routes were judged for the new tag, which no order of
+// the two gives.
+func TestApprovalIsPartOfTheWrite(t *testing.T) {
+	route := netip.MustParsePrefix("10.0.1.0/24")
+
+	for _, tt := range []struct {
+		by    string
+		known bool
+	}{
+		{"key", false},
+		{"key", true},
+		{"browser", true},
+		{"tags", true},
+	} {
+		t.Run(fmt.Sprintf("%s/known=%t", tt.by, tt.known), func(t *testing.T) {
+			s := newRetagTestState(t)
+			alice := s.CreateUserForTest("alice")
+			require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+
+			_, err := s.SetPolicy([]byte(`{
+				"tagOwners": {"tag:none": [], "tag:router": []},
+				"autoApprovers": {"routes": {"10.0.0.0/8": ["alice@", "tag:router"]}}
+			}`))
+			require.NoError(t, err)
+
+			mk := key.NewMachine().Public()
+			hi := &tailcfg.Hostinfo{
+				Hostname:    "router",
+				RoutableIPs: []netip.Prefix{route},
+			}
+			pak, err := s.CreatePreAuthKey(alice.TypedID(), true, false, nil, nil)
+			require.NoError(t, err)
+
+			withKey := func(hi *tailcfg.Hostinfo) error {
+				_, _, err := s.HandleNodeFromPreAuthKey(
+					tailcfg.RegisterRequest{
+						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+						NodeKey:  key.NewNode().Public(),
+						Hostinfo: hi,
+					},
+					mk,
+				)
+
+				return err
+			}
+
+			node := func() types.NodeView {
+				for _, n := range s.ListNodes().All() {
+					if n.MachineKey() == mk {
+						return n
+					}
+				}
+
+				return types.NodeView{}
+			}
+
+			if tt.known {
+				require.NoError(t, withKey(&tailcfg.Hostinfo{Hostname: "router"}))
+
+				// Announced under a policy that approves nothing.
+				_, ok := s.nodeStore.UpdateNode(node().ID(), func(n *types.Node) {
+					n.Hostinfo = hi.Clone()
+				})
+				require.True(t, ok)
+			}
+
+			// The retag comes once the write is published: a login then asks
+			// for the users, and a tag write stores its row.
+			var (
+				retag  sync.Once
+				before = node()
+			)
+
+			callbacks := s.db.DB.Callback()
+
+			if tt.by == "tags" {
+				require.NoError(t, callbacks.Update().Before("gorm:update").Register(
+					"retag",
+					func(*gorm.DB) {
+						retag.Do(func() {
+							s.nodeStore.UpdateNode(before.ID(), func(n *types.Node) {
+								n.Tags = []string{"tag:none"}
+							})
+						})
+					},
+				))
+
+				_, _, err = s.SetNodeTags(before.ID(), []string{"tag:router"})
+				require.NoError(t, err)
+			} else {
+				require.NoError(t, callbacks.Query().Before("gorm:query").Register(
+					"retag",
+					func(tx *gorm.DB) {
+						n := node()
+						if tx.Statement.Table != "users" || !n.Valid() ||
+							before.Valid() && n.NodeKey() == before.NodeKey() {
+							return
+						}
+
+						retag.Do(func() {
+							done := make(chan error, 1)
+
+							go func() {
+								_, _, err := s.SetNodeTags(n.ID(), []string{"tag:none"})
+								done <- err
+							}()
+
+							assert.NoError(t, <-done)
+						})
+					},
+				))
+
+				if tt.by == "key" {
+					require.NoError(t, withKey(hi))
+				} else {
+					id := types.MustAuthID()
+					require.NoError(t, s.SetAuthCacheEntry(
+						id,
+						types.NewRegisterAuthRequest(&types.RegistrationData{
+							MachineKey: mk,
+							NodeKey:    key.NewNode().Public(),
+							Hostname:   "router",
+							Hostinfo:   &tailcfg.Hostinfo{Hostname: "router"},
+						}),
+					))
+
+					_, _, err = s.HandleNodeFromAuthPath(
+						id,
+						types.UserID(alice.ID),
+						nil,
+						util.RegisterMethodOIDC,
+					)
+					require.NoError(t, err)
+				}
+			}
+
+			after := node()
+			require.Equal(t, []string{"tag:none"}, after.Tags().AsSlice())
+			assert.Equal(t, []netip.Prefix{route}, after.ApprovedRoutes().AsSlice())
+
+			row, err := s.db.GetNodeByID(after.ID())
+			require.NoError(t, err)
+			assert.Equal(t, types.Prefixes{route}, row.ApprovedRoutes)
+		})
+	}
 }

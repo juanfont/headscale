@@ -2558,6 +2558,9 @@ func (s *State) setNodeTags(
 			node.UserID = nil
 			node.User = nil
 
+			// The new tags may approve announced routes, as on Tailscale SaaS.
+			s.approveAnnouncedRoutes(node)
+
 			return nil
 		},
 	)
@@ -2581,21 +2584,7 @@ func (s *State) setNodeTags(
 	// carries this origin.
 	c.OriginNode = nodeID
 
-	// The new tags may approve announced routes, as on Tailscale SaaS. This
-	// runs after the policy refresh above, which teaches the policy manager
-	// the node's new owner.
-	routesChange, err := s.AutoApproveRoutes(nodeView)
-	c = c.Merge(routesChange)
-
-	if fresh, ok := s.nodeStore.GetNode(nodeID); ok {
-		nodeView = fresh
-	}
-
-	if err != nil {
-		return nodeView, c, fmt.Errorf("auto approving routes: %w", err)
-	}
-
-	return nodeView, c, nil
+	return nodeView, c.Merge(approvalChange(existingNode, nodeView)), nil
 }
 
 // SetApprovedRoutes sets the network routes that a node is approved to advertise.
@@ -2974,47 +2963,6 @@ func (s *State) SetPolicy(pol []byte) (bool, error) {
 	_, changes, err := s.UpdatePolicy(pol)
 
 	return slices.ContainsFunc(changes, change.Change.IsBroadcastPolicyChange), err
-}
-
-// AutoApproveRoutes approves the announced routes the policy lets a node
-// approve, and drops the auto-approved routes it no longer announces.
-func (s *State) AutoApproveRoutes(nv types.NodeView) (change.Change, error) {
-	approved, changed := policy.ApproveRoutesWithPolicy(
-		s.polMan,
-		nv,
-		nv.ApprovedRoutes().AsSlice(),
-		nv.AnnouncedRoutes(),
-	)
-	withdrawn := nv.AutoApprovedRoutes().ContainsFunc(func(route netip.Prefix) bool {
-		return !views.SliceContains(nv.AnnouncedRoutes(), route)
-	})
-
-	if changed || withdrawn {
-		log.Debug().
-			EmbedObject(nv).
-			Strs("routes.announced", util.PrefixViewToString(nv.AnnouncedRoutes())).
-			Strs("routes.approved.old", util.PrefixViewToString(nv.ApprovedRoutes())).
-			Strs("routes.approved.new", util.PrefixesToString(approved)).
-			Msg("Single node auto-approval detected route changes")
-
-		// Recompute on the current node so an older view cannot undo an admin write.
-		_, c, err := s.updateApprovedRoutes(nv.ID(), "", func(n *types.Node) {
-			dropWithdrawnAutoApprovals(n)
-			s.approveAnnouncedRoutes(n)
-		})
-		if err != nil {
-			log.Error().
-				EmbedObject(nv).
-				Err(err).
-				Msg("Failed to persist auto-approved routes")
-
-			return c, err
-		}
-
-		return c, nil
-	}
-
-	return change.Change{}, nil
 }
 
 // approveAnnouncedRoutes approves the announced routes the policy lets n
@@ -4246,6 +4194,7 @@ func (s *State) applyAuthNodeUpdate(
 	before, updatedNodeView, err := s.persistThenPublish(
 		params.ExistingNode.ID(),
 		func(node *types.Node) error {
+			prior := node.Clone()
 			hostinfo := cmp.Or(node.Hostinfo.Clone(), &tailcfg.Hostinfo{})
 
 			hostinfo.Hostname = params.Hostname
@@ -4324,6 +4273,8 @@ func (s *State) applyAuthNodeUpdate(
 
 			// Route approvals stay on an owner change, as on Tailscale SaaS;
 			// autoApprovers only add.
+			s.approveForLogin(prior.View(), node)
+
 			return nil
 		},
 		func(node *types.Node) []string {
@@ -4526,6 +4477,9 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 	if nodeToRegister.GivenName == "" {
 		nodeToRegister.GivenName = dnsname.SanitizeHostname(nodeToRegister.Hostname)
 	}
+
+	// Before the node is stored, for the owner this login gives it.
+	s.approveAnnouncedRoutes(&nodeToRegister)
 
 	// New node - database first to get ID, then [NodeStore]
 	siblings, err := hsdb.Write(s.db.DB, func(tx *gorm.DB) ([]types.NodeID, error) {
@@ -5054,9 +5008,7 @@ func (s *State) registerAuthRequest(
 		c = change.FullUpdate()
 	}
 
-	nv, c, err := s.approveRoutesAfterRegistration(before, finalNode, c)
-
-	return nv, c, errors.Join(committed, err)
+	return finalNode, c.Merge(approvalChange(before, finalNode)), committed
 }
 
 func sortedPrefixes(p views.Slice[netip.Prefix]) []netip.Prefix {
@@ -5568,33 +5520,40 @@ func (s *State) HandleNodeFromPreAuthKey(
 		c = change.FullUpdate()
 	}
 
-	return s.approveRoutesAfterRegistration(before, finalNode, c)
+	return finalNode, c.Merge(approvalChange(before, finalNode)), nil
 }
 
-// approveRoutesAfterRegistration runs route auto-approval after a
-// registration whose NodeStore writer replaced before with node, merging its
-// change into c. As on Tailscale SaaS it runs for a new node, a new node key
-// or a change to the announced routes; a login that changes neither approves
-// nothing. before is what the writer replaced, not the caller's lookup, so an
-// announcement and an admin revoke landing in between do not count as a
-// change. It waits for the registration: the policy manager must know the
-// node's owner first.
-func (s *State) approveRoutesAfterRegistration(
-	before, node types.NodeView,
-	c change.Change,
-) (types.NodeView, change.Change, error) {
-	if registrationPreservesRouteInputs(before, node) {
-		return node, c, nil
+// approveForLogin gives n, which a login makes of before, the announced routes
+// that the policy lets its owner approve. As on Tailscale SaaS it does so for
+// a new node, a new node key or a change to the announced routes; a login that
+// changes neither approves nothing. It is part of the login's own write: after
+// it, a retag could have the routes judged for another owner.
+func (s *State) approveForLogin(before types.NodeView, n *types.Node) {
+	if registrationPreservesRouteInputs(before, n.View()) {
+		return
 	}
 
-	routesChange, err := s.AutoApproveRoutes(node)
-	c = c.Merge(routesChange)
+	dropWithdrawnAutoApprovals(n)
+	s.approveAnnouncedRoutes(n)
 
-	if err != nil {
-		return node, c, fmt.Errorf("auto approving routes: %w", err)
+	if len(n.AllApprovedRoutes()) == 0 {
+		n.Unhealthy = false
+	}
+}
+
+// approvalChange is what peers must learn of the routes that a write approved
+// or dropped: before is the node it replaced, invalid for a new one.
+func approvalChange(before, node types.NodeView) change.Change {
+	var had []netip.Prefix
+	if before.Valid() {
+		had = sortedPrefixes(before.ApprovedRoutes())
 	}
 
-	return node, c, nil
+	if slices.Equal(had, sortedPrefixes(node.ApprovedRoutes())) {
+		return change.Change{}
+	}
+
+	return change.PolicyChange()
 }
 
 func registrationPreservesRouteInputs(before, node types.NodeView) bool {
@@ -5706,6 +5665,8 @@ func (s *State) reregisterNodeWithPAK(
 			node.LastSeen = new(now)
 
 			if !reauth {
+				s.approveForLogin(prior.View(), node)
+
 				return nil
 			}
 
@@ -5805,6 +5766,8 @@ func (s *State) reregisterNodeWithPAK(
 
 			// Route approvals stay on an owner change, as on Tailscale SaaS;
 			// autoApprovers only add.
+			s.approveForLogin(prior.View(), node)
+
 			return nil
 		},
 		func(*types.Node) []string {
