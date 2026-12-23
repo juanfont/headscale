@@ -1263,6 +1263,7 @@ Every option below is under `services.headscale`.
 
 #### Nodes and routes
 
+- A device that logs in again with the host name of another device keeps the name it got after a restart. Before, the two devices could trade names. [#3939](https://github.com/juanfont/headscale/pull/3939)
 - A tagged node reconnects with its original auth key even when the user who created the key owns another node on the same device. [#3883](https://github.com/juanfont/headscale/pull/3883)
 - A login on a device with several tagged nodes renews the node its client is, by its node key. One of them was picked at random, so a login could renew another node or add a device. [#3880](https://github.com/juanfont/headscale/pull/3880)
 - A rejected registration answers the waiting node with the rejection, and `tailscale up` shows it and stops. It used to wait on a new auth URL with no reason shown. [#3840](https://github.com/juanfont/headscale/pull/3840)
