@@ -1439,7 +1439,7 @@ func (s *State) persistThenPublish(
 	columns func(*types.Node) []string,
 	inTx func(*gorm.DB, *types.Node) error,
 ) (types.NodeView, types.NodeView, error) {
-	merge, err := s.commitLogin(id, mutate, columns, inTx)
+	merge, stored, err := s.commitLogin(id, mutate, columns, inTx)
 	if err != nil {
 		return types.NodeView{}, types.NodeView{}, err
 	}
@@ -1460,32 +1460,42 @@ func (s *State) persistThenPublish(
 		)
 	}
 
+	// Another node held the name, and the NodeStore gave this one a suffix.
+	if after.GivenName() != stored {
+		_, err = s.persistNode(after)
+		if err != nil {
+			// The login is stored; the node's next write stores its name.
+			log.Warn().Err(err).EmbedObject(after).
+				Msg("storing the name a login got")
+		}
+	}
+
 	return before, after, nil
 }
 
 // commitLogin is the read and the transaction of [State.persistThenPublish],
 // under persistMu. On success it returns the merge to publish, which it has
-// left in publishing.
+// left in publishing, and the name the row has.
 func (s *State) commitLogin(
 	id types.NodeID,
 	mutate func(*types.Node) error,
 	columns func(*types.Node) []string,
 	inTx func(*gorm.DB, *types.Node) error,
-) (UpdateNodeFunc, error) {
+) (UpdateNodeFunc, string, error) {
 	s.persistMu.Lock()
 	defer s.persistMu.Unlock()
 
 	// A stopped store still reads its last snapshot but publishes nothing.
 	current, ok := s.nodeStore.GetNode(id)
 	if !ok || s.nodeStore.isStopped() {
-		return nil, fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, id)
+		return nil, "", fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, id)
 	}
 
 	prior, candidate := current.AsStruct(), current.AsStruct()
 
 	err := mutate(candidate)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	err = s.db.Write(func(tx *gorm.DB) error {
@@ -1506,13 +1516,13 @@ func (s *State) commitLogin(
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("saving node: %w", err)
+		return nil, "", fmt.Errorf("saving node: %w", err)
 	}
 
 	merge := func(n *types.Node) { mergeWrite(n, prior, candidate) }
 	s.publishing[id] = merge
 
-	return merge, nil
+	return merge, candidate.GivenName, nil
 }
 
 // mergeWrite applies to n each field candidate changed from prior, unless a

@@ -5530,3 +5530,85 @@ func TestOrdinarySaveKeepsDeletedCreatorCleared(t *testing.T) {
 		"an ordinary save wrote the deleted creator back",
 	)
 }
+
+// TestLoginStoresTheNameItGot: a login that brings the host name of another
+// node gets a name of its own, and its row holds that name. Without it the next
+// start gives the name to the node with the lower ID and renames the other.
+func TestLoginStoresTheNameItGot(t *testing.T) {
+	for _, by := range []string{"key", "browser"} {
+		t.Run(by, func(t *testing.T) {
+			dbPath, s, _ := persistTestSetup(t)
+			user := s.CreateUserForTest("alice")
+			require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+
+			pak, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+			require.NoError(t, err)
+
+			login := func(machine key.MachinePublic, host string) types.NodeID {
+				t.Helper()
+
+				req := tailcfg.RegisterRequest{
+					NodeKey:  key.NewNode().Public(),
+					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+					Hostinfo: &tailcfg.Hostinfo{Hostname: host},
+				}
+
+				if by == "key" {
+					node, _, err := s.HandleNodeFromPreAuthKey(req, machine)
+					require.NoError(t, err)
+
+					return node.ID()
+				}
+
+				id := types.MustAuthID()
+				require.NoError(t, s.SetAuthCacheEntry(
+					id,
+					types.NewRegisterAuthRequest(&types.RegistrationData{
+						MachineKey: machine,
+						NodeKey:    req.NodeKey,
+						Hostname:   host,
+						Hostinfo:   req.Hostinfo,
+					}),
+				))
+
+				node, _, err := s.HandleNodeFromAuthPath(
+					id,
+					types.UserID(user.ID),
+					nil,
+					util.RegisterMethodOIDC,
+				)
+				require.NoError(t, err)
+
+				return node.ID()
+			}
+
+			machine := key.NewMachine().Public()
+			first := login(machine, "laptop")
+			second := login(key.NewMachine().Public(), "desktop")
+			require.Less(t, first, second)
+
+			// The first device takes the host name of the second.
+			require.Equal(t, first, login(machine, "desktop"))
+
+			names := map[types.NodeID]string{first: "desktop-1", second: "desktop"}
+
+			check := func(s *State) {
+				t.Helper()
+
+				for id, want := range names {
+					node, ok := s.GetNodeByID(id)
+					require.True(t, ok)
+					assert.Equal(t, want, node.GivenName())
+
+					row, err := s.db.GetNodeByID(id)
+					require.NoError(t, err)
+					assert.Equal(t, want, row.GivenName)
+				}
+			}
+
+			check(s)
+			require.NoError(t, s.Close())
+			check(persistTestReopen(t, dbPath))
+		})
+	}
+}
