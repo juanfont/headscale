@@ -150,7 +150,8 @@ over an existing node instead of adding one if the user of the login:
   that owns a tag does not count.
 
 If several nodes qualify, the login takes the oldest one. If none does, it adds a new node and leaves the others alone.
-The node keeps its ID and its addresses. It then belongs to the user, or to the tags of the auth key or
+The node keeps its ID, its addresses and whether it is ephemeral: a node that joined with an ephemeral auth key is still
+deleted when it goes offline, whoever takes it over. It then belongs to the user, or to the tags of the auth key or
 `--advertise-tags`.
 
 The user of a login with an auth key is the user the key belongs to, or the user who made a tagged key:

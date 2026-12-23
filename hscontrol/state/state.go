@@ -4697,13 +4697,11 @@ func (s *State) processReauthTags(
 			node.User = user
 
 			// The node is no longer tagged, so it must not keep a reference to
-			// the tagged auth key, nor its ephemeral flag: an ephemeral node is
-			// garbage-collected on its next disconnect, silently deleting the
-			// user's just-claimed device. Clearing the reference is persisted
-			// via the AuthKeyID column added to this path's write below.
+			// the tagged auth key. Clearing the reference is persisted via the
+			// AuthKeyID column added to this path's write below. It stays
+			// ephemeral, as on Tailscale SaaS.
 			node.AuthKey = nil
 			node.AuthKeyID = nil
-			node.Ephemeral = false
 		}
 
 		return nil
@@ -5565,13 +5563,12 @@ func (s *State) reregisterNodeWithPAK(
 			} else if preAuthKeyClaimsTaggedNode(node, pak, requestedTags, prior.NodeKey) {
 				// A user key that speaks for a tagged node, with a new node key,
 				// takes it back as that user's device, as on Tailscale SaaS. A
-				// relogin under the same node key keeps it tagged. As at a login
-				// that untags it, the claimed device is not ephemeral. Its key
-				// expiry stays as it was, off for a tagged node (tag-claim).
+				// relogin under the same node key keeps it tagged. It stays
+				// ephemeral, and its key expiry stays as it was, off
+				// for a tagged node (tag-claim).
 				node.Tags = nil
 				node.UserID = &pak.User.ID
 				node.User = pak.User
-				node.Ephemeral = false
 				claimedWithoutExpiry = prior.KeyExpiryDisabled
 			}
 

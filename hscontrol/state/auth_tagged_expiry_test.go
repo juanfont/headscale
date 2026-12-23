@@ -969,13 +969,10 @@ func TestTaggedReauthUntagReturnsToAuthUser(t *testing.T) {
 	)
 }
 
-// TestTaggedReauthUntagClearsEphemeralAuthKey guards the interactive-path mirror
-// of the #3370 ephemeral bug: a node joined with a user's tagged *ephemeral*
-// pre-auth key, then untagged via their interactive re-auth, must not keep the ephemeral key
-// reference. Otherwise it stays IsEphemeral() and is garbage-collected on its
-// next disconnect, silently deleting the user's just-claimed device — and the
-// stale reference survives a control-plane restart via the reloaded AuthKeyID.
-func TestTaggedReauthUntagClearsEphemeralAuthKey(t *testing.T) {
+// TestTaggedReauthUntagClearsAuthKey: a node joined with a user's tagged
+// ephemeral key, then untagged by a browser login, loses the reference to the
+// key, also across a restart. It stays ephemeral.
+func TestTaggedReauthUntagClearsAuthKey(t *testing.T) {
 	n := seedTagOwnedNode(t, []string{"tag:foo"}, "")
 
 	alice := n.s.CreateUserForTest("alice")
@@ -1019,27 +1016,15 @@ func TestTaggedReauthUntagClearsEphemeralAuthKey(t *testing.T) {
 		finalNode.IsTagged(),
 		"node must become user-owned",
 	)
-	require.False(
-		t,
-		finalNode.IsEphemeral(),
-		"untagged node must not keep the ephemeral auth-key reference",
-	)
+	require.True(t, finalNode.IsEphemeral(), "it stays ephemeral")
 	require.False(
 		t,
 		finalNode.AuthKeyID().Valid(),
 		"auth key reference must be cleared when a node is untagged",
 	)
 
-	// Confirm the cleared reference is PERSISTED, not just applied in memory:
-	// reload the State from the database and assert the node is still
-	// non-ephemeral. This is what fails if AuthKeyID is not written on the
-	// untag path — the node reloads as ephemeral and gets GC-deleted.
 	reloaded := n.reopen(t)
-	require.False(
-		t,
-		reloaded.IsEphemeral(),
-		"untagged node must remain non-ephemeral after a control-plane restart",
-	)
+	require.True(t, reloaded.IsEphemeral())
 	require.False(
 		t,
 		reloaded.AuthKeyID().Valid(),
@@ -2998,10 +2983,10 @@ func TestPAKReregisterRollbackKeepsPriorWrite(t *testing.T) {
 	require.Equal(t, c.regReq.NodeKey, ns.NodeKey)
 }
 
-// TestPAKClaimOfTaggedNodeClearsEphemeral: a user's key taking an
-// admin-tagged node back makes it a permanent device, as an untagging login
-// does. A claim the database rejects leaves the flag as it was.
-func TestPAKClaimOfTaggedNodeClearsEphemeral(t *testing.T) {
+// TestPAKClaimOfTaggedNodeKeepsEphemeral: a user's key taking an admin-tagged
+// node back leaves it ephemeral, though the key is not. A
+// claim the database rejects changes nothing.
+func TestPAKClaimOfTaggedNodeKeepsEphemeral(t *testing.T) {
 	s := newRetagTestState(t)
 	user := s.CreateUserForTest("claim-user")
 
@@ -3048,11 +3033,11 @@ func TestPAKClaimOfTaggedNodeClearsEphemeral(t *testing.T) {
 	node, ok = s.GetNodeByID(c.node.ID())
 	require.True(t, ok)
 	require.False(t, node.IsTagged())
-	require.False(t, node.IsEphemeral())
+	require.True(t, node.IsEphemeral())
 
 	row, err := s.db.GetNodeByID(c.node.ID())
 	require.NoError(t, err)
-	require.False(t, row.Ephemeral)
+	require.True(t, row.Ephemeral)
 }
 
 // TestPAKReregisterConcurrentAdminExpire races a same-key restart with a spent

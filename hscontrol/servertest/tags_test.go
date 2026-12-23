@@ -285,7 +285,7 @@ func TestInteractiveTagChanges(t *testing.T) {
 
 			node := srvNodeView(t, srv, id)
 			assert.Equal(t, owner.ID, node.UserID().Get())
-			assert.False(t, node.IsEphemeral())
+			assert.Equal(t, ephemeral, node.IsEphemeral(), "as it joined")
 			assert.False(t, node.AuthKeyID().Valid())
 		})
 	}

@@ -4345,10 +4345,8 @@ func TestTagsOIDCReauthAddOwnedTag(t *testing.T) {
 // TestTagsReauthEmptyTagsReturnsToUserSurvives covers the #3374 untag path with
 // a real client: a tag-owned node created by a tagged+ephemeral key
 // re-authenticates via user login with an EMPTY tag set. It must return to the
-// user, and — crucially — survive: clearing the tags must also clear the
-// node's reference to the ephemeral auth key, or the node stays IsEphemeral()
-// and is garbage-collected on its next disconnect, silently deleting the
-// user's just-claimed device.
+// user under the same ID and stay for as long as it is online: it is still
+// ephemeral, as on Tailscale, so only the inactivity timeout may delete it.
 //
 // https://github.com/juanfont/headscale/issues/3374
 func TestTagsReauthEmptyTagsReturnsToUserSurvives(t *testing.T) {
@@ -4446,7 +4444,7 @@ func TestTagsReauthEmptyTagsReturnsToUserSurvives(t *testing.T) {
 			c,
 			nodes,
 			1,
-			"#3374: untagged node must survive, not be GC'd as ephemeral",
+			"#3374: untagged node must survive while online",
 		)
 
 		if len(nodes) == 1 {
