@@ -59,6 +59,7 @@ func TestTaggedReauthKeepsNilExpiry(t *testing.T) {
 		n.UserID = nil
 		n.User = user
 		n.Expiry = nil
+		n.KeyExpiryDisabled = true // as every login and the migration leave it
 	})
 	require.True(t, ok)
 	require.True(t, seeded.IsTagged(), "precondition: node must be tagged")
@@ -667,6 +668,7 @@ func seedTagOwnedNode(
 		n.UserID = nil
 		n.User = createdBy
 		n.Expiry = nil
+		n.KeyExpiryDisabled = true
 		n.RegisterMethod = util.RegisterMethodOIDC
 		n.AuthKeyID = nil
 		n.AuthKey = nil
@@ -749,18 +751,7 @@ func (n seededTaggedNode) get(t *testing.T) types.NodeView {
 // via group:ci) owns BOTH tags. Today headscale rejects the whole set as
 // "invalid or not permitted", leaving the re-keyed node logged out.
 //
-// This is stronger than re-advertising the already-held set: it exercises BOTH
-// authorization checks on the reauth path, which both ask "can this NODE have
-// the tag" instead of "can the authenticating USER apply it":
-//
-//  1. the pre-check validateRequestTags (state.go, before NodeStore.UpdateNode);
-//  2. the apply-time re-check inside processReauthTags (state.go), whose
-//     rejection return is discarded (`_ =`) on the assumption that the
-//     pre-check already passed.
-//
-// A fix that only addresses (1) makes the call return success while
-// processReauthTags silently drops the newly-requested tag — so this test
-// asserts on the resulting tag SET, not merely on the absence of an error.
+// The user gives the tags, not the node, and the node must hold the whole set.
 //
 // https://github.com/juanfont/headscale/issues/3374
 func TestTaggedReauthAddTagAsOwner(t *testing.T) {
@@ -777,7 +768,7 @@ func TestTaggedReauthAddTagAsOwner(t *testing.T) {
 	_, err := n.s.SetPolicy([]byte(policy))
 	require.NoError(t, err)
 
-	// Client requests an expiry; a node that stays tagged must ignore it.
+	// Key expiry is off, so the expiry the client asks for is not kept.
 	clientExpiry := time.Now().Add(180 * 24 * time.Hour)
 	finalNode, err := n.reauth(t, admin, []string{"tag:tag1", "tag:tag2"}, &clientExpiry)
 	require.NoError(
@@ -788,8 +779,6 @@ func TestTaggedReauthAddTagAsOwner(t *testing.T) {
 	require.True(t, finalNode.Valid())
 	require.True(t, finalNode.IsTagged(), "node must remain tagged")
 
-	// The whole point of the re-auth: the node must actually carry both tags.
-	// A fix that only silences the pre-check leaves tag:tag2 dropped here.
 	require.ElementsMatch(
 		t,
 		[]string{"tag:tag1", "tag:tag2"},
@@ -923,6 +912,10 @@ func TestTaggedReauthAuthUserOwnsNotCreatedBy(t *testing.T) {
 	require.ElementsMatch(t, []string{"tag:foo"}, finalNode.Tags().AsSlice())
 }
 
+// TestTaggedReauthAutogroupOwners: a user gives a node the tags autogroup:member
+// owns. Those of autogroup:tagged are for tagged keys and clients, not for a
+// user who takes over a tagged node: a login answers for itself, as with a
+// user's auth key (servertest/testdata/steps/tag-tagged.hujson, tt-relogin).
 func TestTaggedReauthAutogroupOwners(t *testing.T) {
 	n := seedTagOwnedNode(t, []string{"tag:service"}, "")
 	_, err := n.s.SetPolicy([]byte(`{"tagOwners":{
@@ -932,9 +925,19 @@ func TestTaggedReauthAutogroupOwners(t *testing.T) {
 	require.NoError(t, err)
 
 	member := n.s.CreateUserForTest("member")
-	node, err := n.reauth(t, member, []string{"tag:service", "tag:agent"}, nil)
+	before := n.get(t)
+
+	_, err = n.reauth(t, member, []string{"tag:service", "tag:agent"}, nil)
+
+	var refused *TagsNotPermittedError
+
+	require.ErrorAs(t, err, &refused)
+	require.Equal(t, []string{"tag:agent"}, refused.Tags)
+	require.Equal(t, before.NodeKey(), n.get(t).NodeKey())
+
+	node, err := n.reauth(t, member, []string{"tag:service"}, nil)
 	require.NoError(t, err)
-	require.ElementsMatch(t, []string{"tag:service", "tag:agent"}, node.Tags().AsSlice())
+	require.Equal(t, []string{"tag:service"}, node.Tags().AsSlice())
 	require.False(t, node.UserID().Valid())
 }
 
@@ -1521,16 +1524,11 @@ func TestTaggedPAKReauthRetagsExistingTaggedNode(t *testing.T) {
 	require.Nil(t, second.AsStruct().Expiry, "tagged node keeps nil key expiry")
 }
 
-// TestTaggedPAKReauthSameKeyPreservesTags is the counterpart constraint to
-// #3370: re-authenticating with the *same* tagged key must NOT clobber the
-// node's current tags, even after an admin retagged it via
-// `headscale nodes tags set`. This is the unit-level guard for the integration
-// test TestTagsAuthKeyWithTagAdminOverrideReauthPreserves (admin decisions are
-// authoritative), and it is why the retag discriminator must key on the
-// pre-auth key's *identity* (a different key) rather than on "validation ran"
-// (a --force-reauth with the same key also runs validation). This test passes
-// today and must keep passing after the #3370 fix.
-func TestTaggedPAKReauthSameKeyPreservesTags(t *testing.T) {
+// TestTaggedPAKReauthSameKeySetsItsTags: a login with the tagged key a node
+// joined with gives the node the key's tags again, whatever an admin set since,
+// as any tagged key does. A restart keeps the admin's: only a
+// login brings a new node key (#2830, #3312).
+func TestTaggedPAKReauthSameKeySetsItsTags(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale.db"
 	cfg := persistTestConfig(dbPath)
 
@@ -1565,8 +1563,7 @@ func TestTaggedPAKReauthSameKeyPreservesTags(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"tag:admin"}, tagged.Tags().AsSlice())
 
-	// `--force-reauth` with the SAME key: rotate the node key so validation
-	// runs, exactly like the client does.
+	// `--force-reauth` with the SAME key: the client makes a new node key.
 	reReg := regReq
 	reReg.NodeKey = key.NewNode().Public()
 
@@ -1579,10 +1576,19 @@ func TestTaggedPAKReauthSameKeyPreservesTags(t *testing.T) {
 	)
 	require.Equal(
 		t,
-		[]string{"tag:admin"},
+		[]string{"tag:orig"},
 		second.Tags().AsSlice(),
-		"re-authenticating with the same key must preserve the admin-assigned tags",
+		"the key's tags again",
 	)
+
+	// A restart under the node's own key is no login: an admin's tags stay.
+	_, _, err = s.SetNodeTags(nodeID, []string{"tag:admin"})
+	require.NoError(t, err)
+
+	woken, _, err := s.HandleNodeFromPreAuthKey(reReg, machineKey.Public())
+	require.NoError(t, err)
+	require.Equal(t, nodeID, woken.ID())
+	require.Equal(t, []string{"tag:admin"}, woken.Tags().AsSlice())
 }
 
 // TestPAKRestartPresentingAnotherKey: tsnet programs, containerboot and a
@@ -2029,73 +2035,95 @@ func TestExpiredTaggedNodeReauthRetags(t *testing.T) {
 	require.False(t, second.IsExpired(), "a retagged node must not remain expired")
 }
 
-// TestTaggedPAKReauthRetagPreservesFutureAdminExpiry pins the composition
-// decision between #3370 (retag) and #3371 (never wrongly expire a tagged
-// node): a deliberate FUTURE expiry set by an admin via `headscale nodes expire`
-// is a node property, not tied to the auth key, so re-keying an already-tagged
-// node with a different key must retag it WITHOUT wiping that future expiry.
-// Only a stale PAST expiry is cleared (see TestExpiredTaggedNodeReauthRetags).
-// Symmetric with the same-key relogin path. The login with a tagged key turns
-// key expiry off, as on Tailscale SaaS, so the kept time no longer counts
-// until an admin turns it on again.
-func TestTaggedPAKReauthRetagPreservesFutureAdminExpiry(t *testing.T) {
-	s := newRetagTestState(t)
+// TestTakeoverExpiry: a login gives the node it takes over its own expiry, or
+// none while key expiry is off, whatever time an admin had set, as on Tailscale
+// SaaS (rules R5 and B7).
+func TestTakeoverExpiry(t *testing.T) {
+	const byKey, byTaggedKey, inBrowser, inBrowserTagged = "key", "tagged key", "browser", "browser, tags"
 
-	key1, err := s.CreatePreAuthKey(nil, false, false, nil, []string{"tag:tag1"})
-	require.NoError(t, err)
+	for _, tt := range []struct {
+		name string
+		// What the node was: joined with a tagged key or tagged by an admin
+		// since, else untagged. off is the key expiry switch.
+		tagged, off bool
+		login       string
+		wantTime    bool
+		wantOff     bool
+	}{
+		{"untagged", false, false, byKey, true, false},
+		{"untagged", false, false, inBrowser, true, false},
+		{"untagged", false, false, byTaggedKey, true, true},
+		{"untagged", false, false, inBrowserTagged, true, true},
+		{"untagged, expiry off", false, true, byKey, false, true},
+		{"untagged, expiry off", false, true, inBrowser, false, true},
+		{"tagged", true, true, byKey, false, true},
+		{"tagged", true, true, inBrowser, false, true},
+		{"tagged", true, true, byTaggedKey, false, true},
+		{"tagged", true, true, inBrowserTagged, false, true},
+		{"tagged, expiry on", true, false, byKey, true, false},
+		{"tagged, expiry on", true, false, inBrowser, true, false},
+		{"tagged, expiry on", true, false, byTaggedKey, true, true},
+		{"tagged, expiry on", true, false, inBrowserTagged, true, false},
+	} {
+		t.Run(tt.name+"/"+tt.login, func(t *testing.T) {
+			s, alice, _ := loginState(t)
+			s.cfg.Node.Expiry = 180 * 24 * time.Hour
 
-	machineKey := key.NewMachine()
-	regReq := tailcfg.RegisterRequest{
-		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: key1.Key},
-		NodeKey:  key.NewNode().Public(),
-		Hostinfo: &tailcfg.Hostinfo{Hostname: "retag-node"},
+			keyWith := func(tags ...string) *types.PreAuthKeyNew {
+				pak, err := s.CreatePreAuthKey(alice.TypedID(), true, false, nil, tags)
+				require.NoError(t, err)
+
+				return pak
+			}
+
+			c := registerForPAKRereg(t, s, keyWith())
+			id := c.node.ID()
+
+			if tt.tagged {
+				_, _, err := s.SetNodeTags(id, []string{"tag:alice"})
+				require.NoError(t, err)
+			}
+
+			// An admin's date, which a login does not keep.
+			admins := time.Now().Add(30 * 24 * time.Hour)
+			_, _, err := s.ExpireNodeAt(id, admins)
+			require.NoError(t, err)
+			_, _, err = s.SetNodeKeyExpiryDisabled(id, tt.off)
+			require.NoError(t, err)
+
+			var got types.NodeView
+
+			switch tt.login {
+			case byKey:
+				got, err = s.keyLoginForTest(c.machineKey, keyWith().Key)
+			case byTaggedKey:
+				got, err = s.keyLoginForTest(c.machineKey, keyWith("tag:member").Key)
+			case inBrowser:
+				got, err = s.loginForTest(c.machineKey, alice)
+			case inBrowserTagged:
+				got, err = s.loginForTest(c.machineKey, alice, "tag:member")
+			}
+
+			require.NoError(t, err)
+			require.Equal(t, id, got.ID())
+			assert.Equal(t, tt.wantOff, got.KeyExpiryDisabled())
+			require.Equal(t, tt.wantTime, got.Expiry().Valid())
+
+			if tt.wantTime {
+				assert.WithinDuration(
+					t,
+					time.Now().Add(s.cfg.Node.Expiry),
+					got.Expiry().Get(),
+					time.Minute,
+				)
+			}
+
+			stored, err := s.db.GetNodeByID(id)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantTime, stored.Expiry != nil)
+			assert.Equal(t, tt.wantOff, stored.KeyExpiryDisabled)
+		})
 	}
-	first, _, err := s.HandleNodeFromPreAuthKey(regReq, machineKey.Public())
-	require.NoError(t, err)
-
-	// Admin sets a deliberate future expiry on the tagged node
-	// (`headscale nodes expire`), which turns key expiry on.
-	future := time.Now().Add(30 * 24 * time.Hour)
-	expiring, _, err := s.ExpireNodeAt(first.ID(), future)
-	require.NoError(t, err)
-	require.True(
-		t,
-		expiring.IsExpiredAt(future.Add(time.Hour)),
-		"the admin expiry counts before the relogin",
-	)
-
-	// Re-key with a different tagged key.
-	key2, err := s.CreatePreAuthKey(nil, false, false, nil, []string{"tag:tag2"})
-	require.NoError(t, err)
-
-	reReg := regReq
-	reReg.Auth = &tailcfg.RegisterResponseAuth{AuthKey: key2.Key}
-	reReg.NodeKey = key.NewNode().Public()
-
-	second, _, err := s.HandleNodeFromPreAuthKey(reReg, machineKey.Public())
-	require.NoError(t, err)
-	require.Equal(t, []string{"tag:tag2"}, second.Tags().AsSlice(), "node retags")
-	require.NotNil(
-		t,
-		second.AsStruct().Expiry,
-		"a deliberate future admin expiry must survive a different-key retag",
-	)
-	require.Equal(
-		t,
-		future.Unix(),
-		second.AsStruct().Expiry.Unix(),
-		"the admin expiry value must be unchanged",
-	)
-	require.True(
-		t,
-		second.KeyExpiryDisabled(),
-		"a login with a tagged key turns key expiry off",
-	)
-	require.False(
-		t,
-		second.IsExpiredAt(future.Add(time.Hour)),
-		"the kept expiry does not count while key expiry is off",
-	)
 }
 
 // newRetagTestState builds a State with an empty policy (tagged-PAK tags need

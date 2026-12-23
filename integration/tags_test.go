@@ -541,17 +541,17 @@ func TestTagsAuthKeyWithTagCannotChangeViaCLI(t *testing.T) {
 	}
 }
 
-// TestTagsAuthKeyWithTagAdminOverrideReauthPreserves tests that admin-assigned tags
-// are preserved even after reauthentication - admin decisions are authoritative.
+// TestTagsAuthKeyWithTagAdminOverrideReauthReplaces: a login with the tagged
+// key a node joined with gives it the key's tags again, whatever an admin set
+// since, as on Tailscale.
 //
-// Test 2.5: Admin assignment is preserved through reauth
-// Setup:
+// Test 2.5:
 //  1. Register with --auth-key AUTH_KEY_WITH_TAG
 //  2. Assign ["tag:second"] via headscale CLI
 //  3. Run `tailscale up --auth-key AUTH_KEY_WITH_TAG --force-reauth`
 //
-// Expected: After step 2 tags are ["tag:second"], after step 3 tags remain ["tag:second"].
-func TestTagsAuthKeyWithTagAdminOverrideReauthPreserves(t *testing.T) {
+// Expected: After step 2 tags are ["tag:second"], after step 3 the key's.
+func TestTagsAuthKeyWithTagAdminOverrideReauthReplaces(t *testing.T) {
 	IntegrationSkip(t)
 
 	policy := tagsTestPolicy()
@@ -644,43 +644,41 @@ func TestTagsAuthKeyWithTagAdminOverrideReauthPreserves(t *testing.T) {
 		"Step 2 complete: Admin assigned tag:second (verified on both server and node self)",
 	)
 
-	// Step 3: Force reauthentication
-	command := []string{
+	// Step 3: Force reauthentication. Without --hostname the client refuses to
+	// change it back and never logs in.
+	_, stderr, err := client.Execute([]string{
 		"tailscale", "up",
 		"--login-server=" + headscale.GetEndpoint(),
+		"--hostname=" + client.Hostname(),
 		"--authkey=" + authKey.Key,
 		"--force-reauth",
-	}
-	//nolint:errcheck // Intentionally ignoring error - we check results below
-	client.Execute(command)
+	})
+	require.NoError(t, err, "stderr: %s", stderr)
 
-	// Verify admin tags are preserved even after reauth - admin decisions are authoritative (server-side)
+	// The key's tags are back, on the same node.
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		nodes, err := headscale.ListNodes()
 		assert.NoError(c, err)
-		assert.GreaterOrEqual(c, len(nodes), 1, "Should have at least 1 node")
+		assert.Len(c, nodes, 1)
 
-		if len(nodes) >= 1 {
-			// Find the most recently updated node (in case a new one was created)
-			node := nodes[len(nodes)-1]
+		if len(nodes) == 1 {
+			node := nodes[0]
+			assert.Equal(c, nodeID, mustParseID(node.Id))
 			t.Logf(
 				"After reauth, server tags are: %v",
 				integrationutil.OwnerTags(node.Owner),
 			)
 
-			// Expected: admin-assigned tags are preserved through reauth
-			assertNodeHasTagsWithCollect(c, node, []string{"tag:second"})
+			assertNodeHasTagsWithCollect(c, node, []string{"tag:valid-owned"})
 		}
-	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "admin tags should be preserved after reauth on server")
+	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "the key's tags on the server")
 
-	// Verify admin tags are preserved in node's self view after reauth (issue #2978)
+	// And in the node's self view (issue #2978)
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		assertNodeSelfHasTagsWithCollect(c, client, []string{"tag:second"})
-	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "admin tags should be preserved after reauth in node self")
+		assertNodeSelfHasTagsWithCollect(c, client, []string{"tag:valid-owned"})
+	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "the key's tags in node self")
 
-	t.Logf(
-		"Test 2.5 PASS: Admin tags preserved through reauth (admin decisions are authoritative)",
-	)
+	t.Logf("Test 2.5 PASS: the key's tags replaced the admin's")
 }
 
 // TestTagsReauthDifferentKeyRetagsNode reproduces issue #3370 end-to-end with a
@@ -691,11 +689,8 @@ func TestTagsAuthKeyWithTagAdminOverrideReauthPreserves(t *testing.T) {
 // the same node/IP. Before the fix headscale consumes the new key but keeps the
 // old tag; after the fix the node retags in place.
 //
-// Unlike Test 2.5 (same reusable key + admin override -> tags preserved), this
-// presents a *different* key, so it exercises the opposite arm of the retag
-// discriminator. It also asserts what a state-unit test cannot: the new tag
-// propagates to the node's own Self view and netmap, and the node ID and IPs are
-// unchanged.
+// It asserts what a state-unit test cannot: the new tag propagates to the node's
+// own Self view and netmap, and the node ID and IPs are unchanged.
 //
 // https://github.com/juanfont/headscale/issues/3370
 func TestTagsReauthDifferentKeyRetagsNode(t *testing.T) {
@@ -3804,143 +3799,155 @@ func TestTagsAuthKeyWithoutUserRejectsAdvertisedTags(t *testing.T) {
 // Test Suite 6: User Login on a Tagged Machine via CLI Register (#3038)
 // =============================================================================
 
-// TestTagsAuthKeyWithoutUserCLIRegisterAddsUserDevice covers issue #3038:
-// register a node with a tags-only preauthkey (no user), then log the machine
-// in as a user via "headscale auth register <id> <user>".
+// TestTagsAuthKeyWithoutUserCLIRegister covers issue #3038: register a node with
+// a tags-only preauthkey (no user), then log the machine in as a user via
+// "headscale auth register <id> <user>".
 // The crash was in the mapper's generateUserProfiles when [types.Node.User]
 // was nil.
 //
-// No user made the key, so no user can take the tagged node back. As for
-// another user's login on a tagged machine on Tailscale SaaS, the login adds a
-// device of the user's own beside it.
-func TestTagsAuthKeyWithoutUserCLIRegisterAddsUserDevice(t *testing.T) {
+// The user takes the node over by owning its tag. A user who does not own it
+// gets a device beside it, and the map then holds the tagged node with no user.
+func TestTagsAuthKeyWithoutUserCLIRegister(t *testing.T) {
 	IntegrationSkip(t)
 
-	policy := tagsTestPolicy()
+	for _, tt := range []struct {
+		name, tag string
+		nodes     int
+	}{
+		{"unowned", "tag:valid-unowned", 2},
+		{"owned", "tag:valid-owned", 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			policy := tagsTestPolicy()
 
-	spec := ScenarioSpec{
-		NodesPerUser: 0,
-		Users:        []string{tagTestUser},
-	}
-
-	scenario, err := NewScenario(spec)
-
-	require.NoError(t, err)
-	defer scenario.ShutdownAssertNoPanics(t)
-
-	err = scenario.CreateHeadscaleEnvWithLoginURL(
-		[]tsic.Option{},
-		hsic.WithACLPolicy(policy),
-		hsic.WithTestName("tags-authkey-to-user-cli-3038"),
-	)
-	requireNoErrHeadscaleEnv(t, err)
-
-	headscale, err := scenario.Headscale()
-	requireNoErrGetHeadscale(t, err)
-
-	// Step 1: Create a tags-only preauthkey WITHOUT a user, so the node enters
-	// the [state.NodeStore] with [types.Node.User] == nil.
-	authKey, err := scenario.CreatePreAuthKeyWithOptions(hsic.AuthKeyOptions{
-		User:      nil,
-		Reusable:  false,
-		Ephemeral: false,
-		Tags:      []string{"tag:valid-owned"},
-	})
-	require.NoError(t, err)
-	t.Logf(
-		"Created tags-only PreAuthKey (no user) with tags: %v",
-		integrationutil.OwnerTags(authKey.Owner),
-	)
-
-	client, err := scenario.CreateTailscaleNode(
-		"head",
-		tsic.WithNetwork(scenario.networks[scenario.testDefaultNetwork]),
-	)
-	require.NoError(t, err)
-
-	err = client.Login(headscale.GetEndpoint(), authKey.Key)
-	require.NoError(t, err)
-
-	err = client.WaitForRunning(integrationutil.PeerSyncTimeout())
-	require.NoError(t, err)
-
-	var taggedID string
-
-	// Verify initial state: node is tagged
-	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		nodes, err := headscale.ListNodes()
-		assert.NoError(c, err)
-		assert.Len(c, nodes, 1)
-
-		if len(nodes) == 1 {
-			assertNodeHasTagsWithCollect(c, nodes[0], []string{"tag:valid-owned"})
-			taggedID = nodes[0].Id
-			t.Logf(
-				"Initial state - Node ID: %s, Tags: %v",
-				nodes[0].Id,
-				integrationutil.OwnerTags(nodes[0].Owner),
-			)
-		}
-	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "node should be tagged initially")
-
-	// Step 2: Force reauth with empty tags (triggers web auth flow)
-	command := []string{
-		"tailscale", "up",
-		"--login-server=" + headscale.GetEndpoint(),
-		"--hostname=" + client.Hostname(),
-		"--advertise-tags=",
-		"--force-reauth",
-	}
-
-	stdout, stderr, _ := client.Execute(command)
-	t.Logf("Reauth command output: stdout=%s stderr=%s", stdout, stderr)
-
-	loginURL, err := util.ParseLoginURLFromCLILogin(stdout + stderr)
-	require.NoError(t, err, "Failed to parse login URL from reauth command")
-
-	body, err := doLoginURL(client.Hostname(), loginURL)
-	require.NoError(t, err)
-
-	// Step 3: Register via CLI with user (the step that triggered the panic)
-	err = scenario.runHeadscaleRegister(tagTestUser, body)
-	require.NoError(t, err)
-
-	err = client.WaitForRunning(integrationutil.PeerSyncTimeout())
-	require.NoError(t, err)
-
-	// Step 4: The tagged node stays and the user gets a device of its own. The
-	// mapper builds both into the map; ShutdownAssertNoPanics in the defer
-	// catches a panic in the headscale logs.
-	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		nodes, err := headscale.ListNodes()
-		assert.NoError(c, err)
-		assert.Len(c, nodes, 2)
-
-		var tagged, own int
-
-		for _, node := range nodes {
-			if node.Id == taggedID {
-				tagged++
-
-				assertNodeHasTagsWithCollect(c, node, []string{"tag:valid-owned"})
-
-				continue
+			spec := ScenarioSpec{
+				NodesPerUser: 0,
+				Users:        []string{tagTestUser},
 			}
 
-			own++
+			scenario, err := NewScenario(spec)
 
-			assertNodeHasNoTagsWithCollect(c, node)
-			assert.Equal(
-				c,
-				tagTestUser,
-				integrationutil.OwnerUser(node.Owner).Name,
-				"the login's device belongs to the user",
+			require.NoError(t, err)
+			defer scenario.ShutdownAssertNoPanics(t)
+
+			err = scenario.CreateHeadscaleEnvWithLoginURL(
+				[]tsic.Option{},
+				hsic.WithACLPolicy(policy),
+				hsic.WithTestName("tags-3038-"+tt.name),
 			)
-		}
+			requireNoErrHeadscaleEnv(t, err)
 
-		assert.Equal(c, 1, tagged, "the tagged node %s stays", taggedID)
-		assert.Equal(c, 1, own, "the user gets one device of its own, beside it")
-	}, integrationutil.HAConvergeTimeout, 1*time.Second, "login should add a user device beside the tagged node")
+			headscale, err := scenario.Headscale()
+			requireNoErrGetHeadscale(t, err)
+
+			// Step 1: Create a tags-only preauthkey WITHOUT a user, so the node enters
+			// the [state.NodeStore] with [types.Node.User] == nil.
+			authKey, err := scenario.CreatePreAuthKeyWithOptions(hsic.AuthKeyOptions{
+				User:      nil,
+				Reusable:  false,
+				Ephemeral: false,
+				Tags:      []string{tt.tag},
+			})
+			require.NoError(t, err)
+			t.Logf(
+				"Created tags-only PreAuthKey (no user) with tags: %v",
+				integrationutil.OwnerTags(authKey.Owner),
+			)
+
+			client, err := scenario.CreateTailscaleNode(
+				"head",
+				tsic.WithNetwork(scenario.networks[scenario.testDefaultNetwork]),
+			)
+			require.NoError(t, err)
+
+			err = client.Login(headscale.GetEndpoint(), authKey.Key)
+			require.NoError(t, err)
+
+			err = client.WaitForRunning(integrationutil.PeerSyncTimeout())
+			require.NoError(t, err)
+
+			var taggedID string
+
+			// Verify initial state: node is tagged
+			assert.EventuallyWithT(t, func(c *assert.CollectT) {
+				nodes, err := headscale.ListNodes()
+				assert.NoError(c, err)
+				assert.Len(c, nodes, 1)
+
+				if len(nodes) == 1 {
+					assertNodeHasTagsWithCollect(c, nodes[0], []string{tt.tag})
+					taggedID = nodes[0].Id
+					t.Logf(
+						"Initial state - Node ID: %s, Tags: %v",
+						nodes[0].Id,
+						integrationutil.OwnerTags(nodes[0].Owner),
+					)
+				}
+			}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "node should be tagged initially")
+
+			// Step 2: Force reauth with empty tags (triggers web auth flow)
+			command := []string{
+				"tailscale", "up",
+				"--login-server=" + headscale.GetEndpoint(),
+				"--hostname=" + client.Hostname(),
+				"--advertise-tags=",
+				"--force-reauth",
+			}
+
+			stdout, stderr, _ := client.Execute(command)
+			t.Logf("Reauth command output: stdout=%s stderr=%s", stdout, stderr)
+
+			loginURL, err := util.ParseLoginURLFromCLILogin(stdout + stderr)
+			require.NoError(t, err, "Failed to parse login URL from reauth command")
+
+			body, err := doLoginURL(client.Hostname(), loginURL)
+			require.NoError(t, err)
+
+			// Step 3: Register via CLI with user (the step that triggered the panic)
+			err = scenario.runHeadscaleRegister(tagTestUser, body)
+			require.NoError(t, err)
+
+			err = client.WaitForRunning(integrationutil.PeerSyncTimeout())
+			require.NoError(t, err)
+
+			// Step 4: The mapper builds the map with the tagged node in it;
+			// ShutdownAssertNoPanics in the defer catches a panic in the headscale logs.
+			assert.EventuallyWithT(t, func(c *assert.CollectT) {
+				nodes, err := headscale.ListNodes()
+				assert.NoError(c, err)
+				assert.Len(c, nodes, tt.nodes)
+
+				var tagged, own []string
+
+				for _, node := range nodes {
+					if len(integrationutil.OwnerTags(node.Owner)) > 0 {
+						assertNodeHasTagsWithCollect(c, node, []string{tt.tag})
+
+						tagged = append(tagged, node.Id)
+
+						continue
+					}
+
+					assert.Equal(
+						c,
+						tagTestUser,
+						integrationutil.OwnerUser(node.Owner).Name,
+						"the login's device belongs to the user",
+					)
+
+					own = append(own, node.Id)
+				}
+
+				assert.Len(c, own, 1, "the user has one device")
+
+				if tt.nodes == 1 {
+					assert.Equal(c, []string{taggedID}, own, "the login takes the node")
+				} else {
+					assert.Equal(c, []string{taggedID}, tagged, "the tagged node stays")
+				}
+			}, integrationutil.HAConvergeTimeout, 1*time.Second, "waiting for the user's device")
+		})
+	}
 }
 
 // TestTaggedNodeLogoutReloginSingleUseKeyOnline reproduces issue #3371

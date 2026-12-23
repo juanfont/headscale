@@ -160,7 +160,7 @@ Includes all devices that [have at least one tag](registration.md/#identity-mode
 
 In `tagOwners`, `autogroup:tagged` lets any already tagged device or credential apply the listed tag.
 For example, every tagged auth key can register a device with `tag:agent` under this policy.
-A user cannot request a first tag this way.
+A user cannot request a tag this way, also not when they log in again on a tagged device.
 
 ```json title="Allow tagged identities to apply tag:agent"
 {

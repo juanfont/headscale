@@ -47,9 +47,6 @@ var reauthSkipReasons = map[string]string{
 	"ephemeral-lifecycle/late-expired/late-exp/text":        refusalText,
 	"ephemeral-lifecycle/late-expired/late-exp/legacy-text": refusalText,
 
-	"tag-claim/tc-adm-own-tags-relogin/tc-adm-own-tags/expires": expiryTimeKept,
-	"reauth-wake/wk-force-other-relogin/wk-force-other/expires": expiryTimeKept,
-
 	"reauth-user/a8-convert/u-convert/owner":                                   tagsAwake,
 	"reauth-user/a8-convert/obs/filter":                                        tagsAwake,
 	"reauth-user/a8-convert/t-server/filter":                                   tagsAwake,
@@ -78,10 +75,8 @@ var reauthSkipReasons = map[string]string{
 }
 
 const (
-	refusalText    = "REFUSAL_TEXT: SaaS refuses a key by naming its ID; headscale says why the key is refused"
-	expiryTimeKept = "EXPIRY_TIME_KEPT: SaaS drops the expiry time of a tagged device with key expiry off when " +
-		"another login rekeys it; headscale keeps the stored time, which may be one an admin set"
-	tagsAwake = "TAGS_AWAKE: SaaS takes the tags a node asks for under its own node key, with any key or none " +
+	refusalText = "REFUSAL_TEXT: SaaS refuses a key by naming its ID; headscale says why the key is refused"
+	tagsAwake   = "TAGS_AWAKE: SaaS takes the tags a node asks for under its own node key, with any key or none " +
 		"(reauth-wake-tags), and expires its node key when they are not its to take; headscale applies " +
 		"requested tags only at login"
 )

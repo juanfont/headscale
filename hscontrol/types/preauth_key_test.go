@@ -177,32 +177,3 @@ func TestPreAuthKeyUsername(t *testing.T) {
 		(&PreAuthKey{Tags: []string{"tag:server"}}).Username(),
 	)
 }
-
-func TestPreAuthKeyTagChanges(t *testing.T) {
-	keyID := uint64(1)
-	userID := uint(1)
-	pak := &PreAuthKey{ID: keyID, Tags: []string{"tag:original"}, User: &User{ID: userID}}
-
-	userNode := (&Node{ID: 1, UserID: &userID}).View()
-	require.True(t, pak.ConvertsNodeToTagged(userNode))
-	require.False(t, pak.RetagsNode(userNode))
-
-	// An admin changed the tags, but the key identity is unchanged. The
-	// creator's UserID does not make this tagged node user-owned.
-	taggedNode := (&Node{
-		ID: 1, Tags: []string{"tag:admin"}, AuthKeyID: &keyID, UserID: &userID,
-	}).View()
-	require.False(t, pak.ConvertsNodeToTagged(taggedNode))
-	require.False(t, pak.RetagsNode(taggedNode))
-
-	otherKey := &PreAuthKey{ID: 2, Tags: []string{"tag:replacement"}}
-	require.True(t, otherKey.RetagsNode(taggedNode))
-	require.False(t, otherKey.ConvertsNodeToTagged(taggedNode))
-	require.True(t, pak.RetagsNode((&Node{ID: 1, Tags: []string{"tag:admin"}}).View()))
-
-	userKey := &PreAuthKey{User: &User{ID: userID}}
-	require.False(t, userKey.ConvertsNodeToTagged(userNode))
-	require.False(t, userKey.RetagsNode(taggedNode))
-	require.False(t, pak.ConvertsNodeToTagged(NodeView{}))
-	require.False(t, pak.RetagsNode(NodeView{}))
-}

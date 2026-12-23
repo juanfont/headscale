@@ -152,7 +152,13 @@ over an existing node instead of adding one if the user of the login:
 If several nodes qualify, the login takes the oldest one. If none does, it adds a new node and leaves the others alone.
 The node keeps its ID, its addresses and whether it is ephemeral: a node that joined with an ephemeral auth key is still
 deleted when it goes offline, whoever takes it over. It then belongs to the user, or to the tags of the auth key or
-`--advertise-tags`.
+`--advertise-tags`. Tags an administrator set before the login are gone, also when the login uses the auth key the node
+joined with.
+
+The login also sets when the node key expires, whatever time the node had before. While key expiry is turned off for the
+node it gets no time. A login that turns a user's node into a tagged one turns key expiry off, and so does every login
+with a tagged auth key. A login that gives a tagged node back to a user leaves key expiry as it is: turn it on if the
+node should expire.
 
 The user of a login with an auth key is the user the key belongs to, or the user who made a tagged key:
 

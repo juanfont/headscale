@@ -100,7 +100,11 @@ func (s *State) mayTake(who loginActor, node types.NodeView) bool {
 }
 
 // operatorMade reports whether node joined with a key that acts for the
-// operator, and no user has logged it in since.
+// operator, and no user has logged it in since. Such a key records no user, so
+// for want of an owner it keeps the nodes such keys made: a device that logs
+// out and joins again, one that changes its tags with another key (#3370), an
+// expired one (#3371) and the server's embedded node stay one node. Two
+// operators look the same: the key of one takes over the node of the other.
 func operatorMade(node types.NodeView) bool {
 	if _, ok := node.LoginUser(); ok || !node.IsTagged() ||
 		node.RegisterMethod() != util.RegisterMethodAuthKey {

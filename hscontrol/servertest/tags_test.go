@@ -156,7 +156,9 @@ func TestAdminTagReplacement(t *testing.T) {
 	hi := srvNodeView(t, srv, id).Hostinfo().AsStruct()
 	require.NoError(t, cl.Relogin(t.Context(), key, true, hi))
 	cl.WaitForUpdate(t, 10*time.Second)
-	requireDeviceTags(t, srv, cl, id, "tag:other")
+
+	// A login gives the tags of its key again.
+	requireDeviceTags(t, srv, cl, id, "tag:one")
 }
 
 func TestTaggedKeyRelogin(t *testing.T) {

@@ -166,19 +166,6 @@ func (pak *PreAuthKey) Username() string {
 	return TaggedDevices.Name
 }
 
-// ConvertsNodeToTagged reports whether this key changes a user-owned node
-// to tag ownership.
-func (pak *PreAuthKey) ConvertsNodeToTagged(node NodeView) bool {
-	return node.Valid() && pak.IsTagged() && !node.IsTagged()
-}
-
-// RetagsNode reports whether this key replaces an already-tagged node's
-// tags. Reusing the last key preserves subsequent admin tag changes.
-func (pak *PreAuthKey) RetagsNode(node NodeView) bool {
-	return node.IsTagged() && pak.IsTagged() &&
-		(!node.AuthKeyID().Valid() || node.AuthKeyID().Get() != pak.ID)
-}
-
 // maskedPrefix returns the key prefix in masked format for safe logging.
 // SECURITY: Never log the full key or hash, only the masked prefix.
 func (pak *PreAuthKey) maskedPrefix() string {
