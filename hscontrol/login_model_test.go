@@ -855,7 +855,10 @@ func testLoginCells(t *testing.T, depth []int, options ...func(*types.Config)) {
 		unreachable = map[string]int{}
 	)
 
-	for c := range loginmodel.Cells(depth) {
+	for _, c := range slices.AppendSeq(
+		slices.Collect(loginmodel.Cells(depth)),
+		loginmodel.AskOnExpiring(),
+	) {
 		if why := c.Unreachable(); why != "" {
 			unreachable[why]++
 

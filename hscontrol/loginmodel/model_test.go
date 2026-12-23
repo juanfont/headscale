@@ -1,6 +1,7 @@
 package loginmodel
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -43,7 +44,7 @@ func TestCellsAreReachable(t *testing.T) {
 func TestCellOf(t *testing.T) {
 	n := 0
 
-	for c := range Cells(Depth) {
+	for _, c := range slices.AppendSeq(slices.Collect(Cells(Depth)), AskOnExpiring()) {
 		if c.Unreachable() != "" {
 			continue
 		}

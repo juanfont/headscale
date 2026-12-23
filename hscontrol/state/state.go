@@ -4313,11 +4313,11 @@ func (s *State) applyAuthNodeUpdate(
 
 			node.Expiry = s.takeoverExpiry(node, cmp.Or(params.Expiry, regData.Expiry))
 
-			// Becoming tagged turns key expiry off. A device a user takes back
-			// from its tags keeps it off, as on Tailscale SaaS. What SaaS does to
-			// a tagged node with key expiry on that stays tagged here was not
-			// seen; a tagged key turns it off.
-			if node.IsTagged() && !wasTagged {
+			// A login that leaves the node tagged turns key expiry off, and a
+			// device a user takes back from its tags keeps it off, as on Tailscale
+			// SaaS. Not seen there: a browser login onto a tagged node with key
+			// expiry on. It is held to what a key does.
+			if node.IsTagged() {
 				node.KeyExpiryDisabled = true
 			}
 
@@ -5493,9 +5493,10 @@ func (s *State) reregisterNodeWithPAK(
 				node.User = pak.User
 			}
 
-			// A login that tags the node, or with a tagged key, turns key expiry
-			// off, as on Tailscale SaaS; an admin may turn it on again.
-			if node.IsTagged() && (!wasTagged || pak.IsTagged()) {
+			// A login that leaves the node tagged turns key expiry off, whatever
+			// key gave the tags, as on Tailscale SaaS. An admin may turn it on
+			// again.
+			if node.IsTagged() {
 				node.KeyExpiryDisabled = true
 			}
 

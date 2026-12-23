@@ -225,6 +225,33 @@ func Cells(depth []int) iter.Seq[Cell] {
 	}
 }
 
+// AskOnExpiring are the logins that ask for tags on a machine of one tagged
+// node with key expiry on. [Depth] leaves them out as two unusual things at
+// once, but what becomes of key expiry depends on both.
+func AskOnExpiring() iter.Seq[Cell] {
+	return func(yield func(Cell) bool) {
+		for k := range numKinds {
+			if len(kinds[k].tags) == 0 {
+				continue
+			}
+
+			for by := range numBys {
+				for ask := AskOwned; ask < numAsks; ask++ {
+					if !yield(Cell{
+						Nodes:      []NodeCell{{Kind: k, Life: Live}},
+						By:         by,
+						Ask:        ask,
+						NodeKey:    NoNode,
+						OldNodeKey: 1,
+					}) {
+						return
+					}
+				}
+			}
+		}
+	}
+}
+
 type enumerator struct{ yield func(Cell) bool }
 
 func (e enumerator) nodes(c Cell, n, budget int) bool {

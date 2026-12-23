@@ -156,9 +156,8 @@ deleted when it goes offline, whoever takes it over. It then belongs to the user
 joined with.
 
 The login also sets when the node key expires, whatever time the node had before. While key expiry is turned off for the
-node it gets no time. A login that turns a user's node into a tagged one turns key expiry off, and so does every login
-with a tagged auth key. A login that gives a tagged node back to a user leaves key expiry as it is: turn it on if the
-node should expire.
+node it gets no time. A login that gives the node tags, from the auth key or `--advertise-tags`, turns key expiry off. A
+login that gives a tagged node back to a user leaves key expiry as it is: turn it on if the node should expire.
 
 The user of a login with an auth key is the user the key belongs to, or the user who made a tagged key:
 

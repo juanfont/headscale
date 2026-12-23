@@ -648,12 +648,13 @@ func (s *State) loginForTest(
 func (s *State) keyLoginForTest(
 	mk key.MachinePublic,
 	authKey string,
+	tags ...string,
 ) (types.NodeView, error) {
 	nv, _, err := s.HandleNodeFromPreAuthKey(
 		tailcfg.RegisterRequest{
 			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: authKey},
 			NodeKey:  key.NewNode().Public(),
-			Hostinfo: &tailcfg.Hostinfo{Hostname: "login"},
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "login", RequestTags: tags},
 		},
 		mk,
 	)
@@ -686,17 +687,7 @@ func TestRefusedLoginChangesNothing(t *testing.T) {
 				pak, err := s.CreatePreAuthKey(alice.TypedID(), false, false, nil, nil)
 				require.NoError(t, err)
 
-				_, _, err = s.HandleNodeFromPreAuthKey(
-					tailcfg.RegisterRequest{
-						Auth:    &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
-						NodeKey: key.NewNode().Public(),
-						Hostinfo: &tailcfg.Hostinfo{
-							Hostname:    "login",
-							RequestTags: []string{"tag:bob"},
-						},
-					},
-					mk,
-				)
+				_, err = s.keyLoginForTest(mk, pak.Key, "tag:bob")
 
 				stored, readErr := s.GetPreAuthKeyByID(pak.ID)
 				require.NoError(t, readErr)
@@ -1196,4 +1187,31 @@ func TestExpiredNodeKeyReturnsItsNode(t *testing.T) {
 
 	// The write decides too, for a node that expires after the lookup.
 	refused(c.reregister(view, stored, c.regReq))
+}
+
+// TestBrowserLoginAskingForTagsTurnsKeyExpiryOff pins what no recording of
+// Tailscale answers: a tagged node with key expiry on, taken over by a browser
+// login that asks for tags. It is held to what an auth key does there, as
+// browser and key agree wherever both were seen.
+func TestBrowserLoginAskingForTagsTurnsKeyExpiryOff(t *testing.T) {
+	s, alice, _ := loginState(t)
+	s.cfg.Node.Expiry = 24 * time.Hour
+	mk := key.NewMachine().Public()
+
+	node, err := s.loginForTest(mk, alice, "tag:alice")
+	require.NoError(t, err)
+	_, _, err = s.SetNodeKeyExpiryDisabled(node.ID(), false)
+	require.NoError(t, err)
+
+	got, err := s.loginForTest(mk, alice, "tag:member")
+	require.NoError(t, err)
+	require.Equal(t, node.ID(), got.ID())
+	assert.Equal(t, []string{"tag:member"}, got.Tags().AsSlice())
+	assert.True(t, got.KeyExpiryDisabled())
+	assert.WithinDuration(
+		t,
+		time.Now().Add(s.cfg.Node.Expiry),
+		got.Expiry().Get(),
+		time.Minute,
+	)
 }

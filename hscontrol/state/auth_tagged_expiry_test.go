@@ -2039,7 +2039,10 @@ func TestExpiredTaggedNodeReauthRetags(t *testing.T) {
 // none while key expiry is off, whatever time an admin had set, as on Tailscale
 // SaaS (rules R5 and B7).
 func TestTakeoverExpiry(t *testing.T) {
-	const byKey, byTaggedKey, inBrowser, inBrowserTagged = "key", "tagged key", "browser", "browser, tags"
+	const (
+		byKey, byTaggedKey, byKeyTagged = "key", "tagged key", "key, tags"
+		inBrowser, inBrowserTagged      = "browser", "browser, tags"
+	)
 
 	for _, tt := range []struct {
 		name string
@@ -2053,17 +2056,19 @@ func TestTakeoverExpiry(t *testing.T) {
 		{"untagged", false, false, byKey, true, false},
 		{"untagged", false, false, inBrowser, true, false},
 		{"untagged", false, false, byTaggedKey, true, true},
+		{"untagged", false, false, byKeyTagged, true, true},
 		{"untagged", false, false, inBrowserTagged, true, true},
 		{"untagged, expiry off", false, true, byKey, false, true},
 		{"untagged, expiry off", false, true, inBrowser, false, true},
 		{"tagged", true, true, byKey, false, true},
 		{"tagged", true, true, inBrowser, false, true},
 		{"tagged", true, true, byTaggedKey, false, true},
+		{"tagged", true, true, byKeyTagged, false, true},
 		{"tagged", true, true, inBrowserTagged, false, true},
 		{"tagged, expiry on", true, false, byKey, true, false},
 		{"tagged, expiry on", true, false, inBrowser, true, false},
 		{"tagged, expiry on", true, false, byTaggedKey, true, true},
-		{"tagged, expiry on", true, false, inBrowserTagged, true, false},
+		{"tagged, expiry on", true, false, byKeyTagged, true, true},
 	} {
 		t.Run(tt.name+"/"+tt.login, func(t *testing.T) {
 			s, alice, _ := loginState(t)
@@ -2098,6 +2103,8 @@ func TestTakeoverExpiry(t *testing.T) {
 				got, err = s.keyLoginForTest(c.machineKey, keyWith().Key)
 			case byTaggedKey:
 				got, err = s.keyLoginForTest(c.machineKey, keyWith("tag:member").Key)
+			case byKeyTagged:
+				got, err = s.keyLoginForTest(c.machineKey, keyWith().Key, "tag:member")
 			case inBrowser:
 				got, err = s.loginForTest(c.machineKey, alice)
 			case inBrowserTagged:

@@ -20,7 +20,7 @@
 //   - B1 to B5, B8: a login in a browser follows R1 to R5 and R10.
 //   - B6: a user may give only the tags the user owns.
 //   - B7: a node whose key expiry is off gets no expiry at a login, and key
-//     expiry stays off. Becoming tagged, or a tagged key, turns it off.
+//     expiry stays off. A login that gives tags turns it off.
 //
 // Headscale's own: a key without a user acts for the operator ([Operator]).
 //
@@ -470,22 +470,19 @@ func (w *World) takeWithKey(n *Node, k *Key, asked []string) {
 	}
 
 	w.take(n, tags)
-
-	if n.Tagged() && len(k.Tags) > 0 {
-		n.NoExpiry = true
-	}
 }
 
 // take gives n its new tags and expiry. With key expiry off it loses its
-// expiry time; becoming tagged turns key expiry off, untagged it stays as it
-// was (B7).
+// expiry time; tags turn key expiry off, untagged it stays as it was (B7). For
+// a browser login onto a tagged node with key expiry on that is Headscale's
+// own: Tailscale was not seen to do it.
 func (w *World) take(n *Node, tags []string) {
 	n.Expires = w.renewed()
 	if n.NoExpiry {
 		n.Expires = Stamp{}
 	}
 
-	n.NoExpiry = n.NoExpiry || !n.Tagged() && len(tags) > 0
+	n.NoExpiry = n.NoExpiry || len(tags) > 0
 	n.Tags = tags
 }
 
