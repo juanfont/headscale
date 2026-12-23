@@ -1301,6 +1301,7 @@ Every option below is under `services.headscale`.
 
 #### Control protocol
 
+- A map request that arrives late no longer replaces the endpoints, disco key or host information of a newer one. Before, peers could keep old addresses until the client's next change. [#3934](https://github.com/juanfont/headscale/pull/3934)
 - Each installation keeps its DERP node order across refreshes and restarts. Clients keep their home relay. [#3649](https://github.com/juanfont/headscale/pull/3649) [#3884](https://github.com/juanfont/headscale/pull/3884)
 - The embedded STUN server no longer returns IPv4 addresses as IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`). [#3662](https://github.com/juanfont/headscale/pull/3662)
 - Nodes with `disable-ipv4` get their peers over IPv6 only. [#3649](https://github.com/juanfont/headscale/pull/3649)
