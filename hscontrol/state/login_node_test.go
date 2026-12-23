@@ -307,6 +307,11 @@ func TestNodeForLoginTakesOldest(t *testing.T) {
 		return types.Node{ID: id, Tags: []string{"tag:alice"}, CreatedByUserID: &bob.ID}
 	}
 	other := func(id types.NodeID) types.Node { return types.Node{ID: id, UserID: &bob.ID} }
+	expired := func(n types.Node) types.Node {
+		n.Expiry = new(time.Now().Add(-time.Hour))
+
+		return n
+	}
 
 	for _, tt := range []struct {
 		name  string
@@ -320,6 +325,26 @@ func TestNodeForLoginTakesOldest(t *testing.T) {
 		{"untagged before tagged", []types.Node{held(403), own(402)}, 402},
 		{"two untagged of one user", []types.Node{own(503), own(502)}, 502},
 		{"not another's older one", []types.Node{other(601), own(602), held(603)}, 602},
+		{
+			"expired before live",
+			[]types.Node{expired(own(701)), own(702)},
+			701,
+		},
+		{
+			"expired behind another's",
+			[]types.Node{other(801), expired(own(802))},
+			802,
+		},
+		{
+			"expired between another's and a live one",
+			[]types.Node{other(901), expired(own(902)), own(903)},
+			902,
+		},
+		{
+			"expired and tagged",
+			[]types.Node{other(1101), expired(held(1102)), own(1103)},
+			1102,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			mk := loginNodes(s, tt.nodes...)
@@ -332,6 +357,59 @@ func TestNodeForLoginTakesOldest(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestNodeForLoginAfterDelete: a deleted node is no candidate, so the next
+// oldest is taken.
+func TestNodeForLoginAfterDelete(t *testing.T) {
+	s, alice, _ := loginState(t)
+	mk := key.NewMachine().Public()
+
+	oldest, err := s.loginForTest(mk, alice)
+	require.NoError(t, err)
+
+	next := s.PutNodeInStoreForTest(types.Node{
+		ID:         oldest.ID() + 1,
+		UserID:     &alice.ID,
+		MachineKey: mk,
+		NodeKey:    key.NewNode().Public(),
+		Hostname:   "next",
+	})
+
+	got, ok := s.LoginNode(mk, alice.View())
+	require.True(t, ok)
+	require.Equal(t, oldest.ID(), got.ID())
+
+	_, err = s.DeleteNode(oldest)
+	require.NoError(t, err)
+
+	got, ok = s.LoginNode(mk, alice.View())
+	require.True(t, ok)
+	assert.Equal(t, next.ID(), got.ID())
+}
+
+// TestMayTakeAfterRename: tagOwners names users, so a rename takes a tag from
+// one user and can give it to another.
+func TestMayTakeAfterRename(t *testing.T) {
+	s, alice, bob := loginState(t)
+	mk := loginNodes(s, types.Node{ID: 1, Tags: []string{"tag:alice", "tag:group"}})
+
+	takes := func(user *types.User) bool {
+		_, ok := s.LoginNode(mk, user.View())
+
+		return ok
+	}
+
+	require.True(t, takes(alice))
+	require.False(t, takes(bob))
+
+	_, _, err := s.RenameUser(types.UserID(alice.ID), "carol")
+	require.NoError(t, err)
+	assert.False(t, takes(alice))
+
+	_, _, err = s.RenameUser(types.UserID(bob.ID), "alice")
+	require.NoError(t, err)
+	assert.True(t, takes(bob))
 }
 
 // TestNodeForLoginEveryTriple holds the choice to the reference for every one,
@@ -581,6 +659,94 @@ func (s *State) keyLoginForTest(
 	)
 
 	return nv, err
+}
+
+// TestRefusedLoginChangesNothing: a login that is refused leaves the node it
+// would have taken as it was, node key and all, and makes none.
+func TestRefusedLoginChangesNothing(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		login func(*testing.T, *State, *types.User, key.MachinePublic) error
+		want  error
+	}{
+		{
+			"browser, a tag of another's",
+			func(_ *testing.T, s *State, alice *types.User, mk key.MachinePublic) error {
+				_, err := s.loginForTest(mk, alice, "tag:alice", "tag:bob")
+
+				return err
+			},
+			ErrRequestedTagsInvalidOrNotPermitted,
+		},
+		{
+			"key, a tag of another's",
+			func(t *testing.T, s *State, alice *types.User, mk key.MachinePublic) error {
+				t.Helper()
+
+				pak, err := s.CreatePreAuthKey(alice.TypedID(), false, false, nil, nil)
+				require.NoError(t, err)
+
+				_, _, err = s.HandleNodeFromPreAuthKey(
+					tailcfg.RegisterRequest{
+						Auth:    &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+						NodeKey: key.NewNode().Public(),
+						Hostinfo: &tailcfg.Hostinfo{
+							Hostname:    "login",
+							RequestTags: []string{"tag:bob"},
+						},
+					},
+					mk,
+				)
+
+				stored, readErr := s.GetPreAuthKeyByID(pak.ID)
+				require.NoError(t, readErr)
+				assert.False(t, stored.Used, "nor is the key spent")
+
+				return err
+			},
+			ErrRequestedTagsInvalidOrNotPermitted,
+		},
+		{
+			"key, expired",
+			func(t *testing.T, s *State, alice *types.User, mk key.MachinePublic) error {
+				t.Helper()
+
+				past := time.Now().Add(-time.Hour)
+				pak, err := s.CreatePreAuthKey(alice.TypedID(), true, false, &past, nil)
+				require.NoError(t, err)
+
+				_, err = s.keyLoginForTest(mk, pak.Key)
+
+				return err
+			},
+			types.PAKError("authkey expired"),
+		},
+	} {
+		for _, tags := range [][]string{nil, {"tag:alice"}} {
+			t.Run(fmt.Sprintf("%s/%v", tt.name, tags), func(t *testing.T) {
+				s, alice, _ := loginState(t)
+				mk := key.NewMachine().Public()
+
+				before, err := s.loginForTest(mk, alice, tags...)
+				require.NoError(t, err)
+
+				row, err := s.db.GetNodeByID(before.ID())
+				require.NoError(t, err)
+
+				require.ErrorIs(t, tt.login(t, s, alice, mk), tt.want)
+
+				after, ok := s.GetNodeByID(before.ID())
+				require.True(t, ok)
+				assert.Equal(t, before.AsStruct(), after.AsStruct())
+
+				rowAfter, err := s.db.GetNodeByID(before.ID())
+				require.NoError(t, err)
+				assert.Equal(t, row, rowAfter)
+
+				assert.Equal(t, 1, s.ListNodes().Len())
+			})
+		}
+	}
 }
 
 // TestLoginRefusedWhenNodeChanged: a tag change that lands between the choice

@@ -4805,6 +4805,58 @@ func TestLateFollowupOfATakenNodeStartsOver(t *testing.T) {
 	}
 }
 
+// TestBrowserLoginOldNodeKeyChoosesNothing: a browser login that replaces the
+// key of the user's newer node still takes the older one (rule B4).
+func TestBrowserLoginOldNodeKeyChoosesNothing(t *testing.T) {
+	app := createTestApp(t)
+	alice := app.state.CreateUserForTest("oldkey-alice")
+	bob := app.state.CreateUserForTest("oldkey-bob")
+	require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+
+	_, err := app.state.SetPolicy([]byte(
+		`{"tagOwners":{"tag:alice":["oldkey-alice@"],"tag:bob":["oldkey-bob@"]}}`,
+	))
+	require.NoError(t, err)
+
+	machineKey := key.NewMachine().Public()
+	login := func(user *types.User, old key.NodePublic, tags ...string) types.NodeView {
+		t.Helper()
+
+		resp, err := app.handleRegister(
+			t.Context(),
+			tailcfg.RegisterRequest{
+				NodeKey:    key.NewNode().Public(),
+				OldNodeKey: old,
+				Hostinfo:   &tailcfg.Hostinfo{Hostname: "old-key", RequestTags: tags},
+			},
+			machineKey,
+		)
+		require.NoError(t, err)
+		authID, err := extractRegistrationIDFromAuthURL(resp.AuthURL)
+		require.NoError(t, err)
+
+		node, _, err := app.state.HandleNodeFromAuthPath(
+			authID,
+			types.UserID(user.ID),
+			nil,
+			"test",
+		)
+		require.NoError(t, err)
+
+		return node
+	}
+
+	older := login(bob, key.NodePublic{}, "tag:bob")
+	newer := login(alice, older.NodeKey())
+	require.NotEqual(t, older.ID(), newer.ID(), "bob's node is not hers to take")
+
+	// Hers too now.
+	_, _, err = app.state.SetNodeTags(older.ID(), []string{"tag:alice"})
+	require.NoError(t, err)
+
+	assert.Equal(t, older.ID(), login(alice, newer.NodeKey()).ID())
+}
+
 // TestFollowupVerdictReachesEveryReader drives two readers of one verdict: the
 // first has taken it and not yet returned when the second looks the login up.
 func TestFollowupVerdictReachesEveryReader(t *testing.T) {
