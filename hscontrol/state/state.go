@@ -328,6 +328,10 @@ type State struct {
 	// node meanwhile writes it too. See [State.persistThenPublish].
 	publishing map[types.NodeID]UpdateNodeFunc
 
+	// ephemeralTimers are the timers that delete idle ephemeral nodes; see
+	// [State.UseEphemeralTimers].
+	ephemeralTimers atomic.Pointer[EphemeralTimers]
+
 	// persistMu serialises node-row persistence and deletion so the database
 	// always converges on [NodeStore] rather than being clobbered by a stale
 	// caller snapshot or resurrected by an update racing with deletion.
@@ -1509,6 +1513,10 @@ func (s *State) commitLogin(
 		return nil, fmt.Errorf("saving node: %w", err)
 	}
 
+	if timers := s.ephemeralTimers.Load(); timers != nil && candidate.Ephemeral {
+		timers.Arm(id)
+	}
+
 	merge := func(n *types.Node) { mergeWrite(n, prior, candidate) }
 	s.publishing[id] = merge
 
@@ -1652,6 +1660,48 @@ func (s *State) SaveNode(node types.NodeView) (types.NodeView, change.Change, er
 // [ErrNodeNotInNodeStore], and only the call that removed the row frees the
 // addresses.
 func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
+	return s.deleteNode(node, func(types.NodeView) error { return nil })
+}
+
+// ErrNodeInUse refuses the delete of an idle ephemeral node that is not one any
+// more.
+var ErrNodeInUse = errors.New("the node is not an idle ephemeral node")
+
+// EphemeralTimers are the timers that delete idle ephemeral nodes.
+type EphemeralTimers struct {
+	// Arm gives a node a full timeout to open its first session.
+	Arm func(types.NodeID)
+	// Armed reports whether a node has a timer running.
+	Armed func(types.NodeID) bool
+}
+
+// UseEphemeralTimers sets the timers behind [State.DeleteIdleNode].
+func (s *State) UseEphemeralTimers(timers EphemeralTimers) {
+	s.ephemeralTimers.Store(&timers)
+}
+
+// DeleteIdleNode is [State.DeleteNode] for the timer of an ephemeral node, and
+// [ErrNodeInUse] if by now the node is not ephemeral, has a session, or has a
+// newer timer: the one behind this delete is spent. A login arms the timer under
+// the lock that this decides under.
+func (s *State) DeleteIdleNode(node types.NodeView) ([]change.Change, error) {
+	return s.deleteNode(node, func(now types.NodeView) error {
+		timers := s.ephemeralTimers.Load()
+		if !now.IsEphemeral() || now.ActiveSessions() > 0 ||
+			timers != nil && timers.Armed(now.ID()) {
+			return ErrNodeInUse
+		}
+
+		return nil
+	})
+}
+
+// deleteNode is [State.DeleteNode] unless refuse has a reason against it, asked
+// of the node as it is when its row goes.
+func (s *State) deleteNode(
+	node types.NodeView,
+	refuse func(types.NodeView) error,
+) ([]change.Change, error) {
 	s.ownersMu.RLock()
 	defer s.ownersMu.RUnlock()
 
@@ -1660,6 +1710,13 @@ func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
 	err := func() error {
 		s.persistMu.Lock()
 		defer s.persistMu.Unlock()
+
+		if now, ok := s.nodeStore.GetNode(node.ID()); ok {
+			err := refuse(now)
+			if err != nil {
+				return err
+			}
+		}
 
 		return s.db.DeleteNode(node.AsStruct())
 	}()
