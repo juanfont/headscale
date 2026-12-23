@@ -2153,7 +2153,8 @@ func TestAuthenticationFlows(t *testing.T) {
 					assert.Empty(t, node.Hostinfo().DeviceModel())
 
 					_, err := app.state.UpdateNodeFromMapRequest(
-						t.Context(), node.ID(),
+						t.Context(),
+						node.ID(),
 						tailcfg.MapRequest{
 							NodeKey: node.NodeKey(), DiscoKey: node.DiscoKey(),
 							Hostinfo: &tailcfg.Hostinfo{

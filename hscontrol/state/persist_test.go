@@ -5275,7 +5275,8 @@ func TestLoginKeepsItsOwnerOverAProfileRefresh(t *testing.T) {
 
 					go func() {
 						_, err := s.UpdateNodeFromMapRequest(
-							t.Context(), c.node.ID(),
+							t.Context(),
+							c.node.ID(),
 							tailcfg.MapRequest{
 								NodeKey:  old.NodeKey(),
 								DiscoKey: old.DiscoKey(),

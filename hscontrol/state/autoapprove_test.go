@@ -213,7 +213,8 @@ func TestRegistrationApprovalComparesReplacedNode(t *testing.T) {
 	hi := &tailcfg.Hostinfo{Hostname: "h0", RoutableIPs: []netip.Prefix{route}}
 
 	_, err = s.UpdateNodeFromMapRequest(
-		t.Context(), c.node.ID(),
+		t.Context(),
+		c.node.ID(),
 		tailcfg.MapRequest{NodeKey: c.regReq.NodeKey, Hostinfo: hi},
 	)
 	require.NoError(t, err)

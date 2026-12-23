@@ -3451,7 +3451,8 @@ func TestPAKReregisterRollbackKeepsConcurrentWrites(t *testing.T) {
 
 					go func() {
 						_, err := s.UpdateNodeFromMapRequest(
-							t.Context(), b.node.ID(),
+							t.Context(),
+							b.node.ID(),
 							tailcfg.MapRequest{
 								NodeKey:   b.regReq.NodeKey,
 								Endpoints: []netip.AddrPort{endpoint},
