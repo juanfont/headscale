@@ -68,9 +68,12 @@ func (s *State) SetNodeApproval(
 		Interface(zf.NodeProfiles, changed).
 		Msg("device approval changed")
 
-	node, _ = s.nodeStore.GetNode(id)
+	// Not looked up again: a delete since then takes the node, but not the
+	// decision, which the other profiles of the device keep.
+	decided := node.AsStruct()
+	decided.Approved = approved
 
-	return node, change.FullUpdate(), nil
+	return decided.View(), change.FullUpdate(), nil
 }
 
 // admit decides the approval of node inside its registration transaction
