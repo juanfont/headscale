@@ -3798,6 +3798,8 @@ func TestNodeCanApproveRoute(t *testing.T) {
 // the compile does not know the new owner yet.
 func TestNodeCanApproveRouteAsStaged(t *testing.T) {
 	alice, bob := types.User{ID: 1, Name: "alice"}, types.User{ID: 2, Name: "bob"}
+	// Alice by a name that the policy lets approve, as a login read it.
+	was := types.User{ID: 1, Name: "bob"}
 	route := mp("10.0.1.0/24")
 	node := types.Node{ID: 1, IPv4: ap("100.64.0.1"), Approved: true}
 
@@ -3823,6 +3825,7 @@ func TestNodeCanApproveRouteAsStaged(t *testing.T) {
 		{"new tag", as(1, &alice), as(1, nil, "tag:router"), true},
 		{"tag gone", as(1, nil, "tag:router"), as(1, &alice), false},
 		{"new node", as(1, &alice), as(0, &bob), true},
+		{"new node of a user renamed since", as(1, &alice), as(0, &was), false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			pm, err := NewPolicyManager(

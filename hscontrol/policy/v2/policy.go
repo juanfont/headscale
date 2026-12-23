@@ -1962,19 +1962,18 @@ func (pm *PolicyManager) compiledForLocked(node types.NodeView) bool {
 		slices.Equal(held.IPs(), node.IPs())
 }
 
-// usersWithLocked is the users with user as given, which may be newer than the
-// compile.
+// usersWithLocked is the users of the compile, with user if it knows none of
+// that ID: a login may just have created it. Of one it knows, a login holds the
+// copy that it read as it began.
 func (pm *PolicyManager) usersWithLocked(user types.UserView) []types.User {
-	if !user.Valid() {
+	if !user.Valid() || slices.ContainsFunc(
+		pm.users,
+		func(u types.User) bool { return u.ID == user.ID() },
+	) {
 		return pm.users
 	}
 
-	users := slices.DeleteFunc(
-		slices.Clone(pm.users),
-		func(u types.User) bool { return u.ID == user.ID() },
-	)
-
-	return append(users, *user.AsStruct())
+	return append(slices.Clone(pm.users), *user.AsStruct())
 }
 
 func (pm *PolicyManager) NodeCanApproveRoute(
