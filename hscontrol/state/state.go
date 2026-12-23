@@ -1512,9 +1512,9 @@ func (s *State) commitLogin(
 // later write changed it in n first. The owner (tags, user) and the auth key
 // (its ID and record) each move as one, and each is compared by what it is,
 // not by the user records it carries: a profile refresh replaces those and
-// changes neither. Hostinfo is merged field by field: a login writes its host
-// name and requested tags, a map request its NetInfo, and neither is the
-// other's change.
+// changes neither. The expiry and its switch move as one too. Hostinfo is
+// merged field by field: a login writes its host name and requested tags, a
+// map request its NetInfo, and neither is the other's change.
 func mergeWrite(n, prior, candidate *types.Node) {
 	mergeFields(
 		reflect.ValueOf(n).Elem(),
@@ -1526,7 +1526,19 @@ func mergeWrite(n, prior, candidate *types.Node) {
 		"AuthKeyID",
 		"AuthKey",
 		"Hostinfo",
+		"Expiry",
+		"KeyExpiryDisabled",
 	)
+
+	// An expiry set since is an admin's, and holds as they left the switch: a
+	// login that turns key expiry off must not undo it.
+	if reflect.DeepEqual(n.Expiry, prior.Expiry) {
+		n.Expiry = candidate.Expiry
+
+		if n.KeyExpiryDisabled == prior.KeyExpiryDisabled {
+			n.KeyExpiryDisabled = candidate.KeyExpiryDisabled
+		}
+	}
 
 	switch {
 	case n.Hostinfo != nil && prior.Hostinfo != nil && candidate.Hostinfo != nil:
