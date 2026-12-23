@@ -112,7 +112,12 @@ func TestSetDeviceApproved(t *testing.T) {
 
 		all := []*types.Node{a, b, other, legacy1, legacy2}
 
-		require.Empty(t, set(a.MachineKey, a.ID, true), "same value changes nothing")
+		require.ElementsMatch(
+			t,
+			[]types.NodeID{a.ID, b.ID},
+			set(a.MachineKey, a.ID, true),
+			"the same value",
+		)
 
 		// The id is not what selects the rows of a keyed device.
 		require.ElementsMatch(
@@ -125,12 +130,16 @@ func TestSetDeviceApproved(t *testing.T) {
 			cmp.Diff([]bool{false, false, true, true, true}, approvalOf(t, db, all...)),
 		)
 
-		// Only rows that differ are written and returned.
+		// A profile that has the decision already is returned as well.
 		require.NoError(
 			t,
 			db.DB.Exec("UPDATE nodes SET approved = true WHERE id = ?", a.ID).Error,
 		)
-		require.Equal(t, []types.NodeID{b.ID}, set(a.MachineKey, a.ID, true))
+		require.ElementsMatch(
+			t,
+			[]types.NodeID{a.ID, b.ID},
+			set(a.MachineKey, a.ID, true),
+		)
 
 		require.Equal(
 			t,

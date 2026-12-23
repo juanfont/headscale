@@ -13,7 +13,8 @@ import (
 )
 
 // ErrCommitUnknown is a write whose COMMIT got no answer, on a database that
-// did not say afterwards how it ended: the write may be stored or not.
+// did not, or cannot, say afterwards how it ended: the write may be stored or
+// not.
 var ErrCommitUnknown = errors.New("the database did not say whether the write is stored")
 
 // commitAskTimeout bounds how long a write whose COMMIT got no answer waits for
@@ -41,7 +42,7 @@ func useCommitStatus(db *gorm.DB) error {
 	err := db.Raw("SELECT txid_status(txid_current_if_assigned())").Scan(&status).Error
 	if _, refused := errors.AsType[serverError](err); refused {
 		log.Info().Err(err).
-			Msg("the database cannot tell how a transaction ended: a write that loses its connection at COMMIT is taken as failed")
+			Msg("the database cannot tell how a transaction ended: the outcome of a write that loses its connection at COMMIT stays unknown")
 
 		return nil
 	}
@@ -58,7 +59,13 @@ func useCommitStatus(db *gorm.DB) error {
 // something else in memory than the database holds, so PostgreSQL is asked.
 func commit(db, tx *gorm.DB) error {
 	if _, ok := db.Plugins[commitStatus{}.Name()]; !ok {
-		return tx.Commit().Error
+		err := tx.Commit().Error
+		if err == nil || db.Name() != "postgres" || refusedCommit(err) {
+			return err
+		}
+
+		// Such a server cannot be asked, and may have stored it all the same.
+		return fmt.Errorf("%w: %w", ErrCommitUnknown, err)
 	}
 
 	// Unset for a transaction that wrote nothing.

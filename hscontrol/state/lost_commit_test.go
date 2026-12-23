@@ -398,11 +398,29 @@ func TestWriteLearnsHowItsCommitEnded(t *testing.T) {
 func errorIsUnknown(err error) bool { return errors.Is(err, db.ErrCommitUnknown) }
 
 // TestWritesWithoutCommitStatus: a server without the functions that tell how a
-// transaction ended works, and a lost COMMIT is a failed write there.
+// transaction ended works, and the outcome of a lost COMMIT is unknown there.
 func TestWritesWithoutCommitStatus(t *testing.T) {
 	t.Parallel()
 
 	s, p, cfg := lostCommitState(t, nil)
+
+	s = withoutCommitStatus(t, s, cfg)
+
+	_, _, err := s.CreateUser(types.User{Name: "alice"})
+	require.NoError(t, err)
+
+	p.fault(commitFault{})
+
+	_, _, err = s.CreateUser(types.User{Name: "bobby"})
+	require.Error(t, err)
+	require.True(t, p.happened())
+	assert.True(t, errorIsUnknown(err))
+}
+
+// withoutCommitStatus is s started again on a server that cannot tell how a
+// transaction ended.
+func withoutCommitStatus(t *testing.T, s *State, cfg *types.Config) *State {
+	t.Helper()
 
 	require.NoError(t, s.db.DB.Exec(
 		`ALTER FUNCTION pg_catalog.txid_status(bigint) RENAME TO txid_status_gone`,
@@ -411,18 +429,39 @@ func TestWritesWithoutCommitStatus(t *testing.T) {
 
 	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
 
-	defer s.Close()
+	return s
+}
 
-	_, _, err = s.CreateUser(types.User{Name: "alice"})
+// TestUnknownWithdrawalIsPublishedByARetry: an administrator who withdraws an
+// approval again, after an answer that did not say if it is stored, has it
+// withdrawn, though the row says so already.
+func TestUnknownWithdrawalIsPublishedByARetry(t *testing.T) {
+	t.Parallel()
+
+	s, p, cfg := lostCommitState(t, nil)
+	s = withoutCommitStatus(t, s, cfg)
+	l := lostCommitLogins{t: t, s: s, user: s.CreateUserForTest("alice")}
+	require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+
+	node, err := l.join(key.NewMachine().Public(), l.key(true))
 	require.NoError(t, err)
 
 	p.fault(commitFault{})
 
-	_, _, err = s.CreateUser(types.User{Name: "bobby"})
-	require.Error(t, err)
+	_, _, err = s.SetNodeApproval(node.ID(), "", false)
+
 	require.True(t, p.happened())
-	assert.False(t, errorIsUnknown(err))
+	require.True(t, errorIsUnknown(err), "%v", err)
+
+	node, _, err = s.SetNodeApproval(node.ID(), "", false)
+	require.NoError(t, err)
+	assert.False(t, node.Approved(), "the answer")
+
+	held, ok := s.GetNodeByID(node.ID())
+	require.True(t, ok)
+	assert.False(t, held.Approved(), "in memory")
 }
 
 // lostCommitLogins logs devices of user in on s.
@@ -621,6 +660,7 @@ func TestLostCommitLeavesNoSharedAddress(t *testing.T) {
 	for name, fault := range map[string]commitFault{
 		"answer-lost":   {},
 		"database-gone": {down: true},
+		"cannot-tell":   {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -629,6 +669,10 @@ func TestLostCommitLeavesNoSharedAddress(t *testing.T) {
 			s, p, cfg := lostCommitState(t, func(cfg *types.Config) {
 				cfg.Prefixes.V4 = new(netip.MustParsePrefix("100.64.0.0/30"))
 			})
+			if name == "cannot-tell" {
+				s = withoutCommitStatus(t, s, cfg)
+			}
+
 			l := lostCommitLogins{t: t, s: s, user: s.CreateUserForTest("alice")}
 			require.NoError(t, s.UpdatePolicyManagerUsersForTest())
 
@@ -639,7 +683,7 @@ func TestLostCommitLeavesNoSharedAddress(t *testing.T) {
 			_, err := l.join(machine, authKey)
 
 			require.True(t, p.happened())
-			assert.Equal(t, fault.down, errorIsUnknown(err), "%v", err)
+			assert.Equal(t, name != "answer-lost", errorIsUnknown(err), "%v", err)
 			p.reach(true)
 
 			// The client tries again, and another device joins.
