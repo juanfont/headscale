@@ -28,12 +28,12 @@ check_tag() {
     tip=$(git rev-parse --verify --quiet "refs/remotes/$branch") \
         || fail "$branch does not exist: push the release branch before the tag"
     [[ $tip == "$head" ]] \
-        || fail "HEAD is not the tip of $branch: fast-forward the release branch to it, or check the branch out"
+        || fail "HEAD is not the tip of $branch: bring the release branch to it, or check the branch out"
 
-    # Until X.Y.0 the release branch only follows main.
-    if [[ -n $pre || $patch == 0 ]]; then
+    # The release branch starts on main, then takes cherry-picks only.
+    if [[ $pre == -alpha.1 ]]; then
         git merge-base --is-ancestor "$head" "refs/remotes/$remote/main" \
-            || fail "HEAD is not on $remote/main: until $minor.0 the release branch only fast-forwards to main"
+            || fail "HEAD is not on $remote/main: the first pre-release of $minor starts from main"
     fi
 
     docs=$(awk '/^  headscale:$/ { found = 1; next } found && /^    version:/ { print $2; exit }' mkdocs.yml)

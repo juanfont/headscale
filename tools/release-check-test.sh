@@ -112,7 +112,11 @@ git update-ref refs/remotes/origin/release-branch/1.2 HEAD~1
 expect_failure 'release branch behind HEAD' 'is not the tip of' bash "$check" tag v1.2.0-alpha.1
 git update-ref refs/remotes/origin/release-branch/1.2 HEAD
 git update-ref refs/remotes/origin/main HEAD~1
-expect_failure 'pre-release off main' 'is not on origin/main' bash "$check" tag v1.2.0-alpha.1
+expect_failure 'first pre-release off main' 'is not on origin/main' bash "$check" tag v1.2.0-alpha.1
+release_fixture 1.2.0-beta.1 '## 1.2.0 (202x-xx-xx)'
+git update-ref refs/remotes/origin/main HEAD~1
+bash "$check" tag v1.2.0-beta.1
+printf 'PASS: later pre-release on a release branch that left main\n'
 
 release_fixture 1.2.0 '## 1.1.0 (2001-01-01)'
 expect_failure 'no changelog section' 'has no section for 1.2.0' bash "$check" tag v1.2.0
