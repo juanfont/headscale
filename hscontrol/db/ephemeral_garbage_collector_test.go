@@ -175,6 +175,49 @@ func TestEphemeralGarbageCollectorCancelBeatsQueuedDeletion(t *testing.T) {
 		"cancelled node must not be deleted")
 }
 
+// TestEphemeralGarbageCollectorRescheduleBeatsQueuedDeletion is the
+// reschedule twin of the Cancel case: a node that logs in again while its
+// old deletion is queued keeps the new timer. Unlike Cancel, the node stays
+// in the map, so only the generation tells the queued deletion is stale.
+func TestEphemeralGarbageCollectorRescheduleBeatsQueuedDeletion(t *testing.T) {
+	const targetNode types.NodeID = 42
+
+	var (
+		mu      sync.Mutex
+		deleted []types.NodeID
+	)
+
+	e := NewEphemeralGarbageCollector(func(ni types.NodeID) {
+		mu.Lock()
+		defer mu.Unlock()
+
+		deleted = append(deleted, ni)
+	})
+
+	e.Schedule(targetNode, time.Millisecond)
+	require.Eventually(t, func() bool {
+		return len(e.deleteCh) == 1
+	}, time.Second, time.Millisecond, "deletion should be queued")
+
+	e.Schedule(targetNode, time.Hour)
+
+	go e.Start()
+	defer e.Close()
+
+	require.Eventually(t, func() bool {
+		return len(e.deleteCh) == 0
+	}, time.Second, time.Millisecond, "Start should drain the queued deletion")
+
+	assert.Never(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+
+		return slices.Contains(deleted, targetNode)
+	}, 200*time.Millisecond, 10*time.Millisecond,
+		"rescheduled node must not be deleted by its old timer")
+	assert.True(t, e.IsScheduled(targetNode), "the new timer must stay armed")
+}
+
 // TestEphemeralGarbageCollectorReschedule is a test for the rescheduling of nodes in [EphemeralGarbageCollector].
 // It creates a new [EphemeralGarbageCollector], schedules a node for deletion with a longer expiry,
 // and then reschedules it with a shorter expiry, and verifies that the node is deleted only once.
