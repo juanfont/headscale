@@ -463,9 +463,10 @@ func (h *Headscale) waitForFollowup(
 
 			// The verdict is as old as the approval; the node may have been
 			// deleted or expired since, which the client's first map
-			// request would find.
+			// request would find. Another login may also have taken it over:
+			// it is then no longer this client's, nor may its user be told.
 			node, ok := h.state.GetNodeByID(verdict.Node.ID())
-			if !ok || node.IsExpired() {
+			if !ok || node.IsExpired() || node.NodeKey() != regData.NodeKey {
 				return h.reqToNewRegisterResponse(regData)
 			}
 

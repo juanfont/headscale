@@ -929,8 +929,9 @@ func TestAuthenticationFlows(t *testing.T) {
 					// [State.HandleNodeFromAuthPath] resolves the node from the
 					// machine key cached when the registration was opened, so on
 					// the real path the node carries the polling session's
-					// machine key. CreateNodeForTest picks a random one.
+					// keys. CreateNodeForTest picks random ones.
 					node.MachineKey = machineKey1.Public()
+					node.NodeKey = nodeKey1.Public()
 					nodeToRegister.FinishAuth(
 						types.AuthVerdict{Node: app.state.PutNodeInStoreForTest(*node)},
 					)
@@ -4711,6 +4712,99 @@ func TestLateFollowupOfAGoneNodeStartsOver(t *testing.T) {
 	}
 }
 
+// TestLateFollowupOfATakenNodeStartsOver: a follow-up that comes after another
+// login took its node over must not be told it is in, as that login's user.
+func TestLateFollowupOfATakenNodeStartsOver(t *testing.T) {
+	for _, by := range []string{"browser", "auth key"} {
+		t.Run(by, func(t *testing.T) {
+			app := createTestApp(t)
+			alice := app.state.CreateUserForTest("taken-alice")
+			bob := app.state.CreateUserForTest("taken-bob")
+			require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+
+			_, err := app.state.SetPolicy([]byte(
+				`{"tagOwners":{"tag:both":["taken-alice@","taken-bob@"]}}`,
+			))
+			require.NoError(t, err)
+
+			machineKey := key.NewMachine().Public()
+			start := func(tags []string) (tailcfg.RegisterRequest, string, types.AuthID) {
+				req := tailcfg.RegisterRequest{
+					NodeKey: key.NewNode().Public(),
+					Hostinfo: &tailcfg.Hostinfo{
+						Hostname:    "taken-node",
+						RequestTags: tags,
+					},
+				}
+				initial, err := app.handleRegisterInteractive(req, machineKey)
+				require.NoError(t, err)
+				authID, err := extractRegistrationIDFromAuthURL(initial.AuthURL)
+				require.NoError(t, err)
+
+				return req, initial.AuthURL, authID
+			}
+
+			req, followup, authID := start([]string{"tag:both"})
+			first, _, err := app.state.HandleNodeFromAuthPath(
+				authID,
+				types.UserID(bob.ID),
+				nil,
+				"test",
+			)
+			require.NoError(t, err)
+
+			var second types.NodeView
+
+			if by == "browser" {
+				_, _, authID := start(nil)
+				second, _, err = app.state.HandleNodeFromAuthPath(
+					authID,
+					types.UserID(alice.ID),
+					nil,
+					"test",
+				)
+			} else {
+				pak, kerr := app.state.CreatePreAuthKey(
+					alice.TypedID(),
+					false,
+					false,
+					nil,
+					nil,
+				)
+				require.NoError(t, kerr)
+
+				second, _, err = app.state.HandleNodeFromPreAuthKey(
+					tailcfg.RegisterRequest{
+						NodeKey: key.NewNode().Public(),
+						Auth:    &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+					},
+					machineKey,
+				)
+			}
+
+			require.NoError(t, err)
+			require.Equal(
+				t,
+				first.ID(),
+				second.ID(),
+				"the second login takes the node over",
+			)
+
+			resp, err := app.waitForFollowup(
+				t.Context(),
+				followup,
+				registrationDataFromRequest(req, machineKey),
+			)
+			require.NoError(t, err)
+			assert.NotEmpty(t, resp.AuthURL)
+			assert.NotEqual(t, followup, resp.AuthURL)
+			assert.False(t, resp.MachineAuthorized)
+			assert.Zero(t, resp.User)
+			assert.Zero(t, resp.Login)
+		})
+	}
+}
+
 // TestFollowupVerdictReachesEveryReader drives two readers of one verdict: the
 // first has taken it and not yet returned when the second looks the login up.
 func TestFollowupVerdictReachesEveryReader(t *testing.T) {
@@ -4735,7 +4829,7 @@ func TestFollowupVerdictReachesEveryReader(t *testing.T) {
 	resp, err := app.waitForFollowup(
 		t.Context(),
 		"http://localhost:8080/register/"+authID.Raw(),
-		&types.RegistrationData{MachineKey: machineKey, NodeKey: key.NewNode().Public()},
+		&types.RegistrationData{MachineKey: machineKey, NodeKey: node.NodeKey},
 	)
 	require.NoError(t, err)
 	require.Empty(t, resp.AuthURL, "the second reader must not be sent to log in again")
@@ -6144,6 +6238,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 
 	victimMachineKey := key.NewMachine()
 	foreignMachineKey := key.NewMachine()
+	nodeKey := key.NewNode().Public()
 
 	// Park a completed registration in the auth cache, as a node that is
 	// already polling for its verdict would see it.
@@ -6151,7 +6246,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		authID := types.MustAuthID()
 		regEntry := types.NewRegisterAuthRequest(&types.RegistrationData{
 			MachineKey: victimMachineKey.Public(),
-			NodeKey:    key.NewNode().Public(),
+			NodeKey:    nodeKey,
 			Hostname:   hostname,
 		})
 		require.NoError(t, app.state.SetAuthCacheEntry(authID, regEntry))
@@ -6159,6 +6254,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		user := app.state.CreateUserForTest(hostname + "-user")
 		node := app.state.CreateNodeForTest(user, hostname)
 		node.MachineKey = victimMachineKey.Public()
+		node.NodeKey = nodeKey
 		// CreateNodeForTest only sets UserID, but nodeToRegisterResponse reads
 		// the owner, and the owner's identity is exactly what must not leak.
 		node.User = user
@@ -6173,13 +6269,10 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
-		return app.handleRegister(
+		return app.waitForFollowup(
 			ctx,
-			tailcfg.RegisterRequest{
-				Followup: url,
-				NodeKey:  key.NewNode().Public(),
-			},
-			machineKey,
+			url,
+			&types.RegistrationData{MachineKey: machineKey, NodeKey: nodeKey},
 		)
 	}
 
@@ -6224,13 +6317,10 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
-		resp, err := app.handleRegister(
+		resp, err := app.waitForFollowup(
 			ctx,
-			tailcfg.RegisterRequest{
-				Followup: url,
-				NodeKey:  key.NewNode().Public(),
-			},
-			machineKey,
+			url,
+			&types.RegistrationData{MachineKey: machineKey, NodeKey: nodeKey},
 		)
 		require.NoError(t, ctx.Err(), "the follow-up must be refused, not left waiting")
 		require.Error(t, err)
@@ -6245,7 +6335,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		authID := types.MustAuthID()
 		regEntry := types.NewRegisterAuthRequest(&types.RegistrationData{
 			MachineKey: victimMachineKey.Public(),
-			NodeKey:    key.NewNode().Public(),
+			NodeKey:    nodeKey,
 			Hostname:   "followup-pending",
 		})
 		require.NoError(t, app.state.SetAuthCacheEntry(authID, regEntry))
@@ -6256,6 +6346,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		user := app.state.CreateUserForTest("followup-pending-user")
 		node := app.state.CreateNodeForTest(user, "followup-pending")
 		node.MachineKey = victimMachineKey.Public()
+		node.NodeKey = nodeKey
 		node.User = user
 		regEntry.FinishAuth(
 			types.AuthVerdict{Node: app.state.PutNodeInStoreForTest(*node)},
@@ -6313,8 +6404,9 @@ func TestFollowupWaitPrefersCompletedAuthOverExpiredContext(t *testing.T) {
 	user := app.state.CreateUserForTest("followup-race-user")
 	node := app.state.CreateNodeForTest(user, "followup-race-node")
 	// Production builds the node from the machine key cached in the
-	// RegistrationData. CreateNodeForTest picks a random one.
+	// RegistrationData. CreateNodeForTest picks random ones.
 	node.MachineKey = machineKey
+	node.NodeKey = nodeKey
 	registered := app.state.PutNodeInStoreForTest(*node)
 
 	for range iterations {
@@ -6531,6 +6623,7 @@ func TestFollowupParksOneRequestPerRegistration(t *testing.T) {
 	user := app.state.CreateUserForTest("followup-park-user")
 	node := app.state.CreateNodeForTest(user, "followup-park-node")
 	node.MachineKey = machineKey
+	node.NodeKey = regData.NodeKey
 	node.User = user
 	reg.FinishAuth(types.AuthVerdict{Node: app.state.PutNodeInStoreForTest(*node)})
 
