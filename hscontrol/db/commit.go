@@ -116,6 +116,8 @@ var errStillOpen = errors.New("the transaction has not ended")
 //
 // It cannot tell a server that crashed or failed over, lost the write and has
 // since given its ID to another one: that one's end is taken for this one's.
+//
+//nolint:contextcheck // a caller that has gone must not stop the question
 func committed(db *gorm.DB, id int64) (bool, error) {
 	ctx, cancel := context.WithTimeout(
 		context.WithoutCancel(db.Statement.Context),
