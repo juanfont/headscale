@@ -113,6 +113,9 @@ var errStillOpen = errors.New("the transaction has not ended")
 // with the pool by now, so this takes another one in its place. It asks again
 // while the server does not answer or has not yet noticed the broken
 // connection, and also when the caller's context has ended.
+//
+// It cannot tell a server that crashed or failed over, lost the write and has
+// since given its ID to another one: that one's end is taken for this one's.
 func committed(db *gorm.DB, id int64) (bool, error) {
 	ctx, cancel := context.WithTimeout(
 		context.WithoutCancel(db.Statement.Context),
