@@ -5530,3 +5530,113 @@ func TestOrdinarySaveKeepsDeletedCreatorCleared(t *testing.T) {
 		"an ordinary save wrote the deleted creator back",
 	)
 }
+
+// TestLoginTakesARenamedUser: a user renamed while one of their devices logs
+// in is shown with the new name on its node, as owner and as the key's user.
+func TestLoginTakesARenamedUser(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		browser bool
+		// before is the tags the device logs in with first, nil for a device
+		// that has not.
+		before []string
+	}{
+		{name: "new-by-key"},
+		{name: "new-by-browser", browser: true},
+		{name: "again-by-key", before: []string{}},
+		{name: "again-by-browser", browser: true, before: []string{}},
+		{name: "tagged-by-browser", browser: true, before: []string{"tag:mine"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, s, _ := persistTestSetup(t)
+			user := s.CreateUserForTest("alice")
+			require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+
+			_, err := s.SetPolicy([]byte(`{"tagOwners": {"tag:mine": ["alice@"]}}`))
+			require.NoError(t, err)
+
+			machine := key.NewMachine().Public()
+
+			withKey := func(authKey string) error {
+				_, _, err := s.HandleNodeFromPreAuthKey(
+					tailcfg.RegisterRequest{
+						NodeKey:  key.NewNode().Public(),
+						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: authKey},
+						Hostinfo: &tailcfg.Hostinfo{Hostname: "device"},
+					},
+					machine,
+				)
+
+				return err
+			}
+
+			inBrowser := func(tags []string) error {
+				id := types.MustAuthID()
+				require.NoError(t, s.SetAuthCacheEntry(
+					id,
+					types.NewRegisterAuthRequest(&types.RegistrationData{
+						MachineKey: machine,
+						NodeKey:    key.NewNode().Public(),
+						Hostname:   "device",
+						Hostinfo: &tailcfg.Hostinfo{
+							Hostname:    "device",
+							RequestTags: tags,
+						},
+					}),
+				))
+
+				_, _, err := s.HandleNodeFromAuthPath(
+					id,
+					types.UserID(user.ID),
+					nil,
+					util.RegisterMethodOIDC,
+				)
+
+				return err
+			}
+
+			pak, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+			require.NoError(t, err)
+
+			if tt.before != nil {
+				require.NoError(t, inBrowser(tt.before))
+			}
+
+			// The login has read its user by the time it writes.
+			pool := s.db.DB.ConnPool
+			use := func(p gorm.ConnPool) {
+				s.db.DB.ConnPool, s.db.DB.Statement.ConnPool = p, p
+			}
+			use(&beforeNodeTransaction{ConnPool: pool, before: func() {
+				use(pool)
+
+				_, _, err := s.RenameUser(types.UserID(user.ID), "renamed")
+				assert.NoError(t, err)
+			}})
+
+			if tt.browser {
+				err = inBrowser(nil)
+			} else {
+				err = withKey(pak.Key)
+			}
+
+			require.NoError(t, err)
+
+			var node types.NodeView
+
+			for _, n := range s.ListNodes().All() {
+				if n.MachineKey() == machine {
+					node = n
+				}
+			}
+
+			require.True(t, node.Valid())
+			require.False(t, node.IsTagged())
+			assert.Equal(t, "renamed", node.User().Name())
+
+			if !tt.browser {
+				assert.Equal(t, "renamed", node.AuthKey().User().Name())
+			}
+		})
+	}
+}
