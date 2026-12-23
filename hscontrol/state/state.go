@@ -6229,6 +6229,18 @@ func hasReportedHostnameChange(hostname string, reported *tailcfg.Hostinfo) bool
 //
 // TODO(kradalby): This is essentially a patch update that could be sent directly to nodes,
 // which means we could shortcut the whole change thing if there are no other important updates.
+//
+// Every request is handled on its own, so an older one can come here after a
+// newer one, which the client then takes as delivered. Two rules keep it from
+// putting back what the newer one replaced, and neither can drop the newest:
+//
+//   - A request the client gave up on, as ctx says, is refused. The client
+//     sends its state again after it.
+//   - A client that sends updates of its own reports nothing by its stream, as
+//     [tailcfg.MapRequest.Stream] has it from capability version 68: it sends
+//     every change as an update until one is answered. The stream of a client
+//     that has sent none is taken at its word.
+//
 // When a field is added to a MapRequest that is stored on the node, also add
 // it to [types.Node.PeerChangeFromMapRequest], [types.Node.ApplyPeerChange],
 // the mapRequestDelta classification, and (if the policy reads it)
@@ -6236,6 +6248,7 @@ func hasReportedHostnameChange(hostname string, reported *tailcfg.Hostinfo) bool
 //
 //nolint:gocyclo // central map-request reconciliation; the sequential branch flow reads clearer as one function than split across helpers
 func (s *State) UpdateNodeFromMapRequest(
+	ctx context.Context,
 	id types.NodeID,
 	req tailcfg.MapRequest,
 ) (change.Change, error) {
@@ -6249,6 +6262,7 @@ func (s *State) UpdateNodeFromMapRequest(
 		delta        mapRequestDelta
 		routeChange  bool
 		staleNodeKey bool
+		cancelled    error
 	)
 	// Snapshot the primary assignment so we can tell whether the
 	// Hostinfo + auto-approval that follows shifted any prefix.
@@ -6260,6 +6274,18 @@ func (s *State) UpdateNodeFromMapRequest(
 	updatedNode, ok := s.nodeStore.UpdateNode(id, func(currentNode *types.Node) {
 		if currentNode.NodeKey != req.NodeKey {
 			staleNodeKey = true
+			return
+		}
+
+		// Here, not before: a newer request may have come while this waited.
+		cancelled = ctx.Err()
+		if cancelled != nil {
+			return
+		}
+
+		if !req.Stream {
+			currentNode.ReportsAs = req.NodeKey
+		} else if currentNode.ReportsAs == req.NodeKey {
 			return
 		}
 
@@ -6389,6 +6415,10 @@ func (s *State) UpdateNodeFromMapRequest(
 
 	if staleNodeKey {
 		return change.Change{}, ErrNodeKeyNotCurrent
+	}
+
+	if cancelled != nil {
+		return change.Change{}, fmt.Errorf("map request: %w", cancelled)
 	}
 
 	if delta.dnsMetadataChanged {

@@ -250,6 +250,12 @@ type Node struct {
 	// and Disconnect logs it. Runtime-only.
 	SessionEpoch uint64 `gorm:"-"`
 
+	// ReportsAs is the node key under which the client last sent an update of
+	// its own, apart from its map stream. While it is the current one, what
+	// the client's streams report is not stored; see
+	// [State.UpdateNodeFromMapRequest]. Runtime-only.
+	ReportsAs key.NodePublic `gorm:"-"`
+
 	// SessionStart is when the node's current run of control sessions
 	// began: [State.Connect] sets it as the first of them opens, and an
 	// overlapping reconnect keeps it. Primary election prefers the

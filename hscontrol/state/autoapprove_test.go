@@ -29,7 +29,7 @@ func TestRouteApprovalWaitsForAnnouncement(t *testing.T) {
 	report := func(hostname string, routes ...netip.Prefix) {
 		t.Helper()
 
-		_, err := s.UpdateNodeFromMapRequest(nodeID, tailcfg.MapRequest{
+		_, err := s.UpdateNodeFromMapRequest(t.Context(), nodeID, tailcfg.MapRequest{
 			NodeKey:  nv.NodeKey(),
 			DiscoKey: nv.DiscoKey(),
 			Hostinfo: &tailcfg.Hostinfo{Hostname: hostname, RoutableIPs: routes},
@@ -213,6 +213,7 @@ func TestRegistrationApprovalComparesReplacedNode(t *testing.T) {
 	hi := &tailcfg.Hostinfo{Hostname: "h0", RoutableIPs: []netip.Prefix{route}}
 
 	_, err = s.UpdateNodeFromMapRequest(
+		t.Context(),
 		c.node.ID(),
 		tailcfg.MapRequest{NodeKey: c.regReq.NodeKey, Hostinfo: hi},
 	)
@@ -366,7 +367,7 @@ func announce(t *testing.T, s *State, id types.NodeID, routes ...netip.Prefix) {
 	nv, ok := s.GetNodeByID(id)
 	require.True(t, ok)
 
-	_, err := s.UpdateNodeFromMapRequest(id, tailcfg.MapRequest{
+	_, err := s.UpdateNodeFromMapRequest(t.Context(), id, tailcfg.MapRequest{
 		NodeKey:  nv.NodeKey(),
 		DiscoKey: nv.DiscoKey(),
 		Hostinfo: &tailcfg.Hostinfo{Hostname: nv.Hostname(), RoutableIPs: routes},

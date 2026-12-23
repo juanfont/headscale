@@ -877,7 +877,7 @@ func TestClearedDiscoKeyReachesPeers(t *testing.T) {
 		require.True(t, ok)
 
 		c, err := srv.State().
-			UpdateNodeFromMapRequest(id, tailcfg.MapRequest{NodeKey: node.NodeKey(), DiscoKey: disco})
+			UpdateNodeFromMapRequest(t.Context(), id, tailcfg.MapRequest{NodeKey: node.NodeKey(), DiscoKey: disco})
 		require.NoError(t, err)
 		srv.App.Change(c)
 	}
