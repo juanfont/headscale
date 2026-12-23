@@ -84,7 +84,8 @@ func exampleOf(keys []keyInfo, cfg *types.Config, opts ExampleOptions, root stri
 				return nil, err
 			}
 
-			if b.Len() > 0 {
+			// A value ending in blank lines keeps every one that follows it.
+			if b.Len() > 0 && !bytes.HasSuffix(b.Bytes(), []byte("\n\n")) {
 				b.WriteByte('\n')
 			}
 
