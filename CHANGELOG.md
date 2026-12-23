@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Next
+
+### Grafana dashboard
+
+`headscale generate grafana-dashboard` prints a Grafana dashboard for the metrics of your version. `headscale generate prometheus-rules` prints the matching Prometheus alert rules. [The documentation](https://headscale.net/stable/ref/debug/#grafana-dashboard) shows how to load both, also with Nix. [#3910](https://github.com/juanfont/headscale/pull/3910)
+
+New metrics show how long changes take to reach nodes, how long map responses take to build, how many nodes are connected, and how logins end. [#3910](https://github.com/juanfont/headscale/pull/3910)
+
 ## 0.30.0 (202x-xx-xx)
 
 **Minimum supported Tailscale client version: v1.86.0**
@@ -21,7 +29,6 @@ It also has many breaking changes: the command line is new, the configuration is
 - Tagged nodes reconnect on shared devices with single-use auth keys. [#3883](https://github.com/juanfont/headscale/pull/3883)
 - Headscale accepts OIDC ID tokens signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 when the provider advertises the algorithm. [#3699](https://github.com/juanfont/headscale/pull/3699)
 - Building Headscale from source requires Go 1.27.5 or newer. [#3699](https://github.com/juanfont/headscale/pull/3699)
-- `headscale generate` prints a Grafana dashboard and Prometheus alert rules. [#3910](https://github.com/juanfont/headscale/pull/3910)
 
 **Changed since 0.30.0-alpha.1**
 
@@ -881,12 +888,6 @@ The docs come from the same source, so they are correct for their version:
 - [Configuration options](https://headscale.net/stable/ref/configuration-options/) lists every option with its type, default, environment variable and examples.
 - [Removed keys](https://headscale.net/stable/ref/configuration-options/#removed-keys) lists what replaced each removed option.
 - The options of the NixOS module.
-
-### Grafana dashboard
-
-`headscale generate grafana-dashboard` prints a Grafana dashboard for the metrics of your version. `headscale generate prometheus-rules` prints the matching Prometheus alert rules. [The documentation](https://headscale.net/stable/ref/debug/#grafana-dashboard) shows how to load both, also with Nix. [#3910](https://github.com/juanfont/headscale/pull/3910)
-
-New metrics show how long changes take to reach nodes, how long map responses take to build, how many nodes are connected, and how logins end. [#3910](https://github.com/juanfont/headscale/pull/3910)
 
 ### NixOS module
 
