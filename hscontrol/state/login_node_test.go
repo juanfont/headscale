@@ -3,6 +3,7 @@ package state
 import (
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -1156,6 +1157,9 @@ func TestLoginDuringDelete(t *testing.T) {
 
 				_, ok = s.GetNodeByID(old.ID())
 				assert.False(t, ok)
+
+				_, err = s.db.GetNodeByID(old.ID())
+				assert.ErrorIs(t, err, gorm.ErrRecordNotFound, "nor is its row back")
 			})
 		}
 	}
@@ -1189,6 +1193,45 @@ func TestExpiredNodeKeyReturnsItsNode(t *testing.T) {
 	refused(c.reregister(view, stored, c.regReq))
 }
 
+// TestLoginOfAGoneRowWritesNone: a login that still finds a node whose row is
+// gone must not write the row anew: the next start would load a deleted node.
+func TestLoginOfAGoneRowWritesNone(t *testing.T) {
+	for _, by := range []string{"browser", "key"} {
+		t.Run(by, func(t *testing.T) {
+			s, alice, _ := loginState(t)
+			mk := key.NewMachine().Public()
+
+			node, err := s.loginForTest(mk, alice)
+			require.NoError(
+				t,
+				err,
+			)
+			require.NoError(
+				t,
+				s.db.DB.Unscoped().Delete(&types.Node{}, node.ID()).Error,
+			)
+
+			if by == "browser" {
+				_, err = s.loginForTest(mk, alice)
+			} else {
+				pak, kerr := s.CreatePreAuthKey(alice.TypedID(), false, false, nil, nil)
+				require.NoError(t, kerr)
+
+				_, err = s.keyLoginForTest(mk, pak.Key)
+			}
+
+			require.ErrorIs(t, err, ErrNodeNotInNodeStore)
+
+			_, err = s.db.GetNodeByID(node.ID())
+			require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+			after, ok := s.GetNodeByID(node.ID())
+			require.True(t, ok)
+			assert.Equal(t, node.NodeKey(), after.NodeKey(), "nor is it published")
+		})
+	}
+}
+
 // TestBrowserLoginAskingForTagsTurnsKeyExpiryOff pins what no recording of
 // Tailscale answers: a tagged node with key expiry on, taken over by a browser
 // login that asks for tags. It is held to what an auth key does there, as
@@ -1214,4 +1257,127 @@ func TestBrowserLoginAskingForTagsTurnsKeyExpiryOff(t *testing.T) {
 		got.Expiry().Get(),
 		time.Minute,
 	)
+}
+
+// TestTakeoverKeepsTheRest: a login that takes a node over keeps its addresses,
+// name and approved routes, and leaves the other nodes of the machine as they
+// are, those the user could have taken too (rules R4, R5 and R12).
+func TestTakeoverKeepsTheRest(t *testing.T) {
+	for _, by := range []string{"browser", "key"} {
+		t.Run(by, func(t *testing.T) {
+			s, alice, bob := loginState(t)
+			mk := key.NewMachine().Public()
+
+			// Logged in on a machine each, then put on one.
+			add := func(user *types.User, tags ...string) types.NodeID {
+				t.Helper()
+
+				nv, err := s.loginForTest(key.NewMachine().Public(), user, tags...)
+				require.NoError(t, err)
+
+				_, ok := s.nodeStore.UpdateNode(nv.ID(), func(n *types.Node) {
+					n.MachineKey = mk
+				})
+				require.True(t, ok)
+				require.NoError(t, s.db.DB.Model(&types.Node{ID: nv.ID()}).
+					Select("MachineKey").Updates(&types.Node{MachineKey: mk}).Error)
+
+				return nv.ID()
+			}
+			look := func(id types.NodeID) (*types.Node, *types.Node) {
+				t.Helper()
+
+				nv, ok := s.GetNodeByID(id)
+				require.True(t, ok)
+
+				row, err := s.db.GetNodeByID(id)
+				require.NoError(t, err)
+
+				return nv.AsStruct(), row
+			}
+
+			taken := add(alice)
+			others := []types.NodeID{
+				add(alice), add(alice, "tag:alice"), add(bob), add(bob, "tag:bob"),
+			}
+
+			_, _, err := s.RenameNode(taken, "chosen")
+			require.NoError(t, err)
+
+			routes := types.Prefixes{netip.MustParsePrefix("10.1.0.0/24")}
+			_, _, err = s.SetApprovedRoutes(taken, routes)
+			require.NoError(t, err)
+
+			before, _ := look(taken)
+
+			type both struct{ node, row *types.Node }
+
+			was := make([]both, len(others))
+			for i, id := range others {
+				was[i].node, was[i].row = look(id)
+			}
+
+			var got types.NodeView
+
+			if by == "browser" {
+				got, err = s.loginForTest(mk, alice)
+			} else {
+				pak, kerr := s.CreatePreAuthKey(alice.TypedID(), false, false, nil, nil)
+				require.NoError(t, kerr)
+
+				got, err = s.keyLoginForTest(mk, pak.Key)
+			}
+
+			require.NoError(t, err)
+			require.Equal(t, taken, got.ID())
+			require.NotEqual(t, before.NodeKey, got.NodeKey())
+
+			node, row := look(taken)
+			for _, n := range []*types.Node{node, row} {
+				assert.Equal(t, "chosen", n.GivenName)
+				assert.Equal(t, routes, n.ApprovedRoutes)
+				assert.Equal(t, before.IPs(), n.IPs())
+				assert.True(t, before.CreatedAt.Equal(n.CreatedAt))
+			}
+
+			require.Equal(t, 1+len(others), s.ListNodes().Len())
+
+			for i, id := range others {
+				node, row := look(id)
+				assert.Equal(t, both{node, row}, was[i], "node %d", id)
+			}
+		})
+	}
+}
+
+// TestOAuthKeyAlwaysAddsNode is rule R6: a key an OAuth client made takes no
+// node, neither one such a key made nor a user's, and leaves them as they are.
+func TestOAuthKeyAlwaysAddsNode(t *testing.T) {
+	s, alice, _ := loginState(t)
+	mk := key.NewMachine().Public()
+
+	_, err := s.loginForTest(mk, alice)
+	require.NoError(t, err)
+
+	_, pak, err := s.CreateAuthKeyIf(
+		db.NewPreAuthKey{Tags: []string{"tag:alice"}, Reusable: true, ByToken: true},
+		func(TagPolicy) error { return nil },
+	)
+	require.NoError(t, err)
+
+	for want := 2; want <= 4; want++ {
+		before := s.ListNodes()
+
+		got, err := s.keyLoginForTest(mk, pak.Key)
+		require.NoError(t, err)
+		require.Len(t, s.GetNodesByMachineKey(mk), want)
+
+		for _, n := range before.All() {
+			require.NotEqual(t, n.ID(), got.ID())
+
+			after, ok := s.GetNodeByID(n.ID())
+			require.True(t, ok)
+			assert.Equal(t, n.AsStruct(), after.AsStruct())
+		}
+	}
 }

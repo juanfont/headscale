@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"runtime"
 	"runtime/pprof"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -4802,6 +4803,98 @@ func TestLateFollowupOfATakenNodeStartsOver(t *testing.T) {
 			assert.Zero(t, resp.User)
 			assert.Zero(t, resp.Login)
 		})
+	}
+}
+
+// TestLoginsAtOnceAreAnsweredEachTheirOwn: two browser logins of two users that
+// wait at the same time on one device, and one with an auth key between their
+// approval and their answer, are each told their own user.
+func TestLoginsAtOnceAreAnsweredEachTheirOwn(t *testing.T) {
+	app := createTestApp(t)
+	machineKey := key.NewMachine().Public()
+
+	type answer struct {
+		resp *tailcfg.RegisterResponse
+		err  error
+	}
+
+	type login struct {
+		user *types.User
+		req  tailcfg.RegisterRequest
+		id   types.AuthID
+	}
+
+	logins := make([]login, 0, 2)
+
+	for _, name := range []string{"once-alice", "once-bob"} {
+		l := login{user: app.state.CreateUserForTest(name), req: tailcfg.RegisterRequest{
+			NodeKey:  key.NewNode().Public(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: name},
+		}}
+		initial, err := app.handleRegisterInteractive(l.req, machineKey)
+		require.NoError(t, err)
+
+		l.req.Followup = initial.AuthURL
+		l.id, err = extractRegistrationIDFromAuthURL(initial.AuthURL)
+		require.NoError(t, err)
+
+		logins = append(logins, l)
+	}
+
+	follow := func(l login) answer {
+		resp, err := app.waitForFollowup(
+			t.Context(),
+			l.req.Followup,
+			registrationDataFromRequest(l.req, machineKey),
+		)
+
+		return answer{resp, err}
+	}
+	told := func(user *types.User, a answer) {
+		t.Helper()
+		require.NoError(t, a.err)
+		assert.Empty(t, a.resp.AuthURL)
+		assert.True(t, a.resp.MachineAuthorized)
+		assert.Equal(t, user.View().TailscaleUser().ID, a.resp.User.ID)
+		assert.Equal(t, user.Name, a.resp.Login.LoginName)
+	}
+
+	waiting := make([]chan answer, len(logins))
+	for i, l := range logins {
+		waiting[i] = make(chan answer, 1)
+
+		go func() { waiting[i] <- follow(l) }()
+	}
+
+	// The last to start is the first approved.
+	for _, l := range slices.Backward(logins) {
+		_, _, err := app.state.HandleNodeFromAuthPath(
+			l.id,
+			types.UserID(l.user.ID),
+			nil,
+			"test",
+		)
+		require.NoError(t, err)
+	}
+
+	carol := app.state.CreateUserForTest("once-carol")
+	pak, err := app.state.CreatePreAuthKey(carol.TypedID(), false, false, nil, nil)
+	require.NoError(t, err)
+
+	resp, err := app.handleRegister(
+		t.Context(),
+		tailcfg.RegisterRequest{
+			NodeKey:  key.NewNode().Public(),
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "once-carol"},
+		},
+		machineKey,
+	)
+	told(carol, answer{resp, err})
+
+	for i, l := range logins {
+		told(l.user, <-waiting[i])
+		told(l.user, follow(l)) // asked again, after all three
 	}
 }
 
