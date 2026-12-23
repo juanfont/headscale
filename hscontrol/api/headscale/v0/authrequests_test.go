@@ -884,6 +884,7 @@ func TestRegistrationErrorsAnswered(t *testing.T) {
 		"ErrNodeHasNeitherUserNorTags":    "the ownership the server built is wrong",
 		"ErrNodeMarkedTaggedButHasNoTags": "the ownership the server built is wrong",
 		"ErrTaggedNodeHasUser":            "the ownership the server built is wrong",
+		"ErrCommitUnknown":                "the database went away at COMMIT, and the server does not know what it stored",
 		"ErrInvalidNodeView":              "the server lost the node it was writing",
 		"ErrNodeNotFound":                 "the server lost the node it was writing",
 		"ErrNodeNotInNodeStore":           "a node of the machine went away beside the registration, which the server does not retry",
