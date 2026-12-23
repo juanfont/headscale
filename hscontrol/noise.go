@@ -813,10 +813,11 @@ func (ns *noiseServer) sshActionFollowUp(
 		return sshActionDeny(reqLog, action), nil
 	}
 
-	action.Accept = true
+	if !ns.headscale.state.AcceptSSHCheck(binding) {
+		return sessionGone("SSH check source changed since it was asked; re-delegating")
+	}
 
-	// Record the successful auth for future auto-approval.
-	ns.headscale.state.SetLastSSHAuth(srcNodeID, dstNodeID)
+	action.Accept = true
 
 	reqLog.Trace().Caller().
 		Msg("auth recorded for auto-approval")

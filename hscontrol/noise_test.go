@@ -1312,6 +1312,125 @@ func TestSSHActionFollowUp_RejectsVerdictAfterCheckRemoved(t *testing.T) {
 	}
 }
 
+// TestSSHActionFollowUp_HoldsForTheOwnerAsked: an SSH check is for the owner
+// and the login the source node had when it was asked. Once either is another,
+// the approval lets nobody in and is not remembered: the source is checked
+// again.
+func TestSSHActionFollowUp_HoldsForTheOwnerAsked(t *testing.T) {
+	t.Parallel()
+
+	const alice, bob = "ssh-owner-alice", "ssh-owner-bob"
+
+	for name, tc := range map[string]struct {
+		// after is what became of the source node after the check was asked.
+		after func(src *types.Node, bob *types.User)
+		holds bool
+	}{
+		"unchanged": {
+			func(*types.Node, *types.User) {},
+			true,
+		},
+		"renamed": {
+			func(src *types.Node, _ *types.User) { src.GivenName = "other" },
+			true,
+		},
+		"another user's": {
+			func(src *types.Node, bob *types.User) {
+				src.UserID, src.User = &bob.ID, bob
+			},
+			false,
+		},
+		"logged in again": {
+			func(src *types.Node, _ *types.User) {
+				src.NodeKey = key.NewNode().Public()
+			},
+			false,
+		},
+		"expired": {
+			func(src *types.Node, _ *types.User) {
+				src.Expiry = new(time.Now().Add(-time.Hour))
+			},
+			false,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			app := createTestApp(t)
+			nodes := putSSHCheckNodes(t, app, alice, "src-node", "dst-node")
+			src, dst := nodes[0], nodes[1]
+			other := app.state.CreateUserForTest(bob)
+			require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+
+			dst.UserID, dst.User, dst.Tags = nil, nil, []string{"tag:dst"}
+			app.state.PutNodeInStoreForTest(*dst)
+			require.NoError(t, app.state.UpdatePolicyManagerNodesForTest())
+
+			// The policy checks every source alike, so only the approval differs.
+			_, err := app.state.SetPolicy(fmt.Appendf(
+				nil,
+				`{
+				"tagOwners": {"tag:dst": []},
+				"ssh": [{
+					"action": "check",
+					"src": [%q, %q],
+					"dst": ["tag:dst"],
+					"users": ["autogroup:nonroot"]
+				}]
+			}`,
+				alice+"@",
+				bob+"@",
+			))
+			require.NoError(t, err)
+
+			authID := types.MustAuthID()
+			require.NoError(
+				t,
+				app.state.SetAuthCacheEntry(
+					authID,
+					types.NewSSHCheckAuthRequest(src.ID, dst.ID),
+				),
+			)
+			require.NoError(
+				t,
+				app.state.AnswerAuthRequest(t.Context(), authID, nil, true),
+			)
+
+			tc.after(src, other)
+			app.state.PutNodeInStoreForTest(*src)
+			require.NoError(t, app.state.UpdatePolicyManagerNodesForTest())
+
+			_, checked := app.state.SSHCheckParams(src.ID, dst.ID, sshTestLocalUser)
+			require.True(t, checked, "test setup: the policy still checks the source")
+
+			ns := &noiseServer{headscale: app, machineKey: dst.MachineKey}
+			action, err := ns.sshActionFollowUp(
+				t.Context(),
+				zerolog.Nop(),
+				&tailcfg.SSHAction{},
+				authID.Raw(),
+				src.ID,
+				dst.ID,
+				sshTestLocalUser,
+			)
+			require.NoError(t, err)
+
+			_, recorded := app.state.GetLastSSHAuth(src.ID, dst.ID)
+
+			assert.Equal(t, tc.holds, action.Accept)
+			assert.Equal(t, tc.holds, recorded, "auth recorded for auto-approval")
+			assert.False(t, action.Reject)
+
+			if tc.holds {
+				assert.Empty(t, action.HoldAndDelegate)
+			} else {
+				assert.NotEmpty(t, action.HoldAndDelegate, "a new check")
+				assert.NotContains(t, action.HoldAndDelegate, authID.Raw())
+			}
+		})
+	}
+}
+
 // TestTS2021Route_AcceptsGETAndPOST reproduces a regression where the
 // browser/WASM control client could not connect. Tailscale's JS/WASM control
 // client opens /ts2021 as a WebSocket, which is an HTTP GET upgrade; the native
