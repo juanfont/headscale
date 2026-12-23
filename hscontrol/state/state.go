@@ -5093,7 +5093,8 @@ func requestedTagsErrorTakesPrecedence(tagsErr, keyErr error, reauth bool) bool 
 }
 
 // HandleNodeFromPreAuthKey registers the client of machineKey with the auth
-// key it sends: it wakes the node its node key names, or logs in.
+// key it sends: it wakes the node its node key names, or logs in. With
+// [ErrNodeKeyExpired] it returns the expired node.
 func (s *State) HandleNodeFromPreAuthKey(
 	regReq tailcfg.RegisterRequest,
 	machineKey key.MachinePublic,
@@ -5193,6 +5194,10 @@ func (s *State) registerWithPreAuthKey(
 		return types.NodeView{}, s.policyChangeSince(genBefore), tagsErr
 	}
 
+	if errors.Is(err, ErrNodeKeyExpired) {
+		return existingNode, s.policyChangeSince(genBefore), err
+	}
+
 	if err != nil {
 		return types.NodeView{}, s.policyChangeSince(genBefore), err
 	}
@@ -5234,7 +5239,7 @@ func (s *State) registerWithPreAuthKey(
 			validHostinfo,
 		)
 		if err != nil {
-			return types.NodeView{}, s.policyChangeSince(genBefore), err
+			return finalNode, s.policyChangeSince(genBefore), err
 		}
 
 		changed = reloginChanged(before, finalNode, time.Now())
@@ -5363,6 +5368,7 @@ func shouldConsumePreAuthKey(pak *types.PreAuthKey) bool {
 // valid on the node as it reads it under persistMu, at its own clock, and
 // leaves the node untouched when it is not. existingNode is used only
 // for its ID and for logging. It also returns the node the publish replaced.
+// [ErrNodeKeyExpired] comes with the node that is expired.
 func (s *State) reregisterNodeWithPAK(
 	existingNode types.NodeView,
 	pak *types.PreAuthKey,
@@ -5395,6 +5401,9 @@ func (s *State) reregisterNodeWithPAK(
 	var (
 		reauth  bool
 		authErr error
+		// expired is the node authErr was decided on, when that is
+		// [ErrNodeKeyExpired].
+		expired types.NodeView
 		// written is the node the publish takes, so the claim can give its
 		// key the first use it stored.
 		written *types.Node
@@ -5421,6 +5430,10 @@ func (s *State) reregisterNodeWithPAK(
 				s.mayTake(keyActor(pak), node.View()),
 				now,
 			)
+			if errors.Is(authErr, ErrNodeKeyExpired) {
+				expired = prior.View()
+			}
+
 			if authErr != nil {
 				log.Debug().
 					Caller().
@@ -5555,7 +5568,7 @@ func (s *State) reregisterNodeWithPAK(
 	s.publishAdmitted(siblings, err)
 
 	if authErr != nil || errors.Is(err, ErrNodeNotInNodeStore) {
-		return types.NodeView{}, types.NodeView{}, err
+		return expired, types.NodeView{}, err
 	}
 
 	if err != nil {

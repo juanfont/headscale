@@ -573,21 +573,21 @@ func (h *Headscale) handleRegisterWithAuthKey(
 		machineKey,
 	)
 
+	// The node as it was refused: it may be deleted by now.
+	if errors.Is(err, state.ErrNodeKeyExpired) {
+		h.Change(changed)
+
+		return &tailcfg.RegisterResponse{
+			NodeKeyExpired:    true,
+			MachineAuthorized: node.Approved(),
+		}, nil
+	}
+
 	// Before the error check: a failed policy refresh returns the saved node.
 	h.expectClient(node)
 
 	if err != nil {
 		h.Change(changed)
-
-		if errors.Is(err, state.ErrNodeKeyExpired) {
-			existing, ok := h.state.GetNodeByNodeKey(req.NodeKey)
-			approved := ok && existing.MachineKey() == machineKey && existing.Approved()
-
-			return &tailcfg.RegisterResponse{
-				NodeKeyExpired:    true,
-				MachineAuthorized: approved,
-			}, nil
-		}
 
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, NewHTTPError(http.StatusUnauthorized, "invalid pre auth key", nil)

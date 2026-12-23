@@ -1003,3 +1003,31 @@ func TestLoginDuringDelete(t *testing.T) {
 		}
 	}
 }
+
+// TestExpiredNodeKeyReturnsItsNode: the refusal of an expired node key comes
+// with the node it was decided on, so its answer needs no second look, by when
+// a delete may have taken the node.
+func TestExpiredNodeKeyReturnsItsNode(t *testing.T) {
+	s, alice, _ := loginState(t)
+	pak, err := s.CreatePreAuthKey(alice.TypedID(), true, false, nil, nil)
+	require.NoError(t, err)
+
+	c := registerForPAKRereg(t, s, pak)
+	view, stored := c.lookup(t, pak.Key)
+	_, _, err = s.ExpireNodeAt(c.node.ID(), time.Now().Add(-time.Hour))
+	require.NoError(t, err)
+
+	refused := func(node types.NodeView, err error) {
+		t.Helper()
+		require.ErrorIs(t, err, ErrNodeKeyExpired)
+		require.True(t, node.Valid())
+		assert.Equal(t, c.node.ID(), node.ID())
+		assert.True(t, node.Approved())
+	}
+
+	node, _, err := s.HandleNodeFromPreAuthKey(c.regReq, c.machineKey)
+	refused(node, err)
+
+	// The write decides too, for a node that expires after the lookup.
+	refused(c.reregister(view, stored, c.regReq))
+}
