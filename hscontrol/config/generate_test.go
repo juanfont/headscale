@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -477,5 +478,26 @@ func TestSecretNamesAreSecrets(t *testing.T) {
 		default:
 			t.Errorf("%s looks like a credential and is a %s: make it a types.Secret, or say here why it is none", f.Path, f.Field.Type)
 		}
+	}
+}
+
+// TestGenerateExampleKeepsTrailingNewlines: the blank line between documented
+// keys is not read as part of a value that ends in blank lines.
+func TestGenerateExampleKeepsTrailingNewlines(t *testing.T) {
+	unsetHeadscaleEnv(t)
+
+	for _, value := range []string{"x", "x\n", "x\n\n", "x\n\n\n", "\n", "\n\n"} {
+		t.Run(strconv.Quote(value), func(t *testing.T) {
+			cfg := Default()
+			cfg.ServerURL = value
+			cfg.OIDC.ClientID = value
+
+			out, err := GenerateExample(&cfg, ExampleOptions{Docs: true})
+			require.NoError(t, err)
+
+			got := loadGenerated(t, out)
+			require.Equal(t, value, got.ServerURL)
+			require.Equal(t, value, got.OIDC.ClientID)
+		})
 	}
 }
