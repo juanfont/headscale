@@ -1,0 +1,45 @@
+# SK. A node joins with a reusable tagged key, an admin changes its tags over the API, then the client logs in again with that same key under a new node key. (2026-12-23T07:09:56Z)
+# odin = tailnet owner (REDACTED-USER). tagOwners: tag:server, tag:client, tag:router = odin. One key, one machine key. tailscaled 1.107.0-ERR-BuildInfo.
+# Numeric "user" in a tagged node's local row is that node's id, not a user id.
+mint k1 (by odin)                                         : {"id":"kyrpvqLxKF11CNTRL","userId":"odin","reusable":true,"ephemeral":false,"tags":["tag:server"]}
+A1 up (odin reusable key k1, tag:server)                  : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK1] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: slotm-sk-a-1.tail78f774.ts.net
+A1 local                                                  : {"BackendState":"Running","id":"nsmFiCtiE321CNTRL","nodeKey":"nodekey:NK1","host":"slotm-sk-a-1","tags":["tag:server"],"user":7714083120379354}
+A1 profiles                                               : ID Tailnet Account|017c REDACTED-USER slotm-sk-a-1.tail78f774.ts.net*
+A1 devices slotm-sk-a-*                                   : [{"id":"7714083120379354","nodeId":"nsmFiCtiE321CNTRL","hostname":"slotm-sk-a-1","tags":["tag:server"],"user":"REDACTED-USER","isEphemeral":null,"created":"2026-12-23T07:10:02Z","expires":"2027-06-21T07:10:02Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK1","machineKey":"mkey:MK1","connectedToControl":true}]
+A2 odin POST /device/A/tags [tag:client]                  : null HTTP 200
+A2 local                                                  : {"BackendState":"Running","id":"nsmFiCtiE321CNTRL","nodeKey":"nodekey:NK1","host":"slotm-sk-a-1","tags":["tag:client"],"user":7714083120379354}
+A2 profiles                                               : ID Tailnet Account|017c REDACTED-USER slotm-sk-a-1.tail78f774.ts.net*
+A2 devices slotm-sk-a-*                                   : [{"id":"7714083120379354","nodeId":"nsmFiCtiE321CNTRL","hostname":"slotm-sk-a-1","tags":["tag:client"],"user":"REDACTED-USER","isEphemeral":null,"created":"2026-12-23T07:10:02Z","expires":"2027-06-21T07:10:02Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK1","machineKey":"mkey:MK1","connectedToControl":true}]
+A3 up --force-reauth (same key k1, tag:server)            : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode=[NK1] node=[NK2] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+A3 local                                                  : {"BackendState":"Running","id":"nsmFiCtiE321CNTRL","nodeKey":"nodekey:NK2","host":"slotm-sk-a-1","tags":["tag:server"],"user":7714083120379354}
+A3 profiles                                               : ID Tailnet Account|017c REDACTED-USER slotm-sk-a-1.tail78f774.ts.net*
+A3 devices slotm-sk-a-*                                   : [{"id":"7714083120379354","nodeId":"nsmFiCtiE321CNTRL","hostname":"slotm-sk-a-1","tags":["tag:server"],"user":"REDACTED-USER","isEphemeral":null,"created":"2026-12-23T07:10:02Z","expires":"0001-01-01T00:00:00Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK2","machineKey":"mkey:MK1","connectedToControl":true}]
+A4 odin POST /device/A/tags [tag:router]                  : null HTTP 200
+A4 local                                                  : {"BackendState":"Running","id":"nsmFiCtiE321CNTRL","nodeKey":"nodekey:NK2","host":"slotm-sk-a-1","tags":["tag:router"],"user":7714083120379354}
+A4 profiles                                               : ID Tailnet Account|017c REDACTED-USER slotm-sk-a-1.tail78f774.ts.net*
+A4 devices slotm-sk-a-*                                   : [{"id":"7714083120379354","nodeId":"nsmFiCtiE321CNTRL","hostname":"slotm-sk-a-1","tags":["tag:router"],"user":"REDACTED-USER","isEphemeral":null,"created":"2026-12-23T07:10:02Z","expires":"0001-01-01T00:00:00Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK2","machineKey":"mkey:MK1","connectedToControl":true}]
+A5 login, new profile (same key k1, tag:server)           : {"exit": 0, "says": "\n"}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK3] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: slotm-sk-a-1.tail78f774.ts.net
+A5 local                                                  : {"BackendState":"Running","id":"nsmFiCtiE321CNTRL","nodeKey":"nodekey:NK3","host":"slotm-sk-a-2","tags":["tag:server"],"user":7714083120379354}
+A5 profiles                                               : ID Tailnet Account|017c REDACTED-USER slotm-sk-a-1.tail78f774.ts.net*
+A5 devices slotm-sk-a-*                                   : [{"id":"7714083120379354","nodeId":"nsmFiCtiE321CNTRL","hostname":"slotm-sk-a-2","tags":["tag:server"],"user":"REDACTED-USER","isEphemeral":null,"created":"2026-12-23T07:10:02Z","expires":"0001-01-01T00:00:00Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK3","machineKey":"mkey:MK1","connectedToControl":true}]
+key k1 after                                              : {"id":"kyrpvqLxKF11CNTRL","revoked":null,"invalid":null,"reusable":true,"tags":["tag:server"]}
+
+-- A3, A5: the key's tags [tag:server] replaced the tags the admin had set ([tag:client], [tag:router]), with --force-reauth and with a login in a new profile. The key was the same one the node last logged in with: SaaS treats it like any other tagged key (probe-AB A2).
+-- Same node each time (nodeId, created kept), user stays odin; the takeover cleared expires, key expiry stayed off.
+
+## cleanup: only what this probe made, by ID
+ device nsmFiCtiE321CNTRL: DELETE -> 200
+ key kyrpvqLxKF11CNTRL: DELETE -> 200
+done 2026-12-23T07:10:39Z

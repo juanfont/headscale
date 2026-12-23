@@ -43,11 +43,12 @@ and the second user's to `REDACTED-USER2`; their user ids to `REDACTED-USER-ID`,
 | `probe-EG` | ephemeral nodes taken by another user; a tag owned by a tag |
 | `probe-AP` | device approval on: waiting state, /admin URL, takeovers of approved nodes |
 | `probe-TW` | login onto two untagged nodes of its user; OAuth node retagged; two logins at once |
+| `probe-SK` | same tagged key again after an API tag change |
 
 ## Index of logins
 
 `logins.jsonl` lists every client command of `probe-X` to `probe-AE`, `EG`, `FE`,
-`AP`, `TW` and `IA` to `IE`, one JSON object per line. It names what the row labels
+`AP`, `TW`, `SK` and `IA` to `IE`, one JSON object per line. It names what the row labels
 say in free text; the states stay in the probe files.
 
 - `file`, `line`: the command. `before`, `after`: lines of the device rows around it
