@@ -24,8 +24,7 @@ The human owns the release. You prepare each step and ask before every step that
 ## Branches
 
 - Create `release-branch/<minor>` at the first pre-release of a minor version.
-- Until the final release, only fast-forward the branch to `main`. All work lands on `main` first.
-- After the final release, the branch takes backports only. `main` moves on.
+- From then on, the branch takes backports only: cherry-picks of commits already on `main`. All work lands on `main` first, and `main` moves on to the next minor version.
 - Tag only the tip of a release branch.
 
 ## Every release
@@ -34,7 +33,7 @@ The human owns the release. You prepare each step and ask before every step that
 2. Prepare the commit on `main` (or on the release branch for a patch):
    - Set `extra.headscale.version` in `mkdocs.yml` to the version without `v`.
    - Update `CHANGELOG.md` as the release kind below says.
-3. Fast-forward the release branch to that commit and push it. Ask first.
+3. Bring the release branch to that commit and push it. Ask first. At the first pre-release, create the branch at the commit. Later, cherry-pick onto the branch each commit that this release takes, then the commit of step 2.
 4. Run `RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass.
 5. Create the tag on the tip of the release branch and push it. Ask first.
 6. Watch the Release action: `gh run watch` on the run for the tag. Read the log if it fails.
@@ -46,6 +45,7 @@ The human owns the release. You prepare each step and ask before every step that
 
 - Changelog: the heading stays `## 0.30.0 (202x-xx-xx)`. No "Changes since" block.
 - Create the release branch at the commit.
+- Follow-up: open the next version section on `main`. See "Next version" in the changelog skill.
 - Release text: the whole section.
 
 ## Later pre-release (beta.1, rc.1)
@@ -59,7 +59,6 @@ The human owns the release. You prepare each step and ask before every step that
 - Changelog: delete the "Changes since" block. Set the date in the heading.
 - Release text: the whole section.
 - Follow-up: check that the docs deployed as `stable` and that the containers have `latest`.
-- Follow-up: add the heading of the next version on `main` with the first entry that needs it.
 
 ## Patch release (0.30.1)
 

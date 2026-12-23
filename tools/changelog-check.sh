@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Checks the newest section of CHANGELOG.md against the rules in
+# Checks the newest section of CHANGELOG.md, and every section not yet
+# released (the next version opens above the one in progress), against the rules in
 # .agents/skills/changelog/SKILL.md that a pattern can find.
 set -euo pipefail
 
-section=$(awk '/^## /{n++} n==1{print NR": "$0}' CHANGELOG.md)
+section=$(awk '/^## /{n++; p = n == 1 || /\(202x-xx-xx\)/} p{print NR": "$0}' CHANGELOG.md)
 status=0
 
 report() {

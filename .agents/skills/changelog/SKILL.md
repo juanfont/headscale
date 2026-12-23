@@ -124,6 +124,17 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 - An unknown OAuth scope is refused when a client is created. [#3424](https://github.com/juanfont/headscale/pull/3424)
 ```
 
+## Next version
+
+From the first pre-release of a minor version, the release branch takes cherry-picks only. Work for the next minor version goes on `main` at the same time, so `main` holds two sections.
+
+- Open `## <next minor>.0 (202x-xx-xx)` above the release section in the first commit on `main` after the first pre-release tag.
+- Put an entry in the release section only when its change is on the release branch.
+- Put every other entry in the next section.
+- Compare the next section with the release in progress, not with the last final release.
+- Move an entry when its change moves to the other release. Never keep it in both.
+- Ask the human where an entry goes when the PR does not say.
+
 ## Late PRs
 
 - Rebase on `main` of `juanfont/headscale` before each edit pass.
@@ -132,6 +143,6 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 
 ## Check before you commit
 
-Run `bash tools/changelog-check.sh`. It checks the newest section for issue links, entries without a PR and words we do not use. Propose a fix for each line it prints.
+Run `bash tools/changelog-check.sh`. It checks the newest section and every section without a date for issue links, entries without a PR and words we do not use. Propose a fix for each line it prints.
 
 Then run `prek run --files CHANGELOG.md`. The commit hook runs both.
