@@ -53,8 +53,8 @@ func timeOrZero(t *time.Time) time.Time {
 
 // expirySeconds reports the lifetime between created and expires in whole
 // seconds, the unit the Tailscale spec documents for the response field. The
-// lifetime is rounded because the stored expiration is stamped a hair before
-// CreatedAt, so an 86400s request would otherwise read back as 86399.
+// lifetime is rounded because a key from another API can have its expiration
+// stamped a hair before CreatedAt, so 86400s would otherwise read back as 86399.
 func expirySeconds(created, expires *time.Time) int64 {
 	if created == nil || expires == nil {
 		return 0

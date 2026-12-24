@@ -135,7 +135,12 @@ func apiv2GoClient(
 	assert.Equal(t, "go-client", pak.Description)
 	require.NotNil(t, pak.CreatedAt)
 	require.NotNil(t, pak.Expiration)
-	assert.InDelta(t, 3600, pak.Expiration.Sub(*pak.CreatedAt).Seconds(), 5)
+	assert.Equal(
+		t,
+		time.Hour,
+		pak.Expiration.Sub(*pak.CreatedAt),
+		"a slow create does not shorten the lifetime",
+	)
 
 	got, err := keys.Get(ctx, created.ID)
 	require.NoError(t, err)
