@@ -2,12 +2,14 @@ package apiv2
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/scope"
 	"github.com/juanfont/headscale/hscontrol/types"
 )
@@ -144,6 +146,19 @@ func oauthTokenHandler(b Backend) http.HandlerFunc {
 			tags,
 			&expiry,
 		)
+		// The client ended after it was authenticated above.
+		if errors.Is(err, db.ErrOAuthClientNotFound) ||
+			errors.Is(err, db.ErrOAuthClientRevoked) {
+			writeOAuthError(
+				w,
+				http.StatusUnauthorized,
+				"invalid_client",
+				"invalid client credentials",
+			)
+
+			return
+		}
+
 		if err != nil {
 			writeOAuthError(
 				w,
