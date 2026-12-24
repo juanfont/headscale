@@ -366,7 +366,12 @@ func OpenAsIs(cfg *types.Config, readOnly bool) (*HSDatabase, error) {
 			u += "&mode=rw"
 		}
 
-		db, err = gorm.Open(sqlite.Open(u), silent)
+		dialector, err := openSQLite(u)
+		if err != nil {
+			return nil, err
+		}
+
+		db, err = gorm.Open(dialector, silent)
 		if err != nil {
 			return nil, sqliteAsIs(err, readOnly)
 		}
@@ -1093,13 +1098,18 @@ func openDB(cfg types.DatabaseConfig, sqlitePath string) (*gorm.DB, error) {
 			return nil, fmt.Errorf("building sqlite connection URL: %w", err)
 		}
 
+		dialector, err := openSQLite(connectionURL)
+		if err != nil {
+			return nil, err
+		}
+
 		// No PrepareStmt: its cache can wait on the one connection a transaction holds.
 		// An outside query can publish a pending cached statement while waiting
 		// for that connection. If the transaction requests the same statement,
 		// it waits for preparation, deadlocking both callers. The regression
 		// test TestSQLiteSameQueryInAndOutsideTransaction covers this ordering.
 		db, err := gorm.Open(
-			sqlite.Open(connectionURL),
+			dialector,
 			&gorm.Config{
 				Logger: dbLogger,
 				// Callers match gorm.ErrDuplicatedKey, not driver text.
