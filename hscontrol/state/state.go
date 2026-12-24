@@ -5163,7 +5163,24 @@ func (s *State) findExistingNodeForPAK(
 		return node, ok, nil
 	}
 
-	return types.NodeView{}, false, nil
+	// The key is gone, so only a restart can have a node.
+	node, ok := s.restartingNode(machineKey, nodeKey)
+
+	return node, ok, nil
+}
+
+// restartingNode is the node of machineKey that nodeKey is the current key of.
+// The two keys prove which node the client is, whatever auth key it sends.
+func (s *State) restartingNode(
+	machineKey key.MachinePublic,
+	nodeKey key.NodePublic,
+) (types.NodeView, bool) {
+	node, ok := s.nodeStore.GetNodeByNodeKey(nodeKey)
+	if !ok || node.MachineKey() != machineKey {
+		return types.NodeView{}, false
+	}
+
+	return node, true
 }
 
 // LoginNode returns the node that a login by userID on machineKey
@@ -5354,20 +5371,24 @@ func (s *State) HandleNodeFromPreAuthKey(
 	genBefore := s.polMan.NodesGeneration()
 
 	pak, err := s.GetPreAuthKey(regReq.Auth.AuthKey)
-	if err != nil {
-		return types.NodeView{}, s.policyChangeSince(genBefore), err
-	}
-
-	if shouldConsumePreAuthKey(pak) {
+	if err == nil && shouldConsumePreAuthKey(pak) {
 		mu := &s.singleUseKeyLocks[pak.ID%uint64(len(s.singleUseKeyLocks))]
 		mu.Lock()
 		defer mu.Unlock()
 
 		// A different machine may have consumed the key while we waited.
 		pak, err = s.GetPreAuthKeyByID(pak.ID)
-		if err != nil {
+	}
+
+	if err != nil {
+		_, restarts := s.restartingNode(machineKey, regReq.NodeKey)
+		if !restarts {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
 		}
+
+		// A node that restarts needs no key, so one deleted since, as with
+		// its user, does not stop it. This one is nobody's and logs nothing in.
+		pak = &types.PreAuthKey{Reusable: true, Revoked: &time.Time{}}
 	}
 
 	requestedTags, tagsErr := s.requestedTagsForPreAuthKey(regReq.Hostinfo, pak)
