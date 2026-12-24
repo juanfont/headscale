@@ -239,6 +239,11 @@ func TestPingResponseHandlerRejectsNonHEAD(t *testing.T) {
 
 	h := servertest.NewHarness(t, 1)
 
+	client := &http.Client{Transport: &http.Transport{
+		DialContext:       h.Server.MemNet().Dial,
+		DisableKeepAlives: true,
+	}}
+
 	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut} {
 		t.Run(method, func(t *testing.T) {
 			t.Parallel()
@@ -254,11 +259,9 @@ func TestPingResponseHandlerRejectsNonHEAD(t *testing.T) {
 			)
 			require.NoError(t, err)
 
-			resp, err := http.DefaultClient.Do(req)
-			if err != nil {
-				// chi may refuse the method entirely; that's equivalent to 405.
-				return
-			}
+			resp, err := client.Do(req)
+			require.NoError(t, err)
+
 			defer resp.Body.Close()
 
 			assert.Equal(t, http.StatusMethodNotAllowed, resp.StatusCode)
