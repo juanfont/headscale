@@ -497,8 +497,8 @@ func (s *NodeStore) DeleteNode(id types.NodeID) []types.NodeID {
 
 // DeleteNodes removes the nodes ids and runs updates on nodes that stay, in
 // one snapshot, and returns the peers each removed node had in the snapshot
-// it replaces. One write however many nodes: each write waits for the
-// writer's batch.
+// it replaces, and no entry for a node that was gone. One write however many
+// nodes: each write waits for the writer's batch.
 func (s *NodeStore) DeleteNodes(
 	ids []types.NodeID,
 	updates map[types.NodeID]UpdateNodeFunc,
@@ -823,8 +823,13 @@ func (s *NodeStore) applyBatch(batch []work) {
 			s.applyUpdates(w, nodes, &relationChanged, &electionChanged)
 		case delMulti:
 			for _, id := range w.nodeIDs {
-				delete(nodes, id)
 				delete(s.deleting, id)
+
+				if _, held := nodes[id]; !held {
+					continue
+				}
+
+				delete(nodes, id)
 
 				w.delPeers[id] = slices.Clone(prev.peersByNode[id])
 			}

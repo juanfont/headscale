@@ -4656,37 +4656,48 @@ func TestRevisionSurvivesRestart(t *testing.T) {
 	}
 }
 
-// TestDeleteNodeIfAfterAnotherDelete: a guarded delete that finds the row
-// gone, because an old delete removed it and has not reached the NodeStore
-// yet, frees nothing: that delete frees the addresses, once, and a node
+// TestDeleteAfterTheRowIsGone: a delete that finds only the row gone finishes
+// what an earlier one left, whose answer from the database was lost. The
+// addresses are freed once, also when that one goes on after all: a node
 // registered between the two never shares an address.
-func TestDeleteNodeIfAfterAnotherDelete(t *testing.T) {
-	s, node := deleteRaceSetup(t)
+func TestDeleteAfterTheRowIsGone(t *testing.T) {
+	for name, del := range map[string]func(*State, types.NodeView) ([]change.Change, error){
+		"DeleteNode": (*State).DeleteNode,
+		"DeleteNodeIf": func(s *State, n types.NodeView) ([]change.Change, error) {
+			return s.DeleteNodeIf(n.ID(), "")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, node := deleteRaceSetup(t)
 
-	// The old delete's row delete commits; it has not reached the NodeStore.
-	require.NoError(t, s.db.DeleteNode(node.AsStruct()))
+			// The row delete of the earlier one commits, and no more.
+			require.NoError(t, s.db.DeleteNode(node.AsStruct()))
 
-	_, err := s.DeleteNodeIf(node.ID(), "")
-	require.ErrorIs(t, err, ErrNodeNotInNodeStore)
+			changes, err := del(s, node)
+			require.NoError(t, err)
+			assert.NotEmpty(t, changes)
 
-	_, _, err = s.ipAlloc.Next()
-	require.ErrorIs(t, err, db.ErrCouldNotAllocateIP, "the guarded delete freed nothing")
+			_, ok := s.GetNodeByID(node.ID())
+			assert.False(t, ok)
 
-	// The old delete goes on.
-	s.nodeStore.DeleteNode(node.ID())
-	s.ipAlloc.FreeIPs(node.IPs())
+			reissued, _, err := s.ipAlloc.Next()
+			require.NoError(t, err)
+			require.Equal(t, node.IPv4().Get(), *reissued)
 
-	_, _, err = s.ipAlloc.Next()
-	require.NoError(t, err)
+			// The earlier one goes on.
+			_, err = s.finishDelete(node, s.polMan.NodesGeneration(), nil)
+			require.NoError(t, err)
 
-	_, _, err = s.ipAlloc.Next()
-	require.ErrorIs(t, err, db.ErrCouldNotAllocateIP, "freed once")
+			_, _, err = s.ipAlloc.Next()
+			require.ErrorIs(t, err, db.ErrCouldNotAllocateIP, "freed once")
+		})
+	}
 }
 
 // TestDeleteNodeIfRacingDeleteNoDataRace runs a guarded delete and an old
 // delete of one node at once, for the race detector: the node ends deleted
 // and its address free. It cannot see a second free, which removes from a
-// set; TestDeleteNodeIfAfterAnotherDelete holds that.
+// set; TestDeleteAfterTheRowIsGone holds that.
 func TestDeleteNodeIfRacingDeleteNoDataRace(t *testing.T) {
 	for range 50 {
 		s, node := deleteRaceSetup(t)

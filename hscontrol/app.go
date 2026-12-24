@@ -265,6 +265,11 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 
 		if err != nil {
 			glog.Error().Err(err).Msg("node deletion failed")
+
+			// Its timer is spent, and a client that stays away arms no other. The
+			// full timeout, as this may replace the timer of a login since.
+			app.ephemeralGC.Schedule(ni, cfg.Node.Ephemeral.InactivityTimeout)
+
 			return
 		}
 
