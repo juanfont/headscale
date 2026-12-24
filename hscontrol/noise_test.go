@@ -594,20 +594,15 @@ func TestRegistrationHandler_ServerFault(t *testing.T) {
 			text: "internal server error",
 		},
 		{
-			name: "no-address-left",
-			fault: func(t *testing.T, app *Headscale) {
-				t.Helper()
-
-				user := app.state.CreateUserForTest("first")
-				app.state.CreateRegisteredNodeForTest(user, "first")
-			},
-			code: http.StatusOK,
-			text: db.ErrCouldNotAllocateIP.Error(),
+			name:  "no-address-left",
+			fault: func(*testing.T, *Headscale) {},
+			code:  http.StatusOK,
+			text:  db.ErrCouldNotAllocateIP.Error(),
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			app := createTestApp(t, func(cfg *types.Config) {
-				// One address for a node.
+				// No address for a node.
 				cfg.Prefixes.V4 = new(netip.MustParsePrefix("100.64.0.0/31"))
 				cfg.Prefixes.V6 = nil
 			})
