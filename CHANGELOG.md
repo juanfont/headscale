@@ -1290,6 +1290,7 @@ Every option below is under `services.headscale`.
 - A late or repeated follow-up of a login gets the verdict the login already reached, instead of starting over. A follow-up whose node is gone starts the login over. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - The IP allocators never hand out an address in `fd7a:115c:a1e0:b1a::/64`. The Tailscale client reads that range as IPv4 routes mapped into IPv6 (4via6). The random strategy could draw one, and a node with that address did not work. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - An ephemeral node whose key has expired is deleted when it logs out, as any other ephemeral node is. It was answered as expired and kept until the inactivity timeout. [#3845](https://github.com/juanfont/headscale/pull/3845)
+- An ephemeral node whose deletion fails, for example because the database is down, is deleted at a later try. Before, it kept its access until Headscale restarted. [#3952](https://github.com/juanfont/headscale/pull/3952)
 
 #### Users and OIDC
 
