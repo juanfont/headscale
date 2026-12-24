@@ -19,6 +19,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/metrics"
 	"github.com/juanfont/headscale/hscontrol/capver"
+	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/dns"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -1190,7 +1191,18 @@ func (ns *noiseServer) RegistrationHandler(
 				}
 			}
 
-			return regErr(err)
+			// The user or the admin can end these; a retry cannot.
+			if errors.Is(err, state.ErrNodeKeyInUse) ||
+				errors.Is(err, types.ErrHostinfoTooLarge) ||
+				errors.Is(err, db.ErrCouldNotAllocateIP) {
+				return regErr(err)
+			}
+
+			// A fault of the server, whose text can name the database. With HTTP 200
+			// the client would show it and end the login; now it tries again.
+			statusCode = http.StatusInternalServerError
+
+			return &tailcfg.RegisterResponse{Error: "internal server error"}
 		}
 
 		return resp

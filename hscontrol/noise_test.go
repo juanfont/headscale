@@ -27,6 +27,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/juanfont/headscale/hscontrol/capver"
+	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/dns"
 	"github.com/juanfont/headscale/hscontrol/dns/dnstest"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -571,6 +572,64 @@ func TestRegistrationHandler_AdmissionRetry(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
 	require.Empty(t, response.AuthURL)
 	require.NotEmpty(t, response.Error)
+}
+
+// A client shows and ends on an error that comes with HTTP 200, so a fault of
+// the server comes without, and does not say what the database said. A full
+// address range stays until an admin acts, so the user is told.
+func TestRegistrationHandler_ServerFault(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		fault func(t *testing.T, app *Headscale)
+		code  int
+		text  string
+	}{
+		{
+			name: "no-database",
+			fault: func(t *testing.T, app *Headscale) {
+				t.Helper()
+				require.NoError(t, app.state.Close())
+			},
+			code: http.StatusInternalServerError,
+			text: "internal server error",
+		},
+		{
+			name: "no-address-left",
+			fault: func(t *testing.T, app *Headscale) {
+				t.Helper()
+
+				user := app.state.CreateUserForTest("first")
+				app.state.CreateRegisteredNodeForTest(user, "first")
+			},
+			code: http.StatusOK,
+			text: db.ErrCouldNotAllocateIP.Error(),
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			app := createTestApp(t, func(cfg *types.Config) {
+				// One address for a node.
+				cfg.Prefixes.V4 = new(netip.MustParsePrefix("100.64.0.0/31"))
+				cfg.Prefixes.V6 = nil
+			})
+			user := app.state.CreateUserForTest("user")
+			pak, err := app.state.CreatePreAuthKey(user.TypedID(), false, false, nil, nil)
+			require.NoError(t, err)
+			tt.fault(t, app)
+
+			ns := &noiseServer{headscale: app, machineKey: key.NewMachine().Public()}
+			rec := serveRegister(t, ns, tailcfg.RegisterRequest{
+				Version:  tailcfg.CurrentCapabilityVersion,
+				NodeKey:  key.NewNode().Public(),
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
+			})
+			assert.Equal(t, tt.code, rec.Code)
+
+			var resp tailcfg.RegisterResponse
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+			assert.Contains(t, resp.Error, tt.text)
+		})
+	}
 }
 
 func TestRegistrationHandler_RegistrationPayloadLimit(t *testing.T) {
