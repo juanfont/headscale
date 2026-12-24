@@ -1206,10 +1206,6 @@ func (r *stepReplay) v2Path(path string) (string, bool) {
 		alias, nth, _ := strings.Cut(alias, "#")
 
 		if nodes := r.machineNodes(alias); len(nodes) > 1 {
-			slices.SortFunc(nodes, func(a, b types.NodeView) int {
-				return cmp.Compare(a.ID(), b.ID())
-			})
-
 			n, err := strconv.Atoi(cmp.Or(nth, "1"))
 			if err != nil || n > len(nodes) {
 				return "", false
@@ -1476,16 +1472,22 @@ func (r *stepReplay) call(t *testing.T, method, path string, body []byte) (int, 
 	return resp.StatusCode, out
 }
 
-// machineNodes lists the nodes alias's machine holds now.
+// machineNodes lists the nodes alias's machine holds now, first made first.
 func (r *stepReplay) machineNodes(alias string) []types.NodeView {
 	cl, ok := r.clients[alias]
 	if !ok {
 		return nil
 	}
 
-	nodes := r.srv.State().GetNodesByMachineKeyAllUsers(cl.MachineKey())
-
-	return slices.Collect(maps.Values(nodes))
+	return slices.SortedFunc(
+		maps.Values(r.srv.State().GetNodesByMachineKeyAllUsers(cl.MachineKey())),
+		func(a, b types.NodeView) int {
+			return cmp.Or(
+				a.CreatedAt().Compare(b.CreatedAt()),
+				cmp.Compare(a.ID(), b.ID()),
+			)
+		},
+	)
 }
 
 // node is the one node alias's machine holds now.

@@ -3,7 +3,6 @@ package servertest_test
 // Test data source: testdata/steps/login-*.hujson.
 
 import (
-	"cmp"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/servertest"
+	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/testcapture"
 	"github.com/stretchr/testify/require"
 )
@@ -24,11 +24,10 @@ var loginStep = regexp.MustCompile(`^([ck]\d{3})-\d+-`)
 // machine and is replayed on a server of its own, as [runReauthCompat] does,
 // up to the first step that differs from SaaS.
 //
-// SaaS draws device IDs at random. Where a login has several nodes to choose
-// from, the probe repeated the cell until the node made first had the lowest
-// ID, as headscale's has, so these cells do not show that the oldest node
-// wins: login-reordered, not replayed, holds the other orders and shows that
-// the lowest ID does.
+// SaaS draws device IDs at random, so a new node gets an ID in the place the
+// capture's device order has it. Most cells were repeated until the node made
+// first had the lowest ID; login-reordered holds the others, which tell the
+// lowest ID from the oldest node.
 func TestLoginNodeCompat(t *testing.T) {
 	t.Parallel()
 
@@ -59,9 +58,9 @@ func TestLoginNodeCompat(t *testing.T) {
 			}
 
 			for _, via := range []string{"key", "login"} {
-				// What a browser login that asks for tags does to key expiry
-				// is not captured.
-				if id == "login-key-asks" && via == "login" {
+				// What a browser login that asks for tags, or takes them off,
+				// does to key expiry is not captured.
+				if strings.HasPrefix(cell.name, "k") && via == "login" {
 					continue
 				}
 
@@ -70,8 +69,7 @@ func TestLoginNodeCompat(t *testing.T) {
 				t.Run(name, func(t *testing.T) {
 					t.Parallel()
 
-					reason := cmp.Or(loginNotReplayed[id], loginNotReplayed[cell.name])
-					if reason != "" {
+					if reason := loginNotReplayed[cell.name]; reason != "" {
 						t.Skip(reason)
 					}
 
@@ -152,10 +150,49 @@ func runLoginCell(
 			continue
 		}
 
+		placeNewNode(t, run.r, c.Steps, i)
 		run.step(t, step)
 
 		if t.Failed() || step.Name == differsAt {
 			return
+		}
+	}
+}
+
+// deviceOrder is a step's devices by SaaS ID, lowest first, but for the
+// observers, which every cell has from the setup on.
+func deviceOrder(step testcapture.Step) []string {
+	for _, a := range step.Actions {
+		if a.Kind == "device-order" {
+			return slices.DeleteFunc(slices.Clone(a.Args), func(label string) bool {
+				return slices.Contains(reauthObservers, deviceLabelAlias(label))
+			})
+		}
+	}
+
+	return nil
+}
+
+// placeNewNode gives the node steps[i] makes, if any, the place among the IDs
+// it has in the cell's last step.
+func placeNewNode(t *testing.T, r *stepReplay, steps []testcapture.Step, i int) {
+	t.Helper()
+
+	before, last := deviceOrder(steps[i-1]), deviceOrder(steps[len(steps)-1])
+
+	for _, label := range deviceOrder(steps[i]) {
+		require.Contains(
+			t,
+			last,
+			label,
+			"%s: a device gone by the last step",
+			steps[i].Name,
+		)
+
+		if !slices.Contains(before, label) {
+			// Above the observer's, which the database gave.
+			id := types.NodeID(1000 + slices.Index(last, label)) //nolint:gosec
+			require.NoError(t, r.srv.State().SetNextNodeIDForTesting(id))
 		}
 	}
 }
@@ -198,6 +235,9 @@ const (
 		"user and the tagged ones whose every tag that user owns, and makes a new one when there is none"
 	askedTagsExpiry = "ASKED_TAGS_EXPIRY: a user's key asking for tags turns key expiry off on SaaS, whoever tagged " +
 		"the node before"
+	// Kept on purpose: an admin's switch works on headscale.
+	adminExpiryNoDate = "ADMIN_EXPIRY_NO_DATE: on SaaS an admin cannot turn key expiry on for a node whose expiry " +
+		"time an untagging login dropped: the call succeeds and nothing changes until the node logs out"
 	sameKeyTags = "SAME_KEY_TAGS: logging in again with a tagged key puts the key's tags back on SaaS; headscale " +
 		"keeps the ones an admin set"
 	tagUserNode = "TAG_USER_NODE: SaaS lets a user's tagged key take and tag that user's node when the machine holds " +
@@ -208,6 +248,11 @@ const (
 // differs from SaaS, as <step>/<via>. A step that matches fails, so a fix
 // must delete its entry.
 var loginDifferences = map[string][]string{
+	adminExpiryNoDate: {
+		"k007-4-expiryon/key",
+		"k010-4-expiryon/key",
+		"k011-4-expiryon/key",
+	},
 	loginNodeChoice: {
 		"c010-2-new/key",
 		"c010-2-new/login",
@@ -246,8 +291,15 @@ var loginDifferences = map[string][]string{
 		"c064-2-new/key",
 		"c064-3-new/login",
 		"c065-3-tags/key",
+		"c070-2-new/key",
+		"c070-3-new/login",
+		"c071-2-new/key",
+		"c072-2-new/key",
+		"c073-2-new/key",
 		"c074-2-new/key",
 		"c074-3-new/login",
+		"c075-2-new/key",
+		"c075-4-new/login",
 		"c076-3-new/key",
 		"c076-3-new/login",
 		"c088-2-force/key",
@@ -283,11 +335,17 @@ var loginDifferences = map[string][]string{
 		"c127-2-new/login",
 		"c129-3-new/key",
 		"c131-2-new/key",
+		"c132-2-new/key",
 		"c133-2-new/key",
 		"c133-3-force/login",
 		"c134-2-new/key",
 		"c134-3-new/login",
+		"c135-2-new/key",
 		"c136-2-new/key",
+		"c137-2-new/key",
+		"c137-4-new/login",
+		"c138-2-new/key",
+		"c138-4-new/login",
 		"c139-2-new/key",
 		"c139-2-new/login",
 		"c141-2-new/key",
@@ -301,11 +359,16 @@ var loginDifferences = map[string][]string{
 		"c147-3-new/key",
 		"c150-3-new/key",
 		"c150-3-new/login",
+		"c151-2-new/key",
 		"c154-2-force/key",
 		"c154-2-force/login",
 		"c155-2-new/key",
 		"c155-2-new/login",
+		"c158-2-new/key",
+		"c158-4-new/login",
 		"c160-4-force/login",
+		"c161-2-new/key",
+		"c161-4-force/login",
 		"c162-4-new/login",
 		"c163-2-new/key",
 		"c164-2-new/key",
@@ -321,6 +384,8 @@ var loginDifferences = map[string][]string{
 		"c203-3-new/login",
 		"c206-2-new/key",
 		"c206-3-force/login",
+		"c207-2-new/key",
+		"c207-4-new/login",
 		"c210-2-new/key",
 		"c210-3-new/login",
 		"c211-2-new/key",
@@ -354,12 +419,15 @@ var loginDifferences = map[string][]string{
 		"c165-3-new/key",
 		"c179-2-new/key",
 		"c208-3-new/key",
+		"k005-4-new/key",
+		"k006-4-force/key",
 	},
 	askedTagsExpiry: {
 		"k001-3-new/key",
 		"k002-3-new/key",
 		"k003-3-force/key",
 		"k004-3-force/key",
+		"k009-3-new/key",
 	},
 	sameKeyTags: {
 		"c059-3-force/key",
@@ -374,6 +442,5 @@ var loginDifferences = map[string][]string{
 
 // loginNotReplayed are captured and not compared.
 var loginNotReplayed = map[string]string{
-	"login-reordered": "a node made later has the lower ID; headscale's IDs only rise",
-	"c008":            "the restart waits for someone to approve a login, which the capture does not name",
+	"c008": "the restart waits for someone to approve a login, which the capture does not name",
 }

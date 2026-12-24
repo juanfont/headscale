@@ -26,7 +26,6 @@ import (
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/servertest"
-	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/testcapture"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
@@ -828,11 +827,6 @@ func deviceLabelAlias(label string) string {
 // hsViews returns the nodes on alias's machine in join order.
 func (r *stepReplay) hsViews(alias string) []deviceView {
 	nodes := r.machineNodes(alias)
-	slices.SortFunc(
-		nodes,
-		func(a, b types.NodeView) int { return cmp.Compare(a.ID(), b.ID()) },
-	)
-
 	out := make([]deviceView, 0, len(nodes))
 
 	for _, nv := range nodes {
