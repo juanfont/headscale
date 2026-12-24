@@ -28,6 +28,12 @@ type PolicyManager interface {
 		srcNodeID, dstNodeID types.NodeID,
 		localUser string,
 	) (time.Duration, bool)
+	// SSHCheckRule is SSHCheckParams with the revision of the policy in
+	// force, found or not: a policy that changes takes a new one.
+	SSHCheckRule(
+		srcNodeID, dstNodeID types.NodeID,
+		localUser string,
+	) (time.Duration, uint64, bool)
 	SetPolicy(pol []byte) (bool, error)
 	// PolicyInForce is the policy in force, for RestorePolicy.
 	PolicyInForce() *policyv2.PreparedPolicy

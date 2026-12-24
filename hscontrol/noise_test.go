@@ -1312,6 +1312,62 @@ func TestSSHActionFollowUp_RejectsVerdictAfterCheckRemoved(t *testing.T) {
 	}
 }
 
+// TestSSHActionFollowUp_ApprovalHeldToItsPolicy changes the policy between
+// the follow-up's check of the rule and the record of the approval. The
+// approval was given under the policy before: a later login under the new
+// one is asked again.
+func TestSSHActionFollowUp_ApprovalHeldToItsPolicy(t *testing.T) {
+	t.Parallel()
+
+	const userName = "ssh-policy-user"
+
+	app := createTestApp(t)
+	nodes := putSSHCheckNodes(t, app, userName, "src-node", "dst-node")
+	src, dst := nodes[0], nodes[1]
+
+	authID := types.MustAuthID()
+	require.NoError(
+		t,
+		app.state.SetAuthCacheEntry(authID, types.NewSSHCheckAuthRequest(src.ID, dst.ID)),
+	)
+
+	auth, ok := app.state.GetAuthCacheEntry(authID)
+	require.True(t, ok)
+	auth.FinishAuth(types.AuthVerdict{})
+
+	// Another check rule for the pair, which nobody approved.
+	after := strings.Replace(
+		sshCheckPolicy(userName),
+		`"action": "check",`,
+		`"action": "check", "checkPeriod": "1h",`,
+		1,
+	)
+	require.NotEqual(t, sshCheckPolicy(userName), after)
+
+	app.state.SetSSHCheckRecordedHookForTesting(func() {
+		_, err := app.state.SetPolicy([]byte(after))
+		require.NoError(t, err)
+	})
+
+	ns := &noiseServer{headscale: app, machineKey: dst.MachineKey}
+
+	action, err := ns.sshActionFollowUp(
+		t.Context(),
+		zerolog.Nop(),
+		&tailcfg.SSHAction{},
+		authID.Raw(),
+		src.ID,
+		dst.ID,
+		sshTestLocalUser,
+	)
+	require.NoError(t, err)
+	require.True(t, action.Accept, "the login asked under the policy before: %+v", action)
+
+	rec := httptest.NewRecorder()
+	ns.SSHActionHandler(rec, newSSHActionRequest(t, src.ID, dst.ID))
+	requireSSHHold(t, sshActionFromRecorder(t, rec))
+}
+
 // TestTS2021Route_AcceptsGETAndPOST reproduces a regression where the
 // browser/WASM control client could not connect. Tailscale's JS/WASM control
 // client opens /ts2021 as a WebSocket, which is an HTTP GET upgrade; the native
