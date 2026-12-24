@@ -1236,6 +1236,7 @@ Every option below is under `services.headscale`.
 #### Database
 
 - A PostgreSQL password, host, user or database name with spaces, quotes or other reserved characters no longer breaks the database connection. [#3477](https://github.com/juanfont/headscale/pull/3477)
+- With `database.sqlite.write_ahead_log: false`, a program that reads the database for more than ten seconds, such as a slow backup, no longer stops Headscale from writing. Before, every later login and change failed until a restart. [#3956](https://github.com/juanfont/headscale/pull/3956)
 
 #### Policy
 
