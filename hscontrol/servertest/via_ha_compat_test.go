@@ -1437,9 +1437,7 @@ func (r *stepReplay) machineNodes(alias string) []types.NodeView {
 		return nil
 	}
 
-	nodes := r.srv.State().GetNodesByMachineKeyAllUsers(cl.MachineKey())
-
-	return slices.Collect(maps.Values(nodes))
+	return r.srv.State().GetNodesByMachineKey(cl.MachineKey())
 }
 
 // node is the one node alias's machine holds now.

@@ -141,8 +141,18 @@ func TestAPIv2DeviceApproval(t *testing.T) {
 				Hostname:     taggedDUT.Name,
 			}),
 		)
-		requireApprovalClient(t, sdk, taggedDUT, taggedID, true)
-		require.NotEqual(t, nodeKey, taggedDUT.Netmap().SelfNode.Key())
+		// A key of an OAuth client never takes a node, so this is another one of
+		// the device, which the key approves whole.
+		taggedDUT.WaitForCondition(t, "the new node", 10*time.Second,
+			func(nm *netmap.NetworkMap) bool { return nm.SelfNode.Key() != nodeKey })
+
+		newID := strconv.FormatInt(int64(taggedDUT.Netmap().SelfNode.ID()), 10)
+		require.NotEqual(t, taggedID, newID)
+		requireApprovalClient(t, sdk, taggedDUT, newID, true)
+
+		device, err := sdk.Devices().Get(ctx, taggedID)
+		require.NoError(t, err)
+		require.True(t, device.Authorized)
 
 		// With approval off an ordinary key admits at once and a
 		// pre-approved key is still accepted and read back as one.

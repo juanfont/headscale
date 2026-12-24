@@ -1132,7 +1132,7 @@ func (a *AuthProviderOIDC) RegisterConfirmGetHandler(
 		info.Hostname = regData.Hostname
 		info.MachineKey = regData.MachineKey.ShortString()
 
-		if node, ok := a.h.state.LoginNode(regData, types.UserID(user.ID)); ok {
+		if node, ok := a.h.state.LoginNode(regData.MachineKey, user.View()); ok {
 			info.ExistingNode = node.GivenName()
 		}
 
@@ -1278,8 +1278,8 @@ func (a *AuthProviderOIDC) RegisterConfirmHandler(
 		content = renderAuthSuccessTemplate(user)
 	} else {
 		_, reauth := a.h.state.LoginNode(
-			authReq.RegistrationData(),
-			types.UserID(user.ID),
+			authReq.RegistrationData().MachineKey,
+			user.View(),
 		)
 
 		node, err := a.handleRegistration(

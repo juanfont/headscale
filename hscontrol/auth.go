@@ -138,6 +138,8 @@ func (h *Headscale) handleRegister(
 			// When tailscaled restarts, it sends [tailcfg.RegisterRequest] with Auth=nil and Expiry=zero.
 			// Return the current node state without modification.
 			if req.Expiry.IsZero() && !node.IsExpired() {
+				h.expectClient(node)
+
 				return nodeToRegisterResponse(node), nil
 			}
 
@@ -358,6 +360,15 @@ func nodeToRegisterResponse(node types.NodeView) *tailcfg.RegisterResponse {
 	return resp
 }
 
+// expectClient gives an ephemeral node whose client was just told it is the
+// node a full inactivity timeout to poll: the node may have been close to its
+// deletion, and a client that never comes ends no session that would arm it.
+func (h *Headscale) expectClient(node types.NodeView) {
+	if node.Valid() && node.IsEphemeral() {
+		h.ephemeralGC.Schedule(node.ID(), h.cfg.Node.Ephemeral.InactivityTimeout)
+	}
+}
+
 const maxFollowupURLLength = 2048
 
 var errFollowupUnparsable = errors.New("followup URL does not parse")
@@ -452,11 +463,14 @@ func (h *Headscale) waitForFollowup(
 
 			// The verdict is as old as the approval; the node may have been
 			// deleted or expired since, which the client's first map
-			// request would find.
+			// request would find. Another login may also have taken it over:
+			// it is then no longer this client's, nor may its user be told.
 			node, ok := h.state.GetNodeByID(verdict.Node.ID())
-			if !ok || node.IsExpired() {
+			if !ok || node.IsExpired() || node.NodeKey() != regData.NodeKey {
 				return h.reqToNewRegisterResponse(regData)
 			}
+
+			h.expectClient(node)
 
 			return nodeToRegisterResponse(node), nil
 		}
@@ -538,7 +552,6 @@ func registrationDataFromRequest(
 	regData := &types.RegistrationData{
 		MachineKey: machineKey,
 		NodeKey:    req.NodeKey,
-		OldNodeKey: req.OldNodeKey,
 		Hostname:   hostname,
 		Hostinfo:   hostinfo,
 	}
@@ -560,24 +573,21 @@ func (h *Headscale) handleRegisterWithAuthKey(
 		machineKey,
 	)
 
-	// A client that leaves before its first poll ends no session to arm this.
-	// Before the error check: a failed policy refresh returns the saved node.
-	if node.Valid() && node.IsEphemeral() {
-		h.ephemeralGC.Schedule(node.ID(), h.cfg.Node.Ephemeral.InactivityTimeout)
+	// The node as it was refused: it may be deleted by now.
+	if errors.Is(err, state.ErrNodeKeyExpired) {
+		h.Change(changed)
+
+		return &tailcfg.RegisterResponse{
+			NodeKeyExpired:    true,
+			MachineAuthorized: node.Approved(),
+		}, nil
 	}
+
+	// Before the error check: a failed policy refresh returns the saved node.
+	h.expectClient(node)
 
 	if err != nil {
 		h.Change(changed)
-
-		if errors.Is(err, state.ErrNodeKeyExpired) {
-			existing, ok := h.state.GetNodeByNodeKey(req.NodeKey)
-			approved := ok && existing.MachineKey() == machineKey && existing.Approved()
-
-			return &tailcfg.RegisterResponse{
-				NodeKeyExpired:    true,
-				MachineAuthorized: approved,
-			}, nil
-		}
 
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, NewHTTPError(http.StatusUnauthorized, "invalid pre auth key", nil)

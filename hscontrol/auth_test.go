@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"runtime"
 	"runtime/pprof"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -929,8 +930,9 @@ func TestAuthenticationFlows(t *testing.T) {
 					// [State.HandleNodeFromAuthPath] resolves the node from the
 					// machine key cached when the registration was opened, so on
 					// the real path the node carries the polling session's
-					// machine key. CreateNodeForTest picks a random one.
+					// keys. CreateNodeForTest picks random ones.
 					node.MachineKey = machineKey1.Public()
+					node.NodeKey = nodeKey1.Public()
 					nodeToRegister.FinishAuth(
 						types.AuthVerdict{Node: app.state.PutNodeInStoreForTest(*node)},
 					)
@@ -2381,10 +2383,10 @@ func TestAuthenticationFlows(t *testing.T) {
 			},
 		},
 		// TEST: Re-authentication with different user's auth key
-		// WHAT: Tests node transfer when re-authenticating with a different user's auth key
-		// INPUT: Node registered with user1's auth key, re-authenticates with user2's auth key
-		// EXPECTED: Node is transferred to user2 (updates UserID and related fields)
-		// WHY: Validates device reassignment scenarios where a machine moves between users
+		// WHAT: Another user's auth key under a new node key, as a client that
+		// logs in again sends
+		// EXPECTED: A new node for user2 beside user1's
+		// WHY: A user never takes another user's untagged node
 		{
 			name: "reauth_existing_node_different_user_auth_key",
 			//nolint:thelper
@@ -2446,7 +2448,7 @@ func TestAuthenticationFlows(t *testing.T) {
 					Auth: &tailcfg.RegisterResponseAuth{
 						AuthKey: user2AuthKey,
 					},
-					NodeKey: nodeKey1.Public(),
+					NodeKey: key.NewNode().Public(),
 					Hostinfo: &tailcfg.Hostinfo{
 						Hostname: "context-node-user2",
 					},
@@ -2461,7 +2463,7 @@ func TestAuthenticationFlows(t *testing.T) {
 				assert.False(t, resp.NodeKeyExpired)
 
 				// Verify NEW node was created for user2
-				node2, found := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(2)]
+				node2, found := userNode(app, machineKey1.Public(), types.UserID(2))
 				require.True(t, found, "new node should exist for user2")
 				assert.Equal(
 					t,
@@ -2479,7 +2481,7 @@ func TestAuthenticationFlows(t *testing.T) {
 				)
 
 				// Verify original node still exists for user1
-				node1, found := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(1)]
+				node1, found := userNode(app, machineKey1.Public(), types.UserID(1))
 				require.True(t, found, "original node should still exist for user1")
 				assert.Equal(
 					t,
@@ -2572,7 +2574,7 @@ func TestAuthenticationFlows(t *testing.T) {
 			//nolint:thelper
 			validate: func(t *testing.T, resp *tailcfg.RegisterResponse, app *Headscale) {
 				// User1's original node should STILL exist (not transferred)
-				node1, found1 := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(1)]
+				node1, found1 := userNode(app, machineKey1.Public(), types.UserID(1))
 				require.True(t, found1, "user1's original node should still exist")
 				assert.Equal(
 					t,
@@ -2588,7 +2590,7 @@ func TestAuthenticationFlows(t *testing.T) {
 				)
 
 				// User2 should have a NEW node created
-				node2, found2 := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(2)]
+				node2, found2 := userNode(app, machineKey1.Public(), types.UserID(2))
 				require.True(t, found2, "user2 should have new node created")
 				assert.Equal(
 					t,
@@ -3978,7 +3980,7 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 			Auth: &tailcfg.RegisterResponseAuth{
 				AuthKey: newPak1.Key,
 			},
-			NodeKey: node.nodeKey.Public(),
+			NodeKey: key.NewNode().Public(), // a client that logged out makes a new one
 			Hostinfo: &tailcfg.Hostinfo{
 				Hostname: node.hostname,
 			},
@@ -4030,7 +4032,11 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 	for i := range 2 {
 		node := nodes[i]
 		// User1's original nodes should still be owned by user1
-		registeredNode, found := app.state.GetNodesByMachineKeyAllUsers(node.machineKey.Public())[types.UserID(user1.ID)]
+		registeredNode, found := userNode(
+			app,
+			node.machineKey.Public(),
+			types.UserID(user1.ID),
+		)
 		require.True(
 			t,
 			found,
@@ -4054,7 +4060,11 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 	for i := 2; i < 4; i++ {
 		node := nodes[i]
 		// User2's original nodes should still be owned by user2
-		registeredNode, found := app.state.GetNodesByMachineKeyAllUsers(node.machineKey.Public())[types.UserID(user2.ID)]
+		registeredNode, found := userNode(
+			app,
+			node.machineKey.Public(),
+			types.UserID(user2.ID),
+		)
 		require.True(
 			t,
 			found,
@@ -4081,7 +4091,7 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 	for i := 2; i < 4; i++ {
 		node := nodes[i]
 		// Should be able to find a node with user1 and this machine key (the new one)
-		newNode, found := app.state.GetNodesByMachineKeyAllUsers(node.machineKey.Public())[types.UserID(user1.ID)]
+		newNode, found := userNode(app, node.machineKey.Public(), types.UserID(user1.ID))
 		require.True(
 			t,
 			found,
@@ -4144,7 +4154,7 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 	require.True(t, resp1.MachineAuthorized, "Should be authorized via pre-auth key")
 
 	// Verify node exists for user1
-	user1Node, found := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user1.ID)]
+	user1Node, found := userNode(app, machineKey.Public(), types.UserID(user1.ID))
 	require.True(t, found, "Node should exist for user1")
 	require.Equal(t, user1.ID, user1Node.UserID().Get(), "Node should belong to user1")
 	user1NodeID := user1Node.ID()
@@ -4160,7 +4170,7 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 	require.NoError(t, err)
 
 	// Verify node is expired
-	user1Node, found = app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user1.ID)]
+	user1Node, found = userNode(app, machineKey.Public(), types.UserID(user1.ID))
 	require.True(t, found, "Node should still exist after logout")
 	require.True(t, user1Node.IsExpired(), "Node should be expired after logout")
 	t.Logf("✓ User1 node expired (logged out)")
@@ -4209,7 +4219,11 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 
 	t.Run("user1_original_node_still_exists", func(t *testing.T) {
 		// User1's original node should STILL exist (not transferred to user2)
-		user1NodeAfter, found1 := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user1.ID)]
+		user1NodeAfter, found1 := userNode(
+			app,
+			machineKey.Public(),
+			types.UserID(user1.ID),
+		)
 		assert.True(
 			t,
 			found1,
@@ -4244,7 +4258,7 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 
 	t.Run("user2_has_new_node_created", func(t *testing.T) {
 		// User2 should have a NEW node created (not transfer from user1)
-		user2Node, found2 := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user2.ID)]
+		user2Node, found2 := userNode(app, machineKey.Public(), types.UserID(user2.ID))
 		assert.True(t, found2, "User2 should have a new node created")
 
 		if !found2 {
@@ -4302,8 +4316,16 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 
 	t.Run("both_nodes_share_machine_key", func(t *testing.T) {
 		// Both nodes should have the same machine key (same physical device)
-		user1NodeFinal, found1 := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user1.ID)]
-		user2NodeFinal, found2 := app.state.GetNodesByMachineKeyAllUsers(machineKey.Public())[types.UserID(user2.ID)]
+		user1NodeFinal, found1 := userNode(
+			app,
+			machineKey.Public(),
+			types.UserID(user1.ID),
+		)
+		user2NodeFinal, found2 := userNode(
+			app,
+			machineKey.Public(),
+			types.UserID(user2.ID),
+		)
 
 		require.True(t, found1, "User1 node should exist")
 		require.True(t, found2, "User2 node should exist")
@@ -4353,6 +4375,20 @@ func TestWebFlowReauthDifferentUser(t *testing.T) {
 func createTestApp(t *testing.T, options ...func(*types.Config)) *Headscale {
 	t.Helper()
 
+	app, stop := startTestApp(t, options...)
+	t.Cleanup(stop)
+
+	return app
+}
+
+// startTestApp is [createTestApp] for a test that makes many apps and stops
+// each before the next.
+func startTestApp(
+	t *testing.T,
+	options ...func(*types.Config),
+) (*Headscale, func()) {
+	t.Helper()
+
 	cfg := validConfig(t)
 
 	for _, option := range options {
@@ -4362,22 +4398,22 @@ func createTestApp(t *testing.T, options ...func(*types.Config)) *Headscale {
 	app, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err)
 
-	// Each close is registered as its part is made, so the parts close in
-	// reverse, the batcher before the state, as the server shuts down. They
-	// close what this helper made, not what app holds at the end: a test that
-	// swaps app.state or app.mapBatcher owns what it puts there, nil from a
-	// failed reopen included. Both are safe to close again.
 	st := app.state
-
-	t.Cleanup(func() { _ = st.Close() })
 
 	// Initialize and start the mapBatcher to handle Change() calls
 	batcher := mapper.NewBatcherAndMapper(&cfg, app.state)
 	app.mapBatcher = batcher
 	app.mapBatcher.Start()
-	t.Cleanup(batcher.Close)
 
-	return app
+	// The batcher before the state, as the server shuts down. It closes what
+	// this helper made, not what app holds at the end: a test that swaps
+	// app.state or app.mapBatcher owns what it puts there, nil from a failed
+	// reopen included. Both are safe to close again.
+	return app, func() {
+		batcher.Close()
+
+		_ = st.Close()
+	}
 }
 
 // httpResult is one HTTP exchange captured for comparison.
@@ -4621,7 +4657,7 @@ func TestFollowupAcrossApprovalIsRegistered(t *testing.T) {
 		"a decided login must not be approved again",
 	)
 
-	_, found = app.state.GetNodesByMachineKeyAllUsers(machineKey)[types.UserID(other.ID)]
+	_, found = userNode(app, machineKey, types.UserID(other.ID))
 	assert.False(t, found)
 }
 
@@ -4677,6 +4713,243 @@ func TestLateFollowupOfAGoneNodeStartsOver(t *testing.T) {
 	}
 }
 
+// TestLateFollowupOfATakenNodeStartsOver: a follow-up that comes after another
+// login took its node over must not be told it is in, as that login's user.
+func TestLateFollowupOfATakenNodeStartsOver(t *testing.T) {
+	for _, by := range []string{"browser", "auth key"} {
+		t.Run(by, func(t *testing.T) {
+			app := createTestApp(t)
+			alice := app.state.CreateUserForTest("taken-alice")
+			bob := app.state.CreateUserForTest("taken-bob")
+			require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+
+			_, err := app.state.SetPolicy([]byte(
+				`{"tagOwners":{"tag:both":["taken-alice@","taken-bob@"]}}`,
+			))
+			require.NoError(t, err)
+
+			machineKey := key.NewMachine().Public()
+			start := func(tags []string) (tailcfg.RegisterRequest, string, types.AuthID) {
+				req := tailcfg.RegisterRequest{
+					NodeKey: key.NewNode().Public(),
+					Hostinfo: &tailcfg.Hostinfo{
+						Hostname:    "taken-node",
+						RequestTags: tags,
+					},
+				}
+				initial, err := app.handleRegisterInteractive(req, machineKey)
+				require.NoError(t, err)
+				authID, err := extractRegistrationIDFromAuthURL(initial.AuthURL)
+				require.NoError(t, err)
+
+				return req, initial.AuthURL, authID
+			}
+
+			req, followup, authID := start([]string{"tag:both"})
+			first, _, err := app.state.HandleNodeFromAuthPath(
+				authID,
+				types.UserID(bob.ID),
+				nil,
+				"test",
+			)
+			require.NoError(t, err)
+
+			var second types.NodeView
+
+			if by == "browser" {
+				_, _, authID := start(nil)
+				second, _, err = app.state.HandleNodeFromAuthPath(
+					authID,
+					types.UserID(alice.ID),
+					nil,
+					"test",
+				)
+			} else {
+				pak, kerr := app.state.CreatePreAuthKey(
+					alice.TypedID(),
+					false,
+					false,
+					nil,
+					nil,
+				)
+				require.NoError(t, kerr)
+
+				second, _, err = app.state.HandleNodeFromPreAuthKey(
+					tailcfg.RegisterRequest{
+						NodeKey: key.NewNode().Public(),
+						Auth:    &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+					},
+					machineKey,
+				)
+			}
+
+			require.NoError(t, err)
+			require.Equal(
+				t,
+				first.ID(),
+				second.ID(),
+				"the second login takes the node over",
+			)
+
+			resp, err := app.waitForFollowup(
+				t.Context(),
+				followup,
+				registrationDataFromRequest(req, machineKey),
+			)
+			require.NoError(t, err)
+			assert.NotEmpty(t, resp.AuthURL)
+			assert.NotEqual(t, followup, resp.AuthURL)
+			assert.False(t, resp.MachineAuthorized)
+			assert.Zero(t, resp.User)
+			assert.Zero(t, resp.Login)
+		})
+	}
+}
+
+// TestLoginsAtOnceAreAnsweredEachTheirOwn: two browser logins of two users that
+// wait at the same time on one device, and one with an auth key between their
+// approval and their answer, are each told their own user.
+func TestLoginsAtOnceAreAnsweredEachTheirOwn(t *testing.T) {
+	app := createTestApp(t)
+	machineKey := key.NewMachine().Public()
+
+	type answer struct {
+		resp *tailcfg.RegisterResponse
+		err  error
+	}
+
+	type login struct {
+		user *types.User
+		req  tailcfg.RegisterRequest
+		id   types.AuthID
+	}
+
+	logins := make([]login, 0, 2)
+
+	for _, name := range []string{"once-alice", "once-bob"} {
+		l := login{user: app.state.CreateUserForTest(name), req: tailcfg.RegisterRequest{
+			NodeKey:  key.NewNode().Public(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: name},
+		}}
+		initial, err := app.handleRegisterInteractive(l.req, machineKey)
+		require.NoError(t, err)
+
+		l.req.Followup = initial.AuthURL
+		l.id, err = extractRegistrationIDFromAuthURL(initial.AuthURL)
+		require.NoError(t, err)
+
+		logins = append(logins, l)
+	}
+
+	follow := func(l login) answer {
+		resp, err := app.waitForFollowup(
+			t.Context(),
+			l.req.Followup,
+			registrationDataFromRequest(l.req, machineKey),
+		)
+
+		return answer{resp, err}
+	}
+	told := func(user *types.User, a answer) {
+		t.Helper()
+		require.NoError(t, a.err)
+		assert.Empty(t, a.resp.AuthURL)
+		assert.True(t, a.resp.MachineAuthorized)
+		assert.Equal(t, user.View().TailscaleUser().ID, a.resp.User.ID)
+		assert.Equal(t, user.Name, a.resp.Login.LoginName)
+	}
+
+	waiting := make([]chan answer, len(logins))
+	for i, l := range logins {
+		waiting[i] = make(chan answer, 1)
+
+		go func() { waiting[i] <- follow(l) }()
+	}
+
+	// The last to start is the first approved.
+	for _, l := range slices.Backward(logins) {
+		_, _, err := app.state.HandleNodeFromAuthPath(
+			l.id,
+			types.UserID(l.user.ID),
+			nil,
+			"test",
+		)
+		require.NoError(t, err)
+	}
+
+	carol := app.state.CreateUserForTest("once-carol")
+	pak, err := app.state.CreatePreAuthKey(carol.TypedID(), false, false, nil, nil)
+	require.NoError(t, err)
+
+	resp, err := app.handleRegister(
+		t.Context(),
+		tailcfg.RegisterRequest{
+			NodeKey:  key.NewNode().Public(),
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "once-carol"},
+		},
+		machineKey,
+	)
+	told(carol, answer{resp, err})
+
+	for i, l := range logins {
+		told(l.user, <-waiting[i])
+		told(l.user, follow(l)) // asked again, after all three
+	}
+}
+
+// TestBrowserLoginOldNodeKeyChoosesNothing: a browser login that replaces the
+// key of the user's newer node still takes the older one (rule B4).
+func TestBrowserLoginOldNodeKeyChoosesNothing(t *testing.T) {
+	app := createTestApp(t)
+	alice := app.state.CreateUserForTest("oldkey-alice")
+	bob := app.state.CreateUserForTest("oldkey-bob")
+	require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+
+	_, err := app.state.SetPolicy([]byte(
+		`{"tagOwners":{"tag:alice":["oldkey-alice@"],"tag:bob":["oldkey-bob@"]}}`,
+	))
+	require.NoError(t, err)
+
+	machineKey := key.NewMachine().Public()
+	login := func(user *types.User, old key.NodePublic, tags ...string) types.NodeView {
+		t.Helper()
+
+		resp, err := app.handleRegister(
+			t.Context(),
+			tailcfg.RegisterRequest{
+				NodeKey:    key.NewNode().Public(),
+				OldNodeKey: old,
+				Hostinfo:   &tailcfg.Hostinfo{Hostname: "old-key", RequestTags: tags},
+			},
+			machineKey,
+		)
+		require.NoError(t, err)
+		authID, err := extractRegistrationIDFromAuthURL(resp.AuthURL)
+		require.NoError(t, err)
+
+		node, _, err := app.state.HandleNodeFromAuthPath(
+			authID,
+			types.UserID(user.ID),
+			nil,
+			"test",
+		)
+		require.NoError(t, err)
+
+		return node
+	}
+
+	older := login(bob, key.NodePublic{}, "tag:bob")
+	newer := login(alice, older.NodeKey())
+	require.NotEqual(t, older.ID(), newer.ID(), "bob's node is not hers to take")
+
+	// Hers too now.
+	_, _, err = app.state.SetNodeTags(older.ID(), []string{"tag:alice"})
+	require.NoError(t, err)
+
+	assert.Equal(t, older.ID(), login(alice, newer.NodeKey()).ID())
+}
+
 // TestFollowupVerdictReachesEveryReader drives two readers of one verdict: the
 // first has taken it and not yet returned when the second looks the login up.
 func TestFollowupVerdictReachesEveryReader(t *testing.T) {
@@ -4701,7 +4974,7 @@ func TestFollowupVerdictReachesEveryReader(t *testing.T) {
 	resp, err := app.waitForFollowup(
 		t.Context(),
 		"http://localhost:8080/register/"+authID.Raw(),
-		&types.RegistrationData{MachineKey: machineKey, NodeKey: key.NewNode().Public()},
+		&types.RegistrationData{MachineKey: machineKey, NodeKey: node.NodeKey},
 	)
 	require.NoError(t, err)
 	require.Empty(t, resp.AuthURL, "the second reader must not be sent to log in again")
@@ -5758,8 +6031,8 @@ func TestDeletedPreAuthKeyNotRecreatedOnNodeUpdate(t *testing.T) {
 
 // TestTaggedNodeWithoutUserToDifferentUser tests that a user's login on the
 // machine of a node registered with a tags-only PreAuthKey (no user) works
-// without panicking (#3038). No user made the key, so the login gets a device
-// of its own and the tagged node stays.
+// without panicking (#3038). She owns none of its tags, so she gets a device of
+// her own and the tagged node stays.
 func TestTaggedNodeWithoutUserToDifferentUser(t *testing.T) {
 	t.Parallel()
 
@@ -6110,6 +6383,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 
 	victimMachineKey := key.NewMachine()
 	foreignMachineKey := key.NewMachine()
+	nodeKey := key.NewNode().Public()
 
 	// Park a completed registration in the auth cache, as a node that is
 	// already polling for its verdict would see it.
@@ -6117,7 +6391,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		authID := types.MustAuthID()
 		regEntry := types.NewRegisterAuthRequest(&types.RegistrationData{
 			MachineKey: victimMachineKey.Public(),
-			NodeKey:    key.NewNode().Public(),
+			NodeKey:    nodeKey,
 			Hostname:   hostname,
 		})
 		require.NoError(t, app.state.SetAuthCacheEntry(authID, regEntry))
@@ -6125,6 +6399,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		user := app.state.CreateUserForTest(hostname + "-user")
 		node := app.state.CreateNodeForTest(user, hostname)
 		node.MachineKey = victimMachineKey.Public()
+		node.NodeKey = nodeKey
 		// CreateNodeForTest only sets UserID, but nodeToRegisterResponse reads
 		// the owner, and the owner's identity is exactly what must not leak.
 		node.User = user
@@ -6139,13 +6414,10 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
-		return app.handleRegister(
+		return app.waitForFollowup(
 			ctx,
-			tailcfg.RegisterRequest{
-				Followup: url,
-				NodeKey:  key.NewNode().Public(),
-			},
-			machineKey,
+			url,
+			&types.RegistrationData{MachineKey: machineKey, NodeKey: nodeKey},
 		)
 	}
 
@@ -6190,13 +6462,10 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
-		resp, err := app.handleRegister(
+		resp, err := app.waitForFollowup(
 			ctx,
-			tailcfg.RegisterRequest{
-				Followup: url,
-				NodeKey:  key.NewNode().Public(),
-			},
-			machineKey,
+			url,
+			&types.RegistrationData{MachineKey: machineKey, NodeKey: nodeKey},
 		)
 		require.NoError(t, ctx.Err(), "the follow-up must be refused, not left waiting")
 		require.Error(t, err)
@@ -6211,7 +6480,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		authID := types.MustAuthID()
 		regEntry := types.NewRegisterAuthRequest(&types.RegistrationData{
 			MachineKey: victimMachineKey.Public(),
-			NodeKey:    key.NewNode().Public(),
+			NodeKey:    nodeKey,
 			Hostname:   "followup-pending",
 		})
 		require.NoError(t, app.state.SetAuthCacheEntry(authID, regEntry))
@@ -6222,6 +6491,7 @@ func TestWaitForFollowupMachineKeyMismatch(t *testing.T) {
 		user := app.state.CreateUserForTest("followup-pending-user")
 		node := app.state.CreateNodeForTest(user, "followup-pending")
 		node.MachineKey = victimMachineKey.Public()
+		node.NodeKey = nodeKey
 		node.User = user
 		regEntry.FinishAuth(
 			types.AuthVerdict{Node: app.state.PutNodeInStoreForTest(*node)},
@@ -6279,8 +6549,9 @@ func TestFollowupWaitPrefersCompletedAuthOverExpiredContext(t *testing.T) {
 	user := app.state.CreateUserForTest("followup-race-user")
 	node := app.state.CreateNodeForTest(user, "followup-race-node")
 	// Production builds the node from the machine key cached in the
-	// RegistrationData. CreateNodeForTest picks a random one.
+	// RegistrationData. CreateNodeForTest picks random ones.
 	node.MachineKey = machineKey
+	node.NodeKey = nodeKey
 	registered := app.state.PutNodeInStoreForTest(*node)
 
 	for range iterations {
@@ -6497,6 +6768,7 @@ func TestFollowupParksOneRequestPerRegistration(t *testing.T) {
 	user := app.state.CreateUserForTest("followup-park-user")
 	node := app.state.CreateNodeForTest(user, "followup-park-node")
 	node.MachineKey = machineKey
+	node.NodeKey = regData.NodeKey
 	node.User = user
 	reg.FinishAuth(types.AuthVerdict{Node: app.state.PutNodeInStoreForTest(*node)})
 
@@ -6678,4 +6950,19 @@ func TestDelayedLogoutKeepsReregisteredNode(t *testing.T) {
 			)
 		})
 	}
+}
+
+// userNode is the user-owned node of user on machine.
+func userNode(
+	app *Headscale,
+	machine key.MachinePublic,
+	user types.UserID,
+) (types.NodeView, bool) {
+	for _, n := range app.state.GetNodesByMachineKey(machine) {
+		if !n.IsTagged() && n.TypedUserID() == user {
+			return n, true
+		}
+	}
+
+	return types.NodeView{}, false
 }

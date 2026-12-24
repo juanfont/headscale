@@ -5,8 +5,11 @@ import (
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/servertest"
+	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"tailscale.com/control/controlclient"
+	"tailscale.com/tailcfg"
 	"tailscale.com/types/netmap"
 )
 
@@ -113,6 +116,51 @@ func TestEphemeralNodes(t *testing.T) {
 
 				return true // gone
 			})
+	})
+
+	// A user who takes over an ephemeral node has an ephemeral node: it stays
+	// while connected, however long, and goes once it is not.
+	t.Run("ephemeral_taken_over", func(t *testing.T) {
+		t.Parallel()
+
+		const timeout = 2 * time.Second
+
+		srv := servertest.NewServer(t, servertest.WithEphemeralTimeout(timeout))
+		owner := srv.CreateUser(t, "owner")
+		_, err := srv.State().SetPolicy([]byte(`{"tagOwners": {"tag:one": ["owner@"]}}`))
+		require.NoError(t, err)
+
+		uid := types.UserID(owner.ID)
+		tagged, err := srv.State().
+			CreatePreAuthKey(&uid, false, true, nil, []string{"tag:one"})
+		require.NoError(t, err)
+
+		cl := servertest.NewClient(t, srv, "taken", servertest.WithAuthKey(tagged.Key))
+		id := findNodeID(t, srv, "taken")
+
+		cl.WaitForUpdate(t, 10*time.Second)
+		require.NoError(t, cl.Login(
+			t.Context(),
+			cl.Persist(),
+			srv.CreatePreAuthKey(t, uid),
+			controlclient.LoginInteractive, // with a new node key
+			&tailcfg.Hostinfo{BackendLogID: "servertest-taken", Hostname: "taken"},
+			nil,
+		))
+		cl.WaitForUpdate(t, 10*time.Second)
+
+		require.Never(t, func() bool {
+			node, ok := srv.State().GetNodeByID(id)
+
+			return !ok || node.IsTagged() || !node.IsEphemeral()
+		}, 2*timeout, 50*time.Millisecond, "a connected node stays")
+
+		cl.Disconnect(t)
+		require.Eventually(t, func() bool {
+			_, ok := srv.State().GetNodeByID(id)
+
+			return !ok
+		}, 60*time.Second, 50*time.Millisecond, "gone after the timeout")
 	})
 
 	t.Run("ephemeral_and_regular_mixed", func(t *testing.T) {

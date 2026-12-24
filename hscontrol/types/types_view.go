@@ -609,8 +609,9 @@ func (v CredentialView) ClientID() string { return v.ж.ClientID }
 func (v CredentialView) CreatedByToken() bool { return v.ж.CreatedByToken }
 
 // CreatedByUserID is the user who made the credential, apart from UserID,
-// which is the owner of a user's key. Nil when unknown: the credential is
-// older than the column, or that user was deleted.
+// which is the owner of a user's key. Nil when no user is known to have made
+// it: it is older than the column, or was made over the socket. [MakerGone]
+// for a pre-auth key whose maker was deleted.
 func (v CredentialView) CreatedByUserID() views.ValuePointer[uint] {
 	return views.ValuePointerOf(v.ж.CreatedByUserID)
 }

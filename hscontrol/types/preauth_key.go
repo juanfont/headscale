@@ -166,42 +166,6 @@ func (pak *PreAuthKey) Username() string {
 	return TaggedDevices.Name
 }
 
-// ConvertsNodeToTagged reports whether this key changes a user-owned node
-// to tag ownership.
-func (pak *PreAuthKey) ConvertsNodeToTagged(node NodeView) bool {
-	return node.Valid() && pak.IsTagged() && !node.IsTagged()
-}
-
-// RetagsNode reports whether this key replaces an already-tagged node's
-// tags. Reusing the last key preserves subsequent admin tag changes.
-func (pak *PreAuthKey) RetagsNode(node NodeView) bool {
-	return node.IsTagged() && pak.IsTagged() &&
-		(!node.AuthKeyID().Valid() || node.AuthKeyID().Get() != pak.ID)
-}
-
-// CanReauthenticate reports whether this key speaks for node: a tagged key
-// (it brings its own tags), a key of the node's user, or a key of the user a
-// tagged node can be claimed by (see [NodeView.ClaimableBy]).
-func (pak *PreAuthKey) CanReauthenticate(node NodeView) bool {
-	if pak == nil || !node.Valid() {
-		return false
-	}
-
-	if pak.IsTagged() {
-		return true
-	}
-
-	if pak.User == nil {
-		return false
-	}
-
-	if node.IsTagged() {
-		return node.ClaimableBy(UserID(pak.User.ID))
-	}
-
-	return node.UserID().Valid() && node.UserID().Get() == pak.User.ID
-}
-
 // maskedPrefix returns the key prefix in masked format for safe logging.
 // SECURITY: Never log the full key or hash, only the masked prefix.
 func (pak *PreAuthKey) maskedPrefix() string {

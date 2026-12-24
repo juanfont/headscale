@@ -111,7 +111,7 @@ func embeddedNodeRegistered(st *state.State, stateStore ipn.StateStore, tag stri
 		return false
 	}
 
-	for _, nv := range st.GetNodesByMachineKeyAllUsers(mk.Public()) {
+	for _, nv := range st.GetNodesByMachineKey(mk.Public()) {
 		if nv.HasTag(tag) {
 			return true
 		}
