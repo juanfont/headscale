@@ -561,12 +561,17 @@ func (run *reauthRun) cellChecks(
 			)
 
 			check("disco-"+obs, saas, func() string {
+				nm := r.clients[cell].Netmap()
 				views := got()
-				if len(views) == 0 {
+
+				i := slices.IndexFunc(views, func(v deviceView) bool {
+					return nm != nil && v.nodeID == nm.SelfNode.ID()
+				})
+				if i < 0 {
 					return "no device"
 				}
 
-				v := views[len(views)-1]
+				v := views[i]
 
 				return discoChange(
 					prev.disco[obs+"/"+v.id],
