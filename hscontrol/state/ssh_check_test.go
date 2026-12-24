@@ -57,28 +57,6 @@ func TestSSHCheckAuth(t *testing.T) {
 	require.False(t, ok)
 }
 
-func TestSSHCheckAuthClear(t *testing.T) {
-	s := newTestStateForSSHCheck(t)
-
-	s.SetLastSSHAuth(types.NodeID(1), types.NodeID(2))
-	s.SetLastSSHAuth(types.NodeID(1), types.NodeID(3))
-
-	_, ok := s.GetLastSSHAuth(types.NodeID(1), types.NodeID(2))
-	require.True(t, ok)
-
-	_, ok = s.GetLastSSHAuth(types.NodeID(1), types.NodeID(3))
-	require.True(t, ok)
-
-	// Clear
-	s.ClearSSHCheckAuth()
-
-	_, ok = s.GetLastSSHAuth(types.NodeID(1), types.NodeID(2))
-	require.False(t, ok)
-
-	_, ok = s.GetLastSSHAuth(types.NodeID(1), types.NodeID(3))
-	require.False(t, ok)
-}
-
 // TestSSHCheckAuthKeptUnderItsPolicy records an approval under the policy in
 // force before the install that put it there tidies the approvals: it stays.
 func TestSSHCheckAuthKeptUnderItsPolicy(t *testing.T) {
@@ -110,7 +88,7 @@ func TestSSHCheckAuthConcurrent(t *testing.T) {
 
 	// Clear concurrently with reads
 	wg.Go(func() {
-		s.ClearSSHCheckAuth()
+		s.dropStaleSSHCheckAuth()
 	})
 
 	wg.Go(func() {

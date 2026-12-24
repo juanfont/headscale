@@ -4159,15 +4159,6 @@ func (s *State) dropStaleSSHCheckAuth() {
 	}
 }
 
-// ClearSSHCheckAuth clears all recorded SSH check auth times.
-// Called when the policy changes to ensure stale auth times don't grant access.
-func (s *State) ClearSSHCheckAuth() {
-	s.sshCheckMu.Lock()
-	defer s.sshCheckMu.Unlock()
-
-	s.sshCheckAuth = make(map[sshCheckPair]sshCheckAuthRecord)
-}
-
 // preserveNetInfo preserves NetInfo from an existing node for faster DERP connectivity.
 // If no existing node is provided, it creates new netinfo from the provided hostinfo.
 func preserveNetInfo(
