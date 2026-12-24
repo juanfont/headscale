@@ -1,0 +1,125 @@
+# FE. Soak case F38: u1's untagged node n4 and n6, a second profile joined with u1's REUSABLE untagged key and API-tagged; n6's client runs up --force-reauth --auth-key <same key>. (2026-12-22T20:50:39Z)
+# u1 = odin, tailnet owner (REDACTED-USER). tagOwners: tag:server = odin; tag:slotm-thor = thor (not odin). tailscaled 1.107.0-ERR-BuildInfo.
+# Numeric "user" in a tagged node's local row is that node's id, not a user id. "id" in device rows is the numeric API device id.
+mint ra (by odin)                                         : {"id":"kT8osu7Y4t11CNTRL","userId":"odin","reusable":true,"ephemeral":false,"tags":null}
+A1 up with R (n4)                                         : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK1] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+A1 local                                                  : {"BackendState":"Running","id":"nRWwnBRdop11CNTRL","nodeKey":"nodekey:NK1","host":"slotm-fe-a-n4","tags":null,"user":"REDACTED-USER-UID"}
+A1 profiles                                               : ID Tailnet Account|cf5a REDACTED-USER REDACTED-USER*
+A1 devices slotm-fe-a-*                                   : [{"id":"6121918460076522","nodeId":"nRWwnBRdop11CNTRL","hostname":"slotm-fe-a-n4","name":"slotm-fe-a-n4.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:50:44Z","expires":"2027-06-20T20:50:44Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK1","machineKey":"mkey:MK1","connectedToControl":true}]
+A2 login with R, new profile (n6)                         : {"exit": 0, "says": "\n"}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK2] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+A2 local                                                  : {"BackendState":"Running","id":"nRWwnBRdop11CNTRL","nodeKey":"nodekey:NK2","host":"slotm-fe-a-n6","tags":null,"user":"REDACTED-USER-UID"}
+A2 profiles                                               : ID Tailnet Account|cf5a REDACTED-USER REDACTED-USER*
+A2 devices slotm-fe-a-*                                   : [{"id":"6121918460076522","nodeId":"nRWwnBRdop11CNTRL","hostname":"slotm-fe-a-n6","name":"slotm-fe-a-n6.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:50:44Z","expires":"2027-06-20T20:50:50Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK2","machineKey":"mkey:MK1","connectedToControl":true}]
+A2 profile ids                                            : first=cf5a second=cf5a
+A3 POST /device/{node of second profile}/tags [tag:server] (odin API key): null HTTP 200
+   log: active login: slotm-fe-a-n6.tail78f774.ts.net
+A3 local                                                  : {"BackendState":"Running","id":"nRWwnBRdop11CNTRL","nodeKey":"nodekey:NK2","host":"slotm-fe-a-n6","tags":["tag:server"],"user":6121918460076522}
+A3 profiles                                               : ID Tailnet Account|cf5a REDACTED-USER slotm-fe-a-n6.tail78f774.ts.net*
+A3 devices slotm-fe-a-*                                   : [{"id":"6121918460076522","nodeId":"nRWwnBRdop11CNTRL","hostname":"slotm-fe-a-n6","name":"slotm-fe-a-n6.tail78f774.ts.net","tags":["tag:server"],"user":"REDACTED-USER","created":"2026-12-22T20:50:44Z","expires":"2027-06-20T20:50:50Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK2","machineKey":"mkey:MK1","connectedToControl":true}]
+A4 up --force-reauth with R (from the second profile)     : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode=[NK2] node=[NK3] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+A4 local                                                  : {"BackendState":"Running","id":"nRWwnBRdop11CNTRL","nodeKey":"nodekey:NK3","host":"slotm-fe-a-n6","tags":null,"user":"REDACTED-USER-UID"}
+A4 profiles                                               : ID Tailnet Account|cf5a REDACTED-USER REDACTED-USER*
+A4 devices slotm-fe-a-*                                   : [{"id":"6121918460076522","nodeId":"nRWwnBRdop11CNTRL","hostname":"slotm-fe-a-n6","name":"slotm-fe-a-n6.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:50:44Z","expires":"2027-06-20T20:51:04Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK3","machineKey":"mkey:MK1","connectedToControl":true}]
+key ra after                                              : {"id":"kT8osu7Y4t11CNTRL","revoked":null,"invalid":null,"reusable":true,"tags":null}
+mint rb (by odin)                                         : {"id":"kVztGnoXm911CNTRL","userId":"odin","reusable":true,"ephemeral":false,"tags":null}
+B1 up with R (n6)                                         : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK4] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+B1 local                                                  : {"BackendState":"Running","id":"naAtd3Qv1b11CNTRL","nodeKey":"nodekey:NK4","host":"slotm-fe-b-n6","tags":null,"user":"REDACTED-USER-UID"}
+B1 profiles                                               : ID Tailnet Account|5661 REDACTED-USER REDACTED-USER*
+B1 devices slotm-fe-b-*                                   : [{"id":"4356177545152183","nodeId":"naAtd3Qv1b11CNTRL","hostname":"slotm-fe-b-n6","name":"slotm-fe-b-n6.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:51:14Z","expires":"2027-06-20T20:51:14Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK4","machineKey":"mkey:MK2","connectedToControl":true}]
+B2 POST /device/{n6}/tags [tag:slotm-thor] (odin API key) : null HTTP 200
+   log: active login: slotm-fe-b-n6.tail78f774.ts.net
+B2 local                                                  : {"BackendState":"Running","id":"naAtd3Qv1b11CNTRL","nodeKey":"nodekey:NK4","host":"slotm-fe-b-n6","tags":["tag:slotm-thor"],"user":4356177545152183}
+B2 profiles                                               : ID Tailnet Account|5661 REDACTED-USER slotm-fe-b-n6.tail78f774.ts.net*
+B2 devices slotm-fe-b-*                                   : [{"id":"4356177545152183","nodeId":"naAtd3Qv1b11CNTRL","hostname":"slotm-fe-b-n6","name":"slotm-fe-b-n6.tail78f774.ts.net","tags":["tag:slotm-thor"],"user":"REDACTED-USER","created":"2026-12-22T20:51:14Z","expires":"2027-06-20T20:51:14Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK4","machineKey":"mkey:MK2","connectedToControl":true}]
+B3 login with R, new profile (n4)                         : {"exit": 0, "says": "\n"}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK5] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+B3 local                                                  : {"BackendState":"Running","id":"naAtd3Qv1b11CNTRL","nodeKey":"nodekey:NK5","host":"slotm-fe-b-n4","tags":null,"user":"REDACTED-USER-UID"}
+B3 profiles                                               : ID Tailnet Account|5661 REDACTED-USER REDACTED-USER*
+B3 devices slotm-fe-b-*                                   : [{"id":"4356177545152183","nodeId":"naAtd3Qv1b11CNTRL","hostname":"slotm-fe-b-n4","name":"slotm-fe-b-n4.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:51:14Z","expires":"2027-06-20T20:51:28Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK5","machineKey":"mkey:MK2","connectedToControl":true}]
+B3 profile ids                                            : n6=5661 n4=5661
+B4 switch to n6's profile                                 : {"exit": 0, "says": "Already on account \"5661\"\n"}
+B4 local                                                  : {"BackendState":"Running","id":"naAtd3Qv1b11CNTRL","nodeKey":"nodekey:NK5","host":"slotm-fe-b-n4","tags":null,"user":"REDACTED-USER-UID"}
+B4 profiles                                               : ID Tailnet Account|5661 REDACTED-USER REDACTED-USER*
+B4 devices slotm-fe-b-*                                   : [{"id":"4356177545152183","nodeId":"naAtd3Qv1b11CNTRL","hostname":"slotm-fe-b-n4","name":"slotm-fe-b-n4.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:51:14Z","expires":"2027-06-20T20:51:28Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK5","machineKey":"mkey:MK2","connectedToControl":true}]
+B5 up --force-reauth with R (from n6's profile)           : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode=[NK5] node=[NK6] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+B5 local                                                  : {"BackendState":"Running","id":"naAtd3Qv1b11CNTRL","nodeKey":"nodekey:NK6","host":"slotm-fe-b-n6","tags":null,"user":"REDACTED-USER-UID"}
+B5 profiles                                               : ID Tailnet Account|5661 REDACTED-USER REDACTED-USER*
+B5 devices slotm-fe-b-*                                   : [{"id":"4356177545152183","nodeId":"naAtd3Qv1b11CNTRL","hostname":"slotm-fe-b-n6","name":"slotm-fe-b-n6.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:51:14Z","expires":"2027-06-20T20:51:44Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK6","machineKey":"mkey:MK2","connectedToControl":true}]
+key rb after                                              : {"id":"kVztGnoXm911CNTRL","revoked":null,"invalid":null,"reusable":true,"tags":null}
+mint rc (by odin)                                         : {"id":"kVjewpvCs511CNTRL","userId":"odin","reusable":true,"ephemeral":false,"tags":null}
+C1 up with R (n6)                                         : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK7] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+C1 local                                                  : {"BackendState":"Running","id":"nyk9FeR7ze11CNTRL","nodeKey":"nodekey:NK7","host":"slotm-fe-c-n6","tags":null,"user":"REDACTED-USER-UID"}
+C1 profiles                                               : ID Tailnet Account|672c REDACTED-USER REDACTED-USER*
+C1 devices slotm-fe-c-*                                   : [{"id":"4864433707306134","nodeId":"nyk9FeR7ze11CNTRL","hostname":"slotm-fe-c-n6","name":"slotm-fe-c-n6.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:51:54Z","expires":"2027-06-20T20:51:54Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK7","machineKey":"mkey:MK3","connectedToControl":true}]
+C2 POST /device/{n6}/tags [tag:server] (odin API key)     : null HTTP 200
+   log: active login: slotm-fe-c-n6.tail78f774.ts.net
+C2 local                                                  : {"BackendState":"Running","id":"nyk9FeR7ze11CNTRL","nodeKey":"nodekey:NK7","host":"slotm-fe-c-n6","tags":["tag:server"],"user":4864433707306134}
+C2 profiles                                               : ID Tailnet Account|672c REDACTED-USER slotm-fe-c-n6.tail78f774.ts.net*
+C2 devices slotm-fe-c-*                                   : [{"id":"4864433707306134","nodeId":"nyk9FeR7ze11CNTRL","hostname":"slotm-fe-c-n6","name":"slotm-fe-c-n6.tail78f774.ts.net","tags":["tag:server"],"user":"REDACTED-USER","created":"2026-12-22T20:51:54Z","expires":"2027-06-20T20:51:54Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK7","machineKey":"mkey:MK3","connectedToControl":true}]
+C3 login with R, new profile (n4)                         : {"exit": 0, "says": "\n"}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK8] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+C3 local                                                  : {"BackendState":"Running","id":"nyk9FeR7ze11CNTRL","nodeKey":"nodekey:NK8","host":"slotm-fe-c-n4","tags":null,"user":"REDACTED-USER-UID"}
+C3 profiles                                               : ID Tailnet Account|672c REDACTED-USER REDACTED-USER*
+C3 devices slotm-fe-c-*                                   : [{"id":"4864433707306134","nodeId":"nyk9FeR7ze11CNTRL","hostname":"slotm-fe-c-n4","name":"slotm-fe-c-n4.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:51:54Z","expires":"2027-06-20T20:52:08Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK8","machineKey":"mkey:MK3","connectedToControl":true}]
+C3 profile ids                                            : n6=672c n4=672c
+C4 switch to n6's profile                                 : {"exit": 0, "says": "Already on account \"672c\"\n"}
+C4 local                                                  : {"BackendState":"Running","id":"nyk9FeR7ze11CNTRL","nodeKey":"nodekey:NK8","host":"slotm-fe-c-n4","tags":null,"user":"REDACTED-USER-UID"}
+C4 profiles                                               : ID Tailnet Account|672c REDACTED-USER REDACTED-USER*
+C4 devices slotm-fe-c-*                                   : [{"id":"4864433707306134","nodeId":"nyk9FeR7ze11CNTRL","hostname":"slotm-fe-c-n4","name":"slotm-fe-c-n4.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:51:54Z","expires":"2027-06-20T20:52:08Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK8","machineKey":"mkey:MK3","connectedToControl":true}]
+C5 up --force-reauth with R (from n6's profile)           : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode=[NK8] node=[NK9] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+C5 local                                                  : {"BackendState":"Running","id":"nyk9FeR7ze11CNTRL","nodeKey":"nodekey:NK9","host":"slotm-fe-c-n6","tags":null,"user":"REDACTED-USER-UID"}
+C5 profiles                                               : ID Tailnet Account|672c REDACTED-USER REDACTED-USER*
+C5 devices slotm-fe-c-*                                   : [{"id":"4864433707306134","nodeId":"nyk9FeR7ze11CNTRL","hostname":"slotm-fe-c-n6","name":"slotm-fe-c-n6.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T20:51:54Z","expires":"2027-06-20T20:52:23Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK9","machineKey":"mkey:MK3","connectedToControl":true}]
+key rc after                                              : {"id":"kVjewpvCs511CNTRL","revoked":null,"invalid":null,"reusable":true,"tags":null}
+
+-- The F38 shape cannot be reached in SaaS: n6 never exists apart from n4.
+-- A (literal order): the second profile's login with R took n4 (same nodeId, id, new node key NK2, hostname set); the client kept one profile (cf5a). A3's API tag kept user odin. A4's force-reauth with R took the same node and removed its tag (the key has none).
+-- B (n6 first, API-tagged [tag:slotm-thor], a tag odin does not own): B3's login with R still took n6. API tagging did not change the node's user (A3, B2, C2), so the node stays odin's and is a candidate by user, whatever its tags. B5 took the same node and untagged it.
+-- C (as B, tag odin owns): same as B.
+-- So any node joined with u1's untagged key stays a candidate for u1's keys after any API tag; a second login with the same reusable key renews that node. Headscale's renewal of n4 in F38 starts from a state SaaS never builds.
+-- `tailscale switch` to the "first" profile was a no-op ("Already on account"): the new-profile login merged into the existing profile of the node it took.
+-- R stayed valid (reusable) through every use.
+
+## cleanup: only what this probe made, by ID
+ device naAtd3Qv1b11CNTRL: DELETE -> 200
+ device nRWwnBRdop11CNTRL: DELETE -> 200
+ device nyk9FeR7ze11CNTRL: DELETE -> 200
+ key kT8osu7Y4t11CNTRL: DELETE -> 200
+ key kVjewpvCs511CNTRL: DELETE -> 200
+ key kVztGnoXm911CNTRL: DELETE -> 200
+done 2026-12-22T20:52:35Z
