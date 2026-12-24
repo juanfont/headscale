@@ -810,6 +810,16 @@ func TestUserWritesWaitForADelete(t *testing.T) {
 					Error,
 			)
 			require.Zero(t, left, "%s: nothing names the user it was made for", name)
+
+			require.NoError(
+				t,
+				db.DB.Model(&types.Credential{}).
+					Where("kind = ?", types.CredentialPreAuthKey).
+					Where("user_id IS NULL AND created_by_user_id IS NULL").
+					Count(&left).
+					Error,
+			)
+			require.Zero(t, left, "%s: no key became the operator's", name)
 		}
 	})
 }
