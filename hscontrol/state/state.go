@@ -4143,6 +4143,22 @@ func (s *State) LastSSHAuth(check SSHCheck, src, dst types.NodeID) (time.Time, b
 	return record.at, true
 }
 
+// dropStaleSSHCheckAuth drops the approvals given under a policy no longer in
+// force. One given under the policy in force stays: a check can see a new
+// policy before the install that put it there tidies up.
+func (s *State) dropStaleSSHCheckAuth() {
+	policy := s.inForce(0, 0).policy
+
+	s.sshCheckMu.Lock()
+	defer s.sshCheckMu.Unlock()
+
+	for pair, record := range s.sshCheckAuth {
+		if record.policy != policy {
+			delete(s.sshCheckAuth, pair)
+		}
+	}
+}
+
 // ClearSSHCheckAuth clears all recorded SSH check auth times.
 // Called when the policy changes to ensure stale auth times don't grant access.
 func (s *State) ClearSSHCheckAuth() {

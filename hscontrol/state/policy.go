@@ -697,9 +697,7 @@ func (s *State) StoredPolicy() (*types.Policy, error) {
 // [NodeStore], [State.updatePolicyManagerNodes] and
 // [State.updatePolicyManagerUsers]), so the O(n^2) rebuild is skipped then.
 func (s *State) policyInstalled() {
-	// Approvals of SSH checks stand only under the policy they were given
-	// under, so those are dead weight now.
-	s.ClearSSHCheckAuth()
+	s.dropStaleSSHCheckAuth()
 	s.nodeStore.RebuildPeerMaps()
 	log.Info().Msg("Policy reload completed with changes")
 }
