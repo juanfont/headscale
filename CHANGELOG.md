@@ -1263,6 +1263,7 @@ Every option below is under `services.headscale`.
 
 #### Nodes and routes
 
+- A client whose node expired while it waited for its login gets a new login URL. Before, it waited for ever. [#3946](https://github.com/juanfont/headscale/pull/3946)
 - A tagged node reconnects with its original auth key even when the user who created the key owns another node on the same device. [#3883](https://github.com/juanfont/headscale/pull/3883)
 - A login on a device with several tagged nodes renews the node its client is, by its node key. One of them was picked at random, so a login could renew another node or add a device. [#3880](https://github.com/juanfont/headscale/pull/3880)
 - A rejected registration answers the waiting node with the rejection, and `tailscale up` shows it and stops. It used to wait on a new auth URL with no reason shown. [#3840](https://github.com/juanfont/headscale/pull/3840)
