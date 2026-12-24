@@ -25,6 +25,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 )
@@ -4685,6 +4686,21 @@ func TestRestartWithAKeyThatIsGone(t *testing.T) {
 	assert.Equal(t, req.NodeKey, after.NodeKey())
 
 	req.Auth = rotated.Auth
+
+	// A fault of the database says nothing of the key, so the client tries again.
+	queries := app.state.DB().DB.Callback().Query()
+	require.NoError(t, queries.Before("gorm:query").Register(
+		"test:fail-credentials",
+		func(tx *gorm.DB) {
+			if tx.Statement.Table == "credentials" {
+				_ = tx.AddError(gorm.ErrInvalidDB)
+			}
+		},
+	))
+
+	_, err = app.handleRegister(t.Context(), req, machineKey)
+	require.ErrorIs(t, err, gorm.ErrInvalidDB)
+	require.NoError(t, queries.Remove("test:fail-credentials"))
 
 	refused(req, key.NewMachine().Public())
 	refused(rotated, machineKey)
