@@ -69,6 +69,24 @@ func TestSSHCheckAuthKeptUnderItsPolicy(t *testing.T) {
 	require.True(t, ok)
 }
 
+// TestSSHCheckAuthOfAnOlderPolicy records an approval of the policy before
+// after one of the policy in force: the one in force stays.
+func TestSSHCheckAuthOfAnOlderPolicy(t *testing.T) {
+	s := newTestStateForSSHCheck(t)
+	src, dst := types.NodeID(1), types.NodeID(2)
+
+	before := s.inForce(src, dst)
+
+	_, err := s.SetPolicy([]byte(`{"acls": []}`))
+	require.NoError(t, err)
+
+	s.SetLastSSHAuth(src, dst)
+	s.RecordSSHAuth(before, src, dst)
+
+	_, ok := s.GetLastSSHAuth(src, dst)
+	require.True(t, ok)
+}
+
 func TestSSHCheckAuthConcurrent(t *testing.T) {
 	s := newTestStateForSSHCheck(t)
 

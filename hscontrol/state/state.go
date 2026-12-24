@@ -4107,7 +4107,14 @@ func (s *State) RecordSSHAuth(check SSHCheck, src, dst types.NodeID) {
 		return
 	}
 
-	s.sshCheckAuth[sshCheckPair{Src: src, Dst: dst}] = sshCheckAuthRecord{
+	pair := sshCheckPair{Src: src, Dst: dst}
+
+	// An approval of a newer policy is the one that counts.
+	if s.sshCheckAuth[pair].policy > check.policy {
+		return
+	}
+
+	s.sshCheckAuth[pair] = sshCheckAuthRecord{
 		at: time.Now(), src: node, policy: check.policy,
 	}
 }
