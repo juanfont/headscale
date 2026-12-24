@@ -176,6 +176,8 @@ The user of a login with an auth key is the user the key belongs to, or the user
 - A tagged key made with `headscale auth keys create tag:<TAG>` has no user. It takes over only a node that another such
   key made.
 - A key made by an [OAuth client](api.md) always adds a new node.
+- After its user is deleted, a tagged key always adds a new node. A key whose user was deleted before Headscale recorded
+  this cannot be told from one that has no user, and counts as such: revoke it if it should not take over nodes.
 
 A client that restarts and kept its state is not a new login. It stays the node it was, even if it sends an auth key that
 is used, expired or revoked.
