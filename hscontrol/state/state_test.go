@@ -1,16 +1,22 @@
 package state
 
 import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
 	"errors"
+	"fmt"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/config"
+	hsdb "github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/policy"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
@@ -980,4 +986,190 @@ func TestPersistLockSurvivesAPanic(t *testing.T) {
 			break
 		}
 	}
+}
+
+// lostCommit commits the transaction begun while it is armed, then answers
+// as a connection cut before the answer of the COMMIT came would.
+type lostCommit struct {
+	gorm.ConnPool
+
+	armed atomic.Bool
+	// committed runs once the COMMIT went through, before the error.
+	committed func()
+}
+
+func (p *lostCommit) BeginTx(
+	ctx context.Context,
+	opts *sql.TxOptions,
+) (gorm.ConnPool, error) {
+	beginner, ok := p.ConnPool.(gorm.TxBeginner)
+	if !ok {
+		return nil, gorm.ErrInvalidTransaction
+	}
+
+	tx, err := beginner.BeginTx(ctx, opts)
+	if err != nil || !p.armed.CompareAndSwap(true, false) {
+		return tx, err
+	}
+
+	return &lostCommitTx{Tx: tx, committed: p.committed}, nil
+}
+
+type lostCommitTx struct {
+	*sql.Tx
+
+	committed func()
+}
+
+func (t *lostCommitTx) Commit() error {
+	err := t.Tx.Commit()
+	if err != nil {
+		return err
+	}
+
+	if t.committed != nil {
+		t.committed()
+	}
+
+	return driver.ErrBadConn
+}
+
+// loseNextCommit has the next transaction of s commit without an answer,
+// and runs committed once it did.
+func loseNextCommit(t *testing.T, s *State, committed func()) {
+	t.Helper()
+
+	pool := s.db.DB.ConnPool
+	lost := &lostCommit{ConnPool: pool, committed: committed}
+	lost.armed.Store(true)
+	s.db.DB.ConnPool = lost
+	s.db.DB.Statement.ConnPool = lost
+
+	t.Cleanup(func() {
+		s.db.DB.ConnPool = pool
+		s.db.DB.Statement.ConnPool = pool
+	})
+}
+
+// failUserRead fails the next read of a user once the returned func ran, as
+// a database out of reach.
+func failUserRead(t *testing.T, s *State) func() {
+	t.Helper()
+
+	var armed atomic.Bool
+
+	require.NoError(t, s.db.DB.Callback().Query().Before("gorm:query").
+		Register("fail_user_read", func(db *gorm.DB) {
+			if db.Statement.Table == "users" && armed.CompareAndSwap(true, false) {
+				_ = db.AddError(driver.ErrBadConn)
+			}
+		}))
+	t.Cleanup(func() { _ = s.db.DB.Callback().Query().Remove("fail_user_read") })
+
+	return func() { armed.Store(true) }
+}
+
+// TestDeleteUserWhoseCommitLostItsAnswer deletes a user with its node and
+// loses the answer of the COMMIT. The database says the user is gone: the
+// node leaves the tailnet now, as on a delete that was answered. When the
+// database cannot say either, a repeat of the delete finishes it.
+func TestDeleteUserWhoseCommitLostItsAnswer(t *testing.T) {
+	eachDatabase(t, func(t *testing.T, s *State) {
+		t.Helper()
+
+		for _, unreachable := range []bool{false, true} {
+			t.Run(fmt.Sprintf("unreachable=%t", unreachable), func(t *testing.T) {
+				user := s.CreateUserForTest(fmt.Sprintf("lost-%t", unreachable))
+				k, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+				require.NoError(t, err)
+
+				n, _, err := s.HandleNodeFromPreAuthKey(
+					tailcfg.RegisterRequest{
+						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
+						NodeKey:  key.NewNode().Public(),
+						Hostinfo: &tailcfg.Hostinfo{Hostname: "lost"},
+					},
+					key.NewMachine().Public(),
+				)
+				require.NoError(t, err)
+
+				uid := types.UserID(user.ID)
+
+				var committed func()
+				if unreachable {
+					committed = failUserRead(t, s)
+				}
+
+				loseNextCommit(t, s, committed)
+
+				if unreachable {
+					_, _, err = s.DeleteUserIf(uid, true, false, "")
+					require.Error(t, err, "nobody knows yet whether the user is gone")
+
+					_, err = s.GetUserByID(uid)
+					require.ErrorIs(t, err, hsdb.ErrUserNotFound, "the delete committed")
+				}
+
+				del, changes, err := s.DeleteUserIf(uid, true, false, "")
+				require.NoError(t, err)
+				require.NotEmpty(t, changes)
+				require.Len(t, del.Nodes, 1)
+
+				_, ok := s.GetNodeByID(n.ID())
+				require.False(t, ok, "the node of the deleted user is served no more")
+			})
+		}
+	})
+}
+
+// TestDeleteUserWhoseCommitLostItsAnswerRefusals: the delete of /api/v1,
+// without nodes, finds out the same way, and a refused delete still
+// removes nothing.
+func TestDeleteUserWhoseCommitLostItsAnswerRefusals(t *testing.T) {
+	eachDatabase(t, func(t *testing.T, s *State) {
+		t.Helper()
+
+		t.Run("v1", func(t *testing.T) {
+			keysOnly := s.CreateUserForTest("keys-only")
+			_, err := s.CreatePreAuthKey(keysOnly.TypedID(), true, false, nil, nil)
+			require.NoError(t, err)
+
+			loseNextCommit(t, s, nil)
+
+			changes, err := s.DeleteUser(types.UserID(keysOnly.ID))
+			require.NoError(t, err)
+			require.NotEmpty(t, changes)
+		})
+
+		owner := s.CreateUserForTest("owner")
+		k, err := s.CreatePreAuthKey(owner.TypedID(), true, false, nil, nil)
+		require.NoError(t, err)
+
+		n, _, err := s.HandleNodeFromPreAuthKey(
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
+				NodeKey:  key.NewNode().Public(),
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "kept"},
+			},
+			key.NewMachine().Public(),
+		)
+		require.NoError(t, err)
+
+		uid := types.UserID(owner.ID)
+
+		loseNextCommit(t, s, nil)
+
+		_, _, err = s.DeleteUserIf(uid, false, false, "")
+		_, hasNodes := errors.AsType[*hsdb.UserHasNodesError](err)
+		require.True(t, hasNodes, "got %v", err)
+
+		_, _, err = s.DeleteUserIf(uid, true, false, "not-the-token")
+		require.ErrorIs(t, err, ErrUserChanged)
+
+		_, err = s.GetUserByID(uid)
+		require.NoError(t, err)
+
+		_, ok := s.GetNodeByID(n.ID())
+		require.True(t, ok)
+	})
 }

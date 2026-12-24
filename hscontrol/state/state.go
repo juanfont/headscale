@@ -1064,7 +1064,11 @@ func (s *State) DeleteUserIf(
 	genBefore := s.polMan.NodesGeneration()
 
 	del, err := s.destroyUser(userID, withNodes, expect)
-	if err != nil {
+	if errors.Is(err, hsdb.ErrUserNotFound) {
+		del = s.leftOfUser(userID)
+	}
+
+	if del == nil {
 		return nil, nil, err
 	}
 
@@ -1109,7 +1113,10 @@ func (s *State) destroyUser(
 	s.userUpdateMu.Lock()
 	defer s.userUpdateMu.Unlock()
 
-	var del *UserDeletion
+	var (
+		del  *UserDeletion
+		sent bool
+	)
 
 	err := s.db.Write(func(tx *gorm.DB) error {
 		c, err := hsdb.LockUserContents(tx, userID)
@@ -1122,10 +1129,48 @@ func (s *State) destroyUser(
 			return err
 		}
 
-		return hsdb.DestroyUserContents(tx, c)
-	})
+		err = hsdb.DestroyUserContents(tx, c)
+		sent = err == nil
 
-	return del, err
+		return err
+	})
+	if err == nil {
+		return del, nil
+	}
+
+	// The COMMIT failed or lost its answer: the database says whether the
+	// user is gone. If it cannot either, a repeat of the delete finishes it.
+	if sent {
+		_, rerr := s.db.GetUserByID(userID)
+		if errors.Is(rerr, hsdb.ErrUserNotFound) {
+			log.Warn().Err(err).Uint64(zf.UserID, uint64(userID)).
+				Msg("the commit of a user delete gave an error, but the user is gone")
+
+			return del, nil
+		}
+	}
+
+	return nil, err
+}
+
+// leftOfUser is what a delete of user userID, whose row is gone, left in the
+// NodeStore: the nodes of a delete that committed without the server
+// knowing. Nil when it left nothing. A node row names its user, so with the
+// user's row gone, its nodes' rows are gone too.
+func (s *State) leftOfUser(userID types.UserID) *UserDeletion {
+	left := s.nodeStore.ListNodesByUser(userID)
+	if left.Len() == 0 {
+		return nil
+	}
+
+	del := &UserDeletion{}
+	del.User.ID = uint(userID)
+
+	for _, n := range left.All() {
+		del.Nodes = append(del.Nodes, n.AsStruct())
+	}
+
+	return del
 }
 
 // forgetDeletedUser takes the nodes of a delete that committed out of the
