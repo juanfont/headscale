@@ -159,6 +159,18 @@ The login also sets when the node key expires, whatever time the node had before
 node it gets no time. A login that gives the node tags, from the auth key or `--advertise-tags`, turns key expiry off. A
 login that gives a tagged node back to a user leaves key expiry as it is: turn it on if the node should expire.
 
+!!! note "The owner of a tag can turn key expiry off for their own devices"
+
+    A user who owns a tag in `tagOwners` can log a device in with that tag and then again without it. Key expiry is then
+    off and stays off, also after later logins, so [`node.expiry`](configuration-options.md#node.expiry) no longer applies
+    to that device. Tailscale does the same. To turn key expiry on again, set an expiry as an administrator:
+
+    ```console
+    headscale nodes set <NODE> --expiry 90d
+    ```
+
+    Later logins then follow `node.expiry` again, until the user repeats the two logins.
+
 The user of a login with an auth key is the user the key belongs to, or the user who made a tagged key:
 
 - A tagged key made with `headscale auth keys create tag:<TAG>` has no user. It takes over only a node that another such
