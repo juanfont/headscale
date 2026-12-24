@@ -1231,7 +1231,7 @@ func (nv NodeView) LoginUser() (UserID, bool) {
 
 	// A user's key whose owner was deleted has no tags, and is nobody's.
 	id, ok := k.CreatedByUserID().GetOk()
-	if !ok || k.Tags().Len() == 0 || k.CreatedByToken() {
+	if !ok || id == MakerGone || k.Tags().Len() == 0 || k.CreatedByToken() {
 		return 0, false
 	}
 

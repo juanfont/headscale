@@ -54,7 +54,8 @@ func userActor(user types.UserView) loginActor {
 // A key an OAuth client made acts for nobody, so it takes no node, not even
 // one the same client made. A tagged key that records no maker, as one made
 // over the socket, acts for the operator. Tailscale has no such key: its
-// every key is some user's, who can log in again with another.
+// every key is some user's, who can log in again with another. One whose maker
+// was deleted acts for nobody.
 func keyActor(pak *types.PreAuthKey) loginActor {
 	uid := keyUser(pak)
 
@@ -65,7 +66,7 @@ func keyActor(pak *types.PreAuthKey) loginActor {
 		// The policy knows a user by ID.
 		return userActor((&types.User{ID: *uid}).View())
 	default:
-		return loginActor{operator: pak.IsTagged()}
+		return loginActor{operator: pak.IsTagged() && pak.CreatedByUserID == nil}
 	}
 }
 
@@ -115,7 +116,8 @@ func operatorMade(node types.NodeView) bool {
 
 	k := node.AuthKey()
 
-	return k.Valid() && k.Tags().Len() > 0 && !k.CreatedByToken()
+	return k.Valid() && k.Tags().Len() > 0 && !k.CreatedByToken() &&
+		!k.CreatedByUserID().Valid()
 }
 
 // nodeForLogin is the node a login by who on machine takes over; false means

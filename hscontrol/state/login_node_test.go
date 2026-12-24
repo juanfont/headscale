@@ -1547,3 +1547,66 @@ func TestLoginTakesANodeThatBecameTheirs(t *testing.T) {
 		}
 	}
 }
+
+// TestKeyOfADeletedMakerActsForNobody: a tagged key whose maker was deleted is
+// not one that the operator made: it takes over none of the operator's nodes, and
+// the operator's keys none of its nodes.
+func TestKeyOfADeletedMakerActsForNobody(t *testing.T) {
+	for _, record := range []string{"maker", "owner"} {
+		t.Run(record, func(t *testing.T) {
+			s, alice, _ := loginState(t)
+
+			_, orphan, err := s.CreateAuthKeyIf(
+				db.NewPreAuthKey{
+					Tags:      []string{"tag:none"},
+					CreatedBy: alice.TypedID(),
+					Reusable:  true,
+				},
+				func(TagPolicy) error { return nil },
+			)
+			require.NoError(t, err)
+
+			if record == "owner" {
+				// As /api/v1 and older releases record it.
+				require.NoError(t, s.db.DB.Model(&types.Credential{}).
+					Where("id = ?", orphan.ID).
+					Updates(map[string]any{
+						"user_id": alice.ID, "created_by_user_id": nil,
+					}).Error)
+			}
+
+			operators, err := s.CreatePreAuthKey(
+				nil,
+				true,
+				false,
+				nil,
+				[]string{"tag:none"},
+			)
+			require.NoError(t, err)
+
+			mine, theirs := key.NewMachine().Public(), key.NewMachine().Public()
+			before, err := s.keyLoginForTest(theirs, orphan.Key)
+			require.NoError(t, err)
+			operated, err := s.keyLoginForTest(mine, operators.Key)
+			require.NoError(t, err)
+
+			_, _, err = s.DeleteUserIf(types.UserID(alice.ID), false, false, "")
+			require.NoError(t, err)
+
+			got, err := s.keyLoginForTest(mine, orphan.Key)
+			require.NoError(t, err)
+			assert.NotEqual(t, operated.ID(), got.ID(), "the operator's node")
+
+			_, ok := got.LoginUser()
+			assert.False(t, ok)
+
+			got, err = s.keyLoginForTest(theirs, operators.Key)
+			require.NoError(t, err)
+			assert.NotEqual(t, before.ID(), got.ID(), "a node of the key")
+
+			again, err := s.keyLoginForTest(mine, operators.Key)
+			require.NoError(t, err)
+			assert.Equal(t, operated.ID(), again.ID(), "the operator's keys keep theirs")
+		})
+	}
+}

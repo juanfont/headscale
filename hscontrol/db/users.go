@@ -277,6 +277,20 @@ func DestroyUserContents(tx *gorm.DB, c *UserContents) error {
 		return fmt.Errorf("deleting the keys of the user: %w", err)
 	}
 
+	// The keys left are tagged: older code has their maker as the owner.
+	err = tx.Model(&types.Credential{}).
+		Where(
+			"kind = ? AND (user_id = ? OR created_by_user_id = ?)",
+			types.CredentialPreAuthKey,
+			c.User.ID,
+			c.User.ID,
+		).
+		Update("created_by_user_id", types.MakerGone).
+		Error
+	if err != nil {
+		return fmt.Errorf("forgetting the user who made a key: %w", err)
+	}
+
 	for _, table := range []string{"nodes", "credentials"} {
 		err := tx.Exec(
 			`UPDATE `+table+` SET created_by_user_id = NULL WHERE created_by_user_id = ?`,
