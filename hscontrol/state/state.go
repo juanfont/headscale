@@ -337,6 +337,14 @@ type State struct {
 	// nothing.
 	persistMu sync.Mutex
 
+	// persistRetry holds, under persistRetryMu, the nodes whose expiry the
+	// NodeStore has and the database did not take; see
+	// [State.RetryNodePersists]. persistRetryLogged is when a retry that
+	// failed was last logged.
+	persistRetry       map[types.NodeID]struct{}
+	persistRetryLogged time.Time
+	persistRetryMu     sync.Mutex
+
 	// userUpdateMu keeps committed user changes and cached copies in the same order.
 	userUpdateMu sync.RWMutex
 
@@ -2212,6 +2220,10 @@ func (s *State) updateNodeExpiry(
 
 	_, err = s.persistNode(n)
 	if err != nil {
+		if !errors.Is(err, ErrNodeNotInNodeStore) {
+			s.retryPersist(nodeID)
+		}
+
 		c := nodeWriteFailed(nodeID, s.policyChangeSince(genBefore).Merge(recompute))
 
 		return types.NodeView{}, c, fmt.Errorf("setting node expiry in database: %w", err)
@@ -2238,6 +2250,59 @@ func (s *State) updateNodeExpiry(
 	c = c.Merge(recompute)
 
 	return n, c, nil
+}
+
+// persistRetryLogEvery is how often a retry that keeps failing is logged.
+const persistRetryLogEvery = time.Minute
+
+// retryPersist has [State.RetryNodePersists] write node id again: its
+// expiry is in the NodeStore and not in the database, so a restart would
+// undo it.
+func (s *State) retryPersist(id types.NodeID) {
+	s.persistRetryMu.Lock()
+	defer s.persistRetryMu.Unlock()
+
+	if s.persistRetry == nil {
+		s.persistRetry = make(map[types.NodeID]struct{})
+	}
+
+	s.persistRetry[id] = struct{}{}
+}
+
+// RetryNodePersists writes again each node whose expiry write failed, as
+// the NodeStore holds it now: a later change is written, never the one
+// that failed. A node that is gone is dropped, its row never written back.
+func (s *State) RetryNodePersists() {
+	s.persistRetryMu.Lock()
+	defer s.persistRetryMu.Unlock()
+
+	var failed error
+
+	for id := range s.persistRetry {
+		nv, ok := s.nodeStore.GetNode(id)
+		if !ok {
+			delete(s.persistRetry, id)
+
+			continue
+		}
+
+		_, err := s.persistNode(nv)
+		if err == nil || errors.Is(err, ErrNodeNotInNodeStore) {
+			delete(s.persistRetry, id)
+
+			continue
+		}
+
+		failed = err
+	}
+
+	if failed != nil && time.Since(s.persistRetryLogged) >= persistRetryLogEvery {
+		s.persistRetryLogged = time.Now()
+		log.Error().
+			Err(failed).
+			Int("nodes", len(s.persistRetry)).
+			Msg("storing node expiries that failed to store; a restart now would undo them")
+	}
 }
 
 // nodeWriteRefused is the error of a guarded NodeStore write that wrote

@@ -181,6 +181,8 @@ func (h *Headscale) scheduledTasks(ctx context.Context) {
 				h.Change(c)
 			}
 
+			h.state.RetryNodePersists()
+
 			if changed {
 				log.Trace().
 					Interface("changes", expiredNodeChanges).
