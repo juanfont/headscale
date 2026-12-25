@@ -1179,10 +1179,13 @@ func (ns *noiseServer) RegistrationHandler(
 			e.Msg("registration refused")
 
 			if httpErr, ok := errors.AsType[HTTPError](err); ok {
-				// Keep permanent errors in HTTP 200 so controlclient surfaces RegisterResponse.Error.
-				if httpErr.Code == http.StatusServiceUnavailable {
-					statusCode = http.StatusServiceUnavailable
+				// Keep permanent errors in HTTP 200 so controlclient surfaces
+				// RegisterResponse.Error; a fault of the server is retried.
+				if httpErr.Code >= http.StatusInternalServerError {
+					statusCode = httpErr.Code
+				}
 
+				if httpErr.Code == http.StatusServiceUnavailable {
 					writer.Header().Set("Retry-After", "10")
 				}
 

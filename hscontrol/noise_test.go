@@ -30,6 +30,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/dns"
 	"github.com/juanfont/headscale/hscontrol/dns/dnstest"
+	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
@@ -623,6 +624,187 @@ func TestRegistrationHandler_ServerFault(t *testing.T) {
 			var resp tailcfg.RegisterResponse
 			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
 			assert.Contains(t, resp.Error, tt.text)
+		})
+	}
+}
+
+// An error a retry cannot end, the client's or the admin's, comes with HTTP 200
+// and a text, which the client shows and ends the login on.
+func TestRegistrationHandler_ClientErrors(t *testing.T) {
+	join := func(t *testing.T, app *Headscale, secret string, mk key.MachinePublic) key.NodePublic {
+		t.Helper()
+
+		nk := key.NewNode().Public()
+		_, err := app.handleRegister(
+			t.Context(),
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
+				NodeKey:  nk,
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
+			},
+			mk,
+		)
+		require.NoError(t, err)
+
+		return nk
+	}
+
+	userKey := func(t *testing.T, app *Headscale, name string) string {
+		t.Helper()
+
+		user := app.state.CreateUserForTest(name)
+		pak, err := app.state.CreatePreAuthKey(user.TypedID(), false, false, nil, nil)
+		require.NoError(t, err)
+
+		return pak.Key
+	}
+
+	byKey := func(secret string) tailcfg.RegisterRequest {
+		return tailcfg.RegisterRequest{
+			NodeKey:  key.NewNode().Public(),
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
+		}
+	}
+
+	for _, tt := range []struct {
+		name string
+		// setup returns the request the machine mk sends.
+		setup func(t *testing.T, app *Headscale, mk key.MachinePublic) tailcfg.RegisterRequest
+		text  string
+	}{
+		{
+			name: "malformed-key",
+			setup: func(*testing.T, *Headscale, key.MachinePublic) tailcfg.RegisterRequest {
+				return byKey("hskey-auth-short")
+			},
+			text: "invalid pre auth key",
+		},
+		{
+			name: "unknown-key",
+			setup: func(*testing.T, *Headscale, key.MachinePublic) tailcfg.RegisterRequest {
+				return byKey("nonsense")
+			},
+			text: "invalid pre auth key",
+		},
+		{
+			name: "used-key",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				secret := userKey(t, app, "user")
+				join(t, app, secret, key.NewMachine().Public())
+
+				return byKey(secret)
+			},
+			text: "authkey already used",
+		},
+		{
+			name: "expired-key",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				user := app.state.CreateUserForTest("user")
+				pak, err := app.state.CreatePreAuthKey(
+					user.TypedID(),
+					false,
+					false,
+					new(time.Now().Add(-time.Hour)),
+					nil,
+				)
+				require.NoError(t, err)
+
+				return byKey(pak.Key)
+			},
+			text: "authkey expired",
+		},
+		{
+			name: "undefined-tag",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				_, err := app.state.SetPolicy([]byte(`{"tagOwners": {"tag:a": []}}`))
+				require.NoError(t, err)
+
+				pak, err := app.state.CreatePreAuthKey(nil, false, false, nil, []string{"tag:a"})
+				require.NoError(t, err)
+
+				_, err = app.state.SetPolicy([]byte(`{}`))
+				require.NoError(t, err)
+
+				return byKey(pak.Key)
+			},
+			text: "key tagged with non-existent tag: tag:a",
+		},
+		{
+			name: "tags-not-permitted",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				req := byKey(userKey(t, app, "user"))
+				req.Hostinfo.RequestTags = []string{"tag:nobody"}
+
+				return req
+			},
+			text: "requested tags [tag:nobody] are invalid or not permitted",
+		},
+		{
+			name: "ambiguous-ownership",
+			setup: func(t *testing.T, app *Headscale, mk key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				join(t, app, userKey(t, app, "alice"), mk)
+				join(t, app, userKey(t, app, "bob"), mk)
+
+				pak, err := app.state.CreatePreAuthKey(nil, false, false, nil, []string{"tag:a"})
+				require.NoError(t, err)
+
+				return byKey(pak.Key)
+			},
+			text: state.ErrAmbiguousNodeOwnership.Error(),
+		},
+		{
+			name: "other-machine-key",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				nk := join(t, app, userKey(t, app, "user"), key.NewMachine().Public())
+
+				return tailcfg.RegisterRequest{NodeKey: nk, Expiry: time.Now().Add(-time.Hour)}
+			},
+			text: "node exists with a different machine key",
+		},
+		{
+			name: "expiry-extension",
+			setup: func(t *testing.T, app *Headscale, mk key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				nk := join(t, app, userKey(t, app, "user"), mk)
+				soon := time.Now().Add(time.Hour)
+				_, err := app.handleRegister(
+					t.Context(),
+					tailcfg.RegisterRequest{NodeKey: nk, Expiry: soon},
+					mk,
+				)
+				require.NoError(t, err)
+
+				return tailcfg.RegisterRequest{NodeKey: nk, Expiry: soon.Add(time.Hour)}
+			},
+			text: "extending key is not allowed",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			app := createTestApp(t)
+			mk := key.NewMachine().Public()
+			req := tt.setup(t, app, mk)
+			req.Version = tailcfg.CurrentCapabilityVersion
+
+			rec := serveRegister(t, &noiseServer{headscale: app, machineKey: mk}, req)
+			assert.Equal(t, http.StatusOK, rec.Code)
+
+			var resp tailcfg.RegisterResponse
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+			assert.Equal(t, tt.text, resp.Error)
 		})
 	}
 }
