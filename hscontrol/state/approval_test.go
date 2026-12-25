@@ -841,3 +841,14 @@ func requireApproval(tb testing.TB, s *State, want bool, ids ...types.NodeID) {
 		require.Equal(tb, want, row.Approved, "node %d in the database", id)
 	}
 }
+
+// TestApprovalOfADeviceThatIsGone: a decision on a device whose last node is
+// deleted before it is stored holds for nothing, so it does not succeed.
+func TestApprovalOfADeviceThatIsGone(t *testing.T) {
+	_, s, id := persistTestSetup(t)
+
+	require.NoError(t, s.db.DB.Unscoped().Delete(&types.Node{}, id).Error)
+
+	_, _, err := s.SetNodeApproval(id, "", false)
+	require.ErrorIs(t, err, ErrNodeNotInNodeStore)
+}

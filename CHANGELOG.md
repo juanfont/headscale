@@ -1235,6 +1235,7 @@ Every option below is under `services.headscale`.
 
 #### Database
 
+- On PostgreSQL, a write whose connection breaks at the moment it is saved is no longer taken as failed when the database did save it. Before, a device could be refused for a used auth key, a withdrawn approval could stay in force until a restart, and in rare cases Headscale did not start again because two nodes had the same address. [#3936](https://github.com/juanfont/headscale/pull/3936)
 - A PostgreSQL password, host, user or database name with spaces, quotes or other reserved characters no longer breaks the database connection. [#3477](https://github.com/juanfont/headscale/pull/3477)
 
 #### Policy

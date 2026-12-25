@@ -1163,6 +1163,13 @@ func openDB(cfg types.DatabaseConfig, sqlitePath string) (*gorm.DB, error) {
 			time.Duration(cfg.Postgres.ConnMaxIdleTimeSecs) * time.Second,
 		)
 
+		err = useCommitStatus(db)
+		if err != nil {
+			_ = sqlDB.Close()
+
+			return nil, err
+		}
+
 		return db, nil
 	}
 
@@ -1299,17 +1306,15 @@ func Read[T any](db *gorm.DB, fn func(rx *gorm.DB) (T, error)) (T, error) {
 }
 
 func (hsdb *HSDatabase) Write(fn func(tx *gorm.DB) error) error {
-	tx := hsdb.DB.Begin()
-	defer tx.Rollback()
+	_, err := Write(hsdb.DB, func(tx *gorm.DB) (struct{}, error) {
+		return struct{}{}, fn(tx)
+	})
 
-	err := fn(tx)
-	if err != nil {
-		return err
-	}
-
-	return tx.Commit().Error
+	return err
 }
 
+// Write runs fn in a transaction and commits it. An error means that nothing
+// is stored, except for [ErrCommitUnknown].
 func Write[T any](db *gorm.DB, fn func(tx *gorm.DB) (T, error)) (T, error) {
 	tx := db.Begin()
 	defer tx.Rollback()
@@ -1320,7 +1325,7 @@ func Write[T any](db *gorm.DB, fn func(tx *gorm.DB) (T, error)) (T, error) {
 		return no, err
 	}
 
-	return ret, tx.Commit().Error
+	return ret, commit(db, tx)
 }
 
 // lockPostgresDB takes the advisory lock on a connection of the pool, which
