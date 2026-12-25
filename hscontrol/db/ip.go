@@ -348,13 +348,15 @@ func isTailscaleReservedIP(ip netip.Addr) bool {
 //
 // TODO(0.33): remove with /api/v1, the only caller of State.BackfillNodeIPs.
 //
-// It also returns the addresses it took from i, for a caller to free those no
-// node holds when the write fails.
+// When its transaction failed before COMMIT, so rolled back for certain, it
+// also returns the addresses it took from i, for the caller to free. A failed
+// COMMIT may still land: then it returns none.
 func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, []netip.Addr, error) {
 	var (
-		err   error
-		ret   []string
-		taken []netip.Addr
+		err    error
+		ret    []string
+		taken  []netip.Addr
+		fnDone bool
 	)
 
 	err = db.Write(func(tx *gorm.DB) error {
@@ -465,8 +467,14 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, []netip.Addr, e
 			}
 		}
 
+		fnDone = true
+
 		return nil
 	})
+
+	if fnDone {
+		taken = nil
+	}
 
 	return ret, taken, err
 }

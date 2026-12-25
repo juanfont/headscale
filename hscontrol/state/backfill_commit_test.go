@@ -127,3 +127,30 @@ func TestBackfillWhoseCommitLostItsAnswer(t *testing.T) {
 		})
 	}
 }
+
+// TestBackfillFailedCommitFreesNothing: a COMMIT that failed may still land,
+// so the address the backfill took stays taken, though no row holds it.
+func TestBackfillFailedCommitFreesNothing(t *testing.T) {
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
+
+		s, _ := backfillState(t, cfg, false)
+
+		var taken netip.Addr
+
+		require.NoError(t, s.db.DB.Callback().Update().After("gorm:update").
+			Register("note_backfill", func(tx *gorm.DB) {
+				if n, ok := tx.Statement.Model.(*types.Node); ok && n.IPv4 != nil {
+					taken = *n.IPv4
+				}
+			}))
+		t.Cleanup(func() { _ = s.db.DB.Callback().Update().Remove("note_backfill") })
+
+		failNextCommit(t, s)
+
+		_, _, err := s.BackfillNodeIPs()
+		require.Error(t, err)
+		require.True(t, taken.IsValid(), "the backfill took an address")
+		require.True(t, s.ipAlloc.InUseForTesting(taken), "the address stays taken")
+	})
+}

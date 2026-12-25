@@ -2813,7 +2813,14 @@ func (s *State) backfillNodeIPsLocked() ([]string, []types.NodeID, error) {
 
 	changes, taken, err := s.db.BackfillNodeIPs(s.ipAlloc)
 	if err != nil {
-		readdressed, err := s.backfillFailed(taken, err)
+		// Rolled back for certain: what it took goes back.
+		if len(taken) > 0 {
+			s.ipAlloc.FreeIPs(taken)
+
+			return nil, nil, err
+		}
+
+		readdressed, err := s.backfillFailed(err)
 
 		return nil, readdressed, err
 	}
@@ -2837,18 +2844,13 @@ func (s *State) backfillNodeIPsLocked() ([]string, []types.NodeID, error) {
 	return changes, readdressed, nil
 }
 
-// backfillFailed settles a backfill whose write returned err, which may
-// have rolled back or committed without an answer: the stored rows decide.
-// The NodeStore takes their addresses, those added and those removed, or a
-// later persist writes the old ones back, and what the backfill took and no
-// row holds is freed. Rows
-// that cannot be read free nothing: an address in use twice is worse than
-// one lost until a restart. It returns the nodes readdressed. The caller
-// holds persistMu.
-func (s *State) backfillFailed(
-	taken []netip.Addr,
-	err error,
-) ([]types.NodeID, error) {
+// backfillFailed settles a backfill whose COMMIT got no answer: the stored
+// rows decide, and the NodeStore takes their addresses, those added and those
+// removed, or a later persist writes the old ones back. Nothing is freed: the
+// COMMIT may still land, and an address in use twice is worse than one lost
+// until a restart. It returns the nodes readdressed. The caller holds
+// persistMu.
+func (s *State) backfillFailed(err error) ([]types.NodeID, error) {
 	nodes, lerr := s.db.ListNodes()
 	if lerr != nil {
 		return nil, errors.Join(
@@ -2857,21 +2859,7 @@ func (s *State) backfillFailed(
 		)
 	}
 
-	readdressed := s.copyStoredIPs(nodes)
-
-	held := make(map[netip.Addr]bool)
-
-	for _, node := range nodes {
-		for _, ip := range node.IPs() {
-			held[ip] = true
-		}
-	}
-
-	s.ipAlloc.FreeIPs(
-		slices.DeleteFunc(taken, func(ip netip.Addr) bool { return held[ip] }),
-	)
-
-	return readdressed, err
+	return s.copyStoredIPs(nodes), err
 }
 
 // copyStoredIPs copies the addresses of the stored nodes into the NodeStore

@@ -18,6 +18,8 @@ type lostCommit struct {
 	armed atomic.Bool
 	// committed runs once the COMMIT went through, before the error.
 	committed func()
+	// rollback rolls the transaction back instead: a COMMIT that failed.
+	rollback bool
 }
 
 func (p *lostCommit) BeginTx(
@@ -34,16 +36,23 @@ func (p *lostCommit) BeginTx(
 		return tx, err
 	}
 
-	return &lostCommitTx{Tx: tx, committed: p.committed}, nil
+	return &lostCommitTx{Tx: tx, committed: p.committed, rollback: p.rollback}, nil
 }
 
 type lostCommitTx struct {
 	*sql.Tx
 
 	committed func()
+	rollback  bool
 }
 
 func (t *lostCommitTx) Commit() error {
+	if t.rollback {
+		_ = t.Rollback()
+
+		return driver.ErrBadConn
+	}
+
 	err := t.Tx.Commit()
 	if err != nil {
 		return err
@@ -60,9 +69,20 @@ func (t *lostCommitTx) Commit() error {
 // and runs committed once it did.
 func loseNextCommit(t *testing.T, s *State, committed func()) {
 	t.Helper()
+	breakNextCommit(t, s, &lostCommit{committed: committed})
+}
+
+// failNextCommit has the next transaction of s fail at COMMIT, rolled back.
+func failNextCommit(t *testing.T, s *State) {
+	t.Helper()
+	breakNextCommit(t, s, &lostCommit{rollback: true})
+}
+
+func breakNextCommit(t *testing.T, s *State, lost *lostCommit) {
+	t.Helper()
 
 	pool := s.db.DB.ConnPool
-	lost := &lostCommit{ConnPool: pool, committed: committed}
+	lost.ConnPool = pool
 	lost.armed.Store(true)
 	s.db.DB.ConnPool = lost
 	s.db.DB.Statement.ConnPool = lost
