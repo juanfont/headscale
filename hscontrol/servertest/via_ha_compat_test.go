@@ -867,6 +867,10 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 					// Expired or deleted: the daemon comes back to an auth URL
 					// and reports nothing until someone logs it in.
 					err := r.clients[a.Node].Restart(ctx, r.hostinfo[a.Node].Clone())
+					if err != nil {
+						require.ErrorContains(t, err, "unexpected auth URL", step.Name)
+					}
+
 					r.awaitsLogin[a.Node] = err != nil
 
 					continue

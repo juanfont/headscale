@@ -108,7 +108,7 @@ var reauthSkipReasons = map[string]string{
 	"reauth-wake-tags/wt-more-tsnet-restart/wt-more-tsnet/expiry-switch":       tagsAwake,
 	"reauth-wake-tags/wt-more-tsnet-restart/wt-more-tsnet/peer-obs":            tagsAwake,
 
-	"node-key-gone/kg-none-restart/kg-none/refused":      keyGone,
+	"node-key-gone/kg-none-restart/kg-none/key-refused":  keyGone,
 	"node-key-gone/kg-none-restart/kg-none/peer-key-obs": keyGone,
 	"node-key-gone/kg-none-restart/kg-none/disco-obs":    keyGone,
 
@@ -638,7 +638,7 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 		// same step comes before the login's.
 		if isLogin && !run.viaLogin && strings.HasPrefix(run.c.TestID, "node-") {
 			checks = append(checks, stepCheck{
-				cell + "/refused",
+				cell + "/key-refused",
 				strconv.FormatBool(lastRefused(step.Register[login.Node])),
 				func() string { return strconv.FormatBool(refused[cell] != nil) },
 			})
