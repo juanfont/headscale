@@ -1173,3 +1173,46 @@ func TestDeleteUserWhoseCommitLostItsAnswerRefusals(t *testing.T) {
 		require.True(t, ok)
 	})
 }
+
+// TestRepeatUserDeleteKeepsANodeItNoLongerOwns: a login that tagged the
+// user's node committed without its answer, so the NodeStore still has the
+// user as the owner. A repeat of the user's delete removes no live node and
+// frees no address.
+func TestRepeatUserDeleteKeepsANodeItNoLongerOwns(t *testing.T) {
+	eachDatabase(t, func(t *testing.T, s *State) {
+		t.Helper()
+
+		user := s.CreateUserForTest("tagged-away")
+		k, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+		require.NoError(t, err)
+
+		n, _, err := s.HandleNodeFromPreAuthKey(
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
+				NodeKey:  key.NewNode().Public(),
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "tagged-away"},
+			},
+			key.NewMachine().Public(),
+		)
+		require.NoError(t, err)
+
+		// The tagging login's write, without its publish.
+		require.NoError(t, s.db.DB.Model(&types.Node{}).Where("id = ?", n.ID()).
+			Updates(map[string]any{"user_id": nil, "tags": `["tag:server"]`}).Error)
+
+		uid := types.UserID(user.ID)
+		for range 2 {
+			_, _, _ = s.DeleteUserIf(uid, true, false, "")
+		}
+
+		_, ok := s.GetNodeByID(n.ID())
+		require.True(t, ok, "the node's row lives, so does the node")
+
+		stored, err := hsdb.GetNodeByID(s.db.DB, n.ID())
+		require.NoError(t, err)
+
+		ip := n.IPs()[0]
+		require.True(t, s.ipAlloc.InUseForTesting(ip), "its address stays taken")
+		assert.Equal(t, ip, stored.IPs()[0])
+	})
+}

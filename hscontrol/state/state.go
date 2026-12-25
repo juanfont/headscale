@@ -1155,11 +1155,26 @@ func (s *State) destroyUser(
 
 // leftOfUser is what a delete of user userID, whose row is gone, left in the
 // NodeStore: the nodes of a delete that committed without the server
-// knowing. Nil when it left nothing. A node row names its user, so with the
-// user's row gone, its nodes' rows are gone too.
+// knowing. Nil when it left nothing. The cached owner may be old, as after a
+// login that tagged the node and lost its answer, so only the nodes whose
+// rows are gone count; nil, too, when the database cannot say.
 func (s *State) leftOfUser(userID types.UserID) *UserDeletion {
 	left := s.nodeStore.ListNodesByUser(userID)
 	if left.Len() == 0 {
+		return nil
+	}
+
+	ids := make([]types.NodeID, 0, left.Len())
+	for _, n := range left.All() {
+		ids = append(ids, n.ID())
+	}
+
+	var stored []types.NodeID
+
+	err := s.db.Read(func(rx *gorm.DB) error {
+		return rx.Model(&types.Node{}).Where("id IN ?", ids).Pluck("id", &stored).Error
+	})
+	if err != nil {
 		return nil
 	}
 
@@ -1167,7 +1182,13 @@ func (s *State) leftOfUser(userID types.UserID) *UserDeletion {
 	del.User.ID = uint(userID)
 
 	for _, n := range left.All() {
-		del.Nodes = append(del.Nodes, n.AsStruct())
+		if !slices.Contains(stored, n.ID()) {
+			del.Nodes = append(del.Nodes, n.AsStruct())
+		}
+	}
+
+	if len(del.Nodes) == 0 {
+		return nil
 	}
 
 	return del
