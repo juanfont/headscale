@@ -28,7 +28,9 @@ headscale
 │   ├── config                 Print a configuration file with every key
 │   ├── nixos-options          Print the NixOS options for services.headscale.settings
 │   ├── cli-reference          Print the reference page of the command line
-│   └── man                    Print the man page
+│   ├── man                    Print the man page
+│   ├── grafana-dashboard      Print the Grafana dashboard for the metrics of this version
+│   └── prometheus-rules       Print the Prometheus alert rules for the metrics of this version
 └── completion <shell>         Print the completion script of a shell
 ```
 
@@ -420,6 +422,49 @@ headscale generate man [flags]
 ```shell
 headscale generate man
 ```
+
+### headscale generate grafana-dashboard
+
+Print a Grafana dashboard, as JSON, for the Prometheus metrics that this version of headscale serves on `metrics_listen_addr`. Import it in Grafana, or put it in a directory that Grafana provisions dashboards from. It asks for a Prometheus data source and filters on job and instance.
+
+It is made from the code that defines the metrics, so it matches the version that prints it. Run this from the script that upgrades headscale, and the dashboard follows every upgrade.
+
+#### Usage { #headscale-generate-grafana-dashboard-usage }
+
+```text
+headscale generate grafana-dashboard [flags]
+```
+
+#### Examples { #headscale-generate-grafana-dashboard-examples }
+
+```shell
+headscale generate grafana-dashboard > headscale.json
+```
+
+### headscale generate prometheus-rules
+
+Print a Prometheus rule file, as YAML, with the alert rules for the metrics that this version of headscale serves. Load it with `rule_files` in the Prometheus configuration. Every rule selects the scrape job given with `--job`; most name the panel of the Grafana dashboard that charts what they watch. The dashboard's Alerts panel shows the rules that fire.
+
+It is made from the code that defines the metrics and the dashboard, so take the rules of the version you run. It is committed, for the job "headscale", as docs/ref/prometheus-rules.yaml. A check fails when the committed copy is stale.
+
+#### Usage { #headscale-generate-prometheus-rules-usage }
+
+```text
+headscale generate prometheus-rules [flags]
+```
+
+#### Examples { #headscale-generate-prometheus-rules-examples }
+
+```shell
+headscale generate prometheus-rules > headscale.rules.yaml
+headscale generate prometheus-rules --job hs-prod
+```
+
+#### Flags { #headscale-generate-prometheus-rules-flags }
+
+| Flag    | Short | Value  | Default     | Description                                                        |
+| ------- | ----- | ------ | ----------- | ------------------------------------------------------------------ |
+| `--job` |       | string | `headscale` | The Prometheus scrape job of the headscale servers the rules watch |
 
 ### headscale completion
 

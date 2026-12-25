@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/hashicorp/golang-lru/v2/expirable"
 	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/state"
@@ -46,6 +47,12 @@ const (
 )
 
 var errOIDCStateTooShort = errors.New("oidc state parameter is too short")
+
+var (
+	errOIDCProvider        = errors.New("the provider answered")
+	errOIDCUserinfoSubject = errors.New("userinfo is of another subject")
+	errOIDCUserinfoClaims  = errors.New("userinfo has a claim of the wrong type")
+)
 
 var (
 	errEmptyOIDCCallbackParams = errors.New("empty OIDC callback params")
@@ -301,6 +308,37 @@ func (a *AuthProviderOIDC) authHandler(
 	http.Redirect(writer, req, authURL, http.StatusFound)
 }
 
+// oidcRefusalStatus is the status for the error code a provider sends the
+// browser back with: 502 when the provider failed or refuses Headscale's
+// request, else 403, as the user was denied or did not finish.
+// https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1
+func oidcRefusalStatus(code string) int {
+	switch code {
+	case "server_error",
+		"temporarily_unavailable",
+		"invalid_request",
+		"unauthorized_client",
+		"unsupported_response_type",
+		"invalid_scope":
+		return http.StatusBadGateway
+	default:
+		return http.StatusForbidden
+	}
+}
+
+// countOIDCErrors counts what next answers 5xx in [oidcLoginErrors]: the node
+// only sees its login time out. A browser that left is no failure.
+func countOIDCErrors(next http.HandlerFunc) http.HandlerFunc {
+	return func(writer http.ResponseWriter, req *http.Request) {
+		ww := middleware.NewWrapResponseWriter(writer, req.ProtoMajor)
+		next(ww, req)
+
+		if ww.Status() >= http.StatusInternalServerError && req.Context().Err() == nil {
+			oidcLoginErrors.Inc()
+		}
+	}
+}
+
 // OIDCCallbackHandler handles the callback from the OIDC endpoint
 // Retrieves the nkey from the state cache and adds the node to the users email user
 // TODO: A confirmation page for new nodes should be added to avoid phishing vulnerabilities
@@ -345,10 +383,18 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 		return
 	}
 
-	if req.URL.Query().Get("error") != "" {
+	if reason := req.URL.Query().Get("error"); reason != "" {
+		status := oidcRefusalStatus(reason)
+
+		// Only a code the switch there knows: the rest is anybody's text.
+		var cause error
+		if status == http.StatusBadGateway {
+			cause = fmt.Errorf("%w: %s", errOIDCProvider, reason)
+		}
+
 		httpUserError(
 			writer,
-			NewHTTPError(http.StatusForbidden, "OIDC authentication failed", nil),
+			NewHTTPError(status, "OIDC authentication failed", cause),
 		)
 
 		return
@@ -356,12 +402,20 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 
 	oauth2Token, err := a.getOauth2Token(req.Context(), code, authInfo)
 	if err != nil {
+		if requestEnded(req, err) {
+			return
+		}
+
 		httpUserError(writer, err)
 		return
 	}
 
 	idToken, err := a.extractIDToken(req.Context(), oauth2Token)
 	if err != nil {
+		if requestEnded(req, err) {
+			return
+		}
+
 		httpUserError(writer, err)
 		return
 	}
@@ -369,7 +423,7 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 	if idToken.Nonce == "" {
 		httpUserError(
 			writer,
-			NewHTTPError(http.StatusBadRequest, "nonce not found in IDToken", err),
+			NewHTTPError(http.StatusBadGateway, "nonce not found in IDToken", err),
 		)
 
 		return
@@ -407,20 +461,25 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 
 	// Fetch user information (email, groups, name, etc) from the userinfo endpoint
 	// https://openid.net/specs/openid-connect-core-1_0.html#UserInfo
-	var userinfo *oidc.UserInfo
-
-	userinfo, err = a.oidcProvider.UserInfo(
+	userinfo, userinfoErr := a.oidcProvider.UserInfo(
 		req.Context(),
 		oauth2.StaticTokenSource(oauth2Token),
 	)
-	if err != nil {
-		util.LogErr(err, "could not get userinfo; only using claims from id token")
-	}
 
 	// The [oidc.UserInfo] type only decodes some fields (Subject, Profile, Email, EmailVerified).
 	// We are interested in other fields too (e.g. groups are required for allowedGroups) so we
 	// decode into our own [types.OIDCUserInfo] type using the underlying claims struct.
-	if userinfoClaims, ok := userInfoForSubject(userinfo, claims.Sub); ok {
+	var userinfoClaims types.OIDCUserInfo
+	if userinfoErr == nil {
+		userinfoClaims, userinfoErr = userInfoForSubject(userinfo, claims.Sub)
+	}
+
+	if userinfoErr != nil {
+		util.LogErr(
+			userinfoErr,
+			"could not get userinfo; only using claims from id token",
+		)
+	} else {
 		// Update the user with the userinfo claims (with id token claims as fallback).
 		// TODO(kradalby): there might be more interesting fields here that we have not found yet.
 		claims.Email, claims.EmailVerified = mergeEmailClaims(&claims, &userinfoClaims)
@@ -440,6 +499,16 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 	// against allowed emails, email domains, and groups.
 	err = doOIDCAuthorization(a.cfg, &claims)
 	if err != nil {
+		// Without the provider's answer, what the token lacks, such as its
+		// groups, may be what would let the user in: no verdict on the user.
+		if userinfoErr != nil && a.oidcProvider.UserInfoEndpoint() != "" {
+			err = NewHTTPError(
+				http.StatusBadGateway,
+				"could not get userinfo to authorize the user",
+				errors.Join(err, userinfoErr),
+			)
+		}
+
 		httpUserError(writer, err)
 		return
 	}
@@ -486,13 +555,20 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 func userInfoForSubject(
 	userinfo *oidc.UserInfo,
 	subject string,
-) (types.OIDCUserInfo, bool) {
+) (types.OIDCUserInfo, error) {
 	var claims types.OIDCUserInfo
-	if userinfo == nil || userinfo.Claims(&claims) != nil {
-		return claims, false
+
+	// The decoder's error quotes the claim, such as every group of the user:
+	// not for the log.
+	if userinfo.Claims(&claims) != nil {
+		return claims, errOIDCUserinfoClaims
 	}
 
-	return claims, claims.Sub == subject
+	if claims.Sub != subject {
+		return claims, errOIDCUserinfoSubject
+	}
+
+	return claims, nil
 }
 
 // mergeEmailClaims keeps each verification flag with the address it describes.
@@ -564,10 +640,19 @@ func (a *AuthProviderOIDC) getOauth2Token(
 
 	oauth2Token, err := a.oauth2Config.Exchange(ctx, code, exchangeOpts...)
 	if err != nil {
+		err = fmt.Errorf("exchanging code for token: %w", err)
+
+		// Only invalid_grant is about the user's code. Anything else is the
+		// provider failing, or refusing Headscale's own client.
+		refused, ok := errors.AsType[*oauth2.RetrieveError](err)
+		if ok && refused.ErrorCode == "invalid_grant" {
+			return nil, NewHTTPError(http.StatusForbidden, "invalid code", err)
+		}
+
 		return nil, NewHTTPError(
-			http.StatusForbidden,
-			"invalid code",
-			fmt.Errorf("exchanging code for token: %w", err),
+			http.StatusBadGateway,
+			"exchanging code with the OIDC provider failed",
+			err,
 		)
 	}
 
@@ -581,15 +666,16 @@ func (a *AuthProviderOIDC) extractIDToken(
 ) (*oidc.IDToken, error) {
 	rawIDToken, ok := oauth2Token.Extra("id_token").(string)
 	if !ok {
-		return nil, NewHTTPError(http.StatusBadRequest, "no id_token", errNoOIDCIDToken)
+		return nil, NewHTTPError(http.StatusBadGateway, "no id_token", errNoOIDCIDToken)
 	}
 
 	verifier := a.oidcProvider.Verifier(&oidc.Config{ClientID: a.cfg.ClientID})
 
 	idToken, err := verifier.Verify(ctx, rawIDToken)
 	if err != nil {
+		// The token came from the provider, not from the browser.
 		return nil, NewHTTPError(
-			http.StatusForbidden,
+			http.StatusBadGateway,
 			"failed to verify id_token",
 			fmt.Errorf("verifying ID token: %w", err),
 		)

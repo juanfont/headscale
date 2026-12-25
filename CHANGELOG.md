@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Next
+
+### Grafana dashboard
+
+`headscale generate grafana-dashboard` prints a Grafana dashboard for the metrics of your version. `headscale generate prometheus-rules` prints the matching Prometheus alert rules. [The documentation](https://headscale.net/stable/ref/debug/#grafana-dashboard) shows how to load both, also with Nix. [#3910](https://github.com/juanfont/headscale/pull/3910)
+
+New metrics show how long changes take to reach nodes, how long map responses take to build, how many nodes are connected, and how logins end. [#3910](https://github.com/juanfont/headscale/pull/3910)
+
 ## 0.30.0 (202x-xx-xx)
 
 **Minimum supported Tailscale client version: v1.86.0**

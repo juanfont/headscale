@@ -124,6 +124,12 @@ linters:
       - path: _test\.go
         linters:
           - dupword
+      # The v1 dashboard model is deprecated for v2, which only Grafana 12's
+      # app platform reads; file provisioning and grafana.com take v1.
+      - path: hscontrol/grafana/
+        text: "SA1019: .*dashboard"
+        linters:
+          - staticcheck
     paths:
       - third_party$
       - builtin$

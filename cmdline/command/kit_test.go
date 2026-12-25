@@ -2752,6 +2752,8 @@ var beyondKit = []string{
 	"generate nixos-options",
 	"generate cli-reference",
 	"generate man",
+	"generate grafana-dashboard",
+	"generate prometheus-rules",
 }
 
 func TestKitKnowsHeadscale(t *testing.T) {

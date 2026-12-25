@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -792,7 +793,7 @@ func TestOIDCPendingCallbackReleasesOnError(t *testing.T) {
 
 					wantStatus := http.StatusForbidden
 					if missingToken {
-						wantStatus = http.StatusBadRequest
+						wantStatus = http.StatusBadGateway
 					}
 
 					assert.Equal(t, wantStatus, rec.Code)
@@ -3134,6 +3135,295 @@ func TestOIDCConfirmWhoseBrowserLeft(t *testing.T) {
 
 			_, ok = b.app.state.AuthRequest(id)
 			require.True(t, ok, "the request still waits")
+		})
+	}
+}
+
+// Only a code the provider refuses is the user's fault; the rest is a 5xx,
+// which the alerts watch.
+func TestOIDCTokenExchangeStatus(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		want   int
+	}{
+		{"code refused", http.StatusBadRequest, `{"error":"invalid_grant"}`, http.StatusForbidden},
+		{"client refused", http.StatusUnauthorized, `{"error":"invalid_client"}`, http.StatusBadGateway},
+		{"provider down", http.StatusServiceUnavailable, "down", http.StatusBadGateway},
+		{"provider unreachable", 0, "", http.StatusBadGateway},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			provider := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(tt.status)
+					_, _ = io.WriteString(w, tt.body)
+				}),
+			)
+			t.Cleanup(provider.Close)
+
+			if tt.status == 0 {
+				provider.Close()
+			}
+
+			a := newOIDCPendingProvider(t, 1)
+			a.oauth2Config.Endpoint.TokenURL = provider.URL
+
+			_, err := a.getOauth2Token(t.Context(), "code", &AuthInfo{})
+
+			var httpErr HTTPError
+			require.ErrorAs(t, err, &httpErr)
+			assert.Equal(t, tt.want, httpErr.Code)
+		})
+	}
+}
+
+// Every step of an OIDC login in the browser counts its failures: the node
+// only sees its login time out.
+func TestOIDCLoginErrorsCounted(t *testing.T) {
+	a := newOIDCPendingProvider(t, 1)
+	a.h.authProvider = a
+	// Nothing listens: the provider is down.
+	a.oauth2Config.Endpoint.TokenURL = "http://127.0.0.1:1"
+
+	notFound := http.NotFoundHandler()
+	router := a.h.createRouter(notFound, notFound, notFound)
+
+	serve := func(t *testing.T, req *http.Request) (int, float64) {
+		t.Helper()
+
+		before := counterValue(t, "headscale_oidc_login_errors_total")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		return rec.Code, counterValue(t, "headscale_oidc_login_errors_total") - before
+	}
+
+	const state = "state-long-enough"
+
+	callback := func(ctx context.Context, cookie string) *http.Request {
+		a.authCache.Add(state, AuthInfo{})
+
+		req := httptest.NewRequestWithContext(
+			ctx,
+			http.MethodGet,
+			"/oidc/callback?code=code&state="+state,
+			nil,
+		)
+		//nolint:gosec // G124: request cookies carry only name and value on the wire.
+		req.AddCookie(&http.Cookie{Name: getCookieName("state", state), Value: cookie})
+
+		return req
+	}
+
+	t.Run("provider down", func(t *testing.T) {
+		code, counted := serve(t, callback(t.Context(), state))
+		require.Equal(t, http.StatusBadGateway, code)
+		require.InDelta(t, 1, counted, 0)
+	})
+
+	t.Run("refused", func(t *testing.T) {
+		code, counted := serve(t, callback(t.Context(), "forged"))
+		require.Equal(t, http.StatusForbidden, code)
+		require.Zero(t, counted)
+	})
+
+	t.Run("browser left", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		_, counted := serve(t, callback(ctx, state))
+		require.Zero(t, counted)
+	})
+
+	for reason, want := range map[string]int{
+		"access_denied":           http.StatusForbidden,
+		"login_required":          http.StatusForbidden,
+		"server_error":            http.StatusBadGateway,
+		"temporarily_unavailable": http.StatusBadGateway,
+	} {
+		t.Run("provider answers "+reason, func(t *testing.T) {
+			req := callback(t.Context(), state)
+			req.URL.RawQuery = "error=" + reason + "&state=" + state
+
+			code, counted := serve(t, req)
+			require.Equal(t, want, code)
+			require.Equal(t, want == http.StatusBadGateway, counted == 1)
+		})
+	}
+
+	t.Run("no room for another login", func(t *testing.T) {
+		a.authCacheRegistrations.Store(authCacheMaxEntries)
+		defer a.authCacheRegistrations.Store(0)
+
+		authID := types.MustAuthID()
+		auth := types.NewRegisterAuthRequest(&types.RegistrationData{})
+		require.NoError(t, a.h.state.SetAuthCacheEntry(authID, auth))
+
+		code, counted := serve(t, httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			"/register/"+authID.Raw(),
+			nil,
+		))
+		require.Equal(t, http.StatusServiceUnavailable, code)
+		require.InDelta(t, 1, counted, 0)
+	})
+
+	// The user the login is for is gone, which only headscale can cause.
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		t.Run(method+" confirm", func(t *testing.T) {
+			authID := types.MustAuthID()
+			auth := types.NewRegisterAuthRequest(&types.RegistrationData{})
+			auth.SetPendingConfirmation(&types.PendingRegistrationConfirmation{
+				UserID: 9999,
+				CSRF:   "csrf",
+			})
+			require.NoError(t, a.h.state.SetAuthCacheEntry(authID, auth))
+
+			form := url.Values{registerConfirmCSRFCookie: {"csrf"}}
+			req := httptest.NewRequestWithContext(
+				t.Context(),
+				method,
+				"/register/confirm/"+authID.Raw(),
+				strings.NewReader(form.Encode()),
+			)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			//nolint:gosec // G124: request cookies carry only name and value on the wire.
+			req.AddCookie(&http.Cookie{Name: registerConfirmCSRFCookie, Value: "csrf"})
+
+			code, counted := serve(t, req)
+			require.Equal(t, http.StatusInternalServerError, code)
+			require.InDelta(t, 1, counted, 0)
+		})
+	}
+}
+
+var errOIDCProviderBroken = errors.New("provider broken")
+
+// badUserinfoUser is a user whose provider answers every userinfo request
+// with userinfo, or fails when it is empty.
+type badUserinfoUser struct {
+	mockoidc.MockUser
+
+	userinfo string
+}
+
+func (u *badUserinfoUser) Userinfo([]string) ([]byte, error) {
+	if u.userinfo == "" {
+		return nil, errOIDCProviderBroken
+	}
+
+	return []byte(u.userinfo), nil
+}
+
+// nonceDropper loses the nonce on its way to the provider, which then leaves
+// it out of the ID token.
+type nonceDropper struct{}
+
+func (nonceDropper) RoundTrip(req *http.Request) (*http.Response, error) {
+	query := req.URL.Query()
+	query.Del("nonce")
+
+	req = req.Clone(req.Context())
+	req.URL.RawQuery = query.Encode()
+
+	return http.DefaultTransport.RoundTrip(req)
+}
+
+// A login the provider does not let Headscale decide on is the provider's
+// failure, not a verdict on the user.
+func TestOIDCBrokenProviderIsNoDenial(t *testing.T) {
+	alice := mockoidc.MockUser{Subject: "alice", PreferredUsername: "alice"}
+	staff := []string{"staff"}
+
+	const secretGroup = "layoff-committee"
+
+	for _, tt := range []struct {
+		name          string
+		user          mockoidc.User
+		transport     http.RoundTripper
+		allowedGroups []string
+		status        int
+		counted       float64
+	}{
+		{
+			name:          "no userinfo, group needed",
+			user:          &badUserinfoUser{MockUser: alice},
+			allowedGroups: staff,
+			status:        http.StatusBadGateway,
+			counted:       1,
+		},
+		{
+			name: "userinfo of the wrong shape",
+			user: &badUserinfoUser{
+				MockUser: alice,
+				userinfo: `{"sub":"alice","groups":{"name":"` + secretGroup + `"}}`,
+			},
+			allowedGroups: staff,
+			status:        http.StatusBadGateway,
+			counted:       1,
+		},
+		{
+			name: "userinfo of somebody else",
+			user: &badUserinfoUser{
+				MockUser: alice,
+				userinfo: `{"sub":"bob","groups":["staff"]}`,
+			},
+			allowedGroups: staff,
+			status:        http.StatusBadGateway,
+			counted:       1,
+		},
+		{
+			name:   "no userinfo, token is enough",
+			user:   &badUserinfoUser{MockUser: alice},
+			status: http.StatusOK,
+		},
+		{
+			name:          "user not in the group",
+			user:          &alice,
+			allowedGroups: staff,
+			status:        http.StatusUnauthorized,
+		},
+		{
+			name:      "no nonce",
+			user:      &alice,
+			transport: nonceDropper{},
+			status:    http.StatusBadGateway,
+			counted:   1,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			// First, as the servers read the logger until their cleanup.
+			logged := captureLog(t, zerolog.TraceLevel)
+			b := newOIDCBrowser(t)
+			b.client.Transport = tt.transport
+
+			provider, ok := b.app.authProvider.(*AuthProviderOIDC)
+			require.True(t, ok)
+
+			provider.cfg.AllowedGroups = tt.allowedGroups
+
+			b.idp.QueueUser(tt.user)
+
+			before := counterValue(t, "headscale_oidc_login_errors_total")
+			_, registerURL := b.pendingNode(t)
+			status, _, body := b.get(t, registerURL)
+
+			require.Equal(t, tt.status, status, body)
+			require.NotContains(
+				t,
+				logged.String(),
+				secretGroup,
+				"the user's groups are not for the log",
+			)
+			require.InDelta(
+				t,
+				tt.counted,
+				counterValue(t, "headscale_oidc_login_errors_total")-before,
+				0,
+			)
 		})
 	}
 }
