@@ -407,6 +407,7 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 		}
 
 		httpUserError(writer, err)
+
 		return
 	}
 
@@ -417,6 +418,7 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 		}
 
 		httpUserError(writer, err)
+
 		return
 	}
 
@@ -510,6 +512,7 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 		}
 
 		httpUserError(writer, err)
+
 		return
 	}
 
