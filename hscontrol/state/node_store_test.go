@@ -3757,23 +3757,39 @@ func TestNodeStoreRebuildCountsAsQueued(t *testing.T) {
 }
 
 // A store that has stopped applies nothing, so it counts nothing as applied.
-func TestNodeStoreStoppedCountsNoUpdate(t *testing.T) {
+func TestNodeStoreCountsAppliedUpdates(t *testing.T) {
 	store := NewNodeStore(nil, allowAllPeersFunc, 1, TestBatchTimeout)
+	keep := func(*types.Node) {}
 
-	store.Start()
-	store.Stop()
-
-	applied := func() float64 {
+	applied := func(label string) float64 {
 		return sumMetric(
 			t,
 			"headscale_nodestore_operations_total",
-			func(op string) bool { return op == "update_multi" },
+			func(op string) bool { return op == label },
 		)
 	}
-	before := applied()
 
-	store.UpdateNodes(map[types.NodeID]UpdateNodeFunc{1: func(*types.Node) {}})
-	require.InDelta(t, before, applied(), 0)
+	update := func() (float64, float64) {
+		one, multi := applied("update"), applied("update_multi")
+
+		store.UpdateNode(1, keep)
+		store.UpdateNodeDiff(1, keep)
+		store.UpdateNodes(map[types.NodeID]UpdateNodeFunc{1: keep})
+
+		return applied("update") - one, applied("update_multi") - multi
+	}
+
+	store.Start()
+
+	one, multi := update()
+	require.InDelta(t, 2, one, 0)
+	require.InDelta(t, 1, multi, 0)
+
+	store.Stop()
+
+	one, multi = update()
+	require.Zero(t, one)
+	require.Zero(t, multi)
 }
 
 // sumMetric adds the series of a metric as a scrape sees them, a histogram by

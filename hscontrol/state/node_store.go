@@ -384,9 +384,9 @@ func (s *NodeStore) UpdateNode(
 	timer := prometheus.NewTimer(nodeStoreOperationDuration.WithLabelValues("update"))
 	defer timer.ObserveDuration()
 
-	s.updateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn}, nil)
-
-	nodeStoreOperations.WithLabelValues("update").Inc()
+	if s.updateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn}, nil) {
+		nodeStoreOperations.WithLabelValues("update").Inc()
+	}
 
 	return s.GetNode(nodeID)
 }
@@ -403,9 +403,9 @@ func (s *NodeStore) UpdateNodeDiff(
 	defer timer.ObserveDuration()
 
 	pre := make(map[types.NodeID]types.NodeView, 1)
-	s.updateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn}, pre)
-
-	nodeStoreOperations.WithLabelValues("update").Inc()
+	if s.updateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn}, pre) {
+		nodeStoreOperations.WithLabelValues("update").Inc()
+	}
 
 	after, ok := s.GetNode(nodeID)
 
