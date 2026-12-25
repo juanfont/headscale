@@ -3725,7 +3725,48 @@ func (s *State) DeletePreAuthKey(id uint64) error {
 	s.ownersMu.Lock()
 	defer s.ownersMu.Unlock()
 
-	cleared, err := s.db.DeletePreAuthKey(id)
+	var (
+		cleared []types.NodeID
+		sent    bool
+	)
+
+	err := s.db.Write(func(tx *gorm.DB) error {
+		var err error
+
+		cleared, err = hsdb.DestroyPreAuthKey(tx, id)
+		sent = err == nil
+
+		return err
+	})
+
+	// The COMMIT failed or lost its answer: the database says whether the key
+	// is gone.
+	if err != nil && sent {
+		_, rerr := s.db.GetPreAuthKeyByID(id)
+		if errors.Is(rerr, gorm.ErrRecordNotFound) {
+			log.Warn().Err(err).Uint64(zf.AuthKeyID, id).
+				Msg("the commit of a key delete gave an error, but the key is gone")
+
+			err = nil
+		}
+	}
+
+	// A delete that committed without the server knowing left the key on its
+	// nodes here; no row holds a key that is gone.
+	if errors.Is(err, hsdb.ErrPreAuthKeyNotFound) {
+		cleared = cleared[:0]
+
+		for _, n := range s.nodeStore.ListNodes().All() {
+			if held, ok := n.AuthKeyID().GetOk(); ok && held == id {
+				cleared = append(cleared, n.ID())
+			}
+		}
+
+		if len(cleared) > 0 {
+			err = nil
+		}
+	}
+
 	if err != nil {
 		return err
 	}
