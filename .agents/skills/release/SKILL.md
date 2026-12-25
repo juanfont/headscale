@@ -88,9 +88,18 @@ The human owns the release. You prepare each step and ask before every step that
 - Read the skills on `main`. The release branch does not have them.
 - Check what the branch's Release action and `.goreleaser.yml` do before the tag. Its guards can be fewer than those on `main`. Tell the human which guards run and which do not.
 - `tools/release-check.sh tag` does not exist on older branches. Run the checks it makes by hand: the tag is on the tip of the release branch, and the tree is clean.
-- The release gets `latest` when no newer minor is released. Check the containers and the GitHub release after the action.
-- Publish with `gh release edit <tag> --draft=false --latest`. When a newer minor is released, stop and ask before any publish.
-- Follow-up on `main`: put the section below the newer minor's section, above the previous patch of the same minor. Do not change the mkdocs version on `main`.
+- Check for a newer stable release immediately before you push the tag. The push itself moves `latest`, `stable` and the docs, before the GitHub release is published:
+
+  ```console
+  $ git fetch <remote> --tags
+  $ git tag --list 'v[0-9]*' | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n1
+  ```
+
+  When it prints a version newer than your tag, stop and ask. Do not push the tag.
+
+- Check the containers after the action. They have `latest` and `stable`.
+- Publish with `gh release edit <tag> --draft=false --latest`. Repeat the check first: when a newer stable version came out after the tag, stop and ask.
+- Follow-up on `main`: put the section below the newer minor's section, above the previous patch of the same minor. Take what the patch shipped out of the newer minor's section, as the changelog skill says. Do not change the mkdocs version on `main`.
 
 ## Release text
 
