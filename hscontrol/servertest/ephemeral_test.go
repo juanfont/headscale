@@ -398,7 +398,6 @@ func TestEphemeralNodeGoneWhileServerRestarts(t *testing.T) {
 
 	const timeout = 5 * time.Second
 
-	started := time.Now()
 	srv := servertest.NewServer(
 		t,
 		servertest.WithDir(dir),
@@ -411,7 +410,7 @@ func TestEphemeralNodeGoneWhileServerRestarts(t *testing.T) {
 	}, 30*time.Second, 50*time.Millisecond, "an ephemeral node that never comes back must go")
 	assert.GreaterOrEqual(
 		t,
-		time.Since(started),
+		time.Since(srv.EphemeralGCStarted),
 		timeout,
 		"gone before it had a timeout to come back",
 	)

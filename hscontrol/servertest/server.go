@@ -41,6 +41,10 @@ type TestServer struct {
 	// of `headscale serve` does: no TLS, no credential.
 	SocketPath string
 
+	// EphemeralGCStarted is just before the ephemeral nodes stored at start
+	// got their timeout.
+	EphemeralGCStarted time.Time
+
 	memNet     *memnet.Network
 	ln         net.Listener
 	httpServer *http.Server
@@ -342,6 +346,9 @@ func start(
 
 	// Start subsystems.
 	app.StartBatcherForTest(tb)
+
+	ephemeralGCStarted := time.Now()
+
 	app.StartEphemeralGCForTest(tb)
 	app.StartPolicyWatchForTest(tb)
 
@@ -400,13 +407,14 @@ func start(
 	serverURL := "http://" + ln.Addr().String()
 
 	ts := &TestServer{
-		App:          app,
-		URL:          serverURL,
-		SocketPath:   socketPath,
-		memNet:       &memNetwork,
-		ln:           ln,
-		httpServer:   httpServer,
-		socketServer: socketServer,
+		EphemeralGCStarted: ephemeralGCStarted,
+		App:                app,
+		URL:                serverURL,
+		SocketPath:         socketPath,
+		memNet:             &memNetwork,
+		ln:                 ln,
+		httpServer:         httpServer,
+		socketServer:       socketServer,
 		socketClient: &http.Client{Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				return new(net.Dialer).DialContext(ctx, "unix", socketPath)

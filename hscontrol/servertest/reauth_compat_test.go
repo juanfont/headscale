@@ -602,9 +602,7 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 		}
 	}
 
-	prefix := run.c.TestID + "/" + step.Name + "/"
-
-	if reauthOverlapped[strings.TrimSuffix(prefix, "/")] {
+	if reauthOverlapped[run.c.TestID+"/"+step.Name] {
 		require.Contains(t, []string{"relogin", "login"}, step.Actions[0].Kind, step.Name)
 		require.Equal(t, "api", step.Actions[1].Kind, step.Name)
 
