@@ -45,6 +45,10 @@ type Change struct {
 	// to tear down the deleted nodes' own map sessions.
 	DeletedNodes []types.NodeID
 
+	// EndedSessions identifies nodes whose map sessions end, as for a replaced
+	// node key, though the nodes stay: an internal signal, like DeletedNodes.
+	EndedSessions []types.NodeID
+
 	// RequiresRuntimePeerComputation indicates that peer visibility
 	// must be computed at runtime per-node. Used for policy changes
 	// where each node may have different peer visibility.
@@ -83,9 +87,18 @@ func (r Change) Merge(other Change) Change {
 	merged.RequiresRuntimePeerComputation = r.RequiresRuntimePeerComputation ||
 		other.RequiresRuntimePeerComputation
 
-	merged.PeersChanged = uniqueNodeIDs(slices.Concat(r.PeersChanged, other.PeersChanged))
-	merged.PeersRemoved = uniqueNodeIDs(slices.Concat(r.PeersRemoved, other.PeersRemoved))
-	merged.DeletedNodes = uniqueNodeIDs(slices.Concat(r.DeletedNodes, other.DeletedNodes))
+	merged.PeersChanged = uniqueNodeIDs(
+		slices.Concat(r.PeersChanged, other.PeersChanged),
+	)
+	merged.PeersRemoved = uniqueNodeIDs(
+		slices.Concat(r.PeersRemoved, other.PeersRemoved),
+	)
+	merged.DeletedNodes = uniqueNodeIDs(
+		slices.Concat(r.DeletedNodes, other.DeletedNodes),
+	)
+	merged.EndedSessions = uniqueNodeIDs(
+		slices.Concat(r.EndedSessions, other.EndedSessions),
+	)
 	merged.PeerPatches = slices.Concat(r.PeerPatches, other.PeerPatches)
 
 	// Preserve [Change.OriginNode] for self-update detection.
@@ -146,7 +159,7 @@ func (r Change) IsEmpty() bool {
 		return false
 	}
 
-	return !r.hasPeerChanges() && len(r.PeerPatches) == 0
+	return !r.hasPeerChanges() && len(r.PeerPatches) == 0 && len(r.EndedSessions) == 0
 }
 
 func (r Change) IsSelfOnly() bool {

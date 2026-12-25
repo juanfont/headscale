@@ -60,6 +60,7 @@ func TestChange_FullUpdateSubsumesAllButPing(t *testing.T) {
 		"PeerPatches":                    false, // peers rendered from current state
 		"SendAllPeers":                   false,
 		"DeletedNodes":                   false, // torn down in addToBatch before the collapse
+		"EndedSessions":                  false, // torn down in addToBatch before the collapse
 		"RequiresRuntimePeerComputation": false, // SendAllPeers recomputes visibility
 		"PingRequest":                    true,
 	}
@@ -652,6 +653,7 @@ func TestCoalescePeerDeltasClassifiesEveryField(t *testing.T) {
 		"PeerPatches":                    true,
 		"SendAllPeers":                   false,
 		"DeletedNodes":                   false,
+		"EndedSessions":                  true, // torn down in addToBatch before the fold
 		"RequiresRuntimePeerComputation": false,
 		"PingRequest":                    false,
 	}
@@ -692,6 +694,7 @@ func TestCoalescePeerDeltasHoistsOnlyDeletions(t *testing.T) {
 		"PeerPatches":                    false,
 		"SendAllPeers":                   false,
 		"DeletedNodes":                   true,
+		"EndedSessions":                  false,
 		"RequiresRuntimePeerComputation": false,
 		"PingRequest":                    false,
 	}
