@@ -1228,9 +1228,22 @@ func TestDeletedNodeEndsLongPoll(t *testing.T) {
 
 // TestPartedNodeEndsLongPoll: a login that takes a node key from another node
 // of the machine ends that node's open stream at once, as for a replaced key;
-// the node is not kept online and its old key answers for the taker.
+// the node is not kept online and its old key answers for the taker. A
+// session that the login parted after its map request passed the key check,
+// but before it joined the batcher, ends before its first map is written.
 func TestPartedNodeEndsLongPoll(t *testing.T) {
 	t.Parallel()
+
+	for _, joinsLate := range []bool{false, true} {
+		t.Run(fmt.Sprint("joinsLate=", joinsLate), func(t *testing.T) {
+			t.Parallel()
+			partedNodeEndsLongPoll(t, joinsLate)
+		})
+	}
+}
+
+func partedNodeEndsLongPoll(t *testing.T, joinsLate bool) {
+	t.Helper()
 
 	app := createTestApp(t)
 	alice := app.state.CreateUserForTest("alice")
@@ -1263,6 +1276,25 @@ func TestPartedNodeEndsLongPoll(t *testing.T) {
 
 	parted, _ := login(alice)
 
+	var (
+		taker types.NodeView
+		c     []change.Change
+	)
+
+	// The key the map request is checked with: the parted node's new one
+	// stands for a check that passed before the login.
+	reqKey := nk
+
+	if joinsLate {
+		taker, c = login(bob)
+		app.Change(c...)
+
+		now, ok := app.state.GetNodeByID(parted.ID())
+		require.True(t, ok)
+
+		reqKey = now.NodeKey()
+	}
+
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
@@ -1270,7 +1302,7 @@ func TestPartedNodeEndsLongPoll(t *testing.T) {
 	session := app.newMapSession(
 		ctx,
 		tailcfg.MapRequest{
-			NodeKey: nk,
+			NodeKey: reqKey,
 			Stream:  true,
 			Version: tailcfg.CapabilityVersion(100),
 		},
@@ -1285,18 +1317,33 @@ func TestPartedNodeEndsLongPoll(t *testing.T) {
 		close(serveDone)
 	}()
 
-	select {
-	case <-writer.FirstWriteStarted():
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected the initial map write to start")
+	if joinsLate {
+		select {
+		case <-serveDone:
+		case <-time.After(3 * time.Second):
+			t.Fatal("a session of a parted node must end as it starts")
+		}
+
+		select {
+		case <-writer.FirstWriteStarted():
+			t.Fatal("a parted node must get no map")
+		default:
+		}
+	} else {
+		select {
+		case <-writer.FirstWriteStarted():
+		case <-time.After(2 * time.Second):
+			t.Fatal("expected the initial map write to start")
+		}
+
+		taker, c = login(bob)
+		app.Change(c...)
 	}
 
-	taker, c := login(bob)
 	require.NotEqual(t, parted.ID(), taker.ID())
 	assert.True(t, slices.ContainsFunc(c, func(c change.Change) bool {
 		return slices.Contains(c.EndedSessions, parted.ID())
 	}))
-	app.Change(c...)
 
 	// Well below the reconnect grace.
 	select {
