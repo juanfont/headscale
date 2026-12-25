@@ -269,6 +269,7 @@ var reauthDiffers = map[string]map[string]string{
 	expiredSecond: {
 		"node-one-key/ok-expired-first/ok-expired/self":        "ok-expired, approved true, sees peers true",
 		"node-one-key/ok-expired-second/ok-expired/outcome":    "accepted",
+		"node-one-key/ok-expired-second/ok-expired/addresses":  "kept; new: IPv4 fresh, IPv6 fresh, node key reused",
 		"node-one-key/ok-expired-second/ok-expired/peer-obs":   "absent; valid",
 		"node-one-key/ok-expired-second/ok-expired/served-obs": "absent; allowed [] primary []",
 		"node-one-key/ok-expired-first/ok-expired/outcome":     "node-key-expired, accepted",
@@ -411,8 +412,8 @@ func TestReauthCompat(t *testing.T) {
 //     in the step cannot give;
 //   - self: which device the client was told it is, and what of it;
 //   - name, approved, announced, routes: more of every device;
-//   - addresses: whether each device kept its own, and which of a deleted
-//     device's addresses and node key a new one has;
+//   - addresses: whether each device kept its own, and which of the machine's
+//     earlier device's addresses and node key a new one has;
 //   - served-<observer>: the routes the observers get;
 //
 // and, per step, each observer's filter, how many deleted devices it still
@@ -1496,20 +1497,13 @@ func renderDevices(views []deviceView, first deviceView) string {
 }
 
 // renderKeptAddresses gives whether each device kept its addresses, and which of
-// a new one's addresses and node key are those of the machine's oldest device,
-// as last seen, when that is gone.
+// a new one's addresses and node key are those of last, the machine's oldest
+// device before the step, deleted or not.
 func renderKeptAddresses(
 	views []deviceView,
 	prev map[string]deviceView,
 	last deviceView,
 ) string {
-	if slices.ContainsFunc(
-		views,
-		func(v deviceView) bool { return v.id == last.id },
-	) {
-		last = deviceView{}
-	}
-
 	from := func(reused bool) string {
 		if reused {
 			return "reused"

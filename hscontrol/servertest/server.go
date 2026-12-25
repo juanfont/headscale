@@ -132,7 +132,8 @@ func WithEphemeralTimeout(d time.Duration) ServerOption {
 }
 
 // WithDir keeps the server's keys and database in dir, so a server started on
-// it later, once this one is closed, is this one restarted.
+// it later is this one restarted. Start that once the test or subtest that owns
+// this one has ended: [TestServer.Close] leaves the database in use.
 func WithDir(dir string) ServerOption {
 	return func(c *serverConfig) { c.dir = dir }
 }
