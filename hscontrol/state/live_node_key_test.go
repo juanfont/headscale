@@ -123,10 +123,9 @@ func TestLiveNodeKeyKeepsItsNode(t *testing.T) {
 // machine key of older, older seen last. observer peers with both.
 func oldDouble(
 	t *testing.T,
+	cfg *types.Config,
 ) (*types.Config, types.NodeView, types.NodeView, types.NodeView) {
 	t.Helper()
-
-	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 
 	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
@@ -231,8 +230,16 @@ func requireOnKey(
 // TestOldDoubleIsPartedAtStart: of nodes an older version let take one node
 // key, the one seen last keeps it at a start; the other gets a new one,
 // stored, so no later start chooses again.
-func TestOldDoubleIsPartedAtStart(t *testing.T) {
-	cfg, observer, older, newer := oldDouble(t)
+func TestOldDoubleIsPartedAtStart(
+	t *testing.T,
+) {
+	eachConfig(t, oldDoubleIsPartedAtStart)
+}
+
+func oldDoubleIsPartedAtStart(t *testing.T, cfg *types.Config) {
+	t.Helper()
+
+	cfg, observer, older, newer := oldDouble(t, cfg)
 
 	for i := range 3 {
 		s, err := NewState(t.Context(), cfg)
@@ -298,7 +305,11 @@ func TestNodeKeyOfAnotherMachineIsRefused(t *testing.T) {
 // machine copied stays with the machine that held it first, though the copy
 // was seen last; zero node keys are no device's and are not parted.
 func TestOldDoubleOfTwoMachinesIsPartedToTheFirst(t *testing.T) {
-	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+	eachConfig(t, oldDoubleOfTwoMachinesIsPartedToTheFirst)
+}
+
+func oldDoubleOfTwoMachinesIsPartedToTheFirst(t *testing.T, cfg *types.Config) {
+	t.Helper()
 
 	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
@@ -360,7 +371,10 @@ func TestLoginPartsTheNodeKey(t *testing.T) {
 	for _, method := range []string{util.RegisterMethodCLI, util.RegisterMethodOIDC} {
 		for _, steps := range []string{"AB", "ABA", "AB+key"} {
 			t.Run(method+"/"+steps, func(t *testing.T) {
-				loginsPartTheKey(t, method, steps)
+				eachConfig(t, func(t *testing.T, cfg *types.Config) {
+					t.Helper()
+					loginsPartTheKey(t, cfg, method, steps)
+				})
 			})
 		}
 	}
@@ -368,10 +382,8 @@ func TestLoginPartsTheNodeKey(t *testing.T) {
 
 // loginsPartTheKey runs steps on one machine under one node key: A or B a
 // browser login by alice or bob, "+key" a login with an auth key of alice's.
-func loginsPartTheKey(t *testing.T, method, steps string) {
+func loginsPartTheKey(t *testing.T, cfg *types.Config, method, steps string) {
 	t.Helper()
-
-	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 
 	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
@@ -450,7 +462,6 @@ func loginsPartTheKey(t *testing.T, method, steps string) {
 			)
 			require.NoError(t, err)
 			require.Equal(t, holder.ID(), woken.ID(), "an auth key wakes the holder")
-
 			for _, c := range c {
 				assert.Empty(t, c.EndedSessions)
 			}
@@ -515,8 +526,16 @@ func tryBrowserLogin(
 // TestHiddenNodeOfADoubleLogsIn: a browser login of the node a start parted
 // from an old double gives it the key back and parts the other, running and
 // after a restart.
-func TestHiddenNodeOfADoubleLogsIn(t *testing.T) {
-	cfg, observer, older, newer := oldDouble(t)
+func TestHiddenNodeOfADoubleLogsIn(
+	t *testing.T,
+) {
+	eachConfig(t, hiddenNodeOfADoubleLogsIn)
+}
+
+func hiddenNodeOfADoubleLogsIn(t *testing.T, cfg *types.Config) {
+	t.Helper()
+
+	cfg, observer, older, newer := oldDouble(t, cfg)
 
 	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
@@ -544,8 +563,14 @@ func TestHiddenNodeOfADoubleLogsIn(t *testing.T) {
 // TestDeletedTakerGivesTheKeyToNone: a node that lost its node key to a login
 // does not get it back when the taker is deleted; only its own login brings
 // it back.
-func TestDeletedTakerGivesTheKeyToNone(t *testing.T) {
-	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+func TestDeletedTakerGivesTheKeyToNone(
+	t *testing.T,
+) {
+	eachConfig(t, deletedTakerGivesTheKeyToNone)
+}
+
+func deletedTakerGivesTheKeyToNone(t *testing.T, cfg *types.Config) {
+	t.Helper()
 
 	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
@@ -585,54 +610,57 @@ func TestFailedLoginPartsNothing(t *testing.T) {
 		{name: "existing-node", again: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
-
-			s, err := NewState(t.Context(), cfg)
-			require.NoError(t, err)
-			t.Cleanup(func() { _ = s.Close() })
-
-			alice, bob := s.CreateUserForTest("alice"), s.CreateUserForTest("bob")
-			mk := key.NewMachine().Public()
-
-			var bobs types.NodeView
-			if tc.again {
-				bobs, _ = browserLogin(
-					t,
-					s,
-					mk,
-					key.NewNode().Public(),
-					bob,
-					util.RegisterMethodCLI,
-				)
-			}
-
-			nk := key.NewNode().Public()
-			first, _ := browserLogin(t, s, mk, nk, alice, util.RegisterMethodCLI)
-			nodes := s.ListNodes().Len()
-
-			// The write that parts alice's node fails, after the login's own.
-			require.NoError(t, s.db.DB.Exec(fmt.Sprintf(
-				`CREATE TRIGGER refuse BEFORE UPDATE OF node_key ON nodes
-				WHEN OLD.id = %d BEGIN SELECT RAISE(ABORT, 'refused'); END`,
-				first.ID(),
-			)).Error)
-
-			_, _, err = tryBrowserLogin(t, s, mk, nk, bob, util.RegisterMethodCLI)
-			require.Error(t, err)
-
-			requireOnKeyAlone(t, s, nk, first.ID())
-			assert.Equal(t, nodes, s.ListNodes().Len())
-
-			if tc.again {
-				now, ok := s.GetNodeByID(bobs.ID())
-				require.True(t, ok)
-				assert.Equal(t, bobs.NodeKey(), now.NodeKey())
-
-				stored, err := hsdb.GetNodeByID(s.db.DB, bobs.ID())
-				require.NoError(t, err)
-				assert.Equal(t, bobs.NodeKey(), stored.NodeKey)
-			}
+			eachConfig(t, func(t *testing.T, cfg *types.Config) {
+				t.Helper()
+				failedLoginPartsNothing(t, cfg, tc.again)
+			})
 		})
+	}
+}
+
+func failedLoginPartsNothing(t *testing.T, cfg *types.Config, again bool) {
+	t.Helper()
+
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	alice, bob := s.CreateUserForTest("alice"), s.CreateUserForTest("bob")
+	mk := key.NewMachine().Public()
+
+	var bobs types.NodeView
+	if again {
+		bobs, _ = browserLogin(
+			t,
+			s,
+			mk,
+			key.NewNode().Public(),
+			bob,
+			util.RegisterMethodCLI,
+		)
+	}
+
+	nk := key.NewNode().Public()
+	first, _ := browserLogin(t, s, mk, nk, alice, util.RegisterMethodCLI)
+	nodes := s.ListNodes().Len()
+
+	// The write that parts alice's node fails, after the login's own.
+	refuseNodeKeyWrite(t, s, first.ID())
+
+	_, _, err = tryBrowserLogin(t, s, mk, nk, bob, util.RegisterMethodCLI)
+	require.Error(t, err)
+
+	requireOnKeyAlone(t, s, nk, first.ID())
+	assert.Equal(t, nodes, s.ListNodes().Len())
+
+	if again {
+		now, ok := s.GetNodeByID(bobs.ID())
+		require.True(t, ok)
+		assert.Equal(t, bobs.NodeKey(), now.NodeKey())
+
+		stored, err := hsdb.GetNodeByID(s.db.DB, bobs.ID())
+		require.NoError(t, err)
+		assert.Equal(t, bobs.NodeKey(), stored.NodeKey)
 	}
 }
 
@@ -655,7 +683,11 @@ func requireOnKeyAlone(
 // a node of another machine holds is refused, also when that node is stored
 // but not yet published, and the holder keeps its key.
 func TestLoginRefusesANodeKeyAnotherMachineStored(t *testing.T) {
-	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+	eachConfig(t, loginRefusesANodeKeyAnotherMachineStored)
+}
+
+func loginRefusesANodeKeyAnotherMachineStored(t *testing.T, cfg *types.Config) {
+	t.Helper()
 
 	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
@@ -693,8 +725,14 @@ func TestLoginRefusesANodeKeyAnotherMachineStored(t *testing.T) {
 // TestPersistKeepsAPartedNodeKey: between a login's COMMIT and its publish,
 // the NodeStore still has the old node key of the node it parted; an ordinary
 // persist of that node must not write the old key back.
-func TestPersistKeepsAPartedNodeKey(t *testing.T) {
-	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+func TestPersistKeepsAPartedNodeKey(
+	t *testing.T,
+) {
+	eachConfig(t, persistKeepsAPartedNodeKey)
+}
+
+func persistKeepsAPartedNodeKey(t *testing.T, cfg *types.Config) {
+	t.Helper()
 
 	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
@@ -774,4 +812,31 @@ func eachConfig(t *testing.T, test func(t *testing.T, cfg *types.Config)) {
 		test(t, persistTestConfig(t.TempDir()+"/headscale.db"))
 	})
 	t.Run("postgres", func(t *testing.T) { test(t, postgresTestConfig(t)) })
+}
+
+// refuseNodeKeyWrite makes every write of node id's node key fail.
+func refuseNodeKeyWrite(t *testing.T, s *State, id types.NodeID) {
+	t.Helper()
+
+	stmts := []string{fmt.Sprintf(
+		`CREATE TRIGGER refuse BEFORE UPDATE OF node_key ON nodes
+		WHEN OLD.id = %d BEGIN SELECT RAISE(ABORT, 'refused'); END`,
+		id,
+	)}
+
+	if s.cfg.Database.Type == types.DatabasePostgres {
+		stmts = []string{
+			`CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql
+			AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$`,
+			fmt.Sprintf(
+				`CREATE TRIGGER refuse BEFORE UPDATE OF node_key ON nodes
+				FOR EACH ROW WHEN (OLD.id = %d) EXECUTE FUNCTION refuse()`,
+				id,
+			),
+		}
+	}
+
+	for _, stmt := range stmts {
+		require.NoError(t, s.db.DB.Exec(stmt).Error)
+	}
 }
