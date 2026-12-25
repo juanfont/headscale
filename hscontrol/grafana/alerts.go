@@ -42,14 +42,15 @@ const alertWin = "[5m]"
 const errorWin = "[30m]"
 
 // errorCount is how many errors a counter saw in the window. increase guesses
-// up to one and a half scrapes beyond the samples; from eight samples on, that
-// can no longer lift a count to the next of the limits below.
+// beyond the samples, by up to 1.1 of their mean distance at each end. With ten
+// samples that is less than a quarter more, so four errors never read as five,
+// nor two as three.
 func errorCount(by, name string, matchers ...string) string {
 	series := metric(name, matchers...) + rateWin
 
 	return sumBy(
 		by,
-		"increase("+series+") and count_over_time("+series+") >= 8",
+		"increase("+series+") and count_over_time("+series+") >= 10",
 	)
 }
 

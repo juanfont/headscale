@@ -699,6 +699,16 @@ tests:
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
 
+  - name: four errors, with many missed scrapes
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{endpoint="POST /ts2021", status="500", instance="hs:9090", job="headscale"}'
+        values: "_ _ _ 100 _ 104 _ 104 _ _ _ 104 _ _ _ 104 _ _ _ 104 _ _ _ 104 _ 104 _ 104 _ _ _"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+
   - name: three OIDC logins fail on a quiet server
     interval: 1m
     input_series:
@@ -708,7 +718,7 @@ tests:
       - eval_time: 4m
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
-      - eval_time: 8m
+      - eval_time: 12m
         alertname: HeadscaleOIDCErrors
         exp_alerts:
           - exp_labels:
@@ -728,7 +738,7 @@ tests:
       - series: 'headscale_oidc_login_errors_total{instance="hs:9090", job="headscale"}'
         values: "0x5 2x40"
     alert_rule_test:
-      - eval_time: 8m
+      - eval_time: 12m
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
 
