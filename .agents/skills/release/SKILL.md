@@ -78,7 +78,7 @@ The human owns the release. You prepare each step and ask before every step that
 - Update modules to the versions on `main` where they build on the branch. Some modules move only together: follow `tools/bump/AGENTS.md` on `main` and the notes in the branch's `go.mod`. Keep `tailscale.com` on the newest patch of the branch's Tailscale minor.
 - Leave out a module whose update pulls a newer `tailscale.com` minor. Say so in the PR.
 - Run `go run golang.org/x/vuln/cmd/govulncheck@latest -show verbose ./...`. Update each module that has a fix, indirect ones too. List the findings without a fix in the PR.
-- Run `go run ./cmd/vendorhash update` after each change of `go.mod` or `go.sum`. Then, when the branch has `tools/bump`, run `go run ./tools/bump verify` and fix what it reports about the pins you changed. Leave its other findings out of the patch.
+- Run `go run ./cmd/vendorhash update` after each change of `go.mod` or `go.sum`. Then, when the branch has `tools/bump`, run `go run ./tools/bump verify` and fix the findings the patch introduced. Leave the others out.
 - Run the unit tests and `nix build`. Check the Go version of the binary with `go version <binary>`.
 
 ## Patch of an older minor (0.29.9 while 0.30 is in pre-release)
