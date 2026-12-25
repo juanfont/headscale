@@ -47,24 +47,31 @@ tests:
               severity: critical
               job: headscale
             exp_annotations:
-              summary: "Prometheus gets no Headscale metrics from the job headscale"
-              description: "Every other Headscale alert is blind. The scrape job is gone or finds no target, or the rules were generated for another --job or another version of Headscale."
+              summary: "Prometheus gets no Headscale metrics from headscale "
+              description: "Every other Headscale alert is blind there. The scrape job is gone or finds no target, or the rules were generated for another --job or another version of Headscale."
 
-  - name: the job is scraped but is no Headscale these rules know
+  - name: one server of two is no Headscale these rules know
     interval: 1m
     input_series:
       - series: 'up{instance="hs:9090", job="headscale"}'
         values: "1x30"
+      - series: 'up{instance="down:9090", job="headscale"}'
+        values: "0x30"
+      - series: 'up{instance="ok:9090", job="headscale"}'
+        values: "1x30"
+      - series: 'headscale_node_update_oldest_waiting_seconds{instance="ok:9090", job="headscale"}'
+        values: "0x30"
     alert_rule_test:
       - eval_time: 20m
         alertname: HeadscaleMissing
         exp_alerts:
           - exp_labels:
               severity: critical
+              instance: hs:9090
               job: headscale
             exp_annotations:
-              summary: "Prometheus gets no Headscale metrics from the job headscale"
-              description: "Every other Headscale alert is blind. The scrape job is gone or finds no target, or the rules were generated for another --job or another version of Headscale."
+              summary: "Prometheus gets no Headscale metrics from headscale hs:9090"
+              description: "Every other Headscale alert is blind there. The scrape job is gone or finds no target, or the rules were generated for another --job or another version of Headscale."
 
   - name: a server that is down is not missing
     interval: 1m
@@ -117,12 +124,24 @@ tests:
         alertname: HeadscaleUnhealthy
         exp_alerts: []
 
+  - name: a probe that hangs up is no failed health check
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{endpoint="GET /health", status="200", instance="hs:9090", job="headscale"}'
+        values: "0+1x40"
+      - series: 'http_requests_total{endpoint="GET /health", status="500", client_aborted="true", instance="hs:9090", job="headscale"}'
+        values: "0+4x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleUnhealthy
+        exp_alerts: []
+
   - name: nobody gets changes
     interval: 1m
     input_series:
       - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
         values: "0x10 120x20"
-      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
+      - series: 'headscale_mapresponse_delivered_total{instance="hs:9090", job="headscale"}'
         values: "0+5x10 50x20"
     alert_rule_test:
       - eval_time: 12m
@@ -137,7 +156,7 @@ tests:
               job: headscale
             exp_annotations:
               summary: "No node on hs:9090 gets changes; one has waited 2m 0s"
-              description: 'New devices, routes and policy changes do not arrive. Update delay shows nothing then, as nothing is delivered. Look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
+              description: 'New devices, routes and policy changes do not arrive. Look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
       - eval_time: 25m
         alertname: HeadscaleNodeWaiting
         exp_alerts:
@@ -149,13 +168,15 @@ tests:
               summary: "A node on hs:9090 has waited 2m 0s for a change"
               description: 'At least one connected node is behind. Often its own link: it takes changes slower than they come. If it stays, look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
 
-  - name: one slow node waits while the others are served
+  - name: a slow node takes changes but never catches up
     interval: 1m
     input_series:
       - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
         values: "0x10 120x20"
-      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
+      - series: 'headscale_mapresponse_delivered_total{instance="hs:9090", job="headscale"}'
         values: "0+5x40"
+      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
+        values: "50x40"
     alert_rule_test:
       - eval_time: 12m
         alertname: HeadscaleNodeWaiting
@@ -179,7 +200,7 @@ tests:
     input_series:
       - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
         values: "3x40"
-      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
+      - series: 'headscale_mapresponse_delivered_total{instance="hs:9090", job="headscale"}'
         values: "50x40"
     alert_rule_test:
       - eval_time: 30m
@@ -212,16 +233,47 @@ tests:
               description: 'New devices, routes and policy changes reach nodes late. All nodes slow: look for a full CPU, slow writes or a slow map build. A few: clients on slow links draining their streams. Dashboard: "Update delay".'
 
   - name: exactly a twentieth of updates take over 5 seconds
+    interval: 30s
+    input_series:
+      - series: 'headscale_node_update_delay_seconds_bucket{le="5.0", instance="hs:9090", job="headscale"}'
+        values: "0+19x60"
+      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
+        values: "0+20x60"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HeadscaleUpdatesSlow
+        exp_alerts: []
+
+  - name: the same share, which divides to less in floats
     interval: 1m
     input_series:
       - series: 'headscale_node_update_delay_seconds_bucket{le="5.0", instance="hs:9090", job="headscale"}'
-        values: "0+57x40"
+        values: "0+323x40"
       - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
-        values: "0+60x40"
+        values: "0+340x40"
     alert_rule_test:
       - eval_time: 30m
         alertname: HeadscaleUpdatesSlow
         exp_alerts: []
+
+  - name: just over a twentieth of updates take over 5 seconds
+    interval: 1m
+    input_series:
+      - series: 'headscale_node_update_delay_seconds_bucket{le="5.0", instance="hs:9090", job="headscale"}'
+        values: "0+948x40"
+      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
+        values: "0+1000x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleUpdatesSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+            exp_annotations:
+              summary: "Only 94.8% of updates on hs:9090 arrive within 5s"
+              description: 'New devices, routes and policy changes reach nodes late. All nodes slow: look for a full CPU, slow writes or a slow map build. A few: clients on slow links draining their streams. Dashboard: "Update delay".'
 
   - name: without the 5 second bucket nothing is known
     interval: 1m
@@ -413,7 +465,7 @@ tests:
               job: headscale
             exp_annotations:
               summary: "OIDC logins fail on hs:9090"
-              description: 'Users come back from the OIDC provider, but Headscale cannot finish their login: the provider does not answer, refuses the client ID and secret or sends a bad token, or the user or node cannot be saved. The log has the cause. Dashboard: "Logins".'
+              description: 'Headscale cannot finish logins in the browser: the provider does not answer, refuses the client ID and secret or sends a bad token, or the user or node cannot be saved. Or too many logins wait at once. The log has the cause. Dashboard: "Logins".'
       - eval_time: 30m
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
@@ -452,7 +504,7 @@ tests:
               job: headscale
             exp_annotations:
               summary: "Node store writes on hs:9090 take 3s"
-              description: 'Logins and node changes wait for the in-memory node store, which rebuilds its snapshot for each batch of writes. Look for a full CPU, or a slow snapshot build in Write path time. Dashboard: "Write time".'
+              description: 'Logins and node changes wait for the in-memory node store, which rebuilds its snapshot for each batch of writes. Look for a full CPU, or a slow snapshot build in Write path time. The limit assumes the default tuning.node_store_batch_timeout. Dashboard: "Write time".'
 
   - name: the node store applies nothing
     interval: 1m

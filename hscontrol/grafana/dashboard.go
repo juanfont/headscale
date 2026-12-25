@@ -347,16 +347,21 @@ func service(b *dashboard.DashboardBuilder) {
 					"percentiles over all nodes and changes, and how long the "+
 					"oldest change still waiting has waited. p99 rising alone "+
 					"is a few slow nodes or large maps; all rising together is "+
-					"a server out of CPU or slow writes. Oldest "+
-					"waiting climbing while the percentiles stop is a stuck "+
-					"server: nothing is delivered to measure. Climbing alone "+
-					"is one node that takes changes slower than they come.",
+					"a server out of CPU or slow writes. Oldest waiting "+
+					"climbing with no deliveries, on the right axis, is a "+
+					"stuck server; with deliveries, it is a node that takes "+
+					"changes slower than they come.",
 				units.Seconds,
 				query(quantile("0.5", "", "headscale_node_update_delay_seconds"), "p50"),
 				query(quantile("0.95", "", "headscale_node_update_delay_seconds"), "p95"),
 				query(quantile("0.99", "", "headscale_node_update_delay_seconds"), "p99"),
 				query("max("+oldestWaiting+")", "oldest waiting"),
-			),
+				query(rate("", "headscale_mapresponse_delivered_total"), "deliveries"),
+			).OverrideByName("deliveries", []dashboard.DynamicConfigValue{
+				{Id: "unit", Value: units.OpsPerSecond},
+				{Id: "custom.axisPlacement", Value: "right"},
+				{Id: "custom.thresholdsStyle", Value: map[string]string{"mode": "off"}},
+			}),
 			worseAbove(updateDelayLimit*2/5, updateDelayLimit),
 		)).
 		WithPanel(stacked(
@@ -365,7 +370,7 @@ func service(b *dashboard.DashboardBuilder) {
 				"an expired, unknown or wrong key, or a login rejected or not "+
 				"finished in time; \"error\" is Headscale failing. \"OIDC "+
 				"error\" is a login that failed in the browser: the provider, "+
-				"or saving the user or node. "+
+				"saving the user or node, or too many logins at once. "+
 				"\"interactive ok\" is a login URL handed out; \"followup "+
 				"ok\" is a login done. A burst of \"refresh\" is nodes "+
 				"restarting.",
@@ -428,15 +433,15 @@ func sessions(b *dashboard.DashboardBuilder) {
 	b.WithRow(dashboard.NewRowBuilder("Sessions: do nodes stay connected?")).
 		WithPanel(graph(
 			"Connections and sessions",
-			"Ended noise connections (POST /ts2021) and ended map sessions per "+
-				"second. On a stable tailnet both stay low. Both climbing "+
+			"Noise upgrade requests (POST /ts2021), one per new connection, and "+
+				"ended map sessions per second. On a stable tailnet both stay low. Both climbing "+
 				"together is a reconnect storm: a proxy timing out streams, "+
 				"a network flap or a restart. \"cancelled\" sessions were "+
 				"replaced or stopped by Headscale, \"done\" ended by the client.",
 			units.RequestsPerSecond,
 			query(
 				rate("", "http_requests_total", `endpoint="POST /ts2021"`),
-				"ended: noise connection",
+				"noise upgrades",
 			),
 			query(
 				rate("reason", "headscale_mapresponse_ended_total"),

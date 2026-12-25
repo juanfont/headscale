@@ -85,18 +85,19 @@ var rules = []Rule{
 		),
 	},
 	{
-		// Watches a metric of Headscale's, not only up: a wrong job, or a
-		// version without these metrics, would leave every rule silent.
+		// A target that is gone has no up to compare with 0. One that is up
+		// without a metric of Headscale's is a wrong job, or a version these
+		// rules do not know: every other rule would stay silent.
 		Alert: "HeadscaleMissing",
-		Expr: "absent(" + metric("headscale_node_update_oldest_waiting_seconds") +
-			") unless on (job) " + metric("up") + " == 0",
+		Expr: "absent(" + metric("up") + ") or " + metric("up") +
+			" == 1 unless on (job, instance) " + oldestWaiting,
 		For:    "5m",
 		Labels: critical,
 		Annotations: about(
-			"Prometheus gets no Headscale metrics from the job {{ $labels.job }}",
-			"Every other Headscale alert is blind. The scrape job is gone or "+
-				"finds no target, or the rules were generated for another "+
-				"--job or another version of Headscale.",
+			"Prometheus gets no Headscale metrics from {{ $labels.job }} {{ $labels.instance }}",
+			"Every other Headscale alert is blind there. The scrape job is "+
+				"gone or finds no target, or the rules were generated for "+
+				"another --job or another version of Headscale.",
 		),
 	},
 	{
@@ -104,8 +105,14 @@ var rules = []Rule{
 		// without it.
 		Alert: "HeadscaleUnhealthy",
 		Expr: share(
-			rate("job, instance", "http_requests_total", health, `status=~"5.."`),
-			rate("job, instance", "http_requests_total", health),
+			rate(
+				"job, instance",
+				"http_requests_total",
+				health,
+				answered,
+				`status=~"5.."`,
+			),
+			rate("job, instance", "http_requests_total", health, answered),
 		) + " > 0.5",
 		For:    "5m",
 		Labels: critical,
@@ -117,19 +124,16 @@ var rules = []Rule{
 		Panel: "Errors by endpoint",
 	},
 	{
+		// Deliveries, not finished bundles: a node that takes changes slower
+		// than they come may never finish one.
 		Alert: "HeadscaleUpdatesStalled",
 		Expr: oldestWaiting + " > " + num(stalledLimit) + " and on (job, instance) " +
-			rate(
-				"job, instance",
-				"headscale_node_update_delay_seconds_bucket",
-				`le="+Inf"`,
-			) + " == 0",
+			rate("job, instance", "headscale_mapresponse_delivered_total") + " == 0",
 		For:    "5m",
 		Labels: critical,
 		Annotations: about(
 			"No node on {{ $labels.instance }} gets changes; one has waited {{ $value | humanizeDuration }}",
-			"New devices, routes and policy changes do not arrive. Update "+
-				"delay shows nothing then, as nothing is delivered. Look for a "+
+			"New devices, routes and policy changes do not arrive. Look for a "+
 				"stuck worker in the goroutine dump at /debug/pprof/goroutine.",
 		),
 		Panel: "Update delay",
@@ -148,10 +152,10 @@ var rules = []Rule{
 		Panel: "Update delay",
 	},
 	{
-		// Compares the fast share: 1 minus it rounds to just over the limit
-		// at the limit. Without the bucket there is no answer, not "all slow".
+		// The fast share, so that without the bucket there is no answer, not
+		// "all slow". Rounded, as float error would fire it at the limit.
 		Alert: "HeadscaleUpdatesSlow",
-		Expr: rate(
+		Expr: "round(" + rate(
 			"job, instance",
 			"headscale_node_update_delay_seconds_bucket",
 			`le=~"`+num(updateDelayLimit)+`|`+num(updateDelayLimit)+`.0"`,
@@ -159,7 +163,7 @@ var rules = []Rule{
 			"job, instance",
 			"headscale_node_update_delay_seconds_bucket",
 			`le="+Inf"`,
-		) + " < " + num(1-slowUpdateLimit),
+		) + ", 0.0001) < " + num(1-slowUpdateLimit),
 		For:    "10m",
 		Labels: warning,
 		Annotations: about(
@@ -222,10 +226,10 @@ var rules = []Rule{
 		Labels: warning,
 		Annotations: about(
 			"OIDC logins fail on {{ $labels.instance }}",
-			"Users come back from the OIDC provider, but Headscale cannot "+
-				"finish their login: the provider does not answer, refuses "+
+			"Headscale cannot finish logins in the browser: the provider does not answer, refuses "+
 				"the client ID and secret or sends a bad token, or the user or "+
-				"node cannot be saved. The log has the cause.",
+				"node cannot be saved. Or too many logins wait at once. The "+
+				"log has the cause.",
 		),
 		Panel: "Logins",
 	},
@@ -252,7 +256,8 @@ var rules = []Rule{
 			"Node store writes on {{ $labels.instance }} take {{ $value | humanizeDuration }}",
 			"Logins and node changes wait for the in-memory node store, which "+
 				"rebuilds its snapshot for each batch of writes. Look for a "+
-				"full CPU, or a slow snapshot build in Write path time.",
+				"full CPU, or a slow snapshot build in Write path time. The "+
+				"limit assumes the default tuning.node_store_batch_timeout.",
 		),
 		Panel: "Write time",
 	},

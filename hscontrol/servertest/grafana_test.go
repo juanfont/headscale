@@ -87,7 +87,7 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 
 			for _, m := range f.GetMetric() {
 				for _, l := range m.GetLabel() {
-					if l.GetName() == "endpoint" {
+					if f.GetName() == "http_requests_total" && l.GetName() == "endpoint" {
 						endpoints[l.GetValue()] = true
 					}
 				}
@@ -188,7 +188,8 @@ func histogram(series string) string {
 	return series
 }
 
-// expressions is every query of the dashboard b, and extra.
+// expressions is every query of the dashboard b, those of its dropdowns
+// included, and extra.
 func expressions(t *testing.T, b []byte, extra ...string) []string {
 	t.Helper()
 
@@ -200,7 +201,9 @@ func expressions(t *testing.T, b []byte, extra ...string) []string {
 		switch v := v.(type) {
 		case map[string]any:
 			for k, e := range v {
-				if s, ok := e.(string); ok && k == "expr" {
+				s, ok := e.(string)
+				if ok &&
+					(k == "expr" || k == "query" && strings.HasPrefix(s, "label_values(")) {
 					exprs = append(exprs, s)
 				}
 
@@ -225,13 +228,16 @@ func expressions(t *testing.T, b []byte, extra ...string) []string {
 func dashboardMetrics(t *testing.T, b []byte, extra ...string) map[string]bool {
 	t.Helper()
 
-	// Every query in the generator writes its metric with a selector.
-	name := regexp.MustCompile(`([a-zA-Z_:][a-zA-Z0-9_:]*)\{`)
+	// Every query in the generator writes its metric with a selector, or
+	// picks several by __name__.
+	name := regexp.MustCompile(`([a-zA-Z_:][a-zA-Z0-9_:]*)\{|__name__=~"([^"]*)"`)
 	used := map[string]bool{}
 
 	for _, e := range expressions(t, b, extra...) {
 		for _, m := range name.FindAllStringSubmatch(e, -1) {
-			used[m[1]] = true
+			for metric := range strings.SplitSeq(m[1]+m[2], "|") {
+				used[metric] = true
+			}
 		}
 	}
 
