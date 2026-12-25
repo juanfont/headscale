@@ -864,14 +864,7 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 		case "relogin", "restart":
 			if a.Kind == "restart" && a.Key == "" {
 				if step.Captures[a.Node].BackendState == "NeedsLogin" {
-					// Expired or deleted: the daemon comes back to an auth URL
-					// and reports nothing until someone logs it in.
-					err := r.clients[a.Node].Restart(ctx, r.hostinfo[a.Node].Clone())
-					if err != nil {
-						require.ErrorContains(t, err, "unexpected auth URL", step.Name)
-					}
-
-					r.awaitsLogin[a.Node] = err != nil
+					r.restartLoggedOut(ctx, t, step.Name, a.Node)
 
 					continue
 				}
@@ -1107,6 +1100,23 @@ func (r *stepReplay) relogin(
 	}
 
 	return cl.Relogin(ctx, r.keys[a.Key], a.Force, hi.Clone())
+}
+
+// restartLoggedOut restarts an expired or deleted node: its daemon comes back
+// to an auth URL and reports nothing until someone logs it in.
+func (r *stepReplay) restartLoggedOut(
+	ctx context.Context,
+	t *testing.T,
+	stepName, alias string,
+) {
+	t.Helper()
+
+	err := r.clients[alias].Restart(ctx, r.hostinfo[alias].Clone())
+	if err != nil {
+		require.ErrorContains(t, err, "unexpected auth URL", stepName)
+	}
+
+	r.awaitsLogin[alias] = err != nil
 }
 
 // daemon replays what a node's tailscaled or its CLI did.
