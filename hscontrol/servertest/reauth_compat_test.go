@@ -277,9 +277,9 @@ var reauthDiffers = map[string]map[string]string{
 		"node-one-key/ok-expired-first/ok-expired/peer-obs":    "valid; valid",
 	},
 	addressesBack: {
-		"node-approval/ap-last-login/ap-last/addresses":         "new, of the deleted device: IPv4 false, IPv6 false, node key true",
-		"node-key-gone/kg-del-login/kg-del/addresses":           "new, of the deleted device: IPv4 false, IPv6 false, node key true",
-		"node-key-gone/kg-del-user-login/kg-del-user/addresses": "new, of the deleted device: IPv4 false, IPv6 false, node key true",
+		"node-approval/ap-last-login/ap-last/addresses":         "new: IPv4 fresh, IPv6 fresh, node key reused",
+		"node-key-gone/kg-del-login/kg-del/addresses":           "new: IPv4 fresh, IPv6 fresh, node key reused",
+		"node-key-gone/kg-del-user-login/kg-del-user/addresses": "new: IPv4 fresh, IPv6 fresh, node key reused",
 	},
 	expiryFirst: {
 		"node-expired-gone/eg-user-login-none/eg-user/outcome": "refused",
@@ -1495,22 +1495,39 @@ func renderDevices(views []deviceView, first deviceView) string {
 	return fmt.Sprintf("devices %d, first kept %t", len(views), kept)
 }
 
-// renderKeptAddresses gives whether each device kept its addresses, and what a
-// new one has of the machine's oldest device, as last seen, when that is gone.
+// renderKeptAddresses gives whether each device kept its addresses, and which of
+// a new one's addresses and node key are those of the machine's oldest device,
+// as last seen, when that is gone.
 func renderKeptAddresses(
 	views []deviceView,
 	prev map[string]deviceView,
 	last deviceView,
 ) string {
-	gone := last.id != "" && !slices.ContainsFunc(
+	if slices.ContainsFunc(
 		views,
 		func(v deviceView) bool { return v.id == last.id },
-	)
+	) {
+		last = deviceView{}
+	}
 
-	reused := func(v deviceView, is4 bool) bool {
-		return slices.ContainsFunc(v.ips, func(addr netip.Addr) bool {
-			return addr.Is4() == is4 && slices.Contains(last.ips, addr)
-		})
+	from := func(reused bool) string {
+		if reused {
+			return "reused"
+		}
+
+		return "fresh"
+	}
+
+	address := func(v deviceView, is4 bool) string {
+		i := slices.IndexFunc(
+			v.ips,
+			func(addr netip.Addr) bool { return addr.Is4() == is4 },
+		)
+		if i < 0 {
+			return "absent"
+		}
+
+		return from(slices.Contains(last.ips, v.ips[i]))
 	}
 
 	return renderEach(views, func(v deviceView) string {
@@ -1521,15 +1538,13 @@ func renderKeptAddresses(
 			return "kept"
 		case had:
 			return "changed"
-		case gone:
-			return fmt.Sprintf(
-				"new, of the deleted device: IPv4 %t, IPv6 %t, node key %t",
-				reused(v, true),
-				reused(v, false),
-				v.nodeKey == last.nodeKey,
-			)
 		default:
-			return "new"
+			return fmt.Sprintf(
+				"new: IPv4 %s, IPv6 %s, node key %s",
+				address(v, true),
+				address(v, false),
+				from(v.nodeKey == last.nodeKey),
+			)
 		}
 	})
 }
