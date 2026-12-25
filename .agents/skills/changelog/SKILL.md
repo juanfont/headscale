@@ -124,6 +124,18 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 - An unknown OAuth scope is refused when a client is created. [#3424](https://github.com/juanfont/headscale/pull/3424)
 ```
 
+## Next version
+
+From the first pre-release of a minor version until its final release, `main` holds two sections: the release in progress and the next minor version.
+
+- Open `## <next minor>.0 (202x-xx-xx)` above the release section in the first commit on `main` after the first pre-release tag.
+- Put an entry in the release section only when the human wants its change in that release. Ask when the PR does not say.
+- Put every other entry in the next section. That section compares with the release in progress: a change to something the release ships is a new entry there, never an edit or a removal in the release section.
+- Before each release, make the release section on `main` say exactly what the release ships: the release branch with the picks of its PR. Check with `git log <last pre-release tag of this minor>..<tip of that PR>`, and with the section at that tag.
+- Move the entry of a change that is not in the release to the next section. When that change edited or removed text in the release section, put the text back. Move the entry of a picked change to the release section. Never keep an entry in both.
+- When you empty the pre-release block after a tag, keep the lines of changes that the tag does not have.
+- Copy only the release section to the release branch. The next section stays on `main`.
+
 ## Late PRs
 
 - Rebase on `main` of `juanfont/headscale` before each edit pass.
@@ -132,6 +144,6 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 
 ## Check before you commit
 
-Run `bash tools/changelog-check.sh`. It checks the newest section for issue links, entries without a PR and words we do not use. Propose a fix for each line it prints.
+Run `bash tools/changelog-check.sh`. It checks the newest section and every section without a date for issue links, entries without a PR and words we do not use. Propose a fix for each line it prints.
 
 Then run `prek run --files CHANGELOG.md`. The commit hook runs both.

@@ -2,9 +2,10 @@ name: Nightly Integration
 
 # test-integration.yaml only runs on pull requests, so a branch nobody is
 # working on is never tested, while Tailscale `head` and `unstable` keep
-# moving under it. This runs the suite on main and on the latest stable
-# release's branch; a failure there is the advance warning that an upcoming
-# client breaks a released Headscale.
+# moving under it. This runs the suite on main, on the latest stable
+# release's branch and on the newest release branch, which is another one while
+# a minor is in pre-release; a failure there is the advance warning that an
+# upcoming client breaks a released Headscale.
 #
 # A schedule only fires from the default branch, so this dispatches each
 # branch's own copy of the workflow: the branch must carry
@@ -30,6 +31,8 @@ jobs:
       # latest excludes prereleases, so a new minor takes over when it ships
       # and the previous one drops out, with nothing to edit here.
       - name: Dispatch the integration suite
+        # Named, so that pipefail is on: a failed lookup must not drop a branch.
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -42,8 +45,10 @@ jobs:
             echo "::error::cannot read a minor version from latest release '$tag'"
             exit 1
           fi
+          newest=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/heads/release-branch/" \
+            --jq '.[].ref' | sed 's|^refs/heads/||' | sort -V | tail -n1)
           status=0
-          for branch in main "release-branch/$minor"; do
+          for branch in $(printf '%s\n' main "release-branch/$minor" "$newest" | sort -u); do
             gh workflow run test-integration.yaml --ref "$branch" -f "report=$REPORT" || status=1
           done
           exit "$status"

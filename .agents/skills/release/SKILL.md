@@ -24,28 +24,30 @@ The human owns the release. You prepare each step and ask before every step that
 ## Branches
 
 - Create `release-branch/<minor>` at the first pre-release of a minor version.
-- Until the final release, only fast-forward the branch to `main`. All work lands on `main` first.
-- After the final release, the branch takes backports only. `main` moves on.
+- From then on, the branch takes backports only: cherry-picks of commits already on `main`. Never merge or fast-forward `main` into it. All work lands on `main` first, and `main` moves on to the next minor version.
+- Only the release commit is made on the branch: the docs version and the changelog section.
+- A release runs the tools and workflows of its own branch. Pick changes to them too.
 - Tag only the tip of a release branch.
 
 ## Every release
 
-1. Fetch the remote. Check that CI is green on the commit to release.
-2. Prepare the commit on `main` (or on the release branch for a patch):
+1. Fetch the remote. Agree with the human which commits the release takes.
+2. Prepare the release in a PR. The first pre-release goes to `main`. Every other release goes to the release branch, as `release-branch/0.30: prepare <version>`:
+   - Cherry-pick the backports with `git cherry-pick -x`. Leave `CHANGELOG.md` out of each pick.
    - Set `extra.headscale.version` in `mkdocs.yml` to the version without `v`.
-   - Update `CHANGELOG.md` as the release kind below says.
-3. Fast-forward the release branch to that commit and push it. Ask first.
-4. Run `RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass.
+   - Update `CHANGELOG.md` as the release kind below says. For a later pre-release and the final release, first correct the section on `main`, then copy it to the branch (see "Next version" in the changelog skill).
+3. After the merge, fetch and check out the tip of the branch the PR went to: the merge gave the commits new IDs. Check that the tip is the merge commit of the PR (`gh pr view <PR> --json mergeCommit`), that CI was green on the PR and that its base did not move. Stop and ask when one is not so. For the first pre-release, create the release branch at that commit and push it. Ask first.
+4. Run `git fetch <remote> --tags && RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass immediately before the tag push: the push itself moves the container and docs aliases, before you publish the release.
 5. Create the tag on the tip of the release branch and push it. Ask first.
 6. Watch the Release action: `gh run watch` on the run for the tag. Read the log if it fails.
 7. Write the release text into the draft (see "Release text").
 8. Check the draft and recheck contributors immediately before asking to publish (see "Check"). Publish only after approval.
-9. Do the follow-up of the release kind.
+9. Do the follow-up of the release kind. Set the docs version on `main` too, unless `main` has a newer one.
 
 ## First pre-release of a minor (alpha.1)
 
 - Changelog: the heading stays `## 0.30.0 (202x-xx-xx)`. No "Changes since" block.
-- Create the release branch at the commit.
+- Right after the tag push: open the next version section in the first commit on `main`. See "Next version" in the changelog skill.
 - Release text: the whole section.
 
 ## Later pre-release (beta.1, rc.1)
@@ -58,8 +60,8 @@ The human owns the release. You prepare each step and ask before every step that
 
 - Changelog: delete the "Changes since" block. Set the date in the heading.
 - Release text: the whole section.
+- Follow-up: correct the section on `main` once more against the tag, for entries that came after the copy. Then set the date and delete the block there too.
 - Follow-up: check that the docs deployed as `stable` and that the containers have `latest`.
-- Follow-up: add the heading of the next version on `main` with the first entry that needs it.
 
 ## Patch release (0.30.1)
 

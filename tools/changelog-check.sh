@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Checks the newest section of CHANGELOG.md against the rules in
+# Checks the newest section of CHANGELOG.md, and every section not yet
+# released (the next version opens above the one in progress), against the rules in
 # .agents/skills/changelog/SKILL.md that a pattern can find.
 set -euo pipefail
 
-section=$(awk '/^## /{n++} n==1{print NR": "$0}' CHANGELOG.md)
+section=$(awk '/^## /{n++; p = n == 1 || /\(202x-xx-xx\)/} p{print NR": "$0}' CHANGELOG.md)
 status=0
 
 report() {
@@ -16,7 +17,7 @@ report() {
 report 'link the pull request, not the issue' \
     "$(grep '/issues/' <<< "$section" || true)"
 report 'entry without a pull request link' \
-    "$(awk '/^[0-9]+: ### /{b = $0 ~ /^[0-9]+: ### (BREAKING|Changes)( |$)/} b&&/^[0-9]+: - /&&!/\/pull\//' <<< "$section")"
+    "$(awk '/^[0-9]+: ## /{b = 0} /^[0-9]+: ### /{b = $0 ~ /^[0-9]+: ### (BREAKING|Changes)( |$)/} b&&/^[0-9]+: - /&&!/\/pull\//' <<< "$section")"
 report 'word the changelog does not use' \
     "$(grep -i 'unreleased\|e\.g\.\|pre-auth key\|Tailscale SaaS' <<< "$section" || true)"
 exit "$status"
