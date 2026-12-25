@@ -36,7 +36,7 @@ The human owns the release. You prepare each step and ask before every step that
    - Cherry-pick the backports with `git cherry-pick -x`. Leave `CHANGELOG.md` out of each pick.
    - Set `extra.headscale.version` in `mkdocs.yml` to the version without `v`.
    - Update `CHANGELOG.md` as the release kind below says. For a later pre-release and the final release, first correct the section on `main`, then copy it to the branch (see "Next version" in the changelog skill).
-3. After the merge, fetch and check out the tip of the branch the PR went to: the merge gave the commits new IDs. Check that the tip is the last commit of the PR, that CI was green on the PR and that its base did not move. Stop and ask when one is not so. For the first pre-release, create the release branch at that commit and push it. Ask first.
+3. After the merge, fetch and check out the tip of the branch the PR went to: the merge gave the commits new IDs. Check that the tip is the merge commit of the PR (`gh pr view <PR> --json mergeCommit`), that CI was green on the PR and that its base did not move. Stop and ask when one is not so. For the first pre-release, create the release branch at that commit and push it. Ask first.
 4. Run `git fetch <remote> --tags && RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass immediately before the tag push: the push itself moves the container and docs aliases, before you publish the release.
 5. Create the tag on the tip of the release branch and push it. Ask first.
 6. Watch the Release action: `gh run watch` on the run for the tag. Read the log if it fails.
