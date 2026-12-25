@@ -6,6 +6,7 @@ import (
 
 	hsdb "github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"tailscale.com/tailcfg"
@@ -305,4 +306,94 @@ func TestSharedNodeKeyOfTwoMachinesStaysWithTheFirst(t *testing.T) {
 		peers,
 		[]types.NodeID{first.ID(), copied.ID(), blankA.ID(), blankB.ID()},
 	)
+}
+
+// TestLoginOnASharedNodeKeyHoldsIt: another user's browser login on a machine
+// whose node holds the node key the client sends gives that user a node of its
+// own on the key. The login holds the key from then on, also over a restart
+// before the new node ever polled; peers see the new node alone.
+func TestLoginOnASharedNodeKeyHoldsIt(t *testing.T) {
+	for _, method := range []string{util.RegisterMethodCLI, util.RegisterMethodOIDC} {
+		t.Run(method, func(t *testing.T) {
+			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+
+			s, err := NewState(t.Context(), cfg)
+			require.NoError(t, err)
+
+			alice := s.CreateUserForTest("alice")
+			bob := s.CreateUserForTest("bob")
+			carol := s.CreateUserForTest("carol")
+			require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+
+			_, err = s.SetPolicy(
+				[]byte(`{"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]}`),
+			)
+			require.NoError(t, err)
+
+			pak, err := s.CreatePreAuthKey(carol.TypedID(), true, false, nil, nil)
+			require.NoError(t, err)
+
+			observer, err := registerWithKey(s, pak.Key)
+			require.NoError(t, err)
+
+			nk, mk := key.NewNode().Public(), key.NewMachine().Public()
+			login := func(user *types.User) types.NodeView {
+				id := types.MustAuthID()
+				require.NoError(t, s.SetAuthCacheEntry(
+					id,
+					types.NewRegisterAuthRequest(&types.RegistrationData{
+						MachineKey: mk,
+						NodeKey:    nk,
+						Hostname:   "laptop",
+						Hostinfo:   &tailcfg.Hostinfo{Hostname: "laptop"},
+					}),
+				))
+
+				nv, _, err := s.HandleNodeFromAuthPath(
+					id,
+					types.UserID(user.ID),
+					nil,
+					method,
+				)
+				require.NoError(t, err)
+
+				return nv
+			}
+
+			alices := login(alice)
+			bobs := login(bob)
+
+			holds := func(when string) {
+				holder, ok := s.GetNodeByNodeKey(nk)
+				require.True(t, ok)
+				assert.Equal(
+					t,
+					bobs.ID(),
+					holder.ID(),
+					"%s: the login holds the key",
+					when,
+				)
+
+				var peers []types.NodeID
+				for _, p := range s.ListPeers(observer.ID()).All() {
+					peers = append(peers, p.ID())
+				}
+
+				if alices.ID() != bobs.ID() {
+					assert.NotContains(t, peers, alices.ID(), when)
+				}
+
+				assert.Contains(t, peers, bobs.ID(), when)
+			}
+
+			holds("running")
+			require.NoError(t, s.Close())
+
+			s, err = NewState(t.Context(), cfg)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = s.Close() })
+
+			holds("after a restart")
+		})
+	}
 }
