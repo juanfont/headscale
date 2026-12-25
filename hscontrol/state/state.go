@@ -5380,14 +5380,24 @@ func (s *State) HandleNodeFromPreAuthKey(
 		return nv, c, err
 	}
 
+	// A key of another owner logged in another node: the expiry is not
+	// this node's to take.
+	if err == nil && nv.ID() != n.ID() {
+		return nv, c, nil
+	}
+
 	keyRefused := errors.Is(err, gorm.ErrRecordNotFound) || isPAKError(err)
 	if err != nil && !keyRefused || err == nil && !earlier {
 		return nv, c, err
 	}
 
-	fwd, fc, err := s.BringNodeExpiryForward(n.ID(), regReq.NodeKey, regReq.Expiry)
+	fwd, fc, fwdErr := s.BringNodeExpiryForward(n.ID(), regReq.NodeKey, regReq.Expiry)
+	// An earlier end set meanwhile, an admin's, stands; the first answer goes.
+	if errors.Is(fwdErr, ErrExpiryExtension) {
+		return nv, c, err
+	}
 
-	return fwd, c.Merge(fc), err
+	return fwd, c.Merge(fc), fwdErr
 }
 
 // isPAKError says whether err is an auth key's refusal.
