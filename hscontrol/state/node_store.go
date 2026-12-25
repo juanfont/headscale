@@ -79,7 +79,7 @@ var (
 		Namespace: prometheusNamespace,
 		Name:      "nodestore_batch_size",
 		Help:      "Size of NodeStore write batches",
-		Buckets:   []float64{1, 2, 5, 10, 20, 50, 100},
+		Buckets:   []float64{1, 2, 5, 10, 20, 50, 100, 200, 500, 1000},
 	})
 	nodeStoreBatchDuration = promauto.NewHistogram(prometheus.HistogramOpts{
 		Namespace: prometheusNamespace,
@@ -384,7 +384,7 @@ func (s *NodeStore) UpdateNode(
 	timer := prometheus.NewTimer(nodeStoreOperationDuration.WithLabelValues("update"))
 	defer timer.ObserveDuration()
 
-	s.UpdateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn})
+	s.updateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn}, nil)
 
 	nodeStoreOperations.WithLabelValues("update").Inc()
 
@@ -420,24 +420,26 @@ func (s *NodeStore) UpdateNodeDiff(
 // would change the election outcome — e.g. the HA prober applying
 // concurrent probe-timeout results.
 func (s *NodeStore) UpdateNodes(updates map[types.NodeID]UpdateNodeFunc) {
-	s.updateNodes(updates, nil)
-}
+	if len(updates) == 0 {
+		return
+	}
 
-// updateNodes queues updates as one batch entry and waits for it, filling pre
-// when it is non-nil.
-func (s *NodeStore) updateNodes(
-	updates map[types.NodeID]UpdateNodeFunc,
-	pre map[types.NodeID]types.NodeView,
-) {
 	timer := prometheus.NewTimer(
 		nodeStoreOperationDuration.WithLabelValues("update_multi"),
 	)
 	defer timer.ObserveDuration()
 
-	if len(updates) == 0 {
-		return
-	}
+	s.updateNodes(updates, nil)
 
+	nodeStoreOperations.WithLabelValues("update_multi").Inc()
+}
+
+// updateNodes queues updates as one batch entry and waits for it, filling pre
+// when it is non-nil. Callers time and count it, each write once.
+func (s *NodeStore) updateNodes(
+	updates map[types.NodeID]UpdateNodeFunc,
+	pre map[types.NodeID]types.NodeView,
+) {
 	w := work{
 		op:           updateMulti,
 		multiUpdates: updates,
@@ -457,8 +459,6 @@ func (s *NodeStore) updateNodes(
 
 	<-w.result
 	nodeStoreQueueDepth.Dec()
-
-	nodeStoreOperations.WithLabelValues("update_multi").Inc()
 }
 
 // DeleteNode removes a node from the store by its ID and returns its peers

@@ -19,6 +19,7 @@ import (
 	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"pgregory.net/rapid"
@@ -3644,4 +3645,73 @@ func TestIndexDoesNotPinOldSnapshot(t *testing.T) {
 
 		return old.Value() == nil
 	}, 5*time.Second, 10*time.Millisecond)
+}
+
+// The mean write time counts every queued write once, whichever method
+// queued it.
+func TestNodeStoreTimesEachWriteOnce(t *testing.T) {
+	store := NewNodeStore(nil, allowAllPeersFunc, 1, TestBatchTimeout)
+
+	store.Start()
+	defer store.Stop()
+
+	writes := func() uint64 {
+		families, err := prometheus.DefaultGatherer.Gather()
+		require.NoError(t, err)
+
+		var n uint64
+
+		for _, f := range families {
+			if f.GetName() != "headscale_nodestore_operation_duration_seconds" {
+				continue
+			}
+
+			for _, m := range f.GetMetric() {
+				op := m.GetLabel()[0].GetValue()
+				if !strings.HasPrefix(op, "get") && !strings.HasPrefix(op, "list") {
+					n += m.GetHistogram().GetSampleCount()
+				}
+			}
+		}
+
+		return n
+	}
+
+	rename := func(n *types.Node) { n.Hostname = "renamed" }
+
+	for _, tt := range []struct {
+		name  string
+		write func()
+		want  uint64
+	}{
+		{
+			name:  "PutNode",
+			write: func() { store.PutNode(types.Node{ID: 1}) },
+			want:  1,
+		},
+		{
+			name:  "UpdateNode",
+			write: func() { store.UpdateNode(1, rename) },
+			want:  1,
+		},
+		{
+			name:  "UpdateNodeDiff",
+			write: func() { store.UpdateNodeDiff(1, rename) },
+			want:  1,
+		},
+		{
+			name:  "UpdateNodes",
+			write: func() { store.UpdateNodes(map[types.NodeID]UpdateNodeFunc{1: rename}) },
+			want:  1,
+		},
+		{
+			name:  "UpdateNodes of none",
+			write: func() { store.UpdateNodes(nil) },
+		},
+	} {
+		before := writes()
+
+		tt.write()
+		require.Equal(t, tt.want, writes()-before, tt.name)
+	}
 }
