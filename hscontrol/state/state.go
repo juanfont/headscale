@@ -338,10 +338,10 @@ type State struct {
 	persistMu sync.Mutex
 
 	// persistRetry holds, under persistRetryMu, the nodes whose expiry the
-	// NodeStore has and the database did not take; see
-	// [State.RetryNodePersists]. persistRetryLogged is when a retry that
+	// NodeStore has and the database did not take, with the columns to write;
+	// see [State.RetryNodePersists]. persistRetryLogged is when a retry that
 	// failed was last logged.
-	persistRetry       map[types.NodeID]struct{}
+	persistRetry       map[types.NodeID][]string
 	persistRetryLogged time.Time
 	persistRetryMu     sync.Mutex
 
@@ -2221,7 +2221,12 @@ func (s *State) updateNodeExpiry(
 	_, err = s.persistNode(n)
 	if err != nil {
 		if !errors.Is(err, ErrNodeNotInNodeStore) {
-			s.retryPersist(nodeID)
+			cols := []string{"Expiry", "KeyExpiryDisabled"}
+			if nameChanged {
+				cols = append(cols, "GivenName")
+			}
+
+			s.retryPersist(nodeID, cols)
 		}
 
 		c := nodeWriteFailed(nodeID, s.policyChangeSince(genBefore).Merge(recompute))
@@ -2255,18 +2260,21 @@ func (s *State) updateNodeExpiry(
 // persistRetryLogEvery is how often a retry that keeps failing is logged.
 const persistRetryLogEvery = time.Minute
 
-// retryPersist has [State.RetryNodePersists] write node id again: its
-// expiry is in the NodeStore and not in the database, so a restart would
-// undo it.
-func (s *State) retryPersist(id types.NodeID) {
+// retryPersist has [State.RetryNodePersists] write the columns cols of node
+// id again, beside those an earlier failure left: its expiry is in the
+// NodeStore and not in the database, so a restart would undo it. Only the
+// columns the failed write owns: the others may have a write of their own.
+func (s *State) retryPersist(id types.NodeID, cols []string) {
 	s.persistRetryMu.Lock()
 	defer s.persistRetryMu.Unlock()
 
 	if s.persistRetry == nil {
-		s.persistRetry = make(map[types.NodeID]struct{})
+		s.persistRetry = make(map[types.NodeID][]string)
 	}
 
-	s.persistRetry[id] = struct{}{}
+	merged := append(s.persistRetry[id], cols...)
+	slices.Sort(merged)
+	s.persistRetry[id] = slices.Compact(merged)
 }
 
 // RetryNodePersists writes again each node whose expiry write failed, as
@@ -2282,20 +2290,20 @@ func (s *State) RetryNodePersists() {
 
 	var failed error
 
-	for id := range ids {
+	for id, cols := range ids {
 		nv, ok := s.nodeStore.GetNode(id)
 		if !ok {
 			continue
 		}
 
-		_, err := s.persistNode(nv)
+		_, err := s.persistNodeWith(nv, cols, nil)
 		if err == nil || errors.Is(err, ErrNodeNotInNodeStore) {
 			continue
 		}
 
 		failed = err
 
-		s.retryPersist(id)
+		s.retryPersist(id, cols)
 	}
 
 	if failed == nil {

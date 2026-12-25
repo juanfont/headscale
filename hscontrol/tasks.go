@@ -181,8 +181,6 @@ func (h *Headscale) scheduledTasks(ctx context.Context) {
 				h.Change(c)
 			}
 
-			h.state.RetryNodePersists()
-
 			if changed {
 				log.Trace().
 					Interface("changes", expiredNodeChanges).
@@ -193,6 +191,9 @@ func (h *Headscale) scheduledTasks(ctx context.Context) {
 					h.Change(nodeChange)
 				}
 			}
+
+			// After the expiries are sent: a retry waits on the database.
+			h.state.RetryNodePersists()
 
 		case records, ok := <-extraRecordsUpdate:
 			if !ok {

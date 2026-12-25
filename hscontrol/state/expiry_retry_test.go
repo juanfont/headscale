@@ -242,7 +242,7 @@ func TestExpiryRetryHoldsNoLockOverAWrite(t *testing.T) {
 		added := make(chan struct{})
 
 		go func() {
-			s.retryPersist(other)
+			s.retryPersist(other, []string{"Expiry"})
 			close(added)
 		}()
 
@@ -260,5 +260,38 @@ func TestExpiryRetryHoldsNoLockOverAWrite(t *testing.T) {
 
 		require.Contains(t, s.persistRetry, other, "the node that failed meanwhile stays")
 		require.NotContains(t, s.persistRetry, id, "the retried node is stored")
+	})
+}
+
+// TestExpiryRetryWritesItsOwnColumns: the retry writes the expiry, and the
+// name a patch changed with it, never a column another write owns.
+func TestExpiryRetryWritesItsOwnColumns(t *testing.T) {
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
+
+		s, id := retryNode(t, cfg)
+		down := failNodeWrites(t, s)
+
+		down.Store(true)
+
+		name := "renamed"
+		past := time.Now().Add(-time.Hour).UTC()
+		_, _, err := s.PatchNode(id, "", NodePatch{Name: &name, Expiry: &past})
+		require.ErrorIs(t, err, errNodeWriteDown)
+
+		down.Store(false)
+
+		// A column the expiry write does not own, stored by its own write.
+		require.NoError(t, s.db.DB.Model(&types.Node{}).Where("id = ?", id).
+			UpdateColumn("hostname", "elsewhere").Error)
+
+		s.RetryNodePersists()
+
+		var row types.Node
+		require.NoError(t, s.db.DB.First(&row, id).Error)
+		require.NotNil(t, row.Expiry)
+		require.WithinDuration(t, past, *row.Expiry, time.Millisecond)
+		require.Equal(t, name, row.GivenName, "the name of the same patch")
+		require.Equal(t, "elsewhere", row.Hostname, "another write's column")
 	})
 }
