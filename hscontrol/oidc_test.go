@@ -3395,6 +3395,8 @@ func TestOIDCBrokenProviderIsNoDenial(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			// First, as the servers read the logger until their cleanup.
+			logged := captureLog(t, zerolog.TraceLevel)
 			b := newOIDCBrowser(t)
 			b.client.Transport = tt.transport
 
@@ -3405,7 +3407,6 @@ func TestOIDCBrokenProviderIsNoDenial(t *testing.T) {
 
 			b.idp.QueueUser(tt.user)
 
-			logged := captureLog(t, zerolog.TraceLevel)
 			before := counterValue(t, "headscale_oidc_login_errors_total")
 			_, registerURL := b.pendingNode(t)
 			status, _, body := b.get(t, registerURL)
