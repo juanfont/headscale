@@ -30,12 +30,12 @@ The human owns the release. You prepare each step and ask before every step that
 
 ## Every release
 
-1. Fetch the remote. Check that CI is green on the commit to release.
+1. Fetch the remote.
 2. Prepare the commit on `main` (or on the release branch for a patch):
    - Set `extra.headscale.version` in `mkdocs.yml` to the version without `v`.
    - Update `CHANGELOG.md` as the release kind below says.
-3. Fast-forward the release branch to that commit and push it. Ask first.
-4. Run `RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass.
+3. Check that CI is green on that commit. Fast-forward the release branch to it and push it. Ask first. A patch commit reaches the branch through its PR.
+4. Run `git fetch <remote> --tags && RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass immediately before the tag push: the push itself moves the container and docs aliases, before you publish the release.
 5. Create the tag on the tip of the release branch and push it. Ask first.
 6. Watch the Release action: `gh run watch` on the run for the tag. Read the log if it fails.
 7. Write the release text into the draft (see "Release text").
@@ -67,39 +67,28 @@ The human owns the release. You prepare each step and ask before every step that
 - Cherry-pick backports with `git cherry-pick -x`. Adapt them to the branch's API in the same commit.
 - Never bring a newer minor's feature or API change to make a backport or an update fit. Ask when a fix needs more than a small change.
 - Changelog: a new section `## 0.30.1 (date)` on the release branch. Keep `(202x-xx-xx)` until the release day is set.
-- Set `extra.headscale.version` in `mkdocs.yml` on the release branch to `0.30.1`.
-- Check before the tag: `git show <remote>/release-branch/0.30:mkdocs.yml | grep version:` prints the new version.
 - Stop and ask when a newer minor is already released. The guard refuses the tag, because `latest` would move back.
 - Follow-up: copy the section to `main`: `CHANGELOG: add 0.30.1`. Set the mkdocs version on `main` too, unless `main` documents a newer minor.
 
 ### Security updates
 
 - Read the Go release notes at `https://go.dev/doc/devel/release`. Use the newest patch of the branch's Go minor.
-- When nixpkgs lacks that Go, override `go` in the branch's flake with the go.dev source tarball. Say why in one comment.
-- Change every Go pin together: the `go` directive in `go.mod`, the `Dockerfile`s, `cmd/hi` and `AGENTS.md`. Find them with `grep -rn <old version>`.
-- Update modules to the versions on `main` where they build on the branch. Keep `tailscale.com` on the newest patch of the branch's Tailscale minor.
+- Change every Go pin together. Find them with `git grep -nF '<old version>'`. When the branch has `tools/bump`, `go run ./tools/bump verify` must pass.
+- When the branch takes Go from nixpkgs and nixpkgs lacks that version, override `go` in the flake with the go.dev source tarball. Say why in one comment.
+- Update modules to the versions on `main` where they build on the branch. Some modules move only together: follow `tools/bump/AGENTS.md` on `main` and the notes in the branch's `go.mod`. Keep `tailscale.com` on the newest patch of the branch's Tailscale minor.
 - Leave out a module whose update pulls a newer `tailscale.com` minor. Say so in the PR.
 - Run `go run golang.org/x/vuln/cmd/govulncheck@latest -show verbose ./...`. Update each module that has a fix, indirect ones too. List the findings without a fix in the PR.
-- Run `go run ./cmd/vendorhash update` after each `go.mod` change.
+- Run `go run ./cmd/vendorhash update` after each change of `go.mod` or `go.sum`.
 - Run the unit tests and `nix build`. Check the Go version of the binary with `go version <binary>`.
 
 ## Patch of an older minor (0.29.9 while 0.30 is in pre-release)
 
-- Read the skills on `main`. The release branch does not have them.
-- Check what the branch's Release action and `.goreleaser.yml` do before the tag. Its guards can be fewer than those on `main`. Tell the human which guards run and which do not.
-- `tools/release-check.sh tag` does not exist on older branches. Run the checks it makes by hand: the tag is on the tip of the release branch, and the tree is clean.
-- Check for a newer stable release immediately before you push the tag. The push itself moves `latest`, `stable` and the docs, before the GitHub release is published:
-
-  ```console
-  $ git fetch <remote> --tags
-  $ git tag --list 'v[0-9]*' | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n1
-  ```
-
-  When it prints a version newer than your tag, stop and ask. Do not push the tag.
-
-- Check the containers after the action. They have `latest` and `stable`.
-- Publish with `gh release edit <tag> --draft=false --latest`. Repeat the check first: when a newer stable version came out after the tag, stop and ask.
-- Follow-up on `main`: put the section below the newer minor's section, above the previous patch of the same minor. Take what the patch shipped out of the newer minor's section, as the changelog skill says. Do not change the mkdocs version on `main`.
+- Use the skills and the tools of `main`. The release branch has old ones or none.
+- Tell the human which guards the branch's Release action and `.goreleaser.yml` run, and which they lack.
+- Run `tools/changelog-check.sh` and the guard of step 4 from a checkout of `main`, with the release branch as the working directory: `bash <main checkout>/tools/release-check.sh tag <tag>`.
+- The guard refuses the tag when a newer stable version is out, because `latest`, `stable` and the docs would move back. Stop and ask.
+- Run step 4 again before you publish. Then publish with `gh release edit <tag> --draft=false --latest`.
+- Follow-up on `main`: put the section below the newer minor's section, above the previous patch of the same minor. Take what the patch shipped out of the newer minor's section, as the changelog skill says.
 
 ## Release text
 
@@ -139,9 +128,9 @@ Build the list from public evidence. Keep source links for review.
 
 - Repeat the contributor lookup against the exact tag and fresh GitHub activity. Reconcile late reports, reviews and testing with the draft. If the list changes, update the draft and repeat the check.
 - Read back the draft with `gh release view <tag> --json body`. Verify one Contributors section immediately before Upgrade and the complete alphabetical list inline or in the linked asset. Each human appears once. Check for bots and unresolved identities before asking to publish.
-- The draft has the binaries, the deb packages, `checksums.txt` and `headscale-nixos-options.nix`.
+- The draft has the binaries, the deb packages, `checksums.txt` and the extra files that `.goreleaser.yml` lists at the tag.
 - A pre-release is marked as a pre-release. Its containers have `unstable`, not `latest`.
-- A final release has containers with `latest` and `stable`.
+- A final or patch release has containers with `latest` and `stable`.
 
 ## When a step fails
 
