@@ -39,12 +39,6 @@ func rate(by, name string, matchers ...string) string {
 	return sumBy(by, "rate("+metric(name, matchers...)+rateWin+")")
 }
 
-// increase is how much a counter grew in the window, summed by the given
-// labels.
-func increase(by, name string, matchers ...string) string {
-	return sumBy(by, "increase("+metric(name, matchers...)+rateWin+")")
-}
-
 func sumBy(by, expr string) string {
 	if by == "" {
 		return "sum(" + expr + ")"

@@ -38,13 +38,20 @@ const alertWin = "[5m]"
 
 // errorWin is the window of the rules that count errors, for the share and
 // the count alike. Long, so that a quiet server's rare failures add up. The
-// rules hold only for [errorHold]: a longer hold would start over whenever the
-// count drops.
+// rules have no hold: it would start over whenever the count drops.
 const errorWin = "[30m]"
 
-// errorHold outlasts the first evaluation of a new target, where increase
-// extrapolates two samples to more errors than there were.
-const errorHold = "1m"
+// errorCount is how many errors a counter saw in the window. increase guesses
+// up to one and a half scrapes beyond the samples; from eight samples on, that
+// can no longer lift a count to the next of the limits below.
+func errorCount(by, name string, matchers ...string) string {
+	series := metric(name, matchers...) + rateWin
+
+	return sumBy(
+		by,
+		"increase("+series+") and count_over_time("+series+") >= 8",
+	)
+}
 
 // over is expr with win for its rate window.
 func over(win, expr string) string {
@@ -187,7 +194,7 @@ var rules = []Rule{
 		Expr: over(
 			errorWin,
 			rounded(apiErrors("job, instance"))+" > "+num(serverErrorLimit)+
-				" and "+increase(
+				" and "+errorCount(
 				"job, instance",
 				"http_requests_total",
 				served,
@@ -195,7 +202,6 @@ var rules = []Rule{
 				serverError,
 			)+" >= 5",
 		),
-		For:    errorHold,
 		Labels: warning,
 		Annotations: about(
 			"Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of HTTP requests",
@@ -209,12 +215,11 @@ var rules = []Rule{
 		// login fails.
 		Alert: "HeadscaleLoginErrors",
 		Expr: over(errorWin, rounded(loginErrors("job, instance, kind"))+" > "+
-			num(serverErrorLimit)+" and "+increase(
+			num(serverErrorLimit)+" and "+errorCount(
 			"job, instance, kind",
 			"headscale_register_requests_total",
 			`result="error"`,
 		)+" >= 3"),
-		For:    errorHold,
 		Labels: warning,
 		Annotations: about(
 			"Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of {{ $labels.kind }} requests",
@@ -227,11 +232,10 @@ var rules = []Rule{
 		// The node only sees its login time out, so these are missing from
 		// headscale_register_requests_total.
 		Alert: "HeadscaleOIDCErrors",
-		Expr: over(errorWin, increase(
+		Expr: over(errorWin, errorCount(
 			"job, instance",
 			"headscale_oidc_login_errors_total",
 		)+" >= 3"),
-		For:    errorHold,
 		Labels: warning,
 		Annotations: about(
 			"OIDC logins fail on {{ $labels.instance }}",

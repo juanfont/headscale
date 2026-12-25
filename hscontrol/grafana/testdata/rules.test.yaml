@@ -519,17 +519,16 @@ tests:
         alertname: HeadscaleLoginErrors
         exp_alerts: []
 
-  - name: a new target with fewer errors than the limits
-    # First scraped at 35s, then every 15s: off the evaluation, so increase
-    # extrapolates.
+  - name: fewer errors than the limits, scraped every 15s
+    # Scrapes fall between evaluations here and below, so increase guesses.
     interval: 5s
     input_series:
       - series: 'http_requests_total{endpoint="POST /ts2021", status="500", instance="hs:9090", job="headscale"}'
-        values: "_x7 1 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4"
+        values: "_x7 1 _x2 4 _x2 4 _x2 4 _x2 4 _x2 4 _x2 4 _x2 4 _x2 4 _x2 4 _x2 4 _x2 4"
       - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
-        values: "_x7 0 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2"
+        values: "_x7 0 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2"
       - series: 'headscale_oidc_login_errors_total{instance="hs:9090", job="headscale"}'
-        values: "_x7 0 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2"
+        values: "_x7 0 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2 _x2 2"
     alert_rule_test:
       - eval_time: 1m
         alertname: HeadscaleServerErrors
@@ -540,13 +539,33 @@ tests:
       - eval_time: 1m
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
-      - eval_time: 2m
+      - eval_time: 3m
         alertname: HeadscaleServerErrors
         exp_alerts: []
-      - eval_time: 2m
+      - eval_time: 3m
         alertname: HeadscaleLoginErrors
         exp_alerts: []
-      - eval_time: 2m
+      - eval_time: 3m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+
+  - name: fewer errors than the limits, scraped every minute
+    interval: 5s
+    input_series:
+      - series: 'http_requests_total{endpoint="POST /ts2021", status="500", instance="hs:9090", job="headscale"}'
+        values: "_x1 1 _x11 4 _x11 4 _x11 4 _x11 4 _x11 4 _x11 4 _x11 4 _x11 4 _x11 4 _x11 4"
+      - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
+        values: "_x1 0 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2"
+      - series: 'headscale_oidc_login_errors_total{instance="hs:9090", job="headscale"}'
+        values: "_x1 0 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 1m
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
       - eval_time: 3m
@@ -556,6 +575,127 @@ tests:
         alertname: HeadscaleLoginErrors
         exp_alerts: []
       - eval_time: 3m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+
+  - name: the same, with a missed scrape
+    interval: 5s
+    input_series:
+      - series: 'http_requests_total{endpoint="POST /ts2021", status="500", instance="hs:9090", job="headscale"}'
+        values: "_x3 1 _x11 4 _x23 4 _x11 4 _x11 4 _x11 4 _x11 4 _x11 4 _x11 4 _x11 4"
+      - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
+        values: "_x3 0 _x11 2 _x23 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2"
+      - series: 'headscale_oidc_login_errors_total{instance="hs:9090", job="headscale"}'
+        values: "_x3 0 _x11 2 _x23 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2 _x11 2"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+
+  - name: fewer errors than the limits, scraped every two minutes
+    interval: 5s
+    input_series:
+      - series: 'http_requests_total{endpoint="POST /ts2021", status="500", instance="hs:9090", job="headscale"}'
+        values: "_x4 1 _x23 4 _x23 4 _x23 4 _x23 4 _x23 4 _x23 4 _x23 4 _x23 4 _x23 4 _x23 4"
+      - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
+        values: "_x4 0 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2"
+      - series: 'headscale_oidc_login_errors_total{instance="hs:9090", job="headscale"}'
+        values: "_x4 0 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2 _x23 2"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 16m
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
 

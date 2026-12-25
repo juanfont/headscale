@@ -162,6 +162,8 @@ The dashboard's Alerts panel shows the rules that fire. Give the scrape job of y
 headscale generate prometheus-rules --job headscale > headscale.rules.yaml
 ```
 
+Scrape at least every two minutes: the rules need several samples to count errors.
+
 `HeadscaleMissing` fires when the job has no target, or a target is up without the metrics of this version. When only one of several servers leaves the job, as with
 service discovery, no rule can tell whether you removed it on purpose. `HeadscaleUnhealthy` needs something that probes
 `/health`, such as a load balancer, and waits at least two seconds for the answer.
