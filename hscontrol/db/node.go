@@ -717,3 +717,43 @@ func (hsdb *HSDatabase) allocateTestIPs(
 
 	return &ipv4, &ipv6, nil
 }
+
+// PartNodeKey gives every node but keep that has nodeKey a new random node
+// key, and returns them with their new keys: no two nodes share a node key.
+func PartNodeKey(
+	tx *gorm.DB,
+	nodeKey key.NodePublic,
+	keep types.NodeID,
+) (map[types.NodeID]key.NodePublic, error) {
+	// A zero node key is no device's.
+	if nodeKey.IsZero() {
+		return map[types.NodeID]key.NodePublic{}, nil
+	}
+
+	var ids []types.NodeID
+
+	err := tx.Model(&types.Node{}).
+		Where("node_key = ? AND id <> ?", nodeKey.String(), keep).
+		Order("id").
+		Pluck("id", &ids).Error
+	if err != nil {
+		return nil, fmt.Errorf("finding nodes on the node key: %w", err)
+	}
+
+	parted := make(map[types.NodeID]key.NodePublic, len(ids))
+
+	for _, id := range ids {
+		fresh := key.NewNode().Public()
+
+		err := tx.Model(&types.Node{}).
+			Where("id = ?", id).
+			Update("node_key", fresh.String()).Error
+		if err != nil {
+			return nil, fmt.Errorf("parting the node key of node %d: %w", id, err)
+		}
+
+		parted[id] = fresh
+	}
+
+	return parted, nil
+}
