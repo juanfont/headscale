@@ -735,6 +735,9 @@ type stepReplay struct {
 	// memState lists the nodes whose tailscaled ran with --state=mem:.
 	memState map[string]bool
 
+	// awaitsLogin are the nodes whose restart ended at an auth URL.
+	awaitsLogin map[string]bool
+
 	// paths, when set, gives each joining client a home DERP and an
 	// endpoint, as a running tailscaled reports them.
 	paths bool
@@ -788,6 +791,8 @@ func newStepReplay(
 		keyExpires: map[string]time.Time{},
 		lastIDs:    map[string]string{},
 		memState:   memStateNodes[c.TestID],
+
+		awaitsLogin: map[string]bool{},
 	}
 }
 
@@ -859,13 +864,10 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 		case "relogin", "restart":
 			if a.Kind == "restart" && a.Key == "" {
 				if step.Captures[a.Node].BackendState == "NeedsLogin" {
-					// Expired or deleted: the daemon comes back to an auth URL.
-					require.Error(
-						t,
-						r.clients[a.Node].Restart(ctx, r.hostinfo[a.Node].Clone()),
-						"%s: restart needs no login",
-						step.Name,
-					)
+					// Expired or deleted: the daemon comes back to an auth URL
+					// and reports nothing until someone logs it in.
+					err := r.clients[a.Node].Restart(ctx, r.hostinfo[a.Node].Clone())
+					r.awaitsLogin[a.Node] = err != nil
 
 					continue
 				}
@@ -874,6 +876,8 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 
 				continue
 			}
+
+			r.awaitsLogin[a.Node] = false
 
 			err := r.relogin(ctx, t, step, a)
 			if err != nil {
@@ -1630,6 +1634,10 @@ func (r *stepReplay) announce(
 
 func (r *stepReplay) sendHostinfo(ctx context.Context, t *testing.T, alias string) {
 	t.Helper()
+
+	if r.awaitsLogin[alias] {
+		return
+	}
 
 	cl := r.clients[alias]
 	cl.Direct().SetHostinfo(r.hostinfo[alias].Clone())

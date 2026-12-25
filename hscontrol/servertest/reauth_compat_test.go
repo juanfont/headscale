@@ -114,10 +114,6 @@ var reauthSkipReasons = map[string]string{
 
 	"node-key-gone/kg-none-force/kg-none/peer-key-obs": keyGone,
 
-	"node-expired/ex-user-report/ex-user/name": nameWhileExpired,
-
-	"node-expired/ex-tagged-report/ex-tagged/name": nameWhileExpired,
-
 	"node-expired/ex-tagged-force/ex-tagged/expires": expiryTimeKept,
 
 	"node-routes-retag/rr-user-at-once/rr-user/routes": routesKept,
@@ -144,6 +140,154 @@ var reauthSkipReasons = map[string]string{
 	"node-approval/ap-first-third/ap-first/approved":      profileTagged,
 	"node-approval/ap-first-third/ap-first/routes":        profileTagged,
 	"node-approval/ap-first-third/ap-first/peer-obs":      profileTagged,
+
+	"node-one-key/ok-users-second/ok-users/devices":                    secondNode,
+	"node-one-key/ok-users-second/ok-users/owner":                      secondNode,
+	"node-one-key/ok-users-second/ok-users/created-by":                 secondNode,
+	"node-one-key/ok-users-second/ok-users/node-key":                   secondNode,
+	"node-one-key/ok-users-second/ok-users/expiry":                     secondNode,
+	"node-one-key/ok-users-second/ok-users/expires":                    secondNode,
+	"node-one-key/ok-users-second/ok-users/expiry-switch":              secondNode,
+	"node-one-key/ok-users-second/ok-users/ephemeral":                  secondNode,
+	"node-one-key/ok-users-second/ok-users/name":                       secondNode,
+	"node-one-key/ok-users-second/ok-users/approved":                   secondNode,
+	"node-one-key/ok-users-second/ok-users/routes":                     secondNode,
+	"node-one-key/ok-users-second/ok-users/peer-obs":                   secondNode,
+	"node-one-key/ok-users-second/obs/filter":                          secondNode,
+	"node-one-key/ok-users-first/ok-users/devices":                     secondNode,
+	"node-one-key/ok-users-first/ok-users/owner":                       secondNode,
+	"node-one-key/ok-users-first/ok-users/created-by":                  secondNode,
+	"node-one-key/ok-users-first/ok-users/node-key":                    secondNode,
+	"node-one-key/ok-users-first/ok-users/expiry":                      secondNode,
+	"node-one-key/ok-users-first/ok-users/expires":                     secondNode,
+	"node-one-key/ok-users-first/ok-users/expiry-switch":               secondNode,
+	"node-one-key/ok-users-first/ok-users/ephemeral":                   secondNode,
+	"node-one-key/ok-users-first/ok-users/name":                        secondNode,
+	"node-one-key/ok-users-first/ok-users/approved":                    secondNode,
+	"node-one-key/ok-users-first/ok-users/routes":                      secondNode,
+	"node-one-key/ok-users-first/ok-users/peer-obs":                    secondNode,
+	"node-one-key/ok-users-first/obs/filter":                           secondNode,
+	"node-one-key/ok-users-restart/ok-users/devices":                   secondNode,
+	"node-one-key/ok-users-restart/ok-users/owner":                     secondNode,
+	"node-one-key/ok-users-restart/ok-users/created-by":                secondNode,
+	"node-one-key/ok-users-restart/ok-users/node-key":                  secondNode,
+	"node-one-key/ok-users-restart/ok-users/expiry":                    secondNode,
+	"node-one-key/ok-users-restart/ok-users/expires":                   secondNode,
+	"node-one-key/ok-users-restart/ok-users/expiry-switch":             secondNode,
+	"node-one-key/ok-users-restart/ok-users/ephemeral":                 secondNode,
+	"node-one-key/ok-users-restart/ok-users/name":                      secondNode,
+	"node-one-key/ok-users-restart/ok-users/approved":                  secondNode,
+	"node-one-key/ok-users-restart/ok-users/routes":                    secondNode,
+	"node-one-key/ok-users-restart/ok-users/peer-obs":                  secondNode,
+	"node-one-key/ok-users-restart/obs/filter":                         secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/devices":          secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/owner":            secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/created-by":       secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/node-key":         secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/expiry":           secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/expires":          secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/expiry-switch":    secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/ephemeral":        secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/name":             secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/approved":         secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/routes":           secondNode,
+	"node-one-key/ok-users-back-second/ok-users-back/peer-obs":         secondNode,
+	"node-one-key/ok-users-back-second/obs/filter":                     secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/devices":           secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/owner":             secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/created-by":        secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/node-key":          secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/expiry":            secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/expires":           secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/expiry-switch":     secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/ephemeral":         secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/name":              secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/approved":          secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/routes":            secondNode,
+	"node-one-key/ok-users-back-first/ok-users-back/peer-obs":          secondNode,
+	"node-one-key/ok-users-back-first/obs/filter":                      secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/devices":         secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/owner":           secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/created-by":      secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/node-key":        secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/expiry":          secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/expires":         secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/expiry-switch":   secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/ephemeral":       secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/name":            secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/approved":        secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/routes":          secondNode,
+	"node-one-key/ok-users-back-restart/ok-users-back/peer-obs":        secondNode,
+	"node-one-key/ok-users-back-restart/obs/filter":                    secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/devices":        secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/owner":          secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/created-by":     secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/node-key":       secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/expiry":         secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/expires":        secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/expiry-switch":  secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/ephemeral":      secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/name":           secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/approved":       secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/routes":         secondNode,
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/peer-obs":       secondNode,
+	"node-one-key/ok-users-tsnet-second/obs/filter":                    secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/devices":         secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/owner":           secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/created-by":      secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/node-key":        secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/expiry":          secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/expires":         secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/expiry-switch":   secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/ephemeral":       secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/name":            secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/approved":        secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/routes":          secondNode,
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/peer-obs":        secondNode,
+	"node-one-key/ok-users-tsnet-first/obs/filter":                     secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/devices":       secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/owner":         secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/created-by":    secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/node-key":      secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/expiry":        secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/expires":       secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/expiry-switch": secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/ephemeral":     secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/name":          secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/approved":      secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/routes":        secondNode,
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/peer-obs":      secondNode,
+	"node-one-key/ok-users-tsnet-restart/obs/filter":                   secondNode,
+	"node-one-key/ok-forced-first/ok-forced/node-key":                  secondNode,
+	"node-one-key/ok-forced-first/ok-forced/expiry":                    secondNode,
+	"node-one-key/ok-forced-first/ok-forced/peer-obs":                  secondNode,
+	"node-one-key/ok-forced-second-again/ok-forced/node-key":           secondNode,
+	"node-one-key/ok-forced-second-again/ok-forced/expiry":             secondNode,
+	"node-one-key/ok-forced-second-again/ok-forced/peer-obs":           secondNode,
+	"node-one-key/ok-expired-second/ok-expired/outcome":                secondNode,
+	"node-one-key/ok-expired-second/ok-expired/peer-obs":               secondNode,
+	"node-one-key/ok-expired-first/ok-expired/outcome":                 secondNode,
+	"node-one-key/ok-expired-first/ok-expired/node-key":                secondNode,
+	"node-one-key/ok-expired-first/ok-expired/expiry":                  secondNode,
+	"node-one-key/ok-expired-first/ok-expired/peer-obs":                secondNode,
+
+	"node-routes-owner/ro-login-prod/ro-login/expires":  expiryTimeKept,
+	"node-routes-owner/ro-login-prod/ro-login/routes":   routesKept,
+	"node-routes-owner/ro-user-prod/ro-user/routes":     routesKept,
+	"node-routes-owner/ro-untag-own/ro-untag/routes":    routesKept,
+	"node-routes-owner/ro-back-prod/ro-back/routes":     routesKept,
+	"node-routes-owner/ro-back-client/ro-back/routes":   routesKept,
+	"node-routes-owner/ro-exit-prod/ro-exit/routes":     routesKept,
+	"node-routes-owner/ro-policy-none/ro-login/expires": expiryTimeKept,
+	"node-routes-owner/ro-policy-none/ro-login/routes":  routesKept,
+	"node-routes-owner/ro-policy-none/ro-untag/routes":  routesKept,
+	"node-routes-owner/ro-policy-none/ro-user/routes":   routesKept,
+	"node-routes-owner/ro-none-tags/ro-auto/routes":     routesKept,
+	"node-routes-owner/ro-policy-back/ro-auto/routes":   routesKept,
+	"node-routes-owner/ro-policy-back/ro-login/expires": expiryTimeKept,
+	"node-routes-owner/ro-policy-back/ro-login/routes":  routesKept,
+	"node-routes-owner/ro-policy-back/ro-untag/routes":  routesKept,
+	"node-routes-owner/ro-policy-back/ro-user/routes":   routesKept,
 }
 
 const (
@@ -159,16 +303,17 @@ const (
 		"requested tags only at login"
 	keyGone = "KEY_GONE: SaaS lets a device that proves its own live node key log in with an auth key that does " +
 		"not exist; headscale refuses the key first"
-	nameWhileExpired = "NAME_WHILE_EXPIRED: SaaS takes the host name an expired device reports only once it has " +
-		"logged in again; headscale renames it at once"
 	routesKept = "ROUTES_KEPT: SaaS drops the routes that only autoApprovers approved when the device's new tags " +
 		"are not approved for them; headscale keeps every approval on an owner change"
+	secondNode = "SECOND_NODE: SaaS keeps the device a live node key belongs to, whoever's auth key comes with it, " +
+		"and answers an expired node key before it looks at the auth key; headscale makes the key's user a " +
+		"second node on the same node key"
 	profileTagged = "PROFILE_TAGGED: a tagged key's login on a new profile makes a device of its own on SaaS; " +
 		"headscale turns the machine's only user node into the tagged one"
 )
 
 // reauthNotCompared lists, by key prefix, checks left out: SaaS's answer
-// there is in doubt, so it is no reference.
+// there is in doubt, so it is no reference, unless a comment says otherwise.
 var reauthNotCompared = []string{
 	"reauth-user/a8-convert/key:A-Kp",
 	"reauth-user/a8-convert/u-convert/expiry",
@@ -183,6 +328,40 @@ var reauthNotCompared = []string{
 	"reauth-user/a10-used-tagged-key-force/u-loser-force/expiry",
 	"reauth-user/a10-used-tagged-key-force/obs/filter",
 	"reauth-user/a10-used-tagged-key-force/t-server/filter",
+
+	// Under an expired node key SaaS names the expiry first for one device
+	// and refuses the unknown auth key first for the other.
+	"node-expired-gone/eg-user-login-none/eg-user/outcome",
+	"node-expired-gone/eg-tagged-login-none/eg-tagged/outcome",
+
+	// Not SaaS's doubt but headscale's: with two nodes on one node key, see
+	// SECOND_NODE, either may be the one it serves.
+	"node-one-key/ok-users-second/ok-users/peer-key-obs",
+	"node-one-key/ok-users-second/ok-users/disco-obs",
+	"node-one-key/ok-users-first/ok-users/peer-key-obs",
+	"node-one-key/ok-users-first/ok-users/disco-obs",
+	"node-one-key/ok-users-restart/ok-users/peer-key-obs",
+	"node-one-key/ok-users-restart/ok-users/disco-obs",
+	"node-one-key/ok-users-back-second/ok-users-back/peer-key-obs",
+	"node-one-key/ok-users-back-second/ok-users-back/disco-obs",
+	"node-one-key/ok-users-back-first/ok-users-back/peer-key-obs",
+	"node-one-key/ok-users-back-first/ok-users-back/disco-obs",
+	"node-one-key/ok-users-back-restart/ok-users-back/peer-key-obs",
+	"node-one-key/ok-users-back-restart/ok-users-back/disco-obs",
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/peer-key-obs",
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/disco-obs",
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/peer-key-obs",
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/disco-obs",
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/peer-key-obs",
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/disco-obs",
+	"node-one-key/ok-forced-first/ok-forced/peer-key-obs",
+	"node-one-key/ok-forced-first/ok-forced/disco-obs",
+	"node-one-key/ok-forced-second-again/ok-forced/peer-key-obs",
+	"node-one-key/ok-forced-second-again/ok-forced/disco-obs",
+	"node-one-key/ok-expired-second/ok-expired/peer-key-obs",
+	"node-one-key/ok-expired-second/ok-expired/disco-obs",
+	"node-one-key/ok-expired-first/ok-expired/peer-key-obs",
+	"node-one-key/ok-expired-first/ok-expired/disco-obs",
 }
 
 // reauthCompatTests are the captures [runReauthCompat] replays.
@@ -205,6 +384,10 @@ var reauthCompatTests = []string{
 	"node-routes-retag",
 	"node-expired",
 	"node-approval",
+	"node-routes-owner",
+	"node-key-race",
+	"node-one-key",
+	"node-expired-gone",
 }
 
 // reauthOverlapped are the steps whose API write was sent while a login was
@@ -359,14 +542,12 @@ func newReauthRun(
 		evaluated: map[string]bool{},
 	}
 
-	// Never minted on Tailscale either: the capture logs in with a key nobody made.
-	run.r.keys["KG-none"] = "hskey-auth-" + strings.Repeat(
-		"a",
-		12,
-	) + "-" + strings.Repeat(
-		"b",
-		64,
-	)
+	// Never minted on Tailscale either: the captures log in with a key nobody
+	// made.
+	for _, label := range []string{"KG-none", "EG-none"} {
+		run.r.keys[label] = "hskey-auth-" + strings.Repeat("a", 12) +
+			"-" + strings.Repeat("b", 64)
+	}
 
 	if viaLogin {
 		run.r.interactive = func(step testcapture.Step, a testcapture.Action) bool {
@@ -469,7 +650,9 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 
 		// Tailscale keeps a deleted device's addresses in its peers' filters
 		// until something else changes, so there is nothing to hold here.
-		if !strings.HasPrefix(run.c.TestID, "node-") {
+		switch run.c.TestID {
+		case "node-key-gone", "node-name-taken", "node-approval", "node-expired-gone":
+		default:
 			checks = append(checks, r.filterChecks(t, step, devices)...)
 		}
 	}
