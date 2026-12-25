@@ -1065,7 +1065,12 @@ func (s *State) DeleteUserIf(
 
 	del, err := s.destroyUser(userID, withNodes, expect)
 	if errors.Is(err, hsdb.ErrUserNotFound) {
-		del = s.leftOfUser(userID)
+		var leftErr error
+
+		del, leftErr = s.leftOfUser(userID)
+		if leftErr != nil {
+			return nil, nil, leftErr
+		}
 	}
 
 	if del == nil {
@@ -1157,11 +1162,12 @@ func (s *State) destroyUser(
 // NodeStore: the nodes of a delete that committed without the server
 // knowing. Nil when it left nothing. The cached owner may be old, as after a
 // login that tagged the node and lost its answer, so only the nodes whose
-// rows are gone count; nil, too, when the database cannot say.
-func (s *State) leftOfUser(userID types.UserID) *UserDeletion {
+// rows are gone count. A failed lookup is returned and removes nothing.
+func (s *State) leftOfUser(userID types.UserID) (*UserDeletion, error) {
 	left := s.nodeStore.ListNodesByUser(userID)
 	if left.Len() == 0 {
-		return nil
+		//nolint:nilnil // nil means the delete left nothing
+		return nil, nil
 	}
 
 	ids := make([]types.NodeID, 0, left.Len())
@@ -1169,29 +1175,26 @@ func (s *State) leftOfUser(userID types.UserID) *UserDeletion {
 		ids = append(ids, n.ID())
 	}
 
-	var stored []types.NodeID
-
-	err := s.db.Read(func(rx *gorm.DB) error {
-		return rx.Model(&types.Node{}).Where("id IN ?", ids).Pluck("id", &stored).Error
-	})
+	stored, err := s.db.StoredNodeIDs(ids)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("finding the nodes a user delete left: %w", err)
 	}
 
 	del := &UserDeletion{}
 	del.User.ID = uint(userID)
 
 	for _, n := range left.All() {
-		if !slices.Contains(stored, n.ID()) {
+		if !stored[n.ID()] {
 			del.Nodes = append(del.Nodes, n.AsStruct())
 		}
 	}
 
 	if len(del.Nodes) == 0 {
-		return nil
+		//nolint:nilnil // nil means the delete left nothing
+		return nil, nil
 	}
 
-	return del
+	return del, nil
 }
 
 // forgetDeletedUser takes the nodes of a delete that committed out of the

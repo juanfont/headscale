@@ -1201,9 +1201,11 @@ func TestRepeatUserDeleteKeepsANodeItNoLongerOwns(t *testing.T) {
 			Updates(map[string]any{"user_id": nil, "tags": `["tag:server"]`}).Error)
 
 		uid := types.UserID(user.ID)
-		for range 2 {
-			_, _, _ = s.DeleteUserIf(uid, true, false, "")
-		}
+		_, _, err = s.DeleteUserIf(uid, true, false, "")
+		require.NoError(t, err)
+
+		_, _, err = s.DeleteUserIf(uid, true, false, "")
+		require.ErrorIs(t, err, hsdb.ErrUserNotFound)
 
 		_, ok := s.GetNodeByID(n.ID())
 		require.True(t, ok, "the node's row lives, so does the node")
@@ -1214,5 +1216,62 @@ func TestRepeatUserDeleteKeepsANodeItNoLongerOwns(t *testing.T) {
 		ip := n.IPs()[0]
 		require.True(t, s.ipAlloc.InUseForTesting(ip), "its address stays taken")
 		assert.Equal(t, ip, stored.IPs()[0])
+	})
+}
+
+var errNodeLookupDown = errors.New("database down")
+
+// TestLostUserDeleteLookupFailureRemovesNothing: when the database cannot
+// say which node rows a lost user delete took, the repeat says so and the
+// nodes stay, to be finished by a later repeat.
+func TestLostUserDeleteLookupFailureRemovesNothing(t *testing.T) {
+	eachDatabase(t, func(t *testing.T, s *State) {
+		t.Helper()
+
+		user := s.CreateUserForTest("lost-delete")
+		k, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+		require.NoError(t, err)
+
+		n, _, err := s.HandleNodeFromPreAuthKey(
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: k.Key},
+				NodeKey:  key.NewNode().Public(),
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "lost-delete"},
+			},
+			key.NewMachine().Public(),
+		)
+		require.NoError(t, err)
+
+		// The delete's commit, without its publish.
+		require.NoError(t, s.db.DB.Exec("DELETE FROM nodes WHERE id = ?", n.ID()).Error)
+		require.NoError(t, s.db.DB.Exec("DELETE FROM users WHERE id = ?", user.ID).Error)
+
+		var down atomic.Bool
+
+		require.NoError(t, s.db.DB.Callback().Query().Before("gorm:query").
+			Register("fail_node_id_lookup", func(tx *gorm.DB) {
+				if _, ok := tx.Statement.Dest.(*[]types.NodeID); ok && down.Load() {
+					_ = tx.AddError(errNodeLookupDown)
+				}
+			}))
+		t.Cleanup(func() { _ = s.db.DB.Callback().Query().Remove("fail_node_id_lookup") })
+
+		uid := types.UserID(user.ID)
+
+		down.Store(true)
+
+		_, _, err = s.DeleteUserIf(uid, true, false, "")
+		require.ErrorIs(t, err, errNodeLookupDown)
+
+		_, ok := s.GetNodeByID(n.ID())
+		require.True(t, ok, "nothing is removed on a failed lookup")
+
+		down.Store(false)
+
+		_, _, err = s.DeleteUserIf(uid, true, false, "")
+		require.NoError(t, err)
+
+		_, ok = s.GetNodeByID(n.ID())
+		require.False(t, ok, "the repeat finishes the delete")
 	})
 }
