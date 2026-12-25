@@ -1055,3 +1055,44 @@ func TestClaimPreAuthKeyWaitsForAnEnd(t *testing.T) {
 	})
 	t.Run("postgres", func(t *testing.T) { test(t, newPostgresTestDB(t)) })
 }
+
+// TestKeyDeleteSeesALoginThatCommitsLate: a login with a key commits while the
+// key's delete is under way. An ephemeral key stays, revoked, for the node;
+// another one goes, and the node no longer refers to it.
+func TestKeyDeleteSeesALoginThatCommitsLate(t *testing.T) {
+	test := func(t *testing.T, db *HSDatabase) {
+		t.Helper()
+
+		user := db.CreateUserForTest("alice")
+
+		for _, ephemeral := range []bool{false, true} {
+			node := db.CreateRegisteredNodeForTest(
+				user,
+				fmt.Sprintf("ephemeral-%v", ephemeral),
+			)
+			key, err := db.CreatePreAuthKey(user.TypedID(), true, ephemeral, nil, nil)
+			require.NoError(t, err)
+
+			require.NoError(t, whileHeld(t, db, func(tx *gorm.DB) error {
+				return tx.Model(&types.Node{}).Where("id = ?", node.ID).
+					Update("auth_key_id", key.ID).Error
+			}, func() error { return db.DeletePreAuthKey(key.ID) }))
+
+			row, err := db.GetNodeByID(node.ID)
+			require.NoError(t, err)
+			assert.Equal(t, ephemeral, row.AuthKeyID != nil)
+
+			if ephemeral {
+				require.NotNil(t, row.AuthKey)
+				assert.NotNil(t, row.AuthKey.Revoked)
+			}
+		}
+	}
+
+	t.Run("sqlite", func(t *testing.T) {
+		db, err := newSQLiteTestDB(t)
+		require.NoError(t, err)
+		test(t, db)
+	})
+	t.Run("postgres", func(t *testing.T) { test(t, newPostgresTestDB(t)) })
+}

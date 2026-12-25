@@ -13,6 +13,7 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"tailscale.com/util/set"
 )
 
@@ -611,43 +612,92 @@ func (hsdb *HSDatabase) GetPreAuthKeyByID(id uint64) (*types.PreAuthKey, error) 
 // nodes keep the key they joined with. Other keys are removed along with their
 // nodes' auth_key_id references.
 //
+// Rows are taken in the order a login and a user delete take them: the nodes,
+// then the key. A login that commits a node with the key while this waits for
+// the key's row is seen only once the key is held; the rows are then given up
+// and taken again, in that order, at most [keyDeleteAttempts] times.
+//
 // TODO(0.33): remove with /api/v1, the only caller of State.DeletePreAuthKey.
 func DestroyPreAuthKey(tx *gorm.DB, id uint64) error {
-	return tx.Transaction(func(db *gorm.DB) error {
-		res := db.Model(&types.Credential{}).
-			Where("kind = ? AND id = ? AND ephemeral = ?", types.CredentialPreAuthKey, id, true).
-			Where("id IN (SELECT auth_key_id FROM nodes WHERE auth_key_id IS NOT NULL)").
-			Update("revoked", gorm.Expr("COALESCE(revoked, ?)", revokedNow()))
-		if res.Error != nil {
-			return res.Error
+	for attempt := 1; ; attempt++ {
+		err := tx.Transaction(func(db *gorm.DB) error {
+			return destroyPreAuthKey(db, id, attempt < keyDeleteAttempts)
+		})
+		if !errors.Is(err, errKeyGainedNodes) {
+			return err
 		}
+	}
+}
 
-		if res.RowsAffected > 0 {
-			return nil
-		}
+// keyDeleteAttempts bounds how often a key delete takes its rows again; the
+// last attempt takes a node that came late after the key.
+const keyDeleteAttempts = 3
 
-		// First, clear the foreign key reference on any nodes using this key
-		err := db.Model(&types.Node{}).
-			Where("auth_key_id = ?", id).
-			Update("auth_key_id", nil).Error
-		if err != nil {
-			return fmt.Errorf("clearing auth_key_id on nodes: %w", err)
-		}
+var errKeyGainedNodes = errors.New("a node joined with the key meanwhile")
 
-		// Then delete the pre-auth key, on the same savepoint as the
-		// node update so both roll back together.
-		res = db.Unscoped().
-			Delete(&types.Credential{}, "kind = ? AND id = ?", types.CredentialPreAuthKey, id)
-		if res.Error != nil {
-			return res.Error
-		}
+func destroyPreAuthKey(db *gorm.DB, id uint64, again bool) error {
+	forUpdate := clause.Locking{Strength: clause.LockingStrengthUpdate}
 
-		if res.RowsAffected == 0 {
-			return ErrPreAuthKeyNotFound
-		}
+	var held []types.NodeID
 
+	err := db.Clauses(forUpdate).
+		Model(&types.Node{}).
+		Where("auth_key_id = ?", id).
+		Order("id").
+		Pluck("id", &held).
+		Error
+	if err != nil {
+		return fmt.Errorf("locking the nodes of the key: %w", err)
+	}
+
+	// A login with the key may be about to commit; what follows sees its node.
+	res := db.Clauses(forUpdate).
+		Select("id").
+		Find(&[]types.Credential{}, "kind = ? AND id = ?", types.CredentialPreAuthKey, id)
+	if res.Error != nil {
+		return res.Error
+	}
+
+	if res.RowsAffected == 0 {
+		return ErrPreAuthKeyNotFound
+	}
+
+	var using []types.NodeID
+
+	err = db.Model(&types.Node{}).Where("auth_key_id = ?", id).Pluck("id", &using).Error
+	if err != nil {
+		return fmt.Errorf("reading the nodes of the key: %w", err)
+	}
+
+	if again && slices.ContainsFunc(using, func(n types.NodeID) bool {
+		return !slices.Contains(held, n)
+	}) {
+		return errKeyGainedNodes
+	}
+
+	res = db.Model(&types.Credential{}).
+		Where("kind = ? AND id = ? AND ephemeral = ?", types.CredentialPreAuthKey, id, true).
+		Where("id IN (SELECT auth_key_id FROM nodes WHERE auth_key_id IS NOT NULL)").
+		Update("revoked", gorm.Expr("COALESCE(revoked, ?)", revokedNow()))
+	if res.Error != nil {
+		return res.Error
+	}
+
+	if res.RowsAffected > 0 {
 		return nil
-	})
+	}
+
+	err = db.Model(&types.Node{}).
+		Where("auth_key_id = ?", id).
+		Update("auth_key_id", nil).Error
+	if err != nil {
+		return fmt.Errorf("clearing auth_key_id on nodes: %w", err)
+	}
+
+	// On the same savepoint as the node update, so both roll back together.
+	return db.Unscoped().
+		Delete(&types.Credential{}, "kind = ? AND id = ?", types.CredentialPreAuthKey, id).
+		Error
 }
 
 // ExpirePreAuthKey is [ExpirePreAuthKey] in a write transaction.
