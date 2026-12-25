@@ -21,7 +21,7 @@ check_tag() {
         fail "tag $tag is not vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N"
     fi
     local minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" patch=${BASH_REMATCH[3]} pre=${BASH_REMATCH[4]}
-    local version=${tag#v} branch head tip docs heading block other
+    local version=${tag#v} branch head tip docs heading block tags other
     branch="$remote/release-branch/$minor"
     head=$(git rev-parse HEAD)
 
@@ -40,7 +40,7 @@ check_tag() {
     [[ $docs == "$version" ]] \
         || fail "mkdocs.yml has extra.headscale.version ${docs:-unset}, not $version"
 
-    heading=$(grep -m1 -F "## $minor.$patch (" CHANGELOG.md) \
+    heading=$(grep -m1 "^## ${minor/./\\.}\\.$patch (" CHANGELOG.md) \
         || fail "CHANGELOG.md has no section for $minor.$patch"
 
     [[ -n $pre ]] && return
@@ -51,7 +51,9 @@ check_tag() {
     [[ -z $block ]] \
         || fail "CHANGELOG.md still has the pre-release block in $minor.$patch: delete \"Changes since\""
     # A final release moves latest and stable, in the registries and the docs.
-    for other in $(git tag --list 'v[0-9]*' | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+'); do
+    tags=$(git tag --list 'v[0-9]*')
+    for other in $tags; do
+        [[ $other =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
         if [[ $other != "$tag" && $(printf '%s\n%s\n' "$tag" "$other" | sort -V | tail -n1) == "$other" ]]; then
             fail "$other is already released: $tag would move latest and stable back to an older version"
         fi

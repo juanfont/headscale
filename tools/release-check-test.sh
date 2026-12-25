@@ -116,12 +116,14 @@ expect_failure 'pre-release off main' 'is not on origin/main' bash "$check" tag 
 
 release_fixture 1.2.0 '## 1.1.0 (2001-01-01)'
 expect_failure 'no changelog section' 'has no section for 1.2.0' bash "$check" tag v1.2.0
+release_fixture 1.2.0 '### 1.2.0 (2001-01-01)'
+expect_failure 'version in another heading' 'has no section for 1.2.0' bash "$check" tag v1.2.0
 release_fixture 1.2.0 '## 1.2.0 (202x-xx-xx)'
 expect_failure 'undated final release' 'has no date for 1.2.0' bash "$check" tag v1.2.0
 release_fixture 1.2.0 '## 1.2.0 (2001-01-01)\n\n### Changes since 1.2.0-beta.1\n\n## 1.1.0 (2000-01-01)'
 expect_failure 'pre-release block in a final release' 'still has the pre-release block' bash "$check" tag v1.2.0
-# More text after the block than a pipe holds: the check must not depend on it.
-release_fixture 1.2.0 "## 1.2.0 (2001-01-01)\n\n### Changes since 1.2.0-beta.1\n\n$(seq -f '- Entry %.0f' 20000)"
+# More text after the block than the largest default pipe (1 MiB) holds.
+release_fixture 1.2.0 "## 1.2.0 (2001-01-01)\n\n### Changes since 1.2.0-beta.1\n\n$(seq -f '- Entry %.0f' 100000)"
 expect_failure 'pre-release block in a long section' 'still has the pre-release block' bash "$check" tag v1.2.0
 release_fixture 1.2.0 '## 1.2.0 (2001-01-01)\n\n## 1.1.0 (2000-01-01)\n\n### Changes since 1.1.0-beta.1'
 bash "$check" tag v1.2.0
