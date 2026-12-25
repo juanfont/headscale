@@ -365,11 +365,7 @@ func service(b *dashboard.DashboardBuilder) {
 				{Id: "custom.thresholdsStyle", Value: map[string]string{"mode": "off"}},
 				// Not a delay, so neither filled nor in an alarming colour.
 				{Id: "custom.fillOpacity", Value: 0},
-				{
-					Id:    "color",
-					Value: map[string]string{"mode": "fixed", "fixedColor": "text"},
-				},
-			}),
+			}).OverrideByName(colored("deliveries", "text")),
 			worseAbove(updateDelayLimit*2/5, updateDelayLimit),
 		)).
 		WithPanel(stacked(
