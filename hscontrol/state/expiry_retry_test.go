@@ -13,6 +13,7 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+	"tailscale.com/types/key"
 )
 
 var errNodeWriteDown = errors.New("database down")
@@ -293,5 +294,81 @@ func TestExpiryRetryWritesItsOwnColumns(t *testing.T) {
 		require.WithinDuration(t, past, *row.Expiry, time.Millisecond)
 		require.Equal(t, name, row.GivenName, "the name of the same patch")
 		require.Equal(t, "elsewhere", row.Hostname, "another write's column")
+	})
+}
+
+// TestExpiryRetryLeavesAnotherLoginsRow: a login that stored a new node key
+// with its own expiry, and was not yet published, decided the row; the
+// retry of an older expiry leaves it alone and leaves the queue.
+func TestExpiryRetryLeavesAnotherLoginsRow(t *testing.T) {
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
+
+		s, id := retryNode(t, cfg)
+		down := failNodeWrites(t, s)
+
+		down.Store(true)
+
+		_, _, err := s.ExpireNodeAt(id, time.Now().Add(-time.Hour))
+		require.ErrorIs(t, err, errNodeWriteDown)
+
+		down.Store(false)
+
+		newKey := key.NewNode().Public().String()
+		later := time.Now().Add(time.Hour).UTC()
+		require.NoError(t, s.db.DB.Model(&types.Node{}).Where("id = ?", id).
+			UpdateColumns(map[string]any{"node_key": newKey, "expiry": later}).Error)
+
+		s.RetryNodePersists()
+
+		var row types.Node
+		require.NoError(t, s.db.DB.First(&row, id).Error)
+		require.Equal(t, newKey, row.NodeKey.String())
+		require.NotNil(t, row.Expiry)
+		require.WithinDuration(
+			t,
+			later,
+			*row.Expiry,
+			time.Millisecond,
+			"the login's expiry",
+		)
+		require.Empty(t, s.persistRetry, "nothing is left to retry")
+	})
+}
+
+// TestFailedRenameRetriesNoExpiry: a failed rename puts back the name, not
+// the expiry, which another write may have stored since.
+func TestFailedRenameRetriesNoExpiry(t *testing.T) {
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
+
+		s, id := retryNode(t, cfg)
+		down := failNodeWrites(t, s)
+
+		down.Store(true)
+
+		name := "renamed"
+		_, _, err := s.PatchNode(id, "", NodePatch{Name: &name})
+		require.ErrorIs(t, err, errNodeWriteDown)
+
+		down.Store(false)
+
+		later := time.Now().Add(time.Hour).UTC()
+		require.NoError(t, s.db.DB.Model(&types.Node{}).Where("id = ?", id).
+			UpdateColumn("expiry", later).Error)
+
+		s.RetryNodePersists()
+
+		var row types.Node
+		require.NoError(t, s.db.DB.First(&row, id).Error)
+		require.Equal(t, name, row.GivenName)
+		require.NotNil(t, row.Expiry)
+		require.WithinDuration(
+			t,
+			later,
+			*row.Expiry,
+			time.Millisecond,
+			"the other expiry",
+		)
 	})
 }

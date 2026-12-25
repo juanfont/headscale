@@ -1371,6 +1371,18 @@ func (s *State) persistNodeWith(
 	columns []string,
 	inTx func(*gorm.DB) error,
 ) (types.NodeView, error) {
+	return s.persistNodeIf(node, columns, false, inTx)
+}
+
+// persistNodeIf is [State.persistNodeWith]; with sameKey it writes only a
+// row that holds the node key memory has, and a row with another is
+// [ErrNodeNotInNodeStore]: a login stored it and decided the rest.
+func (s *State) persistNodeIf(
+	node types.NodeView,
+	columns []string,
+	sameKey bool,
+	inTx func(*gorm.DB) error,
+) (types.NodeView, error) {
 	if !node.Valid() {
 		return types.NodeView{}, ErrInvalidNodeView
 	}
@@ -1408,7 +1420,12 @@ func (s *State) persistNodeWith(
 	// Explicitly select all node columns so GORM includes nil/zero-value
 	// fields (e.g. UserID=nil when converting a user-owned node to tagged).
 	err := s.db.Write(func(tx *gorm.DB) error {
-		res := tx.Select(columns).Updates(nodePtr)
+		q := tx.Select(columns)
+		if sameKey {
+			q = q.Where("node_key = ?", nodePtr.NodeKey.String())
+		}
+
+		res := q.Updates(nodePtr)
 		if res.Error != nil {
 			return res.Error
 		}
@@ -2153,6 +2170,7 @@ func (s *State) updateNodeExpiry(
 ) (types.NodeView, change.Change, error) {
 	var (
 		onlineChanged, expired, expiryChanged, nameChanged bool
+		storedExpiryChanged, disabledChanged               bool
 		wasName                                            string
 	)
 
@@ -2170,11 +2188,17 @@ func (s *State) updateNodeExpiry(
 			wasOnline := node.Online()
 			wasExpiry, _ := node.View().KeyExpiry()
 			wasName = node.GivenName
+			wasStored, wasDisabled := node.View().Expiry(), node.KeyExpiryDisabled
 
 			err := update(node)
 			if err != nil {
 				return err
 			}
+
+			nowStored := node.View().Expiry()
+			storedExpiryChanged = wasStored.Valid() != nowStored.Valid() ||
+				wasStored.Valid() && !wasStored.Get().Equal(nowStored.Get())
+			disabledChanged = wasDisabled != node.KeyExpiryDisabled
 
 			// Peers see only the expiry in force, as TailNode sends it: none and
 			// a zero time are the same to them, and a time kept while key
@@ -2221,12 +2245,24 @@ func (s *State) updateNodeExpiry(
 	_, err = s.persistNode(n)
 	if err != nil {
 		if !errors.Is(err, ErrNodeNotInNodeStore) {
-			cols := []string{"Expiry", "KeyExpiryDisabled"}
+			// Only what this write changed: a failed rename has no expiry to
+			// put back over a later one.
+			var cols []string
+			if storedExpiryChanged {
+				cols = append(cols, "Expiry")
+			}
+
+			if disabledChanged {
+				cols = append(cols, "KeyExpiryDisabled")
+			}
+
 			if nameChanged {
 				cols = append(cols, "GivenName")
 			}
 
-			s.retryPersist(nodeID, cols)
+			if len(cols) > 0 {
+				s.retryPersist(nodeID, cols)
+			}
 		}
 
 		c := nodeWriteFailed(nodeID, s.policyChangeSince(genBefore).Merge(recompute))
@@ -2296,7 +2332,7 @@ func (s *State) RetryNodePersists() {
 			continue
 		}
 
-		_, err := s.persistNodeWith(nv, cols, nil)
+		_, err := s.persistNodeIf(nv, cols, true, nil)
 		if err == nil || errors.Is(err, ErrNodeNotInNodeStore) {
 			continue
 		}
