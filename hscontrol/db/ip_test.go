@@ -600,7 +600,7 @@ func TestBackfillIPAddresses(t *testing.T) {
 				t.Fatalf("failed to set up ip alloc: %s", err)
 			}
 
-			logs, err := db.BackfillNodeIPs(alloc)
+			logs, _, err := db.BackfillNodeIPs(alloc)
 			if err != nil {
 				t.Fatalf("failed to backfill: %s", err)
 			}

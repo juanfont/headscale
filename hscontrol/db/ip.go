@@ -347,10 +347,14 @@ func isTailscaleReservedIP(ip netip.Addr) bool {
 // will remove the IPs in that family from the node.
 //
 // TODO(0.33): remove with /api/v1, the only caller of State.BackfillNodeIPs.
-func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
+//
+// It also returns the addresses it took from i, for a caller to free those no
+// node holds when the write fails.
+func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, []netip.Addr, error) {
 	var (
-		err error
-		ret []string
+		err   error
+		ret   []string
+		taken []netip.Addr
 	)
 
 	err = db.Write(func(tx *gorm.DB) error {
@@ -380,6 +384,7 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 				}
 
 				node.IPv4 = ret4
+				taken = append(taken, *ret4)
 				changed = true
 
 				ret = append(
@@ -401,6 +406,7 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 				}
 
 				node.IPv6 = ret6
+				taken = append(taken, *ret6)
 				changed = true
 
 				ret = append(
@@ -462,7 +468,7 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 		return nil
 	})
 
-	return ret, err
+	return ret, taken, err
 }
 
 // InUseForTesting reports whether ip is handed out.
