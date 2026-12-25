@@ -263,11 +263,6 @@ type Node struct {
 	// MapRequest, which clients read as "nothing new supported".
 	// Runtime-only.
 	CapVer tailcfg.CapabilityVersion `gorm:"-"`
-
-	// KeyClaim orders the logins that gave the node its node key while the
-	// server runs: of nodes that share a node key, the latest login's holds
-	// it. 0 for a node no login wrote since the start. Runtime-only.
-	KeyClaim uint64 `gorm:"-"`
 }
 
 type Nodes []*Node
