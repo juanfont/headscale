@@ -211,6 +211,7 @@ var reauthDiffers = map[string]map[string]string{
 		"node-approval/ap-first-third/ap-first/expiry-switch": "off",
 		"node-approval/ap-first-third/ap-first/ephemeral":     "false",
 		"node-approval/ap-first-third/ap-first/name":          "ap-first-1",
+		"node-approval/ap-first-third/ap-first/addresses":     "kept",
 		"node-approval/ap-first-third/ap-first/approved":      "true",
 		"node-approval/ap-first-third/ap-first/routes":        "[]",
 		"node-approval/ap-first-third/ap-first/self":          "ap-first#2, approved true, sees peers true",
@@ -276,9 +277,9 @@ var reauthDiffers = map[string]map[string]string{
 		"node-one-key/ok-expired-first/ok-expired/peer-obs":    "valid; valid",
 	},
 	addressesBack: {
-		"node-approval/ap-last-login/ap-last/replaces":         "addresses kept false, node key kept true",
-		"node-key-gone/kg-del-login/kg-del/replaces":           "addresses kept false, node key kept true",
-		"node-key-gone/kg-del-user-login/kg-del-user/replaces": "addresses kept false, node key kept true",
+		"node-approval/ap-last-login/ap-last/addresses":         "new, of the deleted device: IPv4 false, IPv6 false, node key true",
+		"node-key-gone/kg-del-login/kg-del/addresses":           "new, of the deleted device: IPv4 false, IPv6 false, node key true",
+		"node-key-gone/kg-del-user-login/kg-del-user/addresses": "new, of the deleted device: IPv4 false, IPv6 false, node key true",
 	},
 	expiryFirst: {
 		"node-expired-gone/eg-user-login-none/eg-user/outcome": "refused",
@@ -406,18 +407,19 @@ func TestReauthCompat(t *testing.T) {
 //
 // for a capture of [wholeDevice] also
 //   - outcome of a restart without a key;
-//   - last-outcome: the login's own answer, where a restart came first;
+//   - last-outcome: the answer a login ended with, which a restart before it
+//     in the step cannot give;
 //   - self: which device the client was told it is, and what of it;
 //   - name, approved, announced, routes: more of every device;
-//   - replaces: whether a device made after the machine's last was deleted
-//     has its addresses and node key;
+//   - addresses: whether each device kept its own, and which of a deleted
+//     device's addresses and node key a new one has;
 //   - served-<observer>: the routes the observers get;
 //
 // and, per step, each observer's filter, how many deleted devices it still
 // lists (<observer>/gone) and each key SaaS read back. With
 // viaLogin, a login SaaS accepted from a user's key is replayed as an
-// interactive login that user approves, and only its devices and owner, and
-// its expiry when SaaS ended tagged, are checked.
+// interactive login that user approves, and only its devices, owner and
+// creator, and its expiry when SaaS ended tagged, are checked.
 func runReauthCompat(t *testing.T, id string, viaLogin bool) {
 	t.Helper()
 
@@ -982,9 +984,13 @@ func (run *reauthRun) cellChecks(
 	if whole {
 		checks = append(checks, r.wholeChecks(cell, self, want, got)...)
 
-		check("replaces", renderReplaces(want, run.saasLast[cell]), func() string {
-			return renderReplaces(got(), run.hsLast[cell])
-		})
+		check(
+			"addresses",
+			renderKeptAddresses(want, run.saasPrev, run.saasLast[cell]),
+			func() string {
+				return renderKeptAddresses(got(), prev.views, run.hsLast[cell])
+			},
+		)
 	}
 
 	for _, obs := range reauthObservers {
@@ -1065,33 +1071,56 @@ func (r *stepReplay) wholeChecks(
 	}
 
 	if state := self.BackendState; state == "Running" || state == "NeedsMachineAuth" {
-		want := renderSelf(self.Netmap, r.saasAlias)
+		saas := func(n tailcfg.NodeView) string {
+			alias, _ := r.saasAlias(n.ID())
+
+			return alias
+		}
+
+		var saasSelf string
+		if self.Netmap != nil && self.Netmap.SelfNode.Valid() {
+			saasSelf = saas(self.Netmap.SelfNode)
+		}
+
+		want := renderSelf(self.Netmap, saas)
 		checks = append(checks, stepCheck{cell + "/self", want, func() string {
-			return renderSelf(r.clients[cell].Netmap(), r.selfLabel(cell, self.Netmap))
+			return renderSelf(r.clients[cell].Netmap(), r.selfLabel(cell, saasSelf))
 		}})
 	}
 
 	return checks
 }
 
-// selfLabel names the node a client on cell is told it is. Of nodes that share
-// a node key headscale picks one at random, so any of them goes by the name
-// SaaS's client was told.
+// selfLabel names the node a client on cell is told it is, and says when its
+// node key is not the one stored. Of nodes that share a node key headscale
+// picks one at random, so any of them goes by saas, the name SaaS's client was
+// told.
 func (r *stepReplay) selfLabel(
 	cell string,
-	saas *netmap.NetworkMap,
-) func(tailcfg.NodeID) (string, bool) {
-	return func(id tailcfg.NodeID) (string, bool) {
+	saas string,
+) func(tailcfg.NodeView) string {
+	return func(self tailcfg.NodeView) string {
 		views := r.hsViews(cell)
 
-		i := slices.IndexFunc(views, func(v deviceView) bool { return v.nodeID == id })
-		if i >= 0 && slices.ContainsFunc(views, func(v deviceView) bool {
-			return v.nodeID != id && v.nodeKey == views[i].nodeKey
-		}) {
-			return r.saasAlias(saas.SelfNode.ID())
+		i := slices.IndexFunc(
+			views,
+			func(v deviceView) bool { return v.nodeID == self.ID() },
+		)
+
+		switch {
+		case i < 0:
+			return "another machine's node"
+		case views[i].nodeKey != self.Key().String():
+			return "old node key"
+		case slices.ContainsFunc(views, func(v deviceView) bool {
+			return v.nodeID != self.ID() && v.nodeKey == views[i].nodeKey
+		}):
+			return saas
 		}
 
-		return r.hsLabel(id)
+		r.remember(cell)
+
+		return r.hsLabel(cell, self.ID())
 	}
 }
 
@@ -1466,22 +1495,42 @@ func renderDevices(views []deviceView, first deviceView) string {
 	return fmt.Sprintf("devices %d, first kept %t", len(views), kept)
 }
 
-// renderReplaces gives what the devices of a machine whose device is gone,
-// last seen as gone, have of it.
-func renderReplaces(views []deviceView, gone deviceView) string {
-	if gone.id == "" || slices.ContainsFunc(
+// renderKeptAddresses gives whether each device kept its addresses, and what a
+// new one has of the machine's oldest device, as last seen, when that is gone.
+func renderKeptAddresses(
+	views []deviceView,
+	prev map[string]deviceView,
+	last deviceView,
+) string {
+	gone := last.id != "" && !slices.ContainsFunc(
 		views,
-		func(v deviceView) bool { return v.id == gone.id },
-	) {
-		return "none"
+		func(v deviceView) bool { return v.id == last.id },
+	)
+
+	reused := func(v deviceView, is4 bool) bool {
+		return slices.ContainsFunc(v.ips, func(addr netip.Addr) bool {
+			return addr.Is4() == is4 && slices.Contains(last.ips, addr)
+		})
 	}
 
 	return renderEach(views, func(v deviceView) string {
-		return fmt.Sprintf(
-			"addresses kept %t, node key kept %t",
-			v.addrs == gone.addrs,
-			v.nodeKey == gone.nodeKey,
-		)
+		p, had := prev[v.id]
+
+		switch {
+		case had && p.addrs == v.addrs:
+			return "kept"
+		case had:
+			return "changed"
+		case gone:
+			return fmt.Sprintf(
+				"new, of the deleted device: IPv4 %t, IPv6 %t, node key %t",
+				reused(v, true),
+				reused(v, false),
+				v.nodeKey == last.nodeKey,
+			)
+		default:
+			return "new"
+		}
 	})
 }
 
@@ -1576,17 +1625,15 @@ func renderServed(views []deviceView, nm *netmap.NetworkMap) string {
 // approval sees no peers.
 func renderSelf(
 	nm *netmap.NetworkMap,
-	label func(tailcfg.NodeID) (string, bool),
+	label func(tailcfg.NodeView) string,
 ) string {
 	if nm == nil || !nm.SelfNode.Valid() {
 		return "no self"
 	}
 
-	device, _ := label(nm.SelfNode.ID())
-
 	return fmt.Sprintf(
 		"%s, approved %t, sees peers %t",
-		device,
+		label(nm.SelfNode),
 		nm.SelfNode.MachineAuthorized(),
 		len(nm.Peers) > 0,
 	)
@@ -1898,30 +1945,16 @@ func filterLines(lines []string) string {
 	return strings.Join(slices.Compact(lines), "\n")
 }
 
-// hsLabel names a headscale node as SaaS's devices are labeled: by its
-// machine's alias, with "#2" onward for later nodes on one machine.
-func (r *stepReplay) hsLabel(id tailcfg.NodeID) (string, bool) {
-	for alias := range r.clients {
-		r.remember(alias)
-
-		if label, ok := r.madeLabel(alias, id); ok {
-			return label, true
-		}
+// hsLabel names a node alias's machine made as SaaS's devices are labeled: by
+// the alias, with "#2" onward for later nodes. [stepReplay.remember] comes
+// first.
+func (r *stepReplay) hsLabel(alias string, id tailcfg.NodeID) string {
+	i := slices.Index(r.made[alias], strconv.FormatInt(int64(id), 10))
+	if i > 0 {
+		return fmt.Sprintf("%s#%d", alias, i+1)
 	}
 
-	return "", false
-}
-
-// madeLabel is [stepReplay.hsLabel] for a node alias's machine made.
-func (r *stepReplay) madeLabel(alias string, id tailcfg.NodeID) (string, bool) {
-	switch i := slices.Index(r.made[alias], strconv.FormatInt(int64(id), 10)); {
-	case i == 0:
-		return alias, true
-	case i > 0:
-		return fmt.Sprintf("%s#%d", alias, i+1), true
-	default:
-		return "", false
-	}
+	return alias
 }
 
 // addrNames names each headscale node by [stepReplay.hsLabel].
@@ -1932,7 +1965,7 @@ func (r *stepReplay) addrNames() map[netip.Addr]string {
 		r.remember(alias)
 
 		for _, v := range r.hsViews(alias) {
-			name, _ := r.madeLabel(alias, v.nodeID)
+			name := r.hsLabel(alias, v.nodeID)
 
 			for _, addr := range v.ips {
 				out[addr] = name
