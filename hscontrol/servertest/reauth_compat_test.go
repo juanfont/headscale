@@ -30,7 +30,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/netmap"
-	"tailscale.com/wgengine/filter"
 )
 
 // reauthSkipReasons lists checks where headscale differs from SaaS, keyed
@@ -139,7 +138,7 @@ const (
 // change behind an entry.
 var reauthDiffers = map[string]map[string]string{
 	keyGone: {
-		"node-key-gone/kg-none-restart/kg-none/key-refused": "true",
+		"node-key-gone/kg-none-restart/kg-none/last-outcome": "key refused",
 	},
 	expiryTimeKept: {
 		"node-expired/ex-tagged-force/ex-tagged/expires":    "set",
@@ -190,15 +189,15 @@ var reauthDiffers = map[string]map[string]string{
 		"node-routes-owner/ro-policy-back/ro-user/served-obs":         "allowed [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24] primary [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
 	},
 	waitingSource: {
-		"node-approval/ap-gone-join/obs/filter":         "ap-gone => 0-65535\nobs => 0-65535",
-		"node-approval/ap-gone-delete-key/obs/filter":   "ap-gone => 0-65535\nobs => 0-65535",
-		"node-approval/ap-gone-restart/obs/filter":      "ap-gone => 0-65535\nobs => 0-65535",
-		"node-approval/ap-first-join/obs/filter":        "ap-first => 0-65535\nobs => 0-65535",
-		"node-approval/ap-wait-join/obs/filter":         "ap-wait => 0-65535\nobs => 0-65535",
-		"node-approval/ap-wait-second/obs/filter":       "ap-wait,ap-wait#2 => 0-65535\nobs => 0-65535",
-		"node-approval/ap-wait-delete-first/obs/filter": "ap-wait#2 => 0-65535\nobs => 0-65535",
-		"node-approval/ap-last-join/obs/filter":         "ap-last => 0-65535\nobs => 0-65535",
-		"node-approval/ap-last-login/obs/filter":        "ap-last#2 => 0-65535\nobs => 0-65535",
+		"node-approval/ap-gone-join/obs/filter":         "ap-gone => 0-65535 on IPv4\nap-gone => 0-65535 on IPv6\nobs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
+		"node-approval/ap-gone-delete-key/obs/filter":   "ap-gone => 0-65535 on IPv4\nap-gone => 0-65535 on IPv6\nobs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
+		"node-approval/ap-gone-restart/obs/filter":      "ap-gone => 0-65535 on IPv4\nap-gone => 0-65535 on IPv6\nobs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
+		"node-approval/ap-first-join/obs/filter":        "ap-first => 0-65535 on IPv4\nap-first => 0-65535 on IPv6\nobs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
+		"node-approval/ap-wait-join/obs/filter":         "ap-wait => 0-65535 on IPv4\nap-wait => 0-65535 on IPv6\nobs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
+		"node-approval/ap-wait-second/obs/filter":       "ap-wait,ap-wait#2 => 0-65535 on IPv4\nap-wait,ap-wait#2 => 0-65535 on IPv6\nobs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
+		"node-approval/ap-wait-delete-first/obs/filter": "ap-wait#2 => 0-65535 on IPv4\nap-wait#2 => 0-65535 on IPv6\nobs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
+		"node-approval/ap-last-join/obs/filter":         "ap-last => 0-65535 on IPv4\nap-last => 0-65535 on IPv6\nobs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
+		"node-approval/ap-last-login/obs/filter":        "ap-last#2 => 0-65535 on IPv4\nap-last#2 => 0-65535 on IPv6\nobs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
 	},
 	profileTagged: {
 		"node-approval/ap-first-third/ap-first/devices":       "devices 1, first kept false",
@@ -212,46 +211,47 @@ var reauthDiffers = map[string]map[string]string{
 		"node-approval/ap-first-third/ap-first/name":          "ap-first-1",
 		"node-approval/ap-first-third/ap-first/approved":      "true",
 		"node-approval/ap-first-third/ap-first/routes":        "[]",
+		"node-approval/ap-first-third/ap-first/self":          "ap-first#2, approved true, sees peers true",
 		"node-approval/ap-first-third/ap-first/peer-obs":      "valid",
 		"node-approval/ap-first-third/ap-first/announced":     "[]",
 		"node-approval/ap-first-third/ap-first/served-obs":    "allowed [] primary []",
-		"node-approval/ap-first-third/obs/filter":             "obs => 0-65535",
+		"node-approval/ap-first-third/obs/filter":             "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6",
 	},
 	secondNode: {
 		"node-one-key/ok-users-second/ok-users/second-node":              "user thor, first's node key true, peer valid",
-		"node-one-key/ok-users-second/obs/filter":                        "obs => 0-65535\nok-users => 1001-1001\nok-users#2 => 1002-1002\nok-users,ok-users#2 => 0-65535",
+		"node-one-key/ok-users-second/obs/filter":                        "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6\nok-users => 1001-1001 on IPv4\nok-users => 1001-1001 on IPv6\nok-users#2 => 1002-1002 on IPv4\nok-users#2 => 1002-1002 on IPv6\nok-users,ok-users#2 => 0-65535 on IPv4\nok-users,ok-users#2 => 0-65535 on IPv6",
 		"node-one-key/ok-users-second/ok-users/peer-obs":                 "absent",
 		"node-one-key/ok-users-second/ok-users/served-obs":               "absent",
 		"node-one-key/ok-users-first/ok-users/second-node":               "user thor, first's node key true, peer valid",
-		"node-one-key/ok-users-first/obs/filter":                         "obs => 0-65535\nok-users => 1001-1001\nok-users#2 => 1002-1002\nok-users,ok-users#2 => 0-65535",
+		"node-one-key/ok-users-first/obs/filter":                         "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6\nok-users => 1001-1001 on IPv4\nok-users => 1001-1001 on IPv6\nok-users#2 => 1002-1002 on IPv4\nok-users#2 => 1002-1002 on IPv6\nok-users,ok-users#2 => 0-65535 on IPv4\nok-users,ok-users#2 => 0-65535 on IPv6",
 		"node-one-key/ok-users-first/ok-users/peer-obs":                  "absent",
 		"node-one-key/ok-users-first/ok-users/served-obs":                "absent",
 		"node-one-key/ok-users-restart/ok-users/second-node":             "user thor, first's node key true, peer valid",
-		"node-one-key/ok-users-restart/obs/filter":                       "obs => 0-65535\nok-users => 1001-1001\nok-users#2 => 1002-1002\nok-users,ok-users#2 => 0-65535",
+		"node-one-key/ok-users-restart/obs/filter":                       "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6\nok-users => 1001-1001 on IPv4\nok-users => 1001-1001 on IPv6\nok-users#2 => 1002-1002 on IPv4\nok-users#2 => 1002-1002 on IPv6\nok-users,ok-users#2 => 0-65535 on IPv4\nok-users,ok-users#2 => 0-65535 on IPv6",
 		"node-one-key/ok-users-restart/ok-users/peer-obs":                "absent",
 		"node-one-key/ok-users-restart/ok-users/served-obs":              "absent",
 		"node-one-key/ok-users-back-second/ok-users-back/second-node":    "user odin, first's node key true, peer valid",
-		"node-one-key/ok-users-back-second/obs/filter":                   "obs => 0-65535\nok-users-back => 1002-1002\nok-users-back#2 => 1001-1001\nok-users-back,ok-users-back#2 => 0-65535",
+		"node-one-key/ok-users-back-second/obs/filter":                   "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6\nok-users-back => 1002-1002 on IPv4\nok-users-back => 1002-1002 on IPv6\nok-users-back#2 => 1001-1001 on IPv4\nok-users-back#2 => 1001-1001 on IPv6\nok-users-back,ok-users-back#2 => 0-65535 on IPv4\nok-users-back,ok-users-back#2 => 0-65535 on IPv6",
 		"node-one-key/ok-users-back-second/ok-users-back/peer-obs":       "absent",
 		"node-one-key/ok-users-back-second/ok-users-back/served-obs":     "absent",
 		"node-one-key/ok-users-back-first/ok-users-back/second-node":     "user odin, first's node key true, peer valid",
-		"node-one-key/ok-users-back-first/obs/filter":                    "obs => 0-65535\nok-users-back => 1002-1002\nok-users-back#2 => 1001-1001\nok-users-back,ok-users-back#2 => 0-65535",
+		"node-one-key/ok-users-back-first/obs/filter":                    "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6\nok-users-back => 1002-1002 on IPv4\nok-users-back => 1002-1002 on IPv6\nok-users-back#2 => 1001-1001 on IPv4\nok-users-back#2 => 1001-1001 on IPv6\nok-users-back,ok-users-back#2 => 0-65535 on IPv4\nok-users-back,ok-users-back#2 => 0-65535 on IPv6",
 		"node-one-key/ok-users-back-first/ok-users-back/peer-obs":        "absent",
 		"node-one-key/ok-users-back-first/ok-users-back/served-obs":      "absent",
 		"node-one-key/ok-users-back-restart/ok-users-back/second-node":   "user odin, first's node key true, peer valid",
-		"node-one-key/ok-users-back-restart/obs/filter":                  "obs => 0-65535\nok-users-back => 1002-1002\nok-users-back#2 => 1001-1001\nok-users-back,ok-users-back#2 => 0-65535",
+		"node-one-key/ok-users-back-restart/obs/filter":                  "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6\nok-users-back => 1002-1002 on IPv4\nok-users-back => 1002-1002 on IPv6\nok-users-back#2 => 1001-1001 on IPv4\nok-users-back#2 => 1001-1001 on IPv6\nok-users-back,ok-users-back#2 => 0-65535 on IPv4\nok-users-back,ok-users-back#2 => 0-65535 on IPv6",
 		"node-one-key/ok-users-back-restart/ok-users-back/peer-obs":      "absent",
 		"node-one-key/ok-users-back-restart/ok-users-back/served-obs":    "absent",
 		"node-one-key/ok-users-tsnet-second/ok-users-tsnet/second-node":  "user thor, first's node key true, peer valid",
-		"node-one-key/ok-users-tsnet-second/obs/filter":                  "obs => 0-65535\nok-users-tsnet => 1001-1001\nok-users-tsnet#2 => 1002-1002\nok-users-tsnet,ok-users-tsnet#2 => 0-65535",
+		"node-one-key/ok-users-tsnet-second/obs/filter":                  "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6\nok-users-tsnet => 1001-1001 on IPv4\nok-users-tsnet => 1001-1001 on IPv6\nok-users-tsnet#2 => 1002-1002 on IPv4\nok-users-tsnet#2 => 1002-1002 on IPv6\nok-users-tsnet,ok-users-tsnet#2 => 0-65535 on IPv4\nok-users-tsnet,ok-users-tsnet#2 => 0-65535 on IPv6",
 		"node-one-key/ok-users-tsnet-second/ok-users-tsnet/peer-obs":     "absent",
 		"node-one-key/ok-users-tsnet-second/ok-users-tsnet/served-obs":   "absent",
 		"node-one-key/ok-users-tsnet-first/ok-users-tsnet/second-node":   "user thor, first's node key true, peer valid",
-		"node-one-key/ok-users-tsnet-first/obs/filter":                   "obs => 0-65535\nok-users-tsnet => 1001-1001\nok-users-tsnet#2 => 1002-1002\nok-users-tsnet,ok-users-tsnet#2 => 0-65535",
+		"node-one-key/ok-users-tsnet-first/obs/filter":                   "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6\nok-users-tsnet => 1001-1001 on IPv4\nok-users-tsnet => 1001-1001 on IPv6\nok-users-tsnet#2 => 1002-1002 on IPv4\nok-users-tsnet#2 => 1002-1002 on IPv6\nok-users-tsnet,ok-users-tsnet#2 => 0-65535 on IPv4\nok-users-tsnet,ok-users-tsnet#2 => 0-65535 on IPv6",
 		"node-one-key/ok-users-tsnet-first/ok-users-tsnet/peer-obs":      "absent",
 		"node-one-key/ok-users-tsnet-first/ok-users-tsnet/served-obs":    "absent",
 		"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/second-node": "user thor, first's node key true, peer valid",
-		"node-one-key/ok-users-tsnet-restart/obs/filter":                 "obs => 0-65535\nok-users-tsnet => 1001-1001\nok-users-tsnet#2 => 1002-1002\nok-users-tsnet,ok-users-tsnet#2 => 0-65535",
+		"node-one-key/ok-users-tsnet-restart/obs/filter":                 "obs => 0-65535 on IPv4\nobs => 0-65535 on IPv6\nok-users-tsnet => 1001-1001 on IPv4\nok-users-tsnet => 1001-1001 on IPv6\nok-users-tsnet#2 => 1002-1002 on IPv4\nok-users-tsnet#2 => 1002-1002 on IPv6\nok-users-tsnet,ok-users-tsnet#2 => 0-65535 on IPv4\nok-users-tsnet,ok-users-tsnet#2 => 0-65535 on IPv6",
 		"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/peer-obs":    "absent",
 		"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/served-obs":  "absent",
 		"node-one-key/ok-forced-first/ok-forced/node-key":                "rotated; kept",
@@ -264,6 +264,7 @@ var reauthDiffers = map[string]map[string]string{
 		"node-one-key/ok-forced-second-again/ok-forced/served-obs":       "absent; allowed [] primary []",
 	},
 	expiredSecond: {
+		"node-one-key/ok-expired-first/ok-expired/self":        "ok-expired, approved true, sees peers true",
 		"node-one-key/ok-expired-second/ok-expired/outcome":    "accepted",
 		"node-one-key/ok-expired-second/ok-expired/peer-obs":   "absent; valid",
 		"node-one-key/ok-expired-second/ok-expired/served-obs": "absent; allowed [] primary []",
@@ -278,7 +279,7 @@ var reauthDiffers = map[string]map[string]string{
 }
 
 // reauthNotCompared lists, by key prefix, checks left out: SaaS's answer
-// there is in doubt, so it is no reference, unless a comment says otherwise.
+// there is in doubt, so it is no reference.
 var reauthNotCompared = []string{
 	"reauth-user/a8-convert/key:A-Kp",
 	"reauth-user/a8-convert/u-convert/expiry",
@@ -294,26 +295,38 @@ var reauthNotCompared = []string{
 	"reauth-user/a10-used-tagged-key-force/obs/filter",
 	"reauth-user/a10-used-tagged-key-force/t-server/filter",
 
-	// Not SaaS's doubt but headscale's: with two nodes on one node key, see
-	// SECOND_NODE, either may be the one it serves.
+	// Not SaaS's doubt but headscale's: of two nodes on one node key, the
+	// store finds one at random by that key, so the client may be told it is
+	// either.
+	"node-one-key/ok-users-second/ok-users/self",
 	"node-one-key/ok-users-second/ok-users/peer-key-obs",
+	"node-one-key/ok-users-first/ok-users/self",
 	"node-one-key/ok-users-first/ok-users/peer-key-obs",
+	"node-one-key/ok-users-restart/ok-users/self",
 	"node-one-key/ok-users-restart/ok-users/peer-key-obs",
 	"node-one-key/ok-users-restart/ok-users/disco-obs",
+	"node-one-key/ok-users-back-second/ok-users-back/self",
 	"node-one-key/ok-users-back-second/ok-users-back/peer-key-obs",
+	"node-one-key/ok-users-back-first/ok-users-back/self",
 	"node-one-key/ok-users-back-first/ok-users-back/peer-key-obs",
+	"node-one-key/ok-users-back-restart/ok-users-back/self",
 	"node-one-key/ok-users-back-restart/ok-users-back/peer-key-obs",
 	"node-one-key/ok-users-back-restart/ok-users-back/disco-obs",
+	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/self",
 	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/peer-key-obs",
 	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/disco-obs",
+	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/self",
 	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/peer-key-obs",
 	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/disco-obs",
+	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/self",
 	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/peer-key-obs",
 	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/disco-obs",
+	"node-one-key/ok-forced-first/ok-forced/self",
 	"node-one-key/ok-forced-first/ok-forced/peer-key-obs",
+	"node-one-key/ok-forced-second-again/ok-forced/self",
 	"node-one-key/ok-forced-second-again/ok-forced/peer-key-obs",
+	"node-one-key/ok-expired-second/ok-expired/self",
 	"node-one-key/ok-expired-second/ok-expired/peer-key-obs",
-	"node-one-key/ok-expired-first/ok-expired/peer-key-obs",
 }
 
 // reauthCompatTests are the captures [runReauthCompat] replays.
@@ -395,16 +408,16 @@ func TestReauthCompat(t *testing.T) {
 //   - devices, owner, node-key, expiry, ephemeral: every device on the
 //     cell's machine, in join order;
 //   - peer-<observer>, peer-key, disco: how the observers see them;
-//   - gone-<observer>: whether they still list a deleted device;
 //
 // for a capture of [wholeDevice] also
 //   - outcome of a restart without a key;
-//   - key-refused: whether the server's last answer refused the auth key;
-//   - self: what the client was told of itself;
+//   - last-outcome: the login's own answer, where a restart came first;
+//   - self: which device the client was told it is, and what of it;
 //   - name, approved, announced, routes: more of every device;
 //   - served-<observer>: the routes the observers get;
 //
-// and, per step, each observer's filter and each key SaaS read back. With
+// and, per step, each observer's filter, how many deleted devices it still
+// lists (<observer>/gone) and each key SaaS read back. With
 // viaLogin, a login SaaS accepted from a user's key is replayed as an
 // interactive login that user approves, and only its devices and owner, and
 // its expiry when SaaS ended tagged, are checked.
@@ -593,12 +606,16 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 		step.Actions[0], step.Actions[1] = step.Actions[1], step.Actions[0]
 	}
 
-	r.apply(t, step)
+	refused := r.apply(t, step)
 
 	// After apply: a step's own mints decide its keys' tags.
 	replayed := map[string]bool{}
 	for node, a := range logins {
 		replayed[node] = loginReplayable(step, a, r.keyTags, run.loggedOut[node])
+
+		if run.viaLogin && replayed[node] {
+			require.NoError(t, refused[node], "%s: approved login", step.Name)
+		}
 	}
 
 	for _, a := range step.Actions {
@@ -864,15 +881,9 @@ func (run *reauthRun) cellChecks(
 	// The outcome stops at the first answer, and a restart in the same step
 	// comes before the login's.
 	if isLogin && whole {
-		check(
-			"key-refused",
-			strconv.FormatBool(lastRefused(step.Register[cell])),
-			func() string {
-				return strconv.FormatBool(
-					lastRefused(r.clients[cell].RegisterAttempts()[prev.attempts[cell]:]),
-				)
-			},
-		)
+		check("last-outcome", lastOutcome(step.Register[cell]), func() string {
+			return lastOutcome(r.clients[cell].RegisterAttempts()[prev.attempts[cell]:])
+		})
 	}
 
 	if isLogin || restarted && whole {
@@ -1005,12 +1016,10 @@ func (r *stepReplay) wholeChecks(
 	}
 
 	if state := self.BackendState; state == "Running" || state == "NeedsMachineAuth" {
-		checks = append(
-			checks,
-			stepCheck{cell + "/self", renderSelf(self.Netmap), func() string {
-				return renderSelf(r.clients[cell].Netmap())
-			}},
-		)
+		want := renderSelf(self.Netmap, r.saasAlias)
+		checks = append(checks, stepCheck{cell + "/self", want, func() string {
+			return renderSelf(r.clients[cell].Netmap(), r.hsLabel)
+		}})
 	}
 
 	return checks
@@ -1042,7 +1051,7 @@ func stepCells(step testcapture.Step) ([]string, map[string]testcapture.Action) 
 			if a.Key != "" {
 				logins[a.Node] = a
 			}
-		case "cli", "logout":
+		case "cli", "logout", "retire":
 			add(a.Node)
 		case "api":
 			if strings.HasPrefix(a.Path, "/device/") {
@@ -1147,24 +1156,29 @@ func registerOutcome(attempts []testcapture.RegisterAttempt) string {
 	return strings.Join(append(out, last), ", ")
 }
 
-// lastRefused reports whether the server's last answer refused the auth key.
-// tailscaled goes on trying after a refusal, so what follows may hold no answer.
-func lastRefused(attempts []testcapture.RegisterAttempt) bool {
-	refused := false
+// lastOutcome is the server's last answer to a login. tailscaled goes on
+// trying after a refusal, so what follows may hold no answer.
+func lastOutcome(attempts []testcapture.RegisterAttempt) string {
+	last := "unanswered"
 
 	for _, a := range attempts {
 		switch {
-		case strings.Contains(a.Err, "context canceled"):
+		case strings.Contains(a.Err, "context canceled"),
+			strings.Contains(a.Err, unexpectedAuthURL):
+		case keyRefusal(a.Err):
+			last = "key refused"
 		case a.Err != "":
-			refused = keyRefusal(a.Err)
+			last = "failed"
 		case a.AuthURL != "":
-			refused = false
+			last = "auth-url"
 		case a.MachineAuthorized != nil && *a.MachineAuthorized:
-			refused = false
+			last = "accepted"
+		case a.MachineAuthorized != nil:
+			last = "waits"
 		}
 	}
 
-	return refused
+	return last
 }
 
 // keyRefusal reports whether a login's error is the server's refusal of its
@@ -1471,13 +1485,19 @@ func renderServed(views []deviceView, nm *netmap.NetworkMap) string {
 
 // renderSelf gives what a client was told of itself: a device that waits for
 // approval sees no peers.
-func renderSelf(nm *netmap.NetworkMap) string {
+func renderSelf(
+	nm *netmap.NetworkMap,
+	label func(tailcfg.NodeID) (string, bool),
+) string {
 	if nm == nil || !nm.SelfNode.Valid() {
 		return "no self"
 	}
 
+	device, _ := label(nm.SelfNode.ID())
+
 	return fmt.Sprintf(
-		"approved %t, sees peers %t",
+		"%s, approved %t, sees peers %t",
+		device,
 		nm.SelfNode.MachineAuthorized(),
 		len(nm.Peers) > 0,
 	)
@@ -1491,7 +1511,8 @@ func renderEphemeral(views []deviceView) string {
 }
 
 // renderPeers gives how an observer sees each device: absent, expired or
-// valid.
+// valid, and whether headscale sent it a node key the device has no more. A
+// SaaS device's key is a label, which a map does not hold.
 func renderPeers(views []deviceView, nm *netmap.NetworkMap) string {
 	return renderEach(views, func(v deviceView) string {
 		p, missing := peerByID(nm, v.nodeID)
@@ -1499,6 +1520,8 @@ func renderPeers(views []deviceView, nm *netmap.NetworkMap) string {
 		switch {
 		case missing != "":
 			return missing
+		case strings.HasPrefix(v.nodeKey, "nodekey:") && p.Key().String() != v.nodeKey:
+			return "old node key"
 		case p.Expired():
 			return "expired"
 		default:
@@ -1605,9 +1628,9 @@ func (r *stepReplay) keyChecks(step testcapture.Step) []stepCheck {
 }
 
 // filterChecks compares each captured observer's packet filter, as source
-// devices and ports per rule. The observer is every rule's destination, so
-// destinations are left out. So are the addresses of deleted devices, which
-// Tailscale keeps in its filters until something else changes.
+// devices, ports and the observer's address family per rule. Addresses of
+// deleted devices, which Tailscale keeps in its filters until something else
+// changes, are left out.
 func (r *stepReplay) filterChecks(
 	t *testing.T,
 	step testcapture.Step,
@@ -1660,10 +1683,16 @@ func (r *stepReplay) filterChecks(
 			}
 
 			for _, dp := range rule.DstPorts {
-				want = append(
-					want,
-					filterLine(srcs, saasNames, dp.Ports.First, dp.Ports.Last),
-				)
+				dsts, err := parseDstPrefixes(dp.IP)
+				require.NoError(t, err, "%s: %s filter destination", step.Name, obs)
+
+				for _, dst := range dsts {
+					want = append(
+						want,
+						filterLine(srcs, saasNames, dp.Ports.First, dp.Ports.Last)+
+							" on "+family(dst, view.Netmap),
+					)
+				}
 			}
 		}
 
@@ -1680,7 +1709,13 @@ func (r *stepReplay) filterChecks(
 				var got []string
 
 				for _, m := range nm.PacketFilter {
-					got = append(got, matchLines(m, names)...)
+					for _, d := range m.Dsts {
+						got = append(
+							got,
+							filterLine(m.Srcs, names, d.Ports.First, d.Ports.Last)+
+								" on "+family(d.Net, nm),
+						)
+					}
 				}
 
 				return filterLines(got)
@@ -1691,13 +1726,20 @@ func (r *stepReplay) filterChecks(
 	return checks
 }
 
-func matchLines(m filter.Match, names map[netip.Addr]string) []string {
-	out := make([]string, 0, len(m.Dsts))
-	for _, d := range m.Dsts {
-		out = append(out, filterLine(m.Srcs, names, d.Ports.First, d.Ports.Last))
+// family names a filter destination that covers the client's own address by
+// that address's family, and any other as it is.
+func family(dst netip.Prefix, nm *netmap.NetworkMap) string {
+	for _, self := range nm.SelfNode.Addresses().All() {
+		switch {
+		case !dst.Contains(self.Addr()):
+		case self.Addr().Is4():
+			return "IPv4"
+		default:
+			return "IPv6"
+		}
 	}
 
-	return out
+	return dst.String()
 }
 
 // filterLine renders one rule as "sources => first-last".
@@ -1742,19 +1784,30 @@ func filterLines(lines []string) string {
 	return strings.Join(slices.Compact(lines), "\n")
 }
 
-// addrNames names each headscale node by its machine's alias, with "#2"
-// onward for later nodes on one machine, as SaaS labels devices.
+// hsLabel names a headscale node as SaaS's devices are labeled: by its
+// machine's alias, with "#2" onward for later nodes on one machine.
+func (r *stepReplay) hsLabel(id tailcfg.NodeID) (string, bool) {
+	for alias := range r.clients {
+		r.remember(alias)
+
+		switch i := slices.Index(r.made[alias], strconv.FormatInt(int64(id), 10)); {
+		case i == 0:
+			return alias, true
+		case i > 0:
+			return fmt.Sprintf("%s#%d", alias, i+1), true
+		}
+	}
+
+	return "", false
+}
+
+// addrNames names each headscale node by [stepReplay.hsLabel].
 func (r *stepReplay) addrNames() map[netip.Addr]string {
 	out := map[netip.Addr]string{}
 
 	for alias := range r.clients {
-		r.remember(alias)
-
 		for _, v := range r.hsViews(alias) {
-			name := alias
-			if i := slices.Index(r.made[alias], v.id); i > 0 {
-				name = fmt.Sprintf("%s#%d", alias, i+1)
-			}
+			name, _ := r.hsLabel(v.nodeID)
 
 			for _, addr := range v.ips {
 				out[addr] = name

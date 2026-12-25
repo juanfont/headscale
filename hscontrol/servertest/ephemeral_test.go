@@ -259,12 +259,18 @@ func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
 		return ok && n.IsOnline().Valid() && n.IsOnline().Get()
 	}
 	// lastSeen is when each node went offline, stayed how long it was still
-	// there after that. A node gone while it read online has neither.
+	// there after that. A node gone while it read online has neither. watch
+	// reports whether all of ids are gone.
 	lastSeen := map[types.NodeID]time.Time{}
 	stayed := map[types.NodeID]time.Duration{}
-	watch := func(ids ...types.NodeID) {
+	watch := func(ids ...types.NodeID) bool {
+		there := 0
+
 		for _, id := range ids {
 			n, ok := srv.State().GetNodeByID(id)
+			if ok {
+				there++
+			}
 
 			switch {
 			case ok && !n.IsOnline().Get():
@@ -273,6 +279,8 @@ func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
 				stayed[id] = time.Since(lastSeen[id])
 			}
 		}
+
+		return there == 0
 	}
 	eventually := func(what string, cond func() bool) {
 		t.Helper()
@@ -283,17 +291,20 @@ func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
 	tagged, taggedID := join("eph-tagged")
 	back, backID := join("eph-back")
 	_, stayID := join("eph-stay")
-	_, stayTaggedID := join("eph-stay-tagged")
+	stayTagged, stayTaggedID := join("eph-stay-tagged")
 	all := []types.NodeID{leftID, taggedID, backID, stayID, stayTaggedID}
 
 	for _, id := range all {
 		eventually("online", func() bool { return online(id) })
 	}
 
-	for _, id := range []types.NodeID{taggedID, stayTaggedID} {
+	for id, c := range map[types.NodeID]*servertest.TestClient{
+		taggedID: tagged, stayTaggedID: stayTagged,
+	} {
 		_, change, err := srv.State().SetNodeTags(id, []string{"tag:client"})
 		require.NoError(t, err)
 		srv.App.Change(change)
+		requireDeviceTags(t, srv, c, id, "tag:client")
 	}
 
 	for _, c := range []*servertest.TestClient{left, tagged, back} {
@@ -321,15 +332,7 @@ func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
 	}
 
 	eventually("all gone", func() bool {
-		watch(leftID, taggedID, backID)
-
-		for _, id := range leaving {
-			if _, ok := srv.State().GetNodeByID(id); ok {
-				return false
-			}
-		}
-
-		return true
+		return watch(leftID, taggedID, backID)
 	})
 
 	for name, id := range leaving {

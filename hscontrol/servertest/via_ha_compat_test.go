@@ -1268,13 +1268,16 @@ func (r *stepReplay) remember(alias string) {
 // for a label the replay never created.
 func (r *stepReplay) v2Path(path string) (string, bool) {
 	if rest, ok := strings.CutPrefix(path, "/device/{device:"); ok {
-		alias, tail, _ := strings.Cut(rest, "}")
-		alias, nth, _ := strings.Cut(alias, "#")
-
+		label, tail, closed := strings.Cut(rest, "}")
+		alias, nth, numbered := strings.Cut(label, "#")
 		r.remember(alias)
 
-		n, err := strconv.Atoi(cmp.Or(nth, "1"))
-		if err != nil || n < 1 || n > len(r.made[alias]) {
+		n := 1
+		if numbered {
+			n, _ = strconv.Atoi(nth)
+		}
+
+		if !closed || n < 1 || n > len(r.made[alias]) {
 			return "", false
 		}
 
@@ -1539,15 +1542,23 @@ func (r *stepReplay) machineNodes(alias string) []types.NodeView {
 		return nil
 	}
 
-	return slices.SortedFunc(
-		maps.Values(r.srv.State().GetNodesByMachineKeyAllUsers(cl.MachineKey())),
-		func(a, b types.NodeView) int {
-			return cmp.Or(
-				a.CreatedAt().Compare(b.CreatedAt()),
-				cmp.Compare(a.ID(), b.ID()),
-			)
-		},
-	)
+	// Not by the store's machine index, which has one node for each owner.
+	var nodes []types.NodeView
+
+	for _, nv := range r.srv.State().ListNodes().All() {
+		if nv.MachineKey() == cl.MachineKey() {
+			nodes = append(nodes, nv)
+		}
+	}
+
+	slices.SortFunc(nodes, func(a, b types.NodeView) int {
+		return cmp.Or(
+			a.CreatedAt().Compare(b.CreatedAt()),
+			cmp.Compare(a.ID(), b.ID()),
+		)
+	})
+
+	return nodes
 }
 
 // node is the one node alias's machine holds now.
