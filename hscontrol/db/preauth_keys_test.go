@@ -149,7 +149,8 @@ func TestDestroyPreAuthKeyKeepsReferencedEphemeralKey(t *testing.T) {
 		Ephemeral: true,
 	}
 	require.NoError(t, db.DB.Create(node).Error)
-	require.NoError(t, db.DeletePreAuthKey(pak.ID))
+	_, err = db.DeletePreAuthKey(pak.ID)
+	require.NoError(t, err)
 
 	nodes, err := db.ListNodes()
 	require.NoError(t, err)
@@ -160,7 +161,10 @@ func TestDestroyPreAuthKeyKeepsReferencedEphemeralKey(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, retained.Revoked)
 	require.Error(t, retained.Validate())
-	require.NoError(t, db.DeletePreAuthKey(pak.ID))
+
+	_, err = db.DeletePreAuthKey(pak.ID)
+	require.NoError(t, err)
+
 	again, err := db.GetPreAuthKeyByID(pak.ID)
 	require.NoError(t, err)
 	require.Equal(t, retained.Revoked, again.Revoked)
@@ -179,7 +183,8 @@ func TestDestroyPreAuthKeyKeepsReferencedEphemeralKey(t *testing.T) {
 
 	unused, err := db.CreatePreAuthKey(user.TypedID(), true, true, nil, nil)
 	require.NoError(t, err)
-	require.NoError(t, db.DeletePreAuthKey(unused.ID))
+	_, err = db.DeletePreAuthKey(unused.ID)
+	require.NoError(t, err)
 	_, err = db.GetPreAuthKeyByID(unused.ID)
 	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
 }
@@ -894,8 +899,12 @@ func TestPreAuthKeyInvalidatedWhileQueuedOnLegacyLimiter(t *testing.T) {
 			wantErr:    "authkey revoked",
 		},
 		{
-			name:       "deleted",
-			invalidate: (*HSDatabase).DeletePreAuthKey,
+			name: "deleted",
+			invalidate: func(db *HSDatabase, id uint64) error {
+				_, err := db.DeletePreAuthKey(id)
+
+				return err
+			},
 		},
 	}
 
@@ -1076,7 +1085,11 @@ func TestKeyDeleteSeesALoginThatCommitsLate(t *testing.T) {
 			require.NoError(t, whileHeld(t, db, func(tx *gorm.DB) error {
 				return tx.Model(&types.Node{}).Where("id = ?", node.ID).
 					Update("auth_key_id", key.ID).Error
-			}, func() error { return db.DeletePreAuthKey(key.ID) }))
+			}, func() error {
+				_, err := db.DeletePreAuthKey(key.ID)
+
+				return err
+			}))
 
 			row, err := db.GetNodeByID(node.ID)
 			require.NoError(t, err)

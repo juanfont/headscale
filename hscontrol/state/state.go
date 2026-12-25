@@ -3719,24 +3719,18 @@ func (s *State) ExpirePreAuthKey(id uint64) error {
 //
 // TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) DeletePreAuthKey(id uint64) error {
-	err := s.db.DeletePreAuthKey(id)
+	cleared, err := s.db.DeletePreAuthKey(id)
 	if err != nil {
 		return err
 	}
 
-	_, err = s.db.GetPreAuthKeyByID(id)
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil
-	}
-
-	updates := make(map[types.NodeID]UpdateNodeFunc)
-
-	for _, n := range s.nodeStore.ListNodes().All() {
-		if n.AuthKeyID().Get() == id {
-			updates[n.ID()] = func(n *types.Node) {
-				if n.AuthKeyID != nil && *n.AuthKeyID == id {
-					n.AuthKeyID, n.AuthKey = nil, nil
-				}
+	// Only the nodes whose rows lost the key: a login that moved a node to
+	// another key may have committed and not yet reached the NodeStore.
+	updates := make(map[types.NodeID]UpdateNodeFunc, len(cleared))
+	for _, nid := range cleared {
+		updates[nid] = func(n *types.Node) {
+			if n.AuthKeyID != nil && *n.AuthKeyID == id {
+				n.AuthKeyID, n.AuthKey = nil, nil
 			}
 		}
 	}

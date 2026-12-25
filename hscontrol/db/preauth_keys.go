@@ -610,7 +610,7 @@ func (hsdb *HSDatabase) GetPreAuthKeyByID(id uint64) (*types.PreAuthKey, error) 
 // DestroyPreAuthKey destroys a preauthkey. Returns error if the [types.PreAuthKey]
 // does not exist. Referenced ephemeral keys are revoked instead, so their
 // nodes keep the key they joined with. Other keys are removed along with their
-// nodes' auth_key_id references.
+// nodes' auth_key_id references; it returns those nodes.
 //
 // Rows are taken in the order a login and a user delete take them: the nodes,
 // then the key. A login that commits a node with the key while this waits for
@@ -618,13 +618,19 @@ func (hsdb *HSDatabase) GetPreAuthKeyByID(id uint64) (*types.PreAuthKey, error) 
 // and taken again, in that order, at most [keyDeleteAttempts] times.
 //
 // TODO(0.33): remove with /api/v1, the only caller of State.DeletePreAuthKey.
-func DestroyPreAuthKey(tx *gorm.DB, id uint64) error {
+func DestroyPreAuthKey(tx *gorm.DB, id uint64) ([]types.NodeID, error) {
 	for attempt := 1; ; attempt++ {
+		var cleared []types.NodeID
+
 		err := tx.Transaction(func(db *gorm.DB) error {
-			return destroyPreAuthKey(db, id, attempt < keyDeleteAttempts)
+			var err error
+
+			cleared, err = destroyPreAuthKey(db, id, attempt < keyDeleteAttempts)
+
+			return err
 		})
 		if !errors.Is(err, errKeyGainedNodes) {
-			return err
+			return cleared, err
 		}
 	}
 }
@@ -635,7 +641,7 @@ const keyDeleteAttempts = 3
 
 var errKeyGainedNodes = errors.New("a node joined with the key meanwhile")
 
-func destroyPreAuthKey(db *gorm.DB, id uint64, again bool) error {
+func destroyPreAuthKey(db *gorm.DB, id uint64, again bool) ([]types.NodeID, error) {
 	forUpdate := clause.Locking{Strength: clause.LockingStrengthUpdate}
 
 	var held []types.NodeID
@@ -647,7 +653,7 @@ func destroyPreAuthKey(db *gorm.DB, id uint64, again bool) error {
 		Pluck("id", &held).
 		Error
 	if err != nil {
-		return fmt.Errorf("locking the nodes of the key: %w", err)
+		return nil, fmt.Errorf("locking the nodes of the key: %w", err)
 	}
 
 	// A login with the key may be about to commit; what follows sees its node.
@@ -655,24 +661,24 @@ func destroyPreAuthKey(db *gorm.DB, id uint64, again bool) error {
 		Select("id").
 		Find(&[]types.Credential{}, "kind = ? AND id = ?", types.CredentialPreAuthKey, id)
 	if res.Error != nil {
-		return res.Error
+		return nil, res.Error
 	}
 
 	if res.RowsAffected == 0 {
-		return ErrPreAuthKeyNotFound
+		return nil, ErrPreAuthKeyNotFound
 	}
 
 	var using []types.NodeID
 
 	err = db.Model(&types.Node{}).Where("auth_key_id = ?", id).Pluck("id", &using).Error
 	if err != nil {
-		return fmt.Errorf("reading the nodes of the key: %w", err)
+		return nil, fmt.Errorf("reading the nodes of the key: %w", err)
 	}
 
 	if again && slices.ContainsFunc(using, func(n types.NodeID) bool {
 		return !slices.Contains(held, n)
 	}) {
-		return errKeyGainedNodes
+		return nil, errKeyGainedNodes
 	}
 
 	res = db.Model(&types.Credential{}).
@@ -680,22 +686,22 @@ func destroyPreAuthKey(db *gorm.DB, id uint64, again bool) error {
 		Where("id IN (SELECT auth_key_id FROM nodes WHERE auth_key_id IS NOT NULL)").
 		Update("revoked", gorm.Expr("COALESCE(revoked, ?)", revokedNow()))
 	if res.Error != nil {
-		return res.Error
+		return nil, res.Error
 	}
 
 	if res.RowsAffected > 0 {
-		return nil
+		return nil, nil
 	}
 
 	err = db.Model(&types.Node{}).
 		Where("auth_key_id = ?", id).
 		Update("auth_key_id", nil).Error
 	if err != nil {
-		return fmt.Errorf("clearing auth_key_id on nodes: %w", err)
+		return nil, fmt.Errorf("clearing auth_key_id on nodes: %w", err)
 	}
 
 	// On the same savepoint as the node update, so both roll back together.
-	return db.Unscoped().
+	return using, db.Unscoped().
 		Delete(&types.Credential{}, "kind = ? AND id = ?", types.CredentialPreAuthKey, id).
 		Error
 }
@@ -712,8 +718,8 @@ func (hsdb *HSDatabase) ExpirePreAuthKey(id uint64) error {
 // DeletePreAuthKey is [DestroyPreAuthKey] in a write transaction.
 //
 // TODO(0.33): remove with /api/v1, the only caller of State.DeletePreAuthKey.
-func (hsdb *HSDatabase) DeletePreAuthKey(id uint64) error {
-	return hsdb.Write(func(tx *gorm.DB) error {
+func (hsdb *HSDatabase) DeletePreAuthKey(id uint64) ([]types.NodeID, error) {
+	return Write(hsdb.DB, func(tx *gorm.DB) ([]types.NodeID, error) {
 		return DestroyPreAuthKey(tx, id)
 	})
 }
