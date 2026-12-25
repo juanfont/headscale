@@ -56,11 +56,8 @@
           pkgs,
           job ? "headscale",
         }:
-        let
-          headscale = self.packages.${pkgs.stdenv.buildPlatform.system}.headscale;
-        in
         pkgs.runCommand "headscale.rules.yaml" { } ''
-          ${headscale}/bin/headscale generate prometheus-rules \
+          ${callApp pkgs.buildPackages}/bin/headscale generate prometheus-rules \
             --job ${pkgs.lib.escapeShellArg job} > $out
         '';
 

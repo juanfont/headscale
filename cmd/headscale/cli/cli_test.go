@@ -1275,7 +1275,7 @@ var dockerExempt = map[string]string{
 	"generate nixos-options":     "local: prints the options of the config; the check of generated files runs it",
 	"generate cli-reference":     "local: prints the reference page of the tree; the check of generated files runs it",
 	"generate man":               "local: prints the man page of the tree; the check of generated files runs it",
-	"generate grafana-dashboard": "local: prints the dashboard of the metrics; the check of generated files runs it",
+	"generate grafana-dashboard": "local: prints the dashboard of the metrics; generateCases runs it",
 	"generate prometheus-rules":  "local: prints the alert rules of the metrics; the check of generated files runs it",
 }
 
