@@ -199,3 +199,110 @@ func TestSharedNodeKeyResolvesToOneNode(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, older.ID(), holder.ID())
 }
+
+// TestNodeKeyOfAnotherMachineIsRefused: node keys are public to every peer, so
+// a register under a node key another machine holds is refused, and the
+// holder keeps it.
+func TestNodeKeyOfAnotherMachineIsRefused(t *testing.T) {
+	eachDatabase(t, func(t *testing.T, s *State) {
+		t.Helper()
+
+		victim := s.CreateUserForTest("victim")
+		mallory := s.CreateUserForTest("mallory")
+
+		register := func(u *types.User, nk key.NodePublic) (types.NodeView, error) {
+			pak, err := s.CreatePreAuthKey(u.TypedID(), true, false, nil, nil)
+			require.NoError(t, err)
+
+			nv, _, err := s.HandleNodeFromPreAuthKey(
+				tailcfg.RegisterRequest{
+					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+					NodeKey:  nk,
+					Hostinfo: &tailcfg.Hostinfo{Hostname: "laptop"},
+				},
+				key.NewMachine().Public(),
+			)
+
+			return nv, err
+		}
+
+		held, err := register(victim, key.NewNode().Public())
+		require.NoError(t, err)
+
+		_, err = register(mallory, held.NodeKey())
+		require.ErrorIs(t, err, ErrNodeKeyInUse)
+
+		holder, ok := s.GetNodeByNodeKey(held.NodeKey())
+		require.True(t, ok)
+		assert.Equal(t, held.ID(), holder.ID())
+		assert.Equal(t, 1, s.ListNodes().Len())
+	})
+}
+
+// TestSharedNodeKeyOfTwoMachinesStaysWithTheFirst: a node key that a second
+// machine took in an older version stays with the machine that held it first,
+// however recently the other was seen; neither is shadowed. Nodes without a
+// node key shadow nothing.
+func TestSharedNodeKeyOfTwoMachinesStaysWithTheFirst(t *testing.T) {
+	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+
+	user := s.CreateUserForTest("alice")
+	require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+
+	_, err = s.SetPolicy(
+		[]byte(`{"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]}`),
+	)
+	require.NoError(t, err)
+
+	register := func() types.NodeView {
+		pak, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+		require.NoError(t, err)
+
+		nv, err := registerWithKey(s, pak.Key)
+		require.NoError(t, err)
+
+		return nv
+	}
+
+	observer, first, copied := register(), register(), register()
+	blankA, blankB := register(), register()
+
+	err = s.db.DB.Exec(
+		"UPDATE nodes SET node_key = ?, last_seen = ? WHERE id = ?",
+		first.NodeKey().String(),
+		time.Now().UTC(),
+		copied.ID(),
+	).Error
+	require.NoError(t, err)
+
+	err = s.db.DB.Exec(
+		"UPDATE nodes SET node_key = ?, machine_key = ? WHERE id IN ?",
+		key.NodePublic{}.String(),
+		blankA.MachineKey().String(),
+		[]types.NodeID{blankA.ID(), blankB.ID()},
+	).Error
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+
+	s, err = NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	holder, ok := s.GetNodeByNodeKey(first.NodeKey())
+	require.True(t, ok)
+	assert.Equal(t, first.ID(), holder.ID(), "the first machine keeps the key")
+
+	var peers []types.NodeID
+	for _, p := range s.ListPeers(observer.ID()).All() {
+		peers = append(peers, p.ID())
+	}
+
+	assert.Subset(
+		t,
+		peers,
+		[]types.NodeID{first.ID(), copied.ID(), blankA.ID(), blankB.ID()},
+	)
+}

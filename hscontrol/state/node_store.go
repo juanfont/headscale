@@ -1125,68 +1125,105 @@ func bumpedLabel(base string, n int) string {
 // nodeKeyHolders is the node each node key resolves to. Two nodes never take
 // one node key now, but a database may hold such doubles from older versions,
 // which resolved them at random. The holder a running server resolves to keeps
-// the key, so the choice does not flip under it; at a start it is the node
-// seen last, then the newest. Each other node is shadowed by the holder.
+// the key, so the choice does not flip under it. At a start the key goes to
+// the machine that held it first: no registration takes a node key another
+// machine holds, so a later machine on it can only have copied it. Of that
+// machine's nodes the one seen last holds it, then the newest, and shadows the
+// others; nodes of other machines are left as they are. A zero node key is no
+// device's and shadows nothing.
 func nodeKeyHolders(
 	views map[types.NodeID]types.NodeView,
 	prev *Snapshot,
 ) (map[key.NodePublic]types.NodeView, map[types.NodeID]types.NodeID) {
 	byKey := make(map[key.NodePublic]types.NodeView, len(views))
-	doubled := false
+
+	var doubled map[key.NodePublic][]types.NodeView
 
 	for _, nv := range views {
-		cur, ok := byKey[nv.NodeKey()]
-		if ok {
-			doubled = true
+		k := nv.NodeKey()
 
-			if !holdsKeyBefore(nv, cur, prev) {
-				continue
-			}
+		cur, ok := byKey[k]
+		if !ok || (k.IsZero() && cur.ID() < nv.ID()) {
+			byKey[k] = nv
+
+			continue
 		}
 
-		byKey[nv.NodeKey()] = nv
+		if k.IsZero() {
+			continue
+		}
+
+		if doubled == nil {
+			doubled = make(map[key.NodePublic][]types.NodeView)
+		}
+
+		if len(doubled[k]) == 0 {
+			doubled[k] = []types.NodeView{cur}
+		}
+
+		doubled[k] = append(doubled[k], nv)
 	}
 
-	if !doubled {
+	if doubled == nil {
 		return byKey, nil
 	}
 
 	shadowed := make(map[types.NodeID]types.NodeID)
 
-	for id, nv := range views {
-		if holder := byKey[nv.NodeKey()]; holder.ID() != id {
-			shadowed[id] = holder.ID()
+	for k, nodes := range doubled {
+		holder := keyHolder(nodes, prev)
+		byKey[k] = holder
+
+		for _, nv := range nodes {
+			if nv.ID() != holder.ID() && nv.MachineKey() == holder.MachineKey() {
+				shadowed[nv.ID()] = holder.ID()
+			}
 		}
 	}
 
 	return byKey, shadowed
 }
 
-// holdsKeyBefore reports whether a holds the node key it shares with b.
-func holdsKeyBefore(a, b types.NodeView, prev *Snapshot) bool {
+// keyHolder is the node of nodes, which share one node key, that holds it;
+// see [nodeKeyHolders].
+func keyHolder(nodes []types.NodeView, prev *Snapshot) types.NodeView {
 	if prev != nil {
-		if h, ok := prev.nodesByNodeKey[a.NodeKey()]; ok {
-			switch h.ID() {
-			case a.ID():
-				return true
-			case b.ID():
-				return false
+		if h, ok := prev.nodesByNodeKey[nodes[0].NodeKey()]; ok {
+			for _, nv := range nodes {
+				if nv.ID() == h.ID() {
+					return nv
+				}
 			}
 		}
 	}
 
-	la, lb := a.LastSeen(), b.LastSeen()
-
-	switch {
-	case la.Valid() && !lb.Valid():
-		return true
-	case !la.Valid() && lb.Valid():
-		return false
-	case la.Valid() && !la.Get().Equal(lb.Get()):
-		return la.Get().After(lb.Get())
+	first := make(map[key.MachinePublic]types.NodeID)
+	for _, nv := range nodes {
+		if id, ok := first[nv.MachineKey()]; !ok || nv.ID() < id {
+			first[nv.MachineKey()] = nv.ID()
+		}
 	}
 
-	return a.ID() > b.ID()
+	return slices.MaxFunc(nodes, func(a, b types.NodeView) int {
+		if fa, fb := first[a.MachineKey()], first[b.MachineKey()]; fa != fb {
+			return cmp.Compare(fb, fa)
+		}
+
+		la, lb := a.LastSeen(), b.LastSeen()
+
+		switch {
+		case la.Valid() && !lb.Valid():
+			return 1
+		case !la.Valid() && lb.Valid():
+			return -1
+		case la.Valid():
+			if c := la.Get().Compare(lb.Get()); c != 0 {
+				return c
+			}
+		}
+
+		return cmp.Compare(a.ID(), b.ID())
+	})
 }
 
 // withoutShadowed takes shadowed nodes out of peers: a client given two
