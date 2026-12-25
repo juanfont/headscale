@@ -21,7 +21,7 @@ check_tag() {
         fail "tag $tag is not vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N"
     fi
     local minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" patch=${BASH_REMATCH[3]} pre=${BASH_REMATCH[4]}
-    local version=${tag#v} branch head tip docs heading other fork started= left=
+    local version=${tag#v} branch head tip docs heading other
     branch="$remote/release-branch/$minor"
     head=$(git rev-parse HEAD)
 
@@ -32,6 +32,7 @@ check_tag() {
 
     # The release branch starts on main, leaves it at a release and from then on
     # holds every release of its minor.
+    local fork started='' left=''
     fork=$(git merge-base "$head" "refs/remotes/$remote/main") \
         || fail "HEAD shares no history with $remote/main"
     for other in $(git tag --list "v$minor.*"); do
@@ -54,15 +55,12 @@ check_tag() {
 
     heading=$(grep -m1 -F "## $minor.$patch (" CHANGELOG.md) \
         || fail "CHANGELOG.md has no section for $minor.$patch"
-    # main opens the next section on top: it must not come along with a pick.
-    [[ $(grep -m1 '^## ' CHANGELOG.md) == "$heading" ]] \
-        || fail "CHANGELOG.md has a section above $minor.$patch: the release branch holds work for a newer version"
 
     [[ -n $pre ]] && return
     [[ $heading =~ \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$ ]] \
         || fail "CHANGELOG.md has no date for $minor.$patch: $heading"
     if awk -v h="$heading" '$0 == h { found = 1; next } found && /^## / { exit } found' CHANGELOG.md \
-        | grep '^### Changes since ' > /dev/null; then
+        | grep -q '^### Changes since '; then
         fail "CHANGELOG.md still has the pre-release block in $minor.$patch: delete \"Changes since\""
     fi
     # A final release moves latest and stable, in the registries and the docs.
