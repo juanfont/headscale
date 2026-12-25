@@ -131,7 +131,8 @@ From the first pre-release of a minor version until its final release, `main` ho
 - Open `## <next minor>.0 (202x-xx-xx)` above the release section in the first commit on `main` after the first pre-release tag.
 - Put an entry in the release section only when the human wants its change in that release. Ask when the PR does not say.
 - Put every other entry in the next section. That section compares with the release in progress: a change to something the release ships is a new entry there, never an edit or a removal in the release section.
-- Before each release, compare the release section on `main` with the commits on the release branch. Move the entry of a change the branch lacks to the next section, and the entry of a picked change to the release section. Never keep an entry in both.
+- Before each release, make the release section on `main` say exactly what the release ships: the release branch with the picks of its PR. Check with `git log <last pre-release tag of this minor>..<tip of that PR>`, and with the section at that tag.
+- Move the entry of a change that is not in the release to the next section. When that change edited or removed text in the release section, put the text back. Move the entry of a picked change to the release section. Never keep an entry in both.
 - Copy only the release section to the release branch. The next section stays on `main`.
 
 ## Late PRs

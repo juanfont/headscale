@@ -37,7 +37,7 @@ The human owns the release. You prepare each step and ask before every step that
    - Set `extra.headscale.version` in `mkdocs.yml` to the version without `v`.
    - Update `CHANGELOG.md` as the release kind below says. For a later pre-release and the final release, first correct the section on `main`, then copy it to the branch (see "Next version" in the changelog skill).
 3. After the merge, check that CI was green on the PR and that its base did not move. For the first pre-release, create the release branch at the merged commit and push it. Ask first.
-4. Run `RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass.
+4. Run `git fetch <remote> --tags && RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass immediately before the tag push: the push itself moves the container and docs aliases, before you publish the release.
 5. Create the tag on the tip of the release branch and push it. Ask first.
 6. Watch the Release action: `gh run watch` on the run for the tag. Read the log if it fails.
 7. Write the release text into the draft (see "Release text").
@@ -60,7 +60,7 @@ The human owns the release. You prepare each step and ask before every step that
 
 - Changelog: delete the "Changes since" block. Set the date in the heading.
 - Release text: the whole section.
-- Follow-up: copy the dated section to `main`, in place of the one there.
+- Follow-up: correct the section on `main` once more against the tag, for entries that came after the copy. Then set the date and delete the block there too.
 - Follow-up: check that the docs deployed as `stable` and that the containers have `latest`.
 
 ## Patch release (0.30.1)
