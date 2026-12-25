@@ -396,6 +396,10 @@ func TestEphemeralNodeGoneWhileServerRestarts(t *testing.T) {
 		require.True(t, n.IsEphemeral())
 	})
 
+	if off == 0 {
+		t.Skip("-run left out the subtest that fills the directory")
+	}
+
 	const timeout = 5 * time.Second
 
 	srv := servertest.NewServer(
