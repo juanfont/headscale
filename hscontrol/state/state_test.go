@@ -981,3 +981,47 @@ func TestPersistLockSurvivesAPanic(t *testing.T) {
 		}
 	}
 }
+
+// pausedSetUsers holds SetUsers until release is closed, once entered is
+// closed for it.
+type pausedSetUsers struct {
+	policy.PolicyManager
+
+	entered, release chan struct{}
+}
+
+func (p pausedSetUsers) SetUsers(users []types.User) (bool, bool, error) {
+	close(p.entered)
+	<-p.release
+
+	return p.PolicyManager.SetUsers(users)
+}
+
+// TestStaleMarkDuringRefreshStays: a user write that marks the policy users
+// stale while a refresh is between its read and SetUsers may be missing from
+// that read, so the mark outlives the refresh.
+func TestStaleMarkDuringRefreshStays(t *testing.T) {
+	s := newRetagTestState(t)
+
+	paused := pausedSetUsers{
+		PolicyManager: s.polMan,
+		entered:       make(chan struct{}),
+		release:       make(chan struct{}),
+	}
+	s.polMan = paused
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		_, _ = s.updatePolicyManagerUsers()
+	}()
+
+	<-paused.entered
+	s.userWriteUnanswered(&types.User{})
+	close(paused.release)
+	<-done
+
+	require.True(t, s.policyUsersStale.Load(), "the mark waits for the next refresh")
+}
