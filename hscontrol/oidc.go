@@ -302,6 +302,24 @@ func (a *AuthProviderOIDC) authHandler(
 	http.Redirect(writer, req, authURL, http.StatusFound)
 }
 
+// oidcRefusalStatus is the status for the error code a provider sends the
+// browser back with: 502 when the provider failed or refuses Headscale's
+// request, else 403, as the user was denied or did not finish.
+// https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1
+func oidcRefusalStatus(code string) int {
+	switch code {
+	case "server_error",
+		"temporarily_unavailable",
+		"invalid_request",
+		"unauthorized_client",
+		"unsupported_response_type",
+		"invalid_scope":
+		return http.StatusBadGateway
+	default:
+		return http.StatusForbidden
+	}
+}
+
 // countOIDCErrors counts what next answers 5xx in [oidcLoginErrors]: the node
 // only sees its login time out. A browser that left is no failure.
 func countOIDCErrors(next http.HandlerFunc) http.HandlerFunc {
@@ -359,10 +377,10 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 		return
 	}
 
-	if req.URL.Query().Get("error") != "" {
+	if reason := req.URL.Query().Get("error"); reason != "" {
 		httpUserError(
 			writer,
-			NewHTTPError(http.StatusForbidden, "OIDC authentication failed", nil),
+			NewHTTPError(oidcRefusalStatus(reason), "OIDC authentication failed", nil),
 		)
 
 		return
@@ -391,7 +409,7 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 	if idToken.Nonce == "" {
 		httpUserError(
 			writer,
-			NewHTTPError(http.StatusBadRequest, "nonce not found in IDToken", err),
+			NewHTTPError(http.StatusBadGateway, "nonce not found in IDToken", err),
 		)
 
 		return
@@ -460,8 +478,20 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 
 	// The user claims are now updated from the userinfo endpoint so we can verify the user
 	// against allowed emails, email domains, and groups.
+	userinfoErr := err
+
 	err = doOIDCAuthorization(a.cfg, &claims)
 	if err != nil {
+		// Without the provider's answer, what the token lacks, such as its
+		// groups, may be what would let the user in: no verdict on the user.
+		if userinfoErr != nil && a.oidcProvider.UserInfoEndpoint() != "" {
+			err = NewHTTPError(
+				http.StatusBadGateway,
+				"could not get userinfo to authorize the user",
+				errors.Join(err, userinfoErr),
+			)
+		}
+
 		httpUserError(writer, err)
 		return
 	}

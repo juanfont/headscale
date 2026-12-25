@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -3236,6 +3237,40 @@ func TestOIDCLoginErrorsCounted(t *testing.T) {
 		require.Zero(t, counted)
 	})
 
+	for reason, want := range map[string]int{
+		"access_denied":           http.StatusForbidden,
+		"login_required":          http.StatusForbidden,
+		"server_error":            http.StatusBadGateway,
+		"temporarily_unavailable": http.StatusBadGateway,
+	} {
+		t.Run("provider answers "+reason, func(t *testing.T) {
+			req := callback(t.Context(), state)
+			req.URL.RawQuery = "error=" + reason + "&state=" + state
+
+			code, counted := serve(t, req)
+			require.Equal(t, want, code)
+			require.Equal(t, want == http.StatusBadGateway, counted == 1)
+		})
+	}
+
+	t.Run("no room for another login", func(t *testing.T) {
+		a.authCacheRegistrations.Store(authCacheMaxEntries)
+		defer a.authCacheRegistrations.Store(0)
+
+		authID := types.MustAuthID()
+		auth := types.NewRegisterAuthRequest(&types.RegistrationData{})
+		require.NoError(t, a.h.state.SetAuthCacheEntry(authID, auth))
+
+		code, counted := serve(t, httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			"/register/"+authID.Raw(),
+			nil,
+		))
+		require.Equal(t, http.StatusServiceUnavailable, code)
+		require.InDelta(t, 1, counted, 0)
+	})
+
 	// The user the login is for is gone, which only headscale can cause.
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		t.Run(method+" confirm", func(t *testing.T) {
@@ -3261,6 +3296,95 @@ func TestOIDCLoginErrorsCounted(t *testing.T) {
 			code, counted := serve(t, req)
 			require.Equal(t, http.StatusInternalServerError, code)
 			require.InDelta(t, 1, counted, 0)
+		})
+	}
+}
+
+var errOIDCProviderBroken = errors.New("provider broken")
+
+// noUserinfoUser is a user whose provider fails every userinfo request.
+type noUserinfoUser struct{ mockoidc.MockUser }
+
+func (*noUserinfoUser) Userinfo([]string) ([]byte, error) {
+	return nil, errOIDCProviderBroken
+}
+
+// nonceDropper loses the nonce on its way to the provider, which then leaves
+// it out of the ID token.
+type nonceDropper struct{}
+
+func (nonceDropper) RoundTrip(req *http.Request) (*http.Response, error) {
+	query := req.URL.Query()
+	query.Del("nonce")
+
+	req = req.Clone(req.Context())
+	req.URL.RawQuery = query.Encode()
+
+	return http.DefaultTransport.RoundTrip(req)
+}
+
+// A login the provider does not let Headscale decide on is the provider's
+// failure, not a verdict on the user.
+func TestOIDCBrokenProviderIsNoDenial(t *testing.T) {
+	alice := mockoidc.MockUser{Subject: "alice", PreferredUsername: "alice"}
+	staff := []string{"staff"}
+
+	for _, tt := range []struct {
+		name          string
+		user          mockoidc.User
+		transport     http.RoundTripper
+		allowedGroups []string
+		status        int
+		counted       float64
+	}{
+		{
+			name:          "no userinfo, group needed",
+			user:          &noUserinfoUser{alice},
+			allowedGroups: staff,
+			status:        http.StatusBadGateway,
+			counted:       1,
+		},
+		{
+			name:   "no userinfo, token is enough",
+			user:   &noUserinfoUser{alice},
+			status: http.StatusOK,
+		},
+		{
+			name:          "user not in the group",
+			user:          &alice,
+			allowedGroups: staff,
+			status:        http.StatusUnauthorized,
+		},
+		{
+			name:      "no nonce",
+			user:      &alice,
+			transport: nonceDropper{},
+			status:    http.StatusBadGateway,
+			counted:   1,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newOIDCBrowser(t)
+			b.client.Transport = tt.transport
+
+			provider, ok := b.app.authProvider.(*AuthProviderOIDC)
+			require.True(t, ok)
+
+			provider.cfg.AllowedGroups = tt.allowedGroups
+
+			b.idp.QueueUser(tt.user)
+
+			before := counterValue(t, "headscale_oidc_login_errors_total")
+			_, registerURL := b.pendingNode(t)
+			status, _, body := b.get(t, registerURL)
+
+			require.Equal(t, tt.status, status, body)
+			require.InDelta(
+				t,
+				tt.counted,
+				counterValue(t, "headscale_oidc_login_errors_total")-before,
+				0,
+			)
 		})
 	}
 }

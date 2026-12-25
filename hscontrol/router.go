@@ -80,10 +80,12 @@ func (h *Headscale) createRouter(
 	r.Get("/ready", h.ReadyHandler)
 	r.Get("/version", h.VersionHandler)
 	r.Get("/key", h.KeyHandler)
-	r.Get("/register/{auth_id}", h.authProvider.RegisterHandler)
-	r.Get("/auth/{auth_id}", h.authProvider.AuthHandler)
+
+	register, auth := h.authProvider.RegisterHandler, h.authProvider.AuthHandler
 
 	if provider, ok := h.authProvider.(*AuthProviderOIDC); ok {
+		register, auth = countOIDCErrors(register), countOIDCErrors(auth)
+
 		r.Get(
 			"/oidc/callback",
 			countOIDCErrors(provider.OIDCCallbackHandler),
@@ -97,6 +99,9 @@ func (h *Headscale) createRouter(
 			countOIDCErrors(provider.RegisterConfirmHandler),
 		)
 	}
+
+	r.Get("/register/{auth_id}", register)
+	r.Get("/auth/{auth_id}", auth)
 
 	r.Get("/apple", h.AppleConfigMessage)
 	r.Get("/apple/{platform}", h.ApplePlatformConfig)
