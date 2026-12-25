@@ -103,8 +103,9 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 - Put a change against the last release under **New**. It also gets its entry in the section.
 - Put a change to an unreleased feature under **Changed since**. In the section, edit the existing text. Add no entry.
 - Put a fix of a bug that only a pre-release had under **Fixed since**. The section gets nothing.
-- Put the block first in the GitHub release text of a pre-release, above the full section.
-- Check the block against `git log <last tag>..HEAD` before each tag.
+- When a patch release ships a change after the first pre-release, remove from the section only the part the patch shipped. Keep the line in the block only when the change is new since the last pre-release. This is the one case where a line under **New** has no full text in the section.
+- Put the block first in the GitHub release text of a pre-release. The rest of the section follows, without the block.
+- Check the block against `git log <last pre-release tag of this minor>..HEAD` before each tag.
 - Empty and rename the block in the first commit after each pre-release tag.
 - Delete the block in the final release.
 
@@ -126,7 +127,7 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 
 ## Late PRs
 
-- Rebase on `main` of `juanfont/headscale` before each edit pass.
+- Rebase on the target branch of the PR in `juanfont/headscale` before each edit pass.
 - Review every incoming entry against these rules after the rebase.
 - Check that an incoming entry does not repeat or contradict an existing one.
 
