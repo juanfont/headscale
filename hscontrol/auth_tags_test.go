@@ -1802,6 +1802,94 @@ func TestClientBringsExpiryForward(t *testing.T) {
 	require.ErrorContains(t, err, "extending key is not allowed")
 }
 
+// TestClientWithAuthKeyBringsExpiryForward: a client that joined with an auth
+// key sends it with every register until it restarts, an earlier expiry
+// included. The expiry is stored as without the key, which is neither spent
+// nor judged again; a past expiry stays a logout.
+func TestClientWithAuthKeyBringsExpiryForward(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		tags   []string
+		retire func(*Headscale, uint64) error
+	}{
+		{
+			name:   "user/expired-key",
+			retire: func(h *Headscale, id uint64) error { return h.state.ExpirePreAuthKey(id) },
+		},
+		{
+			name:   "user/deleted-key",
+			retire: func(h *Headscale, id uint64) error { return h.state.DeletePreAuthKey(id) },
+		},
+		{
+			name:   "tagged/expired-key",
+			tags:   []string{"tag:tag1"},
+			retire: func(h *Headscale, id uint64) error { return h.state.ExpirePreAuthKey(id) },
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := createTestAppWithNodeExpiry(t, 24*time.Hour)
+
+			var owner *types.UserID
+			if tc.tags == nil {
+				owner = app.state.CreateUserForTest("owner").TypedID()
+			}
+
+			pak, err := app.state.CreatePreAuthKey(owner, false, false, nil, tc.tags)
+			require.NoError(t, err)
+
+			machineKey := key.NewMachine()
+			nodeKey := key.NewNode()
+			register := func(
+				mk key.MachinePublic,
+				expiry time.Time,
+			) (*tailcfg.RegisterResponse, error) {
+				return app.handleRegister(
+					context.Background(),
+					tailcfg.RegisterRequest{
+						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+						NodeKey:  nodeKey.Public(),
+						Hostinfo: &tailcfg.Hostinfo{Hostname: "set-expire"},
+						Expiry:   expiry,
+					},
+					mk,
+				)
+			}
+
+			_, err = register(machineKey.Public(), time.Time{})
+			require.NoError(t, err)
+			require.NoError(t, tc.retire(app, pak.ID))
+
+			soon := time.Now().Add(time.Hour).Truncate(time.Second)
+
+			_, err = register(key.NewMachine().Public(), soon)
+			require.Error(t, err, "another machine key is refused")
+
+			resp, err := register(machineKey.Public(), soon)
+			require.NoError(t, err)
+			assert.False(t, resp.NodeKeyExpired)
+
+			node, found := app.state.GetNodeByNodeKey(nodeKey.Public())
+			require.True(t, found)
+			require.True(t, node.Expiry().Valid())
+			assert.True(
+				t,
+				soon.Equal(node.Expiry().Get()),
+				"the earlier expiry is stored",
+			)
+
+			_, err = register(machineKey.Public(), soon.Add(time.Hour))
+			require.ErrorContains(t, err, "extending key is not allowed")
+
+			_, err = register(machineKey.Public(), time.Now().Add(-time.Minute))
+			require.NoError(t, err)
+
+			node, found = app.state.GetNodeByNodeKey(nodeKey.Public())
+			require.True(t, found)
+			assert.True(t, node.IsExpired(), "a past expiry logs out")
+		})
+	}
+}
+
 // TestIssue3371_UserOwnedNodeLogoutStillExpires is the guard rail: the fix for
 // tagged nodes must not change logout for ordinary user-owned nodes. A
 // user-owned node that logs out MUST still be expired (that is what logout

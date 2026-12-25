@@ -5339,6 +5339,16 @@ func (s *State) HandleNodeFromPreAuthKey(
 	// to a single node rather than racing the find-then-create section.
 	defer s.lockRegistration(machineKey)()
 
+	// A client that joined with an auth key sends it with every register until
+	// it restarts, an earlier expiry included. Under its live node key that
+	// only wakes the node, so the expiry is taken as without the key, which is
+	// neither read nor spent.
+	if n, ok := s.nodeStore.GetNodeByNodeKey(regReq.NodeKey); ok &&
+		n.MachineKey() == machineKey && !n.IsExpired() &&
+		regReq.Expiry.After(time.Now()) {
+		return s.BringNodeExpiryForward(n.ID(), regReq.NodeKey, regReq.Expiry)
+	}
+
 	waited := s.deviceWaits(machineKey)
 
 	// The tags a node asks for are checked against the policy, and written,
