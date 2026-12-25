@@ -23,7 +23,7 @@ jobs:
     name: ${{ matrix.line }}
     if: github.event_name == 'workflow_dispatch' || github.repository == 'juanfont/headscale'
     runs-on: ubuntu-latest
-    # Covers both waits of the watch step and the pause between them.
+    # Outlasts the watch step's own limit, which says what it last saw.
     timeout-minutes: 355
     permissions:
       actions: write
@@ -58,43 +58,56 @@ jobs:
           run=$(gh api --method POST \
             "repos/$GH_REPO/actions/workflows/test-integration.yaml/dispatches" \
             -f "ref=$branch" -F return_run_details=true --jq .workflow_run_id)
+          if [ -z "$run" ]; then
+            echo "::error::dispatch on $branch returned no run ID"
+            exit 1
+          fi
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
       # One bad minute of network fails a run as surely as a bug does, so a
       # failure counts only when a second attempt does not pass either.
+      #
+      # Every poll reads the run afresh: a person may have retried it already,
+      # and a poll or a retry request that fails is made again. Without a
+      # verdict in time this job fails and the issue stays as it is.
       - name: Wait for the result, retrying a failure once
         id: watch
         env:
           RUN: ${{ steps.dispatch.outputs.run }}
         run: |
-          # Prints the attempt's conclusion, or "unfinished". A failed poll is
-          # polled again: the attempt may not exist yet, or the network blinked.
-          conclusion() {
-            local deadline=$((SECONDS + 140 * 60)) result
-            while [ "$SECONDS" -lt "$deadline" ]; do
-              result=$(gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/$1" \
-                --jq 'select(.status == "completed") | .conclusion') || result=""
-              if [ -n "$result" ]; then
-                echo "$result"
-                return
+          run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN"
+          echo "$run_url" >> "$GITHUB_STEP_SUMMARY"
+          retry_at="" requested="" seen=nothing
+          while [ "$SECONDS" -lt $((340 * 60)) ]; do
+            state=$(timeout 1m gh api "repos/$GH_REPO/actions/runs/$RUN" \
+              --jq '"\(.run_attempt) \(.status) \(.conclusion)"') || state=""
+            read -r attempt status result <<<"$state"
+            seen=${state:-$seen}
+            if [ "$status" = "completed" ]; then
+              if [ "$result" = "success" ] || [ "$attempt" -gt 1 ]; then
+                echo "attempt $attempt: $result" >> "$GITHUB_STEP_SUMMARY"
+                echo "result=$result" >> "$GITHUB_OUTPUT"
+                exit 0
               fi
-              sleep 60
-            done
-            echo unfinished
-          }
-
-          result=$(conclusion 1)
-          if [ "$result" != "success" ]; then
-            echo "::warning::first attempt: $result"
-            # Long enough for a GitHub incident to pass.
-            sleep 3600
-            # A refused rerun leaves the first attempt's result standing.
-            if gh run rerun "$RUN" --failed; then
-              result=$(conclusion 2)
+              if [ -z "$retry_at" ]; then
+                echo "::warning::first attempt: $result, retrying in an hour: $run_url"
+                # Long enough for a GitHub incident to pass.
+                retry_at=$((SECONDS + 3600))
+              elif [ -z "$requested" ] && [ "$SECONDS" -ge "$retry_at" ]; then
+                if timeout 1m gh run rerun "$RUN" --failed; then
+                  requested=yes
+                fi
+              fi
             fi
-          fi
-          echo "result=$result" >> "$GITHUB_OUTPUT"
+            sleep 60
+          done
+          echo "::error::no verdict, last seen: $seen: $run_url"
+          exit 1
+
+      - name: Fail a manual run that did not pass
+        if: github.event_name != 'schedule' && steps.watch.outputs.result != 'success'
+        run: exit 1
 
       # One issue per branch, ever: a failure opens it or reopens it and
       # rewrites its body, a pass closes it. Only an issue this workflow's bot
