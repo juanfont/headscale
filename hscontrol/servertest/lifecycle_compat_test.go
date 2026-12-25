@@ -964,7 +964,7 @@ func runEphemeralLifecycleCompat(t *testing.T, id, observer string) {
 				})...)
 		}
 
-		run := func(name string, checks []stepCheck) {
+		run := func(name string, checks []stepCheck, await func(*testing.T)) {
 			prefix := id + "/" + name + "/"
 			for _, ch := range checks {
 				evaluated[prefix+ch.name] = true
@@ -972,21 +972,28 @@ func runEphemeralLifecycleCompat(t *testing.T, id, observer string) {
 
 			if len(checks) > 0 {
 				t.Run(name, func(t *testing.T) {
+					if await != nil {
+						await(t)
+					}
+
 					holdChecks(t, lifecycleSkipReasons, prefix, checks, evaluated)
 				})
 			}
 		}
 
-		run(step.Name, checks)
+		run(step.Name, checks, nil)
 
 		// Keyed apart from the step, so the poll that first finds a device
 		// gone does not name the check.
 		if i == lastRead {
 			left := r.leftChecks(c, step)
-			awaitCollection(t, id+"/collection/", left)
 			run(
 				"collection",
-				append(left, r.collectionChecks(killed, observer)...),
+				slices.Concat(left, r.collectionChecks(killed, observer)),
+				func(t *testing.T) {
+					t.Helper()
+					awaitCollection(t, id+"/collection/", left)
+				},
 			)
 		}
 

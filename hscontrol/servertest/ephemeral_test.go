@@ -229,7 +229,9 @@ func TestEphemeralNodes(t *testing.T) {
 func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
 	t.Parallel()
 
-	const timeout = 10 * time.Second
+	// As long as a client's login and its wait for a first map may take: the
+	// timeout runs from registration.
+	const timeout = 20 * time.Second
 
 	srv := servertest.NewServer(t, servertest.WithEphemeralTimeout(timeout))
 	user := srv.CreateUser(t, "eph-user")
@@ -315,7 +317,7 @@ func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
 		watch(leftID, taggedID, backID)
 
 		return !lastSeen[backID].IsZero() &&
-			time.Since(lastSeen[backID]) > timeout/2
+			time.Since(lastSeen[backID]) > timeout/4
 	})
 
 	back.Reconnect(t)
