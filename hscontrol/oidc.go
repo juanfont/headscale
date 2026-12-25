@@ -51,6 +51,7 @@ var errOIDCStateTooShort = errors.New("oidc state parameter is too short")
 var (
 	errOIDCProvider        = errors.New("the provider answered")
 	errOIDCUserinfoSubject = errors.New("userinfo is of another subject")
+	errOIDCUserinfoClaims  = errors.New("userinfo has a claim of the wrong type")
 )
 
 var (
@@ -557,9 +558,10 @@ func userInfoForSubject(
 ) (types.OIDCUserInfo, error) {
 	var claims types.OIDCUserInfo
 
-	err := userinfo.Claims(&claims)
-	if err != nil {
-		return claims, fmt.Errorf("decoding userinfo claims: %w", err)
+	// The decoder's error quotes the claim, such as every group of the user:
+	// not for the log.
+	if userinfo.Claims(&claims) != nil {
+		return claims, errOIDCUserinfoClaims
 	}
 
 	if claims.Sub != subject {

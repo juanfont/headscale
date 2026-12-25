@@ -3338,6 +3338,8 @@ func TestOIDCBrokenProviderIsNoDenial(t *testing.T) {
 	alice := mockoidc.MockUser{Subject: "alice", PreferredUsername: "alice"}
 	staff := []string{"staff"}
 
+	const secretGroup = "layoff-committee"
+
 	for _, tt := range []struct {
 		name          string
 		user          mockoidc.User
@@ -3357,7 +3359,7 @@ func TestOIDCBrokenProviderIsNoDenial(t *testing.T) {
 			name: "userinfo of the wrong shape",
 			user: &badUserinfoUser{
 				MockUser: alice,
-				userinfo: `{"sub":"alice","groups":{"name":"staff"}}`,
+				userinfo: `{"sub":"alice","groups":{"name":"` + secretGroup + `"}}`,
 			},
 			allowedGroups: staff,
 			status:        http.StatusBadGateway,
@@ -3403,11 +3405,18 @@ func TestOIDCBrokenProviderIsNoDenial(t *testing.T) {
 
 			b.idp.QueueUser(tt.user)
 
+			logged := captureLog(t, zerolog.TraceLevel)
 			before := counterValue(t, "headscale_oidc_login_errors_total")
 			_, registerURL := b.pendingNode(t)
 			status, _, body := b.get(t, registerURL)
 
 			require.Equal(t, tt.status, status, body)
+			require.NotContains(
+				t,
+				logged.String(),
+				secretGroup,
+				"the user's groups are not for the log",
+			)
 			require.InDelta(
 				t,
 				tt.counted,
