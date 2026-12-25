@@ -5539,6 +5539,6 @@ func TestBringExpiryForwardAtStoredPrecision(t *testing.T) {
 	asked := time.Date(2030, 1, 2, 3, 4, 5, 123456789, time.UTC)
 	node := &types.Node{NodeKey: nk, Expiry: new(asked.Truncate(time.Microsecond))}
 
-	assert.True(t, canBringExpiryForward(node, nk, asked))
+	assert.True(t, canBringExpiryForward(node, nk, asked.Truncate(time.Microsecond)))
 	assert.False(t, canBringExpiryForward(node, nk, asked.Add(time.Microsecond)))
 }

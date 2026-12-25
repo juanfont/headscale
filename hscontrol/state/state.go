@@ -2064,6 +2064,10 @@ func (s *State) BringNodeExpiryForward(
 		return types.NodeView{}, change.Change{}, err
 	}
 
+	// At the precision PostgreSQL keeps, so the time compared is the time
+	// stored and read back.
+	expiry = expiry.Truncate(time.Microsecond)
+
 	return s.updateNodeExpiry(nodeID, "", false, func(node *types.Node) error {
 		if !canBringExpiryForward(node, nodeKey, expiry) {
 			return ErrExpiryExtension
@@ -2139,9 +2143,8 @@ func canBringExpiryForward(
 		return true
 	}
 
-	// PostgreSQL keeps microseconds: the time read back is the same deadline.
-	return !expiry.Truncate(time.Microsecond).
-		After(node.Expiry.Truncate(time.Microsecond))
+	// A stored time from elsewhere may carry nanoseconds PostgreSQL drops.
+	return !expiry.After(node.Expiry.Truncate(time.Microsecond))
 }
 
 // updateNodeExpiry applies update to the node as the writer holds it, when

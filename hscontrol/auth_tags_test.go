@@ -1811,6 +1811,8 @@ func TestClientWithAuthKeyBringsExpiryForward(t *testing.T) {
 		name   string
 		tags   []string
 		retire func(*Headscale, uint64) error
+		// later is the answer of the login a later expiry is.
+		later string
 	}{
 		{
 			name:   "user/expired-key",
@@ -1819,6 +1821,7 @@ func TestClientWithAuthKeyBringsExpiryForward(t *testing.T) {
 		{
 			name:   "user/deleted-key",
 			retire: func(h *Headscale, id uint64) error { return h.state.DeletePreAuthKey(id) },
+			later:  "invalid pre auth key",
 		},
 		{
 			name:   "tagged/expired-key",
@@ -1894,7 +1897,14 @@ func TestClientWithAuthKeyBringsExpiryForward(t *testing.T) {
 
 			// A later expiry is a login as before, which keeps the expiry of a
 			// node that keeps its node key.
-			_, _ = register(machineKey.Public(), soon.Add(time.Hour))
+			resp, err = register(machineKey.Public(), soon.Add(time.Hour))
+			if tc.later != "" {
+				require.ErrorContains(t, err, tc.later)
+			} else {
+				require.NoError(t, err)
+				assert.True(t, resp.MachineAuthorized)
+				assert.False(t, resp.NodeKeyExpired)
+			}
 
 			node, found = app.state.GetNodeByNodeKey(nodeKey.Public())
 			require.True(t, found)
