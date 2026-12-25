@@ -344,6 +344,8 @@ $ headscale nodes list --list-columns
 $ headscale auth keys list --filter owner=tag:ci
 ```
 
+`--columns='*'` shows every column on any `list` command. [#3900](https://github.com/juanfont/headscale/pull/3900)
+
 </details>
 
 <details>
