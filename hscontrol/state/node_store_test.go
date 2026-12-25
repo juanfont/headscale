@@ -3758,8 +3758,12 @@ func TestNodeStoreRebuildCountsAsQueued(t *testing.T) {
 
 // A store that has stopped applies nothing, so it counts nothing as applied.
 func TestNodeStoreCountsAppliedUpdates(t *testing.T) {
-	store := NewNodeStore(nil, allowAllPeersFunc, 1, TestBatchTimeout)
-	keep := func(*types.Node) {}
+	store := NewNodeStore(
+		types.Nodes{{ID: 1}},
+		allowAllPeersFunc,
+		1,
+		TestBatchTimeout,
+	)
 
 	applied := func(label string) float64 {
 		return sumMetric(
@@ -3769,27 +3773,45 @@ func TestNodeStoreCountsAppliedUpdates(t *testing.T) {
 		)
 	}
 
-	update := func() (float64, float64) {
-		one, multi := applied("update"), applied("update_multi")
+	ran := 0
+	run := func(*types.Node) { ran++ }
 
-		store.UpdateNode(1, keep)
-		store.UpdateNodeDiff(1, keep)
-		store.UpdateNodes(map[types.NodeID]UpdateNodeFunc{1: keep})
+	check := func(want int) {
+		t.Helper()
 
-		return applied("update") - one, applied("update_multi") - multi
+		for _, tt := range []struct {
+			label  string
+			update func()
+		}{
+			{
+				label:  "update",
+				update: func() { store.UpdateNode(1, run) },
+			},
+			{
+				label:  "update",
+				update: func() { store.UpdateNodeDiff(1, run) },
+			},
+			{
+				label: "update_multi",
+				update: func() {
+					store.UpdateNodes(map[types.NodeID]UpdateNodeFunc{1: run})
+				},
+			},
+		} {
+			before := applied(tt.label)
+			ran = 0
+
+			tt.update()
+			require.Equal(t, want, ran)
+			require.InDelta(t, want, applied(tt.label)-before, 0, tt.label)
+		}
 	}
 
 	store.Start()
-
-	one, multi := update()
-	require.InDelta(t, 2, one, 0)
-	require.InDelta(t, 1, multi, 0)
+	check(1)
 
 	store.Stop()
-
-	one, multi = update()
-	require.Zero(t, one)
-	require.Zero(t, multi)
+	check(0)
 }
 
 // sumMetric adds the series of a metric as a scrape sees them, a histogram by
