@@ -65,7 +65,7 @@ The human owns the release. You prepare each step and ask before every step that
 
 ## Patch release (0.30.1)
 
-- The PR holds the backports, the changelog section and the mkdocs version.
+- Open a PR to the release branch: `release-branch/0.30: prepare 0.30.1`. It holds the backports, the changelog section and the mkdocs version.
 - Changelog: a new section `## 0.30.1 (date)` on the release branch.
 - Stop and ask when a newer minor is already released. The guard refuses the tag, because `latest` would move back.
 - Follow-up: copy the section to `main`: `CHANGELOG: add 0.30.1`. Set the mkdocs version on `main` too.
