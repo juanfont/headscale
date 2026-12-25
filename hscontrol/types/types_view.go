@@ -328,7 +328,12 @@ func (v NodeView) SessionStart() time.Time { return v.ж.SessionStart }
 // MapRequest, which clients read as "nothing new supported".
 // Runtime-only.
 func (v NodeView) CapVer() tailcfg.CapabilityVersion { return v.ж.CapVer }
-func (v NodeView) String() string                    { return v.ж.String() }
+
+// KeyClaim orders the logins that gave the node its node key while the
+// server runs: of nodes that share a node key, the latest login's holds
+// it. 0 for a node no login wrote since the start. Runtime-only.
+func (v NodeView) KeyClaim() uint64 { return v.ж.KeyClaim }
+func (v NodeView) String() string   { return v.ж.String() }
 
 // A compilation failure here means this code must be regenerated, with the command at the top of this file.
 var _NodeViewNeedsRegeneration = Node(struct {
@@ -366,6 +371,7 @@ var _NodeViewNeedsRegeneration = Node(struct {
 	SessionEpoch       uint64
 	SessionStart       time.Time
 	CapVer             tailcfg.CapabilityVersion
+	KeyClaim           uint64
 }{})
 
 // View returns a read-only view of PreAuthKey.
