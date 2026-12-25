@@ -820,7 +820,7 @@ func (ns *noiseServer) sshActionFollowUp(
 	action.Accept = true
 
 	reqLog.Trace().Caller().
-		Msg("auth recorded for auto-approval")
+		Msg("SSH check accepted")
 
 	return action, nil
 }
