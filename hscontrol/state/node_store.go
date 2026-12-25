@@ -167,14 +167,6 @@ func NewNodeStore(
 
 	snap := snapshotFromNodes(nodes, peersFunc, nil, false, false)
 
-	for id, holder := range snap.shadowed {
-		log.Warn().
-			Uint64(zf.NodeID, id.Uint64()).
-			Uint64(zf.ExistingNodeID, holder.Uint64()).
-			Str(zf.NodeKey, snap.nodesByID[id].NodeKey.ShortString()).
-			Msg("node shares its node key with another node, which is in use; delete this one")
-	}
-
 	store := &NodeStore{
 		peersFunc:    peersFunc,
 		batchSize:    batchSize,
@@ -244,10 +236,7 @@ type Snapshot struct {
 	nodeViewsByID map[types.NodeID]types.NodeView
 
 	// calculated from nodesByID
-	nodesByNodeKey map[key.NodePublic]types.NodeView
-	// shadowed maps each node that shares its node key with another to the
-	// node the key resolves to; see [nodeKeyHolders].
-	shadowed          map[types.NodeID]types.NodeID
+	nodesByNodeKey    map[key.NodePublic]types.NodeView
 	nodesByMachineKey map[key.MachinePublic]map[types.UserID]types.NodeView
 	// taggedByMachineKey holds every tagged node, by ID, of a machine that
 	// carries several, which nodesByMachineKey's single tagged slot cannot
@@ -1122,146 +1111,6 @@ func bumpedLabel(base string, n int) string {
 	) + suffix
 }
 
-// nodeKeyHolders is the node each node key resolves to. Two nodes never take
-// one node key now, but a database may hold such doubles from older versions,
-// which resolved them at random. The holder a running server resolves to keeps
-// the key, so the choice does not flip under it, unless a login gives the key
-// to another node, which then holds it. At a start the key goes to
-// the machine that held it first: no registration takes a node key another
-// machine holds, so a later machine on it can only have copied it. Of that
-// machine's nodes the one seen last holds it, then the newest, and shadows the
-// others; nodes of other machines are left as they are. A zero node key is no
-// device's and shadows nothing.
-func nodeKeyHolders(
-	views map[types.NodeID]types.NodeView,
-	prev *Snapshot,
-) (map[key.NodePublic]types.NodeView, map[types.NodeID]types.NodeID) {
-	byKey := make(map[key.NodePublic]types.NodeView, len(views))
-
-	var doubled map[key.NodePublic][]types.NodeView
-
-	for _, nv := range views {
-		k := nv.NodeKey()
-
-		cur, ok := byKey[k]
-		if !ok || (k.IsZero() && cur.ID() < nv.ID()) {
-			byKey[k] = nv
-
-			continue
-		}
-
-		if k.IsZero() {
-			continue
-		}
-
-		if doubled == nil {
-			doubled = make(map[key.NodePublic][]types.NodeView)
-		}
-
-		if len(doubled[k]) == 0 {
-			doubled[k] = []types.NodeView{cur}
-		}
-
-		doubled[k] = append(doubled[k], nv)
-	}
-
-	if doubled == nil {
-		return byKey, nil
-	}
-
-	shadowed := make(map[types.NodeID]types.NodeID)
-
-	for k, nodes := range doubled {
-		holder := keyHolder(nodes, prev)
-		byKey[k] = holder
-
-		for _, nv := range nodes {
-			if nv.ID() != holder.ID() && nv.MachineKey() == holder.MachineKey() {
-				shadowed[nv.ID()] = holder.ID()
-			}
-		}
-	}
-
-	return byKey, shadowed
-}
-
-// keyHolder is the node of nodes, which share one node key, that holds it;
-// see [nodeKeyHolders].
-func keyHolder(nodes []types.NodeView, prev *Snapshot) types.NodeView {
-	// The latest login holds the key; see [types.Node.KeyClaim].
-	claim := slices.MaxFunc(nodes, func(a, b types.NodeView) int {
-		return cmp.Compare(a.KeyClaim(), b.KeyClaim())
-	})
-	if claim.KeyClaim() > 0 {
-		return claim
-	}
-
-	if prev != nil {
-		if h, ok := prev.nodesByNodeKey[nodes[0].NodeKey()]; ok {
-			for _, nv := range nodes {
-				if nv.ID() == h.ID() {
-					return nv
-				}
-			}
-		}
-	}
-
-	first := make(map[key.MachinePublic]types.NodeID)
-	for _, nv := range nodes {
-		if id, ok := first[nv.MachineKey()]; !ok || nv.ID() < id {
-			first[nv.MachineKey()] = nv.ID()
-		}
-	}
-
-	return slices.MaxFunc(nodes, func(a, b types.NodeView) int {
-		if fa, fb := first[a.MachineKey()], first[b.MachineKey()]; fa != fb {
-			return cmp.Compare(fb, fa)
-		}
-
-		la, lb := a.LastSeen(), b.LastSeen()
-
-		switch {
-		case la.Valid() && !lb.Valid():
-			return 1
-		case !la.Valid() && lb.Valid():
-			return -1
-		case la.Valid():
-			if c := la.Get().Compare(lb.Get()); c != 0 {
-				return c
-			}
-		}
-
-		return cmp.Compare(a.ID(), b.ID())
-	})
-}
-
-// withoutShadowed takes shadowed nodes out of peers: a client given two
-// peers with one node key may use either one's addresses.
-func withoutShadowed(
-	peers map[types.NodeID][]types.NodeID,
-	shadowed map[types.NodeID]types.NodeID,
-) map[types.NodeID][]types.NodeID {
-	if len(shadowed) == 0 {
-		return peers
-	}
-
-	out := make(map[types.NodeID][]types.NodeID, len(peers))
-
-	for id, ps := range peers {
-		if _, ok := shadowed[id]; ok {
-			continue
-		}
-
-		out[id] = slices.DeleteFunc(slices.Clone(ps), func(p types.NodeID) bool {
-			_, ok := shadowed[p]
-
-			return ok
-		})
-	}
-
-	return out
-}
-
 // snapshotFromNodes builds a Snapshot from nodes. With reusePeers the
 // previous peer-ID adjacency is carried over unchanged; with reuseRoutes
 // the previous route election is. ListPeers resolves adjacency IDs
@@ -1304,16 +1153,13 @@ func snapshotFromNodes(
 		routes, isPrimaryRoute = electPrimaryRoutes(nodes, prevRoutes)
 	}
 
-	byNodeKey, shadowed := nodeKeyHolders(nodeViewsByID, prev)
-
 	var peerIDsByNode map[types.NodeID][]types.NodeID
 
-	// A node that changes holder changes peers too.
-	if reusePeers && maps.Equal(shadowed, prev.shadowed) {
+	if reusePeers {
 		peerIDsByNode = prev.peersByNode
 	} else {
 		peersTimer := prometheus.NewTimer(nodeStorePeersCalculationDuration)
-		peerIDsByNode = withoutShadowed(peersFunc(allNodes), shadowed)
+		peerIDsByNode = peersFunc(allNodes)
 
 		peersTimer.ObserveDuration()
 	}
@@ -1322,8 +1168,7 @@ func snapshotFromNodes(
 		nodesByID:         nodes,
 		nodeViewsByID:     nodeViewsByID,
 		allNodes:          allNodes,
-		nodesByNodeKey:    byNodeKey,
-		shadowed:          shadowed,
+		nodesByNodeKey:    make(map[key.NodePublic]types.NodeView),
 		nodesByMachineKey: make(map[key.MachinePublic]map[types.UserID]types.NodeView),
 		peersByNode:       peerIDsByNode,
 		nodesByUser:       make(map[types.UserID][]types.NodeView),
@@ -1340,6 +1185,8 @@ func snapshotFromNodes(
 		if !n.IsTagged() {
 			newSnap.nodesByUser[userID] = append(newSnap.nodesByUser[userID], nodeView)
 		}
+
+		newSnap.nodesByNodeKey[n.NodeKey] = nodeView
 
 		if newSnap.nodesByMachineKey[n.MachineKey] == nil {
 			newSnap.nodesByMachineKey[n.MachineKey] = make(

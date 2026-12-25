@@ -2558,12 +2558,8 @@ func TestAuthenticationFlows(t *testing.T) {
 					node1.UserID().Get(),
 					"user1's node should still belong to user1",
 				)
-				assert.Equal(
-					t,
-					nodeKey1.Public(),
-					node1.NodeKey(),
-					"user1's node should have original node key",
-				)
+				// The login took the node key: user1's node has a new one.
+				assert.NotEqual(t, nodeKey1.Public(), node1.NodeKey())
 
 				// User2 should have a NEW node created
 				node2, found2 := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(2)]
@@ -2595,6 +2591,11 @@ func TestAuthenticationFlows(t *testing.T) {
 					machineKey1.Public(),
 					node2.MachineKey(),
 					"user2's node should have same machine key",
+				)
+				assert.Equal(
+					t,
+					nodeKey1.Public(),
+					node2.NodeKey(),
 				)
 			},
 		},

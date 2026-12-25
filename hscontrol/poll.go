@@ -222,7 +222,11 @@ func (m *mapSession) serveLongPoll() {
 		// See: https://github.com/juanfont/headscale/issues/3410
 		node, nodeExists := m.h.state.GetNodeByID(m.node.ID())
 
-		if !stillConnected && nodeExists && !node.IsExpired() {
+		// Nor can a node whose node key a login gave to another node.
+		taker, taken := m.h.state.GetNodeByNodeKey(m.node.NodeKey())
+		taken = taken && taker.ID() != m.node.ID()
+
+		if !stillConnected && nodeExists && !node.IsExpired() && !taken {
 			// Wait up to 15 seconds for the node to reconnect. SaaS tells peers
 			// a node left after about that long, so an outage this short moves
 			// no HA primary there either.

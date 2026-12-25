@@ -19,6 +19,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -1222,6 +1223,93 @@ func TestDeletedNodeEndsLongPoll(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("an orphaned session would block server shutdown on clientStreamsOpen")
 	}
+}
+
+// TestPartedNodeEndsLongPoll: a login that takes a node key from another node
+// of the machine ends that node's open stream at once, as for a replaced key;
+// the node is not kept online and its old key answers for the taker.
+func TestPartedNodeEndsLongPoll(t *testing.T) {
+	t.Parallel()
+
+	app := createTestApp(t)
+	alice := app.state.CreateUserForTest("alice")
+	bob := app.state.CreateUserForTest("bob")
+	require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+
+	mk, nk := key.NewMachine().Public(), key.NewNode().Public()
+	login := func(user *types.User) (types.NodeView, change.Change) {
+		id := types.MustAuthID()
+		require.NoError(t, app.state.SetAuthCacheEntry(
+			id,
+			types.NewRegisterAuthRequest(&types.RegistrationData{
+				MachineKey: mk,
+				NodeKey:    nk,
+				Hostname:   "laptop",
+				Hostinfo:   &tailcfg.Hostinfo{Hostname: "laptop"},
+			}),
+		))
+
+		nv, c, err := app.state.HandleNodeFromAuthPath(
+			id,
+			types.UserID(user.ID),
+			nil,
+			util.RegisterMethodCLI,
+		)
+		require.NoError(t, err)
+
+		return nv, c
+	}
+
+	parted, _ := login(alice)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	writer := newDelayedSuccessResponseWriter(0)
+	session := app.newMapSession(
+		ctx,
+		tailcfg.MapRequest{
+			NodeKey: nk,
+			Stream:  true,
+			Version: tailcfg.CapabilityVersion(100),
+		},
+		writer,
+		parted,
+	)
+
+	serveDone := make(chan struct{})
+
+	go func() {
+		session.serveLongPoll()
+		close(serveDone)
+	}()
+
+	select {
+	case <-writer.FirstWriteStarted():
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected the initial map write to start")
+	}
+
+	taker, c := login(bob)
+	require.NotEqual(t, parted.ID(), taker.ID())
+	assert.Contains(t, c.EndedSessions, parted.ID())
+	app.Change(c)
+
+	// Well below the reconnect grace.
+	select {
+	case <-serveDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("a login that takes the node key must end the old node's stream")
+	}
+
+	got, ok := app.state.GetNodeByNodeKey(nk)
+	require.True(t, ok)
+	assert.Equal(t, taker.ID(), got.ID())
+
+	now, ok := app.state.GetNodeByID(parted.ID())
+	require.True(t, ok)
+	assert.NotEqual(t, nk, now.NodeKey())
+	assert.False(t, now.IsOnline().Valid() && now.IsOnline().Get(), "not kept online")
 }
 
 // TestDeletedNodeEndsStreamCleanly serves a long poll over HTTP/2, as the

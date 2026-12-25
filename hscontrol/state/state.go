@@ -60,10 +60,6 @@ const authCacheSSHReserve = 64
 // ErrUnsupportedPolicyMode is returned for invalid policy modes. Valid modes are "file" and "db".
 var ErrUnsupportedPolicyMode = errors.New("unsupported policy mode")
 
-// keyClaims numbers the logins that give a node its node key; see
-// [types.Node.KeyClaim].
-var keyClaims atomic.Uint64
-
 // ErrNodeNotFound is returned when a node cannot be found by its ID.
 var ErrNodeNotFound = errors.New("node not found")
 
@@ -341,6 +337,11 @@ type State struct {
 	// nothing.
 	persistMu sync.Mutex
 
+	// parted holds, by machine, the change of the nodes a login took a node
+	// key from, until the login returns it; see [State.publishParted].
+	partedMu sync.Mutex
+	parted   map[key.MachinePublic]change.Change
+
 	// userUpdateMu keeps committed user changes and cached copies in the same order.
 	userUpdateMu sync.RWMutex
 
@@ -541,6 +542,11 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 	nodes, err := db.ListNodes()
 	if err != nil {
 		return nil, fmt.Errorf("loading nodes: %w", err)
+	}
+
+	err = partDoubledNodeKeys(db, nodes)
+	if err != nil {
+		return nil, fmt.Errorf("parting shared node keys: %w", err)
 	}
 
 	// On startup, all nodes should be marked as offline until they reconnect
@@ -4245,7 +4251,10 @@ func (s *State) applyAuthNodeUpdate(
 
 	// The database first, then the NodeStore: a login that fails leaves the
 	// node as it was, in memory as on disk.
-	var siblings []types.NodeID
+	var (
+		siblings []types.NodeID
+		parted   map[types.NodeID]key.NodePublic
+	)
 
 	before, updatedNodeView, err := s.persistThenPublish(
 		params.ExistingNode.ID(),
@@ -4261,8 +4270,6 @@ func (s *State) applyAuthNodeUpdate(
 			}
 
 			node.NodeKey = regData.NodeKey
-
-			node.KeyClaim = keyClaims.Add(1)
 			if !regData.DiscoKey.IsZero() {
 				node.DiscoKey = regData.DiscoKey
 			}
@@ -4353,11 +4360,12 @@ func (s *State) applyAuthNodeUpdate(
 			return cols
 		},
 		func(tx *gorm.DB, node *types.Node) error {
-			if !params.Approve {
-				return nil
-			}
-
 			var err error
+
+			parted, err = hsdb.PartNodeKey(tx, node.NodeKey, node.ID)
+			if err != nil || !params.Approve {
+				return err
+			}
 
 			siblings, err = s.admit(tx, node, true)
 
@@ -4365,6 +4373,10 @@ func (s *State) applyAuthNodeUpdate(
 		},
 	)
 	s.publishAdmitted(siblings, err)
+
+	if err == nil {
+		s.publishParted(regData.MachineKey, parted)
+	}
 
 	if err != nil {
 		return types.NodeView{}, types.NodeView{}, err
@@ -4382,6 +4394,126 @@ func (s *State) applyAuthNodeUpdate(
 	}
 
 	return updatedNodeView, before, nil
+}
+
+// publishParted gives the NodeStore the node keys a login's write gave the
+// nodes it took a node key from, and keeps their change for the login to
+// return: peers see the new key, and the nodes' sessions end as for a
+// replaced key. Such a node comes back only by its own login.
+func (s *State) publishParted(
+	machineKey key.MachinePublic,
+	parted map[types.NodeID]key.NodePublic,
+) {
+	if len(parted) == 0 {
+		return
+	}
+
+	updates := make(map[types.NodeID]UpdateNodeFunc, len(parted))
+	for id, k := range parted {
+		updates[id] = func(n *types.Node) { n.NodeKey = k }
+	}
+
+	s.nodeStore.UpdateNodes(updates)
+
+	c := change.Change{EndedSessions: slices.Sorted(maps.Keys(parted))}
+
+	for id := range parted {
+		if nv, ok := s.nodeStore.GetNode(id); ok {
+			c = c.Merge(change.NodeKeyRotated(nv))
+		}
+
+		log.Info().
+			Uint64(zf.NodeID, id.Uint64()).
+			Str(zf.MachineKey, machineKey.ShortString()).
+			Msg("a login took the node key of this node; it has a new one")
+	}
+
+	s.partedMu.Lock()
+	defer s.partedMu.Unlock()
+
+	if s.parted == nil {
+		s.parted = make(map[key.MachinePublic]change.Change)
+	}
+
+	s.parted[machineKey] = s.parted[machineKey].Merge(c)
+}
+
+// takeParted returns the change [State.publishParted] keeps for a login of
+// machineKey.
+func (s *State) takeParted(machineKey key.MachinePublic) change.Change {
+	s.partedMu.Lock()
+	defer s.partedMu.Unlock()
+
+	c := s.parted[machineKey]
+	delete(s.parted, machineKey)
+
+	return c
+}
+
+// partDoubledNodeKeys gives every node that shares its node key with another,
+// as older versions let a login make, a new random node key, stored, but one:
+// of the machine that held the key first (no registration takes a node key
+// another machine holds, so a later one can only have copied it), the node
+// seen last, then the newest.
+func partDoubledNodeKeys(db *hsdb.HSDatabase, nodes types.Nodes) error {
+	byKey := make(map[key.NodePublic][]*types.Node)
+	first := make(map[key.MachinePublic]types.NodeID)
+
+	for _, n := range nodes {
+		if !n.NodeKey.IsZero() {
+			byKey[n.NodeKey] = append(byKey[n.NodeKey], n)
+		}
+
+		if id, ok := first[n.MachineKey]; !ok || n.ID < id {
+			first[n.MachineKey] = n.ID
+		}
+	}
+
+	for _, doubled := range byKey {
+		if len(doubled) < 2 {
+			continue
+		}
+
+		keep := slices.MaxFunc(doubled, func(a, b *types.Node) int {
+			if fa, fb := first[a.MachineKey], first[b.MachineKey]; fa != fb {
+				return cmp.Compare(fb, fa)
+			}
+
+			la, lb := cmp.Or(a.LastSeen, &time.Time{}), cmp.Or(b.LastSeen, &time.Time{})
+			if c := la.Compare(*lb); c != 0 {
+				return c
+			}
+
+			return cmp.Compare(a.ID, b.ID)
+		})
+
+		parted, err := hsdb.Write(
+			db.DB,
+			func(tx *gorm.DB) (map[types.NodeID]key.NodePublic, error) {
+				return hsdb.PartNodeKey(tx, keep.NodeKey, keep.ID)
+			},
+		)
+		if err != nil {
+			return err
+		}
+
+		for _, n := range doubled {
+			k, ok := parted[n.ID]
+			if !ok {
+				continue
+			}
+
+			log.Warn().
+				Uint64(zf.NodeID, n.ID.Uint64()).
+				Uint64(zf.ExistingNodeID, keep.ID.Uint64()).
+				Str(zf.NodeKey, keep.NodeKey.ShortString()).
+				Msg("node shared its node key with another node, which keeps it; it has a new one")
+
+			n.NodeKey = k
+		}
+	}
+
+	return nil
 }
 
 // keyUser is a copy of the user a key speaks for, whom a node it registers
@@ -4435,7 +4567,6 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		IsOnline:       new(false), // Explicitly offline until [State.Connect] is called
 		RegisterMethod: params.RegisterMethod,
 		Expiry:         params.Expiry,
-		KeyClaim:       keyClaims.Add(1),
 	}
 
 	// Assign ownership based on PreAuthKey
@@ -4534,6 +4665,8 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		nodeToRegister.GivenName = dnsname.SanitizeHostname(nodeToRegister.Hostname)
 	}
 
+	var parted map[types.NodeID]key.NodePublic
+
 	// New node - database first to get ID, then [NodeStore]
 	siblings, err := hsdb.Write(s.db.DB, func(tx *gorm.DB) ([]types.NodeID, error) {
 		approve := params.Approve ||
@@ -4550,6 +4683,11 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		err = tx.Omit("AuthKey").Save(&nodeToRegister).Error
 		if err != nil {
 			return nil, fmt.Errorf("saving node: %w", err)
+		}
+
+		parted, err = hsdb.PartNodeKey(tx, nodeToRegister.NodeKey, nodeToRegister.ID)
+		if err != nil {
+			return nil, err
 		}
 
 		if params.PreAuthKey != nil {
@@ -4583,6 +4721,7 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 	// Add to [NodeStore] after database creates the ID
 	node := s.nodeStore.PutNode(nodeToRegister)
 	s.publishApproval(siblings, true)
+	s.publishParted(nodeToRegister.MachineKey, parted)
 
 	if node.Valid() && node.GivenName() != nodeToRegister.GivenName {
 		fresh, err := s.persistNode(node)
@@ -4834,6 +4973,31 @@ func (s *State) HandleNodeFromAuthPathBy(
 // registerAuthRequest is [State.HandleNodeFromAuthPath] under the claim of
 // regEntry: it delivers the verdict, or releases the claim when it fails.
 func (s *State) registerAuthRequest(
+	authID types.AuthID,
+	regEntry *types.AuthRequest,
+	userID types.UserID,
+	expiry *time.Time,
+	registrationMethod string,
+	by **types.User,
+) (types.NodeView, change.Change, error) {
+	nv, c, err := s.registerAuthRequestLocked(
+		authID,
+		regEntry,
+		userID,
+		expiry,
+		registrationMethod,
+		by,
+	)
+	if regEntry.IsRegistration() {
+		c = c.Merge(s.takeParted(regEntry.RegistrationData().MachineKey))
+	}
+
+	return nv, c, err
+}
+
+// registerAuthRequestLocked is [State.registerAuthRequest] without the change
+// of the nodes it parted.
+func (s *State) registerAuthRequestLocked(
 	authID types.AuthID,
 	regEntry *types.AuthRequest,
 	userID types.UserID,
@@ -5355,6 +5519,19 @@ func (s *State) HandleNodeFromPreAuthKey(
 	regReq tailcfg.RegisterRequest,
 	machineKey key.MachinePublic,
 ) (types.NodeView, change.Change, error) {
+	nv, c, err := s.handleNodeFromPreAuthKey(regReq, machineKey)
+
+	return nv, c.Merge(s.takeParted(machineKey)), err
+}
+
+// handleNodeFromPreAuthKey is [State.HandleNodeFromPreAuthKey] without the
+// change of the nodes it parted.
+//
+//nolint:gocyclo // one decision table, split it and its order hides
+func (s *State) handleNodeFromPreAuthKey(
+	regReq tailcfg.RegisterRequest,
+	machineKey key.MachinePublic,
+) (types.NodeView, change.Change, error) {
 	// Serialise registration for this machine so concurrent restarts resolve
 	// to a single node rather than racing the find-then-create section.
 	defer s.lockRegistration(machineKey)()
@@ -5698,7 +5875,10 @@ func (s *State) reregisterNodeWithPAK(
 
 	// The database first, then the NodeStore: a key the claim refuses must
 	// never reach a peer, nor the row through another persist.
-	var siblings []types.NodeID
+	var (
+		siblings []types.NodeID
+		parted   map[types.NodeID]key.NodePublic
+	)
 
 	before, updatedNodeView, err := s.persistThenPublish(
 		existingNodeSameUser.ID(),
@@ -5741,7 +5921,6 @@ func (s *State) reregisterNodeWithPAK(
 			}
 
 			node.NodeKey = regReq.NodeKey
-			node.KeyClaim = keyClaims.Add(1)
 
 			node.RegisterMethod = util.RegisterMethodAuthKey
 
@@ -5866,6 +6045,11 @@ func (s *State) reregisterNodeWithPAK(
 					return fmt.Errorf("using pre auth key: %w", err)
 				}
 
+				parted, err = hsdb.PartNodeKey(tx, node.NodeKey, node.ID)
+				if err != nil {
+					return err
+				}
+
 				// The mutation copied the key before the claim stored its first use.
 				if written.AuthKey != nil {
 					written.AuthKey.FirstUsed = pak.FirstUsed
@@ -5887,6 +6071,10 @@ func (s *State) reregisterNodeWithPAK(
 		},
 	)
 	s.publishAdmitted(siblings, err)
+
+	if err == nil {
+		s.publishParted(machineKey, parted)
+	}
 
 	if authErr != nil || errors.Is(err, ErrNodeNotInNodeStore) {
 		return types.NodeView{}, types.NodeView{}, err
