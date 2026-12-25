@@ -166,6 +166,11 @@ headscale generate prometheus-rules --job headscale > headscale.rules.yaml
 service discovery, no rule can tell whether you removed it on purpose. `HeadscaleUnhealthy` needs something that probes
 `/health`, such as a load balancer, and waits at least two seconds for the answer.
 
+When no node gets changes, `HeadscaleUpdatesStalled` (critical) and `HeadscaleNodeWaiting` (warning) fire together. To
+get one message, let Alertmanager
+[inhibit](https://prometheus.io/docs/alerting/latest/configuration/#inhibition-related-settings) the warning while the
+critical alert fires for the same `job` and `instance`.
+
 Load the file with `rule_files` in the Prometheus configuration. The rules for the job `headscale` are also
 [here](prometheus-rules.yaml). With Nix, the flake makes the file for a job:
 

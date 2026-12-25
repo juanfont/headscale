@@ -153,17 +153,17 @@ var rules = []Rule{
 	},
 	{
 		// The fast share, so that without the bucket there is no answer, not
-		// "all slow". Rounded, as float error would fire it at the limit.
+		// "all slow".
 		Alert: "HeadscaleUpdatesSlow",
-		Expr: "round(" + rate(
+		Expr: rounded(rate(
 			"job, instance",
 			"headscale_node_update_delay_seconds_bucket",
 			`le=~"`+num(updateDelayLimit)+`|`+num(updateDelayLimit)+`.0"`,
-		) + " / " + rate(
+		)+" / "+rate(
 			"job, instance",
 			"headscale_node_update_delay_seconds_bucket",
 			`le="+Inf"`,
-		) + ", 0.0001) < " + num(1-slowUpdateLimit),
+		)) + " < " + num(1-slowUpdateLimit),
 		For:    "10m",
 		Labels: warning,
 		Annotations: about(
@@ -179,14 +179,17 @@ var rules = []Rule{
 	},
 	{
 		Alert: "HeadscaleServerErrors",
-		Expr: over(errorWin, apiErrors("job, instance")+" > "+num(serverErrorLimit)+
-			" and "+increase(
-			"job, instance",
-			"http_requests_total",
-			served,
-			answered,
-			serverError,
-		)+" >= 5"),
+		Expr: over(
+			errorWin,
+			rounded(apiErrors("job, instance"))+" > "+num(serverErrorLimit)+
+				" and "+increase(
+				"job, instance",
+				"http_requests_total",
+				served,
+				answered,
+				serverError,
+			)+" >= 5",
+		),
 		For:    "10m",
 		Labels: warning,
 		Annotations: about(
@@ -200,7 +203,7 @@ var rules = []Rule{
 		// Per kind: key refreshes, the bulk, would hide that every new
 		// login fails.
 		Alert: "HeadscaleLoginErrors",
-		Expr: over(errorWin, loginErrors("job, instance, kind")+" > "+
+		Expr: over(errorWin, rounded(loginErrors("job, instance, kind"))+" > "+
 			num(serverErrorLimit)+" and "+increase(
 			"job, instance, kind",
 			"headscale_register_requests_total",
@@ -284,6 +287,12 @@ var rules = []Rule{
 		),
 		Panel: "CPU",
 	},
+}
+
+// rounded takes the float error off a share, which would fire a rule at its
+// limit.
+func rounded(share string) string {
+	return "round(" + share + ", 0.000001)"
 }
 
 func num(f float64) string {

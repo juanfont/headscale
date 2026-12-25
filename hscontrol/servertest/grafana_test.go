@@ -15,6 +15,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"tailscale.com/tailcfg"
 )
 
 // A panel on a metric no server exports is empty forever, and an alert on
@@ -29,6 +30,12 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 
 	// A map stream is counted only when it ends; this request ends at once.
 	require.NoError(t, h.Client(0).Direct().SendUpdate(t.Context()))
+
+	// Not configured here, but refused on the route a latency query leaves out.
+	require.Error(t, h.Client(0).Direct().SetDNS(
+		t.Context(),
+		&tailcfg.SetDNSRequest{Name: "_acme-challenge.x", Type: "TXT", Value: "x"},
+	))
 
 	inMemory := &http.Client{
 		Transport: &http.Transport{DialContext: h.Server.MemNet().Dial},

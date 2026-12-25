@@ -260,9 +260,9 @@ tests:
     interval: 1m
     input_series:
       - series: 'headscale_node_update_delay_seconds_bucket{le="5.0", instance="hs:9090", job="headscale"}'
-        values: "0+948x40"
+        values: "0+968x40"
       - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
-        values: "0+1000x40"
+        values: "0+1019x40"
     alert_rule_test:
       - eval_time: 30m
         alertname: HeadscaleUpdatesSlow
@@ -272,7 +272,7 @@ tests:
               instance: hs:9090
               job: headscale
             exp_annotations:
-              summary: "Only 94.8% of updates on hs:9090 arrive within 5s"
+              summary: "Only 95% of updates on hs:9090 arrive within 5s"
               description: 'New devices, routes and policy changes reach nodes late. All nodes slow: look for a full CPU, slow writes or a slow map build. A few: clients on slow links draining their streams. Dashboard: "Update delay".'
 
   - name: without the 5 second bucket nothing is known
@@ -322,6 +322,25 @@ tests:
             exp_annotations:
               summary: "Headscale on hs:9090 fails 10% of HTTP requests"
               description: 'Requests are answered 5xx. Errors by endpoint names the route; the request log, at level info, has path, status and request ID. Dashboard: "API errors".'
+
+  - name: exactly a twentieth of requests and logins fail
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{endpoint="GET /key", status="500", instance="hs:9090", job="headscale"}'
+        values: "0+19x40"
+      - series: 'http_requests_total{endpoint="GET /key", status="200", instance="hs:9090", job="headscale"}'
+        values: "0+361x40"
+      - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
+        values: "0+19x40"
+      - series: 'headscale_register_requests_total{kind="authkey", result="ok", instance="hs:9090", job="headscale"}'
+        values: "0+361x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
 
   - name: clients that hung up are no errors
     interval: 1m

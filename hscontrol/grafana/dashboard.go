@@ -21,10 +21,11 @@ const UID = "headscale"
 // long as the node is online; an SSH check action and a registration
 // follow-up wait for a human; the noise upgrades (POST, and GET for
 // WebSocket clients) and DERP hand the connection off. Health probes are
-// nobody's wait, and their volume would hide slow requests. Latency panels
-// leave them all out.
+// nobody's wait, and their volume would hide slow requests. set-dns waits its
+// turn when a node asks for two certificates at once. Latency panels leave
+// them all out.
 const shortLived = `endpoint!~"GET /health|GET /ready|POST /machine/map|` +
-	`POST /machine/register|GET /ts2021|POST /ts2021|GET /machine/ssh/action/.*|GET /derp.*"`
+	`POST /machine/register|POST /machine/set-dns|GET /ts2021|POST /ts2021|GET /machine/ssh/action/.*|GET /derp.*"`
 
 // served are the requests the error share counts: all but health probes,
 // whose volume would hide the failures of real requests.
@@ -433,15 +434,15 @@ func sessions(b *dashboard.DashboardBuilder) {
 	b.WithRow(dashboard.NewRowBuilder("Sessions: do nodes stay connected?")).
 		WithPanel(graph(
 			"Connections and sessions",
-			"Noise upgrade requests (POST /ts2021), one per new connection, and "+
+			"Noise upgrade requests, one per attempt to connect, and "+
 				"ended map sessions per second. On a stable tailnet both stay low. Both climbing "+
 				"together is a reconnect storm: a proxy timing out streams, "+
 				"a network flap or a restart. \"cancelled\" sessions were "+
 				"replaced or stopped by Headscale, \"done\" ended by the client.",
 			units.RequestsPerSecond,
 			query(
-				rate("", "http_requests_total", `endpoint="POST /ts2021"`),
-				"noise upgrades",
+				rate("", "http_requests_total", `endpoint=~"GET /ts2021|POST /ts2021"`),
+				"noise upgrade requests",
 			),
 			query(
 				rate("reason", "headscale_mapresponse_ended_total"),
