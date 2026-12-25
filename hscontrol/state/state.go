@@ -5121,16 +5121,17 @@ func (s *State) findExistingNodeForPAK(
 	// converts the machine's single user-owned node; more than one is
 	// ambiguous, so it is refused rather than an arbitrary one converted.
 	if pak.IsTagged() {
-		if hasTagged {
-			return tagged, true, nil
-		}
-
-		// Under its own node key a user's node is that node restarting;
-		// pakReregister lets the key only wake it.
+		// Under its own node key a user's node is that node restarting, even
+		// beside a tagged node of the machine; pakReregister lets the key only
+		// wake it.
 		for uid, node := range all {
 			if uid != 0 && node.NodeKey() == nodeKey {
 				return node, true, nil
 			}
+		}
+
+		if hasTagged {
+			return tagged, true, nil
 		}
 
 		if pak.CreatedByToken {

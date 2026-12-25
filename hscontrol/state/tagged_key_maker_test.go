@@ -163,3 +163,81 @@ func TestTaggedKeyTakesOnlyItsMakersNode(t *testing.T) {
 		})
 	}
 }
+
+// TestOwnNodeKeyBesideATaggedNode: a user's node under its own node key is that
+// node restarting, whatever tagged key it sends, also on a machine with a
+// tagged node.
+func TestOwnNodeKeyBesideATaggedNode(t *testing.T) {
+	eachDatabase(t, func(t *testing.T, s *State) {
+		t.Helper()
+
+		alice := s.CreateUserForTest("alice")
+		bob := s.CreateUserForTest("bob")
+		require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+
+		_, err := s.SetPolicy([]byte(`{"tagOwners": {"tag:srv": ["bob@"]}}`))
+		require.NoError(t, err)
+
+		_, secret, err := s.CreateAuthKeyIf(
+			hsdb.NewPreAuthKey{
+				User:     bob.TypedID(),
+				Reusable: true,
+				Tags:     []string{"tag:srv"},
+			},
+			func(TagPolicy) error { return nil },
+		)
+		require.NoError(t, err)
+
+		machine := key.NewMachine().Public()
+		byKey := func(nk key.NodePublic) types.NodeView {
+			nv, _, err := s.HandleNodeFromPreAuthKey(
+				tailcfg.RegisterRequest{
+					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret.Key},
+					NodeKey:  nk,
+					Hostinfo: &tailcfg.Hostinfo{Hostname: "laptop"},
+				},
+				machine,
+			)
+			require.NoError(t, err)
+
+			return nv
+		}
+
+		tagged := byKey(key.NewNode().Public())
+		require.True(t, tagged.IsTagged())
+
+		ka := key.NewNode().Public()
+		id := types.MustAuthID()
+		require.NoError(t, s.SetAuthCacheEntry(
+			id,
+			types.NewRegisterAuthRequest(&types.RegistrationData{
+				MachineKey: machine,
+				NodeKey:    ka,
+				Hostname:   "laptop",
+				Hostinfo:   &tailcfg.Hostinfo{Hostname: "laptop"},
+			}),
+		))
+
+		own, _, err := s.HandleNodeFromAuthPath(
+			id,
+			types.UserID(alice.ID),
+			nil,
+			util.RegisterMethodOIDC,
+		)
+		require.NoError(t, err)
+		require.NotEqual(t, tagged.ID(), own.ID())
+
+		got := byKey(ka)
+		require.Equal(t, own.ID(), got.ID(), "the key wakes alice's node")
+		require.False(t, got.IsTagged())
+
+		after, ok := s.GetNodeByID(tagged.ID())
+		require.True(t, ok)
+		require.Equal(
+			t,
+			tagged.NodeKey(),
+			after.NodeKey(),
+			"the tagged node keeps its key",
+		)
+	})
+}
