@@ -127,6 +127,8 @@ const (
 		"user's second device gets a node key of its own; headscale makes the second node on the old node key"
 	expiryFirst = "EXPIRY_FIRST: SaaS tells a user's expired device so before it refuses an unknown auth key; " +
 		"headscale refuses the key at once"
+	addressesBack = "ADDRESSES_BACK: a deleted device that logs in again on its node key gets its old addresses " +
+		"back on SaaS; headscale gives it new ones"
 	waitingSource = "WAITING_SOURCE: SaaS leaves a device that waits for approval out of its peers' packet " +
 		"filters; headscale has it there as a source"
 	profileTagged = "PROFILE_TAGGED: a tagged key's login on a new profile makes a device of its own on SaaS; " +
@@ -273,13 +275,18 @@ var reauthDiffers = map[string]map[string]string{
 		"node-one-key/ok-expired-first/ok-expired/expiry":      "future; future, unchanged",
 		"node-one-key/ok-expired-first/ok-expired/peer-obs":    "valid; valid",
 	},
+	addressesBack: {
+		"node-approval/ap-last-login/ap-last/replaces":         "addresses kept false, node key kept true",
+		"node-key-gone/kg-del-login/kg-del/replaces":           "addresses kept false, node key kept true",
+		"node-key-gone/kg-del-user-login/kg-del-user/replaces": "addresses kept false, node key kept true",
+	},
 	expiryFirst: {
 		"node-expired-gone/eg-user-login-none/eg-user/outcome": "refused",
 	},
 }
 
 // reauthNotCompared lists, by key prefix, checks left out: SaaS's answer
-// there is in doubt, so it is no reference.
+// there is in doubt, so it is no reference, or headscale's is not fixed.
 var reauthNotCompared = []string{
 	"reauth-user/a8-convert/key:A-Kp",
 	"reauth-user/a8-convert/u-convert/expiry",
@@ -296,36 +303,24 @@ var reauthNotCompared = []string{
 	"reauth-user/a10-used-tagged-key-force/t-server/filter",
 
 	// Not SaaS's doubt but headscale's: of two nodes on one node key, the
-	// store finds one at random by that key, so the client may be told it is
-	// either.
-	"node-one-key/ok-users-second/ok-users/self",
+	// store finds one at random by that key. The client may be told it is
+	// either, and these follow the one it was told.
 	"node-one-key/ok-users-second/ok-users/peer-key-obs",
-	"node-one-key/ok-users-first/ok-users/self",
 	"node-one-key/ok-users-first/ok-users/peer-key-obs",
-	"node-one-key/ok-users-restart/ok-users/self",
 	"node-one-key/ok-users-restart/ok-users/peer-key-obs",
 	"node-one-key/ok-users-restart/ok-users/disco-obs",
-	"node-one-key/ok-users-back-second/ok-users-back/self",
 	"node-one-key/ok-users-back-second/ok-users-back/peer-key-obs",
-	"node-one-key/ok-users-back-first/ok-users-back/self",
 	"node-one-key/ok-users-back-first/ok-users-back/peer-key-obs",
-	"node-one-key/ok-users-back-restart/ok-users-back/self",
 	"node-one-key/ok-users-back-restart/ok-users-back/peer-key-obs",
 	"node-one-key/ok-users-back-restart/ok-users-back/disco-obs",
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/self",
 	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/peer-key-obs",
 	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/disco-obs",
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/self",
 	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/peer-key-obs",
 	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/disco-obs",
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/self",
 	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/peer-key-obs",
 	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/disco-obs",
-	"node-one-key/ok-forced-first/ok-forced/self",
 	"node-one-key/ok-forced-first/ok-forced/peer-key-obs",
-	"node-one-key/ok-forced-second-again/ok-forced/self",
 	"node-one-key/ok-forced-second-again/ok-forced/peer-key-obs",
-	"node-one-key/ok-expired-second/ok-expired/self",
 	"node-one-key/ok-expired-second/ok-expired/peer-key-obs",
 }
 
@@ -414,6 +409,8 @@ func TestReauthCompat(t *testing.T) {
 //   - last-outcome: the login's own answer, where a restart came first;
 //   - self: which device the client was told it is, and what of it;
 //   - name, approved, announced, routes: more of every device;
+//   - replaces: whether a device made after the machine's last was deleted
+//     has its addresses and node key;
 //   - served-<observer>: the routes the observers get;
 //
 // and, per step, each observer's filter, how many deleted devices it still
@@ -498,6 +495,10 @@ type reauthRun struct {
 	saasFirst, hsFirst map[string]deviceView
 	saasPrev           map[string]deviceView
 
+	// saasLast and hsLast hold each cell's oldest device as last seen,
+	// deleted or not.
+	saasLast, hsLast map[string]deviceView
+
 	prevCaptures map[string]testcapture.Node
 
 	// evaluated are the checks held, leftOut the [reauthNotCompared] entries
@@ -542,6 +543,8 @@ func newReauthRun(
 		saasFirst: map[string]deviceView{},
 		hsFirst:   map[string]deviceView{},
 		saasPrev:  map[string]deviceView{},
+		saasLast:  map[string]deviceView{},
+		hsLast:    map[string]deviceView{},
 		evaluated: map[string]bool{},
 		leftOut:   map[string]bool{},
 	}
@@ -613,9 +616,18 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 	for node, a := range logins {
 		replayed[node] = loginReplayable(step, a, r.keyTags, run.loggedOut[node])
 
-		if run.viaLogin && replayed[node] {
-			require.NoError(t, refused[node], "%s: approved login", step.Name)
+		cl, ok := r.clients[node]
+		if !ok {
+			continue
 		}
+
+		holdLogin(
+			t,
+			step.Name,
+			refused[node],
+			cl.RegisterAttempts()[prev.attempts[node]:],
+			run.viaLogin && replayed[node],
+		)
 	}
 
 	for _, a := range step.Actions {
@@ -695,17 +707,50 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 			if _, ok := run.saasFirst[cell]; !ok {
 				run.saasFirst[cell] = want[0]
 			}
+
+			run.saasLast[cell] = want[0]
 		}
 
 		if got := r.hsViews(cell); len(got) > 0 {
 			if _, ok := run.hsFirst[cell]; !ok {
 				run.hsFirst[cell] = got[0]
 			}
+
+			run.hsLast[cell] = got[0]
 		}
 	}
 
 	for _, d := range devices {
 		run.saasPrev[d.ID] = saasDeviceView(run.c, d, readAt)
+	}
+}
+
+// holdLogin checks that a replayed login ran to its own end: an approved one
+// was asked for approval and made no error, and no failed one leaves the
+// answer to an earlier login as its last.
+func holdLogin(
+	t *testing.T,
+	step string,
+	err error,
+	attempts []testcapture.RegisterAttempt,
+	approved bool,
+) {
+	t.Helper()
+
+	if approved {
+		require.NoError(t, err, "%s: approved login", step)
+		require.True(
+			t,
+			slices.ContainsFunc(attempts, func(a testcapture.RegisterAttempt) bool {
+				return a.AuthURL != ""
+			}),
+			"%s: the login was let in without approval",
+			step,
+		)
+	}
+
+	if err != nil {
+		require.NotEqual(t, "accepted", lastOutcome(attempts), "%s: %v", step, err)
 	}
 }
 
@@ -936,6 +981,10 @@ func (run *reauthRun) cellChecks(
 
 	if whole {
 		checks = append(checks, r.wholeChecks(cell, self, want, got)...)
+
+		check("replaces", renderReplaces(want, run.saasLast[cell]), func() string {
+			return renderReplaces(got(), run.hsLast[cell])
+		})
 	}
 
 	for _, obs := range reauthObservers {
@@ -1018,11 +1067,32 @@ func (r *stepReplay) wholeChecks(
 	if state := self.BackendState; state == "Running" || state == "NeedsMachineAuth" {
 		want := renderSelf(self.Netmap, r.saasAlias)
 		checks = append(checks, stepCheck{cell + "/self", want, func() string {
-			return renderSelf(r.clients[cell].Netmap(), r.hsLabel)
+			return renderSelf(r.clients[cell].Netmap(), r.selfLabel(cell, self.Netmap))
 		}})
 	}
 
 	return checks
+}
+
+// selfLabel names the node a client on cell is told it is. Of nodes that share
+// a node key headscale picks one at random, so any of them goes by the name
+// SaaS's client was told.
+func (r *stepReplay) selfLabel(
+	cell string,
+	saas *netmap.NetworkMap,
+) func(tailcfg.NodeID) (string, bool) {
+	return func(id tailcfg.NodeID) (string, bool) {
+		views := r.hsViews(cell)
+
+		i := slices.IndexFunc(views, func(v deviceView) bool { return v.nodeID == id })
+		if i >= 0 && slices.ContainsFunc(views, func(v deviceView) bool {
+			return v.nodeID != id && v.nodeKey == views[i].nodeKey
+		}) {
+			return r.saasAlias(saas.SelfNode.ID())
+		}
+
+		return r.hsLabel(id)
+	}
 }
 
 // stepCells returns the nodes a step acts on, in order, and the last login
@@ -1396,6 +1466,25 @@ func renderDevices(views []deviceView, first deviceView) string {
 	return fmt.Sprintf("devices %d, first kept %t", len(views), kept)
 }
 
+// renderReplaces gives what the devices of a machine whose device is gone,
+// last seen as gone, have of it.
+func renderReplaces(views []deviceView, gone deviceView) string {
+	if gone.id == "" || slices.ContainsFunc(
+		views,
+		func(v deviceView) bool { return v.id == gone.id },
+	) {
+		return "none"
+	}
+
+	return renderEach(views, func(v deviceView) string {
+		return fmt.Sprintf(
+			"addresses kept %t, node key kept %t",
+			v.addrs == gone.addrs,
+			v.nodeKey == gone.nodeKey,
+		)
+	})
+}
+
 func renderOwners(views []deviceView) string {
 	return renderEach(views, func(v deviceView) string { return v.owner })
 }
@@ -1689,8 +1778,7 @@ func (r *stepReplay) filterChecks(
 				for _, dst := range dsts {
 					want = append(
 						want,
-						filterLine(srcs, saasNames, dp.Ports.First, dp.Ports.Last)+
-							" on "+family(dst, view.Netmap),
+						familyLines(srcs, saasNames, dst, dp.Ports, view.Netmap)...,
 					)
 				}
 			}
@@ -1712,8 +1800,13 @@ func (r *stepReplay) filterChecks(
 					for _, d := range m.Dsts {
 						got = append(
 							got,
-							filterLine(m.Srcs, names, d.Ports.First, d.Ports.Last)+
-								" on "+family(d.Net, nm),
+							familyLines(
+								m.Srcs,
+								names,
+								d.Net,
+								tailcfg.PortRange(d.Ports),
+								nm,
+							)...,
 						)
 					}
 				}
@@ -1724,6 +1817,27 @@ func (r *stepReplay) filterChecks(
 	}
 
 	return checks
+}
+
+// familyLines renders one rule for one destination, of the sources that can
+// reach it: those of its address family. Without any it is no line.
+func familyLines(
+	srcs []netip.Prefix,
+	names map[netip.Addr]string,
+	dst netip.Prefix,
+	ports tailcfg.PortRange,
+	nm *netmap.NetworkMap,
+) []string {
+	srcs = slices.DeleteFunc(slices.Clone(srcs), func(p netip.Prefix) bool {
+		return p.Addr().Is4() != dst.Addr().Is4()
+	})
+	if len(srcs) == 0 {
+		return nil
+	}
+
+	return []string{
+		filterLine(srcs, names, ports.First, ports.Last) + " on " + family(dst, nm),
+	}
 }
 
 // family names a filter destination that covers the client's own address by
@@ -1790,15 +1904,24 @@ func (r *stepReplay) hsLabel(id tailcfg.NodeID) (string, bool) {
 	for alias := range r.clients {
 		r.remember(alias)
 
-		switch i := slices.Index(r.made[alias], strconv.FormatInt(int64(id), 10)); {
-		case i == 0:
-			return alias, true
-		case i > 0:
-			return fmt.Sprintf("%s#%d", alias, i+1), true
+		if label, ok := r.madeLabel(alias, id); ok {
+			return label, true
 		}
 	}
 
 	return "", false
+}
+
+// madeLabel is [stepReplay.hsLabel] for a node alias's machine made.
+func (r *stepReplay) madeLabel(alias string, id tailcfg.NodeID) (string, bool) {
+	switch i := slices.Index(r.made[alias], strconv.FormatInt(int64(id), 10)); {
+	case i == 0:
+		return alias, true
+	case i > 0:
+		return fmt.Sprintf("%s#%d", alias, i+1), true
+	default:
+		return "", false
+	}
 }
 
 // addrNames names each headscale node by [stepReplay.hsLabel].
@@ -1806,8 +1929,10 @@ func (r *stepReplay) addrNames() map[netip.Addr]string {
 	out := map[netip.Addr]string{}
 
 	for alias := range r.clients {
+		r.remember(alias)
+
 		for _, v := range r.hsViews(alias) {
-			name, _ := r.hsLabel(v.nodeID)
+			name, _ := r.madeLabel(alias, v.nodeID)
 
 			for _, addr := range v.ips {
 				out[addr] = name
