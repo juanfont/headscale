@@ -21,7 +21,7 @@ check_tag() {
         fail "tag $tag is not vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N"
     fi
     local minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" patch=${BASH_REMATCH[3]} pre=${BASH_REMATCH[4]}
-    local version=${tag#v} branch head tip docs heading other
+    local version=${tag#v} branch head tip docs heading block other
     branch="$remote/release-branch/$minor"
     head=$(git rev-parse HEAD)
 
@@ -46,10 +46,10 @@ check_tag() {
     [[ -n $pre ]] && return
     [[ $heading =~ \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$ ]] \
         || fail "CHANGELOG.md has no date for $minor.$patch: $heading"
-    if awk -v h="$heading" '$0 == h { found = 1; next } found && /^## / { exit } found' CHANGELOG.md \
-        | grep -q '^### Changes since '; then
-        fail "CHANGELOG.md still has the pre-release block in $minor.$patch: delete \"Changes since\""
-    fi
+    # No pipe into grep -q: it stops early, and pipefail then hides the match.
+    block=$(awk -v h="$heading" '$0 == h { found = 1; next } found && /^## / { exit } found && /^### Changes since / { print; exit }' CHANGELOG.md)
+    [[ -z $block ]] \
+        || fail "CHANGELOG.md still has the pre-release block in $minor.$patch: delete \"Changes since\""
     # A final release moves latest and stable, in the registries and the docs.
     for other in $(git tag --list 'v[0-9]*' | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+'); do
         if [[ $other != "$tag" && $(printf '%s\n%s\n' "$tag" "$other" | sort -V | tail -n1) == "$other" ]]; then
