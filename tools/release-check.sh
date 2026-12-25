@@ -21,7 +21,7 @@ check_tag() {
         fail "tag $tag is not vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N"
     fi
     local minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" patch=${BASH_REMATCH[3]} pre=${BASH_REMATCH[4]}
-    local version=${tag#v} branch head tip docs heading other started=
+    local version=${tag#v} branch head tip docs heading other fork started= left=
     branch="$remote/release-branch/$minor"
     head=$(git rev-parse HEAD)
 
@@ -30,16 +30,22 @@ check_tag() {
     [[ $tip == "$head" ]] \
         || fail "HEAD is not the tip of $branch: bring the release branch to it, or check the branch out"
 
-    # The release branch starts on main, then holds every release of its minor.
+    # The release branch starts on main, leaves it at a release and from then on
+    # holds every release of its minor.
+    fork=$(git merge-base "$head" "refs/remotes/$remote/main") \
+        || fail "HEAD shares no history with $remote/main"
     for other in $(git tag --list "v$minor.*"); do
         [[ $other == "$tag" ]] && continue
         started=1
         git merge-base --is-ancestor "$other" "$head" \
             || fail "HEAD does not contain $other: the release branch lost a release"
+        git merge-base --is-ancestor "$fork" "$other" && left=1
     done
     if [[ -z $started ]]; then
-        git merge-base --is-ancestor "$head" "refs/remotes/$remote/main" \
+        [[ $fork == "$head" ]] \
             || fail "HEAD is not on $remote/main: the first release of $minor starts from main"
+    elif [[ -z $left ]]; then
+        fail "HEAD holds commits of $remote/main newer than the last release: pick them, do not merge or fast-forward"
     fi
 
     docs=$(awk '/^  headscale:$/ { found = 1; next } found && /^    version:/ { print $2; exit }' mkdocs.yml)
@@ -48,7 +54,7 @@ check_tag() {
 
     heading=$(grep -m1 -F "## $minor.$patch (" CHANGELOG.md) \
         || fail "CHANGELOG.md has no section for $minor.$patch"
-    # main opens the next section on top: finding one here means main came along.
+    # main opens the next section on top: it must not come along with a pick.
     [[ $(grep -m1 '^## ' CHANGELOG.md) == "$heading" ]] \
         || fail "CHANGELOG.md has a section above $minor.$patch: the release branch holds work for a newer version"
 

@@ -87,14 +87,15 @@ expect_failure 'missing binary' 'no such file or directory' bash "$check" dist/m
 git commit --allow-empty -qm 'Advance fixture HEAD'
 expect_failure 'binary from another commit' 'was not built from HEAD' bash "$check" "${binaries[0]}"
 
-# Tag guards: a fixture release at HEAD, with its remote branches as refs.
+# Tag guards: a fixture release at HEAD, with its remote branches as refs. main is
+# at HEAD too, unless the third argument says where the release branch left it.
 release_fixture() {
     local docs=$1 changelog=$2
     printf 'extra:\n  headscale:\n    version: %s\n' "$docs" > mkdocs.yml
     printf '# CHANGELOG\n\n%b\n' "$changelog" > CHANGELOG.md
     git add mkdocs.yml CHANGELOG.md
     git commit -qm 'Prepare fixture release'
-    git update-ref refs/remotes/origin/main HEAD
+    git update-ref refs/remotes/origin/main "${3:-HEAD}"
     git update-ref refs/remotes/origin/release-branch/1.2 HEAD
 }
 
@@ -115,6 +116,7 @@ git update-ref refs/remotes/origin/main HEAD~1
 expect_failure 'first pre-release off main' 'is not on origin/main' bash "$check" tag v1.2.0-alpha.1
 git tag v1.2.0-alpha.1
 release_fixture 1.2.0-beta.1 '## 1.2.0 (202x-xx-xx)'
+expect_failure 'release branch fast-forwarded to main' 'holds commits of origin/main' bash "$check" tag v1.2.0-beta.1
 git update-ref refs/remotes/origin/main HEAD~1
 bash "$check" tag v1.2.0-beta.1
 printf 'PASS: later pre-release on a release branch that left main\n'
@@ -122,19 +124,18 @@ git tag v1.2.0-alpha.2 "$(git commit-tree -m 'Lost release' 'HEAD^{tree}')"
 expect_failure 'release branch without an earlier release' 'does not contain v1.2.0-alpha.2' \
     bash "$check" tag v1.2.0-beta.1
 git tag -d v1.2.0-alpha.2 > /dev/null
-release_fixture 1.2.0-beta.1 '## 1.3.0 (202x-xx-xx)\n\n## 1.2.0 (202x-xx-xx)'
+release_fixture 1.2.0-beta.1 '## 1.3.0 (202x-xx-xx)\n\n## 1.2.0 (202x-xx-xx)' v1.2.0-alpha.1
 expect_failure 'release branch that took main' 'has a section above 1.2.0' bash "$check" tag v1.2.0-beta.1
 
-release_fixture 1.2.0 '## 1.1.0 (2001-01-01)'
+release_fixture 1.2.0 '## 1.1.0 (2001-01-01)' v1.2.0-alpha.1
 expect_failure 'no changelog section' 'has no section for 1.2.0' bash "$check" tag v1.2.0
-release_fixture 1.2.0 '## 1.2.0 (202x-xx-xx)'
+release_fixture 1.2.0 '## 1.2.0 (202x-xx-xx)' v1.2.0-alpha.1
 expect_failure 'undated final release' 'has no date for 1.2.0' bash "$check" tag v1.2.0
 # Longer than a pipe holds, as the real section is.
 long=$(printf -- '- entry %s\\n' {1..20000})
-release_fixture 1.2.0 "## 1.2.0 (2001-01-01)\n\n### Changes since 1.2.0-beta.1\n\n$long\n## 1.1.0 (2000-01-01)"
+release_fixture 1.2.0 "## 1.2.0 (2001-01-01)\n\n### Changes since 1.2.0-beta.1\n\n$long\n## 1.1.0 (2000-01-01)" v1.2.0-alpha.1
 expect_failure 'pre-release block in a final release' 'still has the pre-release block' bash "$check" tag v1.2.0
-release_fixture 1.2.0 '## 1.2.0 (2001-01-01)\n\n## 1.1.0 (2000-01-01)\n\n### Changes since 1.1.0-beta.1'
-git update-ref refs/remotes/origin/main HEAD~1
+release_fixture 1.2.0 '## 1.2.0 (2001-01-01)\n\n## 1.1.0 (2000-01-01)\n\n### Changes since 1.1.0-beta.1' v1.2.0-alpha.1
 bash "$check" tag v1.2.0
 printf 'PASS: final tag, dated and without the pre-release block\n'
 git tag v1.2.0
@@ -144,8 +145,7 @@ git tag v9.0.0
 expect_failure 'patch of an old line' 'v9.0.0 is already released' bash "$check" tag v1.2.0
 git tag -d v9.0.0 v1.2.0 > /dev/null
 
-release_fixture 1.2.1 '## 1.2.1 (2001-02-01)'
-git update-ref refs/remotes/origin/main HEAD~1
+release_fixture 1.2.1 '## 1.2.1 (2001-02-01)' v1.2.0-alpha.1
 bash "$check" tag v1.2.1
 printf 'PASS: patch tag on a release branch that left main\n'
 
