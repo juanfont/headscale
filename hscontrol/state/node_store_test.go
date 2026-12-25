@@ -3655,26 +3655,14 @@ func TestNodeStoreTimesEachWriteOnce(t *testing.T) {
 	store.Start()
 	defer store.Stop()
 
-	writes := func() uint64 {
-		families, err := prometheus.DefaultGatherer.Gather()
-		require.NoError(t, err)
-
-		var n uint64
-
-		for _, f := range families {
-			if f.GetName() != "headscale_nodestore_operation_duration_seconds" {
-				continue
-			}
-
-			for _, m := range f.GetMetric() {
-				op := m.GetLabel()[0].GetValue()
-				if !strings.HasPrefix(op, "get") && !strings.HasPrefix(op, "list") {
-					n += m.GetHistogram().GetSampleCount()
-				}
-			}
-		}
-
-		return n
+	writes := func() float64 {
+		return sumMetric(
+			t,
+			"headscale_nodestore_operation_duration_seconds",
+			func(op string) bool {
+				return !strings.HasPrefix(op, "get") && !strings.HasPrefix(op, "list")
+			},
+		)
 	}
 
 	rename := func(n *types.Node) { n.Hostname = "renamed" }
@@ -3682,7 +3670,7 @@ func TestNodeStoreTimesEachWriteOnce(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		write func()
-		want  uint64
+		want  float64
 	}{
 		{
 			name:  "PutNode",
@@ -3708,10 +3696,108 @@ func TestNodeStoreTimesEachWriteOnce(t *testing.T) {
 			name:  "UpdateNodes of none",
 			write: func() { store.UpdateNodes(nil) },
 		},
+		{
+			name:  "RebuildPeerMaps",
+			write: store.RebuildPeerMaps,
+			want:  1,
+		},
 	} {
 		before := writes()
 
 		tt.write()
-		require.Equal(t, tt.want, writes()-before, tt.name)
+		require.InDelta(t, tt.want, writes()-before, 0, tt.name)
 	}
+}
+
+// A policy change that hangs in the rebuild may be the only queued write, so
+// HeadscaleWritesStuck has only this to see it by.
+func TestNodeStoreRebuildCountsAsQueued(t *testing.T) {
+	building, release := make(chan struct{}), make(chan struct{})
+
+	var hold atomic.Bool
+
+	store := NewNodeStore(
+		nil,
+		func(nodes []types.NodeView) map[types.NodeID][]types.NodeID {
+			if hold.Load() {
+				building <- struct{}{}
+
+				<-release
+			}
+
+			return allowAllPeersFunc(nodes)
+		},
+		1,
+		TestBatchTimeout,
+	)
+
+	store.Start()
+	defer store.Stop()
+
+	depth := func() float64 {
+		return sumMetric(t, "headscale_nodestore_queue_depth", nil)
+	}
+	before := depth()
+	done := make(chan struct{})
+
+	hold.Store(true)
+
+	go func() {
+		store.RebuildPeerMaps()
+		close(done)
+	}()
+
+	<-building
+	require.InDelta(t, 1, depth()-before, 0)
+
+	hold.Store(false)
+	close(release)
+	<-done
+	require.InDelta(t, before, depth(), 0)
+}
+
+// A store that has stopped applies nothing, so it counts nothing as applied.
+func TestNodeStoreStoppedCountsNoUpdate(t *testing.T) {
+	store := NewNodeStore(nil, allowAllPeersFunc, 1, TestBatchTimeout)
+
+	store.Start()
+	store.Stop()
+
+	applied := func() float64 {
+		return sumMetric(
+			t,
+			"headscale_nodestore_operations_total",
+			func(op string) bool { return op == "update_multi" },
+		)
+	}
+	before := applied()
+
+	store.UpdateNodes(map[types.NodeID]UpdateNodeFunc{1: func(*types.Node) {}})
+	require.InDelta(t, before, applied(), 0)
+}
+
+// sumMetric adds the series of a metric as a scrape sees them, a histogram by
+// its sample count, for the operations op accepts, or all when it is nil.
+func sumMetric(t *testing.T, name string, op func(string) bool) float64 {
+	t.Helper()
+
+	families, err := prometheus.DefaultGatherer.Gather()
+	require.NoError(t, err)
+
+	var sum float64
+
+	for _, f := range families {
+		if f.GetName() != name {
+			continue
+		}
+
+		for _, m := range f.GetMetric() {
+			if op == nil || op(m.GetLabel()[0].GetValue()) {
+				sum += m.GetCounter().GetValue() + m.GetGauge().GetValue() +
+					float64(m.GetHistogram().GetSampleCount())
+			}
+		}
+	}
+
+	return sum
 }

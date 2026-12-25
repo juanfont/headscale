@@ -429,17 +429,18 @@ func (s *NodeStore) UpdateNodes(updates map[types.NodeID]UpdateNodeFunc) {
 	)
 	defer timer.ObserveDuration()
 
-	s.updateNodes(updates, nil)
-
-	nodeStoreOperations.WithLabelValues("update_multi").Inc()
+	if s.updateNodes(updates, nil) {
+		nodeStoreOperations.WithLabelValues("update_multi").Inc()
+	}
 }
 
 // updateNodes queues updates as one batch entry and waits for it, filling pre
-// when it is non-nil. Callers time and count it, each write once.
+// when it is non-nil. It reports false when the store has stopped. Callers time
+// and count it, each write once.
 func (s *NodeStore) updateNodes(
 	updates map[types.NodeID]UpdateNodeFunc,
 	pre map[types.NodeID]types.NodeView,
-) {
+) bool {
 	w := work{
 		op:           updateMulti,
 		multiUpdates: updates,
@@ -454,11 +455,13 @@ func (s *NodeStore) updateNodes(
 	case <-s.stopped:
 		nodeStoreQueueDepth.Dec()
 
-		return
+		return false
 	}
 
 	<-w.result
 	nodeStoreQueueDepth.Dec()
+
+	return true
 }
 
 // DeleteNode removes a node from the store by its ID and returns its peers
@@ -1710,12 +1713,20 @@ func (s *NodeStore) PrimaryRoutesString() string {
 // filters to determine which nodes can see each other. Without rebuilding, the
 // peer map would use stale filter data until the next node add/delete.
 func (s *NodeStore) RebuildPeerMaps() {
+	timer := prometheus.NewTimer(
+		nodeStoreOperationDuration.WithLabelValues("rebuild_peer_maps"),
+	)
+	defer timer.ObserveDuration()
+
 	result := make(chan struct{})
 
 	w := work{
 		op:            rebuildPeerMaps,
 		rebuildResult: result,
 	}
+
+	nodeStoreQueueDepth.Inc()
+	defer nodeStoreQueueDepth.Dec()
 
 	select {
 	case s.writeQueue <- w:
@@ -1724,6 +1735,8 @@ func (s *NodeStore) RebuildPeerMaps() {
 	}
 
 	<-result
+
+	nodeStoreOperations.WithLabelValues("rebuild_peer_maps").Inc()
 }
 
 // ListNodesByUsers is [NodeStore.ListNodesByUser] for each of uids, from
