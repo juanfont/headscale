@@ -307,8 +307,8 @@ func TestReusableUserPAKReauthOnTaggedNodeNoDuplicate(t *testing.T) {
 
 // TestTaggedPAKReauthConvertsUserOwnedNode ensures logging in with a tagged
 // pre-auth key on a machine that already has a user-owned node converts that
-// node in place (same machine, new ownership) rather than creating a duplicate, whether
-// or not the key records who created it.
+// node in place (same machine, new ownership) rather than creating a duplicate,
+// when the key has no maker or its maker owns the node.
 func TestTaggedPAKReauthConvertsUserOwnedNode(t *testing.T) {
 	for _, withCreator := range []bool{false, true} {
 		t.Run(fmt.Sprintf("creator=%t", withCreator), func(t *testing.T) {
@@ -331,7 +331,7 @@ func testTaggedPAKReauthConvertsUserOwnedNode(t *testing.T, withCreator bool) {
 
 	var creator *types.UserID
 	if withCreator {
-		creator = s.CreateUserForTest("admin").TypedID()
+		creator = user.TypedID()
 	}
 
 	userPak, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
@@ -416,16 +416,16 @@ func registerTwoUsersOnOneMachine(
 	return s, mk.Public(), n1.ID()
 }
 
-// TestTaggedPAKReauthRejectsAmbiguousMultiUserNode: a tagged pre-auth key on a
-// machine that has more than one user-owned node cannot know which to convert,
-// so the registration is rejected rather than converting an arbitrary one and
-// orphaning the rest.
+// TestTaggedPAKReauthRejectsAmbiguousMultiUserNode: a tagged pre-auth key
+// without a maker on a machine that has more than one user-owned node cannot
+// know which to convert, so the registration is rejected rather than
+// converting an arbitrary one and orphaning the rest. A key one of the owners
+// made converts that owner's node.
 func TestTaggedPAKReauthRejectsAmbiguousMultiUserNode(t *testing.T) {
 	for _, withCreator := range []bool{false, true} {
 		t.Run(fmt.Sprintf("creator=%t", withCreator), func(t *testing.T) {
 			s, mk, n1 := registerTwoUsersOnOneMachine(t)
 
-			// A key created by one of the two owners is still a tagged key.
 			var creator *types.UserID
 
 			if withCreator {
@@ -453,6 +453,17 @@ func TestTaggedPAKReauthRejectsAmbiguousMultiUserNode(t *testing.T) {
 				},
 				mk,
 			)
+			if withCreator {
+				require.NoError(t, err)
+
+				converted, ok := s.GetNodeByID(n1)
+				require.True(t, ok)
+				require.True(t, converted.IsTagged(), "the maker's node is converted")
+				require.Equal(t, 2, s.ListNodes().Len())
+
+				return
+			}
+
 			require.ErrorIs(t, err, ErrAmbiguousNodeOwnership)
 			require.Equal(
 				t,

@@ -5115,14 +5115,32 @@ func (s *State) findExistingNodeForPAK(
 	)
 
 	// A tagged key, whether or not it records its creator, re-registers the
-	// same machine regardless of how it is currently owned. An existing tagged node is a plain re-registration. A
-	// single user-owned node is converted to tagged in place (handled by the
-	// caller). More than one user-owned node is ambiguous - we cannot know
-	// which to convert - so reject rather than convert an arbitrary one and
-	// orphan the rest.
+	// machine's tagged node. Of the users' nodes it converts to tagged in
+	// place (handled by the caller) only its maker's, as Tailscale does: a key
+	// another user or an OAuth client made adds a node. A key with no maker
+	// converts the machine's single user-owned node; more than one is
+	// ambiguous, so it is refused rather than an arbitrary one converted.
 	if pak.IsTagged() {
 		if hasTagged {
 			return tagged, true, nil
+		}
+
+		// Under its own node key a user's node is that node restarting;
+		// pakReregister lets the key only wake it.
+		for uid, node := range all {
+			if uid != 0 && node.NodeKey() == nodeKey {
+				return node, true, nil
+			}
+		}
+
+		if pak.CreatedByToken {
+			return types.NodeView{}, false, nil
+		}
+
+		if maker := keyUser(pak); maker != nil {
+			node, ok := all[types.UserID(*maker)]
+
+			return node, ok, nil
 		}
 
 		var userOwned types.NodeView
