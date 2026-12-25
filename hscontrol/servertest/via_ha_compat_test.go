@@ -858,6 +858,18 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 
 		case "relogin", "restart":
 			if a.Kind == "restart" && a.Key == "" {
+				if step.Captures[a.Node].BackendState == "NeedsLogin" {
+					// Expired or deleted: the daemon comes back to an auth URL.
+					require.Error(
+						t,
+						r.clients[a.Node].Restart(ctx, r.hostinfo[a.Node].Clone()),
+						"%s: restart needs no login",
+						step.Name,
+					)
+
+					continue
+				}
+
 				r.daemon(ctx, t, step.Name, a)
 
 				continue
@@ -1344,9 +1356,10 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 			Capabilities struct {
 				Devices struct {
 					Create struct {
-						Reusable  bool     `json:"reusable"`
-						Ephemeral bool     `json:"ephemeral"`
-						Tags      []string `json:"tags"`
+						Reusable      bool     `json:"reusable"`
+						Ephemeral     bool     `json:"ephemeral"`
+						Preauthorized bool     `json:"preauthorized"`
+						Tags          []string `json:"tags"`
 					} `json:"create"`
 				} `json:"devices"`
 			} `json:"capabilities"`
@@ -1387,8 +1400,14 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 			}
 
 			uid := types.UserID(user.ID)
-			pak, err = r.srv.State().
-				CreatePreAuthKey(&uid, create.Reusable, create.Ephemeral, &expiry, create.Tags)
+			_, pak, err = r.srv.State().CreateAuthKeyIf(hsdb.NewPreAuthKey{
+				User:        &uid,
+				Tags:        create.Tags,
+				Reusable:    create.Reusable,
+				Ephemeral:   create.Ephemeral,
+				Preapproved: create.Preauthorized,
+				Expiration:  &expiry,
+			}, func(state.TagPolicy) error { return nil })
 			r.keyUsers[a.Key] = user
 		}
 
@@ -1410,6 +1429,21 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 		require.True(t, ok, "%s: delete of unknown key %q", stepName, a.Path)
 
 		r.exchange(t, stepName, i, a, path)
+
+	case a.Method == http.MethodPatch && a.Path == "/tailnet/-/settings":
+		// Headscale takes device approval from its config, not from the API.
+		var body struct {
+			DevicesApprovalOn *bool `json:"devicesApprovalOn"`
+		}
+		require.NoError(t, json.Unmarshal(a.Body, &body))
+		require.NotNil(
+			t,
+			body.DevicesApprovalOn,
+			"%s: no replay for %s",
+			stepName,
+			a.Body,
+		)
+		r.srv.State().SetDeviceApprovalForTesting(*body.DevicesApprovalOn)
 
 	case a.Method == http.MethodPost && strings.HasSuffix(a.Path, "/role"):
 		// Headscale has no user roles; a role decides only what the user's

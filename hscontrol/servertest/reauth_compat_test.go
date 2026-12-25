@@ -27,6 +27,7 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/servertest"
 	"github.com/juanfont/headscale/hscontrol/types/testcapture"
+	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 	"tailscale.com/tailcfg"
@@ -106,6 +107,43 @@ var reauthSkipReasons = map[string]string{
 	"reauth-wake-tags/wt-more-tsnet-restart/wt-more-tsnet/expiry":              tagsAwake,
 	"reauth-wake-tags/wt-more-tsnet-restart/wt-more-tsnet/expiry-switch":       tagsAwake,
 	"reauth-wake-tags/wt-more-tsnet-restart/wt-more-tsnet/peer-obs":            tagsAwake,
+
+	"node-key-gone/kg-none-restart/kg-none/refused":      keyGone,
+	"node-key-gone/kg-none-restart/kg-none/peer-key-obs": keyGone,
+	"node-key-gone/kg-none-restart/kg-none/disco-obs":    keyGone,
+
+	"node-key-gone/kg-none-force/kg-none/peer-key-obs": keyGone,
+
+	"node-expired/ex-user-report/ex-user/name": nameWhileExpired,
+
+	"node-expired/ex-tagged-report/ex-tagged/name": nameWhileExpired,
+
+	"node-expired/ex-tagged-force/ex-tagged/expires": expiryTimeKept,
+
+	"node-routes-retag/rr-user-at-once/rr-user/routes": routesKept,
+
+	"node-routes-retag/rr-user-late-tags/rr-user-late/routes": routesKept,
+
+	"node-routes-retag/rr-tag-at-once/rr-tag/routes": routesKept,
+
+	"node-routes-retag/rr-tag-late-tags/rr-tag-late/routes": routesKept,
+
+	"node-routes-retag/rr-known-login/rr-known/routes": routesKept,
+
+	"node-routes-retag/rr-twice/rr-twice/routes": routesKept,
+
+	"node-approval/ap-first-third/ap-first/devices":       profileTagged,
+	"node-approval/ap-first-third/ap-first/owner":         profileTagged,
+	"node-approval/ap-first-third/ap-first/created-by":    profileTagged,
+	"node-approval/ap-first-third/ap-first/node-key":      profileTagged,
+	"node-approval/ap-first-third/ap-first/expiry":        profileTagged,
+	"node-approval/ap-first-third/ap-first/expires":       profileTagged,
+	"node-approval/ap-first-third/ap-first/expiry-switch": profileTagged,
+	"node-approval/ap-first-third/ap-first/ephemeral":     profileTagged,
+	"node-approval/ap-first-third/ap-first/name":          profileTagged,
+	"node-approval/ap-first-third/ap-first/approved":      profileTagged,
+	"node-approval/ap-first-third/ap-first/routes":        profileTagged,
+	"node-approval/ap-first-third/ap-first/peer-obs":      profileTagged,
 }
 
 const (
@@ -119,6 +157,14 @@ const (
 	tagsAwake = "TAGS_AWAKE: SaaS takes the tags a node asks for under its own node key, with any key or none " +
 		"(reauth-wake-tags), and expires its node key when they are not its to take; headscale applies " +
 		"requested tags only at login"
+	keyGone = "KEY_GONE: SaaS lets a device that proves its own live node key log in with an auth key that does " +
+		"not exist; headscale refuses the key first"
+	nameWhileExpired = "NAME_WHILE_EXPIRED: SaaS takes the host name an expired device reports only once it has " +
+		"logged in again; headscale renames it at once"
+	routesKept = "ROUTES_KEPT: SaaS drops the routes that only autoApprovers approved when the device's new tags " +
+		"are not approved for them; headscale keeps every approval on an owner change"
+	profileTagged = "PROFILE_TAGGED: a tagged key's login on a new profile makes a device of its own on SaaS; " +
+		"headscale turns the machine's only user node into the tagged one"
 )
 
 // reauthNotCompared lists, by key prefix, checks left out: SaaS's answer
@@ -154,6 +200,19 @@ var reauthCompatTests = []string{
 	"reauth-wake-tags",
 	"tag-gone",
 	"tag-claim",
+	"node-key-gone",
+	"node-name-taken",
+	"node-routes-retag",
+	"node-expired",
+	"node-approval",
+}
+
+// reauthOverlapped are the steps whose API write was sent while a login was
+// under way and that ended as if the write came first. Actions are recorded
+// by when they started, so the replay puts the write before the login.
+var reauthOverlapped = map[string]bool{
+	"kr-0": true, "kr-50": true, "kr-100": true, "kr-200": true, "kr-400": true,
+	"rr-race0": true, "rr-race100": true, "rr-race200": true, "rr-race400": true,
 }
 
 // reauthObservers stay up through a capture: their view of each cell and
@@ -300,6 +359,15 @@ func newReauthRun(
 		evaluated: map[string]bool{},
 	}
 
+	// Never minted on Tailscale either: the capture logs in with a key nobody made.
+	run.r.keys["KG-none"] = "hskey-auth-" + strings.Repeat(
+		"a",
+		12,
+	) + "-" + strings.Repeat(
+		"b",
+		64,
+	)
+
 	if viaLogin {
 		run.r.interactive = func(step testcapture.Step, a testcapture.Action) bool {
 			return loginReplayable(step, a, run.r.keyTags, run.loggedOut[a.Node])
@@ -337,7 +405,12 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 		}
 	}
 
-	r.apply(t, step)
+	if reauthOverlapped[step.Name] {
+		step.Actions = slices.Clone(step.Actions)
+		step.Actions[0], step.Actions[1] = step.Actions[1], step.Actions[0]
+	}
+
+	refused := r.apply(t, step)
 
 	// After apply: a step's own mints decide its keys' tags.
 	replayed := map[string]bool{}
@@ -379,11 +452,26 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 				login,
 				isLogin,
 			)...)
+
+		// The outcome check stops at the first answer, and a restart in the
+		// same step comes before the login's.
+		if isLogin && !run.viaLogin && strings.HasPrefix(run.c.TestID, "node-") {
+			checks = append(checks, stepCheck{
+				cell + "/refused",
+				strconv.FormatBool(lastRefused(step.Register[login.Node])),
+				func() string { return strconv.FormatBool(refused[cell] != nil) },
+			})
+		}
 	}
 
 	if !run.viaLogin {
 		checks = append(checks, r.keyChecks(step)...)
-		checks = append(checks, r.filterChecks(t, step, devices)...)
+
+		// Tailscale keeps a deleted device's addresses in its peers' filters
+		// until something else changes, so there is nothing to hold here.
+		if !strings.HasPrefix(run.c.TestID, "node-") {
+			checks = append(checks, r.filterChecks(t, step, devices)...)
+		}
 	}
 
 	prefix := run.c.TestID + "/" + step.Name + "/"
@@ -518,6 +606,16 @@ func (run *reauthRun) cellChecks(
 		renderEphemeral(want),
 		func() string { return renderEphemeral(got()) },
 	)
+
+	if strings.HasPrefix(run.c.TestID, "node-") {
+		check("name", renderNames(want), func() string { return renderNames(got()) })
+		check(
+			"approved",
+			renderApproved(want),
+			func() string { return renderApproved(got()) },
+		)
+		check("routes", renderRoutes(want), func() string { return renderRoutes(got()) })
+	}
 
 	self := step.Captures[cell]
 	restarted := slices.ContainsFunc(step.Actions, func(a testcapture.Action) bool {
@@ -699,6 +797,24 @@ func registerOutcome(attempts []testcapture.RegisterAttempt) string {
 	return strings.Join(append(out, "unanswered"), ", ")
 }
 
+// lastRefused reports whether the server's last answer refused the login.
+// tailscaled goes on trying after a refusal, so what follows may hold no answer.
+func lastRefused(attempts []testcapture.RegisterAttempt) bool {
+	refused := false
+
+	for _, a := range attempts {
+		switch {
+		case strings.Contains(a.Err, "context canceled"):
+		case a.Err != "":
+			refused = true
+		case a.MachineAuthorized != nil && *a.MachineAuthorized:
+			refused = false
+		}
+	}
+
+	return refused
+}
+
 // stepDeviceRead returns the step's last device list and when SaaS read it.
 func stepDeviceRead(step testcapture.Step) ([]saasDevice, time.Time, bool) {
 	for _, a := range slices.Backward(step.Actions) {
@@ -739,6 +855,9 @@ type deviceView struct {
 	nodeKey   string
 	addrs     string
 	ips       []netip.Addr
+	name      string // the MagicDNS label
+	routes    string // the enabled routes, announced or not
+	approved  bool   // device approval, always true with approval off
 }
 
 // saasDeviceViews returns the devices on cell's machine in join order: the
@@ -794,6 +913,9 @@ func saasDeviceView(c *testcapture.Capture, d saasDevice, at time.Time) deviceVi
 		ephemeral: d.IsEphemeral,
 		nodeKey:   d.NodeKey,
 		addrs:     sortedStrings(d.Addresses),
+		name:      strings.SplitN(d.Name, ".", 2)[0],
+		routes:    sortedStrings(d.EnabledRoutes),
+		approved:  d.Authorized,
 	}
 }
 
@@ -833,6 +955,11 @@ func (r *stepReplay) hsViews(alias string) []deviceView {
 			nodeKey:   nv.NodeKey().String(),
 			addrs:     sortedStrings(nv.IPsAsString()),
 			ips:       nv.IPs(),
+			name:      nv.GivenName(),
+			routes: sortedStrings(
+				util.PrefixesToString(nv.ApprovedRoutes().AsSlice()),
+			),
+			approved: nv.Approved(),
 		}
 
 		v.user = "none"
@@ -937,6 +1064,21 @@ func renderSwitches(views []deviceView) string {
 
 		return "on"
 	})
+}
+
+func renderNames(views []deviceView) string {
+	return renderEach(views, func(v deviceView) string { return v.name })
+}
+
+func renderApproved(views []deviceView) string {
+	return renderEach(
+		views,
+		func(v deviceView) string { return strconv.FormatBool(v.approved) },
+	)
+}
+
+func renderRoutes(views []deviceView) string {
+	return renderEach(views, func(v deviceView) string { return v.routes })
 }
 
 func renderEphemeral(views []deviceView) string {

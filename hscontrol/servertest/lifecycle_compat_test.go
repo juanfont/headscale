@@ -512,6 +512,8 @@ type saasDevice struct {
 	Expires           string   `json:"expires"`
 	KeyExpiryDisabled bool     `json:"keyExpiryDisabled"`
 	IsEphemeral       bool     `json:"isEphemeral"`
+	EnabledRoutes     []string `json:"enabledRoutes"`
+	Authorized        bool     `json:"authorized"`
 
 	ConnectedToControl bool    `json:"connectedToControl"`
 	LastSeen           *string `json:"lastSeen"`
