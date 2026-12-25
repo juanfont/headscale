@@ -70,7 +70,7 @@ func (h *Headscale) handleRegister(
 	// a new login; register names the kind on the path it takes.
 	kind := "interactive"
 	resp, err := h.register(ctx, req, machineKey, &kind)
-	registerRequests.WithLabelValues(kind, registerResult(resp, err)).Inc()
+	registerRequests.WithLabelValues(kind, registerResult(kind, resp, err)).Inc()
 
 	return resp, err
 }
@@ -234,9 +234,11 @@ var registerKinds = []string{"logout", "refresh", "followup", "authkey", "intera
 // "error" for a failure of headscale.
 var registerResults = []string{"ok", "refused", "error"}
 
-func registerResult(resp *tailcfg.RegisterResponse, err error) string {
+func registerResult(kind string, resp *tailcfg.RegisterResponse, err error) string {
 	if err == nil {
-		if resp != nil && resp.Error != "" {
+		// A follow-up answered with a login URL did not finish: it starts over.
+		restarted := kind == "followup" && resp != nil && resp.AuthURL != ""
+		if restarted || resp != nil && resp.Error != "" {
 			return "refused"
 		}
 

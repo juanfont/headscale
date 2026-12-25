@@ -84,9 +84,18 @@ func (h *Headscale) createRouter(
 	r.Get("/auth/{auth_id}", h.authProvider.AuthHandler)
 
 	if provider, ok := h.authProvider.(*AuthProviderOIDC); ok {
-		r.Get("/oidc/callback", provider.OIDCCallbackHandler)
-		r.Get("/register/confirm/{auth_id}", provider.RegisterConfirmGetHandler)
-		r.Post("/register/confirm/{auth_id}", provider.RegisterConfirmHandler)
+		r.Get(
+			"/oidc/callback",
+			countOIDCErrors(provider.OIDCCallbackHandler),
+		)
+		r.Get(
+			"/register/confirm/{auth_id}",
+			countOIDCErrors(provider.RegisterConfirmGetHandler),
+		)
+		r.Post(
+			"/register/confirm/{auth_id}",
+			countOIDCErrors(provider.RegisterConfirmHandler),
+		)
 	}
 
 	r.Get("/apple", h.AppleConfigMessage)

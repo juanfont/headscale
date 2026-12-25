@@ -792,7 +792,7 @@ func TestOIDCPendingCallbackReleasesOnError(t *testing.T) {
 
 					wantStatus := http.StatusForbidden
 					if missingToken {
-						wantStatus = http.StatusBadRequest
+						wantStatus = http.StatusBadGateway
 					}
 
 					assert.Equal(t, wantStatus, rec.Code)
@@ -3174,6 +3174,93 @@ func TestOIDCTokenExchangeStatus(t *testing.T) {
 			var httpErr HTTPError
 			require.ErrorAs(t, err, &httpErr)
 			assert.Equal(t, tt.want, httpErr.Code)
+		})
+	}
+}
+
+// Every step of an OIDC login in the browser counts its failures: the node
+// only sees its login time out.
+func TestOIDCLoginErrorsCounted(t *testing.T) {
+	a := newOIDCPendingProvider(t, 1)
+	a.h.authProvider = a
+	// Nothing listens: the provider is down.
+	a.oauth2Config.Endpoint.TokenURL = "http://127.0.0.1:1"
+
+	notFound := http.NotFoundHandler()
+	router := a.h.createRouter(notFound, notFound, notFound)
+
+	serve := func(t *testing.T, req *http.Request) (int, float64) {
+		t.Helper()
+
+		before := counterValue(t, "headscale_oidc_login_errors_total")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		return rec.Code, counterValue(t, "headscale_oidc_login_errors_total") - before
+	}
+
+	const state = "state-long-enough"
+
+	callback := func(ctx context.Context, cookie string) *http.Request {
+		a.authCache.Add(state, AuthInfo{})
+
+		req := httptest.NewRequestWithContext(
+			ctx,
+			http.MethodGet,
+			"/oidc/callback?code=code&state="+state,
+			nil,
+		)
+		//nolint:gosec // G124: request cookies carry only name and value on the wire.
+		req.AddCookie(&http.Cookie{Name: getCookieName("state", state), Value: cookie})
+
+		return req
+	}
+
+	t.Run("provider down", func(t *testing.T) {
+		code, counted := serve(t, callback(t.Context(), state))
+		require.Equal(t, http.StatusBadGateway, code)
+		require.InDelta(t, 1, counted, 0)
+	})
+
+	t.Run("refused", func(t *testing.T) {
+		code, counted := serve(t, callback(t.Context(), "forged"))
+		require.Equal(t, http.StatusForbidden, code)
+		require.Zero(t, counted)
+	})
+
+	t.Run("browser left", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		_, counted := serve(t, callback(ctx, state))
+		require.Zero(t, counted)
+	})
+
+	// The user the login is for is gone, which only headscale can cause.
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		t.Run(method+" confirm", func(t *testing.T) {
+			authID := types.MustAuthID()
+			auth := types.NewRegisterAuthRequest(&types.RegistrationData{})
+			auth.SetPendingConfirmation(&types.PendingRegistrationConfirmation{
+				UserID: 9999,
+				CSRF:   "csrf",
+			})
+			require.NoError(t, a.h.state.SetAuthCacheEntry(authID, auth))
+
+			form := url.Values{registerConfirmCSRFCookie: {"csrf"}}
+			req := httptest.NewRequestWithContext(
+				t.Context(),
+				method,
+				"/register/confirm/"+authID.Raw(),
+				strings.NewReader(form.Encode()),
+			)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			//nolint:gosec // G124: request cookies carry only name and value on the wire.
+			req.AddCookie(&http.Cookie{Name: registerConfirmCSRFCookie, Value: "csrf"})
+
+			code, counted := serve(t, req)
+			require.Equal(t, http.StatusInternalServerError, code)
+			require.InDelta(t, 1, counted, 0)
 		})
 	}
 }

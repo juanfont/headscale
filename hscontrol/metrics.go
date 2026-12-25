@@ -43,6 +43,14 @@ var (
 		},
 		[]string{"kind", "result"},
 	)
+	// oidcLoginErrors has no labels, so it is 0 from the start and the first
+	// failure shows in rate(); http_requests_total makes a series only on
+	// its first request.
+	oidcLoginErrors = promauto.NewCounter(prometheus.CounterOpts{
+		Namespace: prometheusNamespace,
+		Name:      "oidc_login_errors_total",
+		Help:      "OIDC logins that failed in the browser because of headscale or the provider",
+	})
 	mapResponseSent = promauto.NewCounterVec(
 		prometheus.CounterOpts{
 			Namespace: prometheusNamespace,

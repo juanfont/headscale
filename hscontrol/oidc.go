@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/hashicorp/golang-lru/v2/expirable"
 	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/state"
@@ -301,6 +302,19 @@ func (a *AuthProviderOIDC) authHandler(
 	http.Redirect(writer, req, authURL, http.StatusFound)
 }
 
+// countOIDCErrors counts what next answers 5xx in [oidcLoginErrors]: the node
+// only sees its login time out. A browser that left is no failure.
+func countOIDCErrors(next http.HandlerFunc) http.HandlerFunc {
+	return func(writer http.ResponseWriter, req *http.Request) {
+		ww := middleware.NewWrapResponseWriter(writer, req.ProtoMajor)
+		next(ww, req)
+
+		if ww.Status() >= http.StatusInternalServerError && req.Context().Err() == nil {
+			oidcLoginErrors.Inc()
+		}
+	}
+}
+
 // OIDCCallbackHandler handles the callback from the OIDC endpoint
 // Retrieves the nkey from the state cache and adds the node to the users email user
 // TODO: A confirmation page for new nodes should be added to avoid phishing vulnerabilities
@@ -356,12 +370,20 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 
 	oauth2Token, err := a.getOauth2Token(req.Context(), code, authInfo)
 	if err != nil {
+		if requestEnded(req, err) {
+			return
+		}
+
 		httpUserError(writer, err)
 		return
 	}
 
 	idToken, err := a.extractIDToken(req.Context(), oauth2Token)
 	if err != nil {
+		if requestEnded(req, err) {
+			return
+		}
+
 		httpUserError(writer, err)
 		return
 	}
@@ -590,15 +612,16 @@ func (a *AuthProviderOIDC) extractIDToken(
 ) (*oidc.IDToken, error) {
 	rawIDToken, ok := oauth2Token.Extra("id_token").(string)
 	if !ok {
-		return nil, NewHTTPError(http.StatusBadRequest, "no id_token", errNoOIDCIDToken)
+		return nil, NewHTTPError(http.StatusBadGateway, "no id_token", errNoOIDCIDToken)
 	}
 
 	verifier := a.oidcProvider.Verifier(&oidc.Config{ClientID: a.cfg.ClientID})
 
 	idToken, err := verifier.Verify(ctx, rawIDToken)
 	if err != nil {
+		// The token came from the provider, not from the browser.
 		return nil, NewHTTPError(
-			http.StatusForbidden,
+			http.StatusBadGateway,
 			"failed to verify id_token",
 			fmt.Errorf("verifying ID token: %w", err),
 		)

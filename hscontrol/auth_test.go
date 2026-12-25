@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"runtime"
 	"runtime/pprof"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -6691,6 +6692,7 @@ func TestRegisterResult(t *testing.T) {
 		want string
 	}{
 		{"answered", &tailcfg.RegisterResponse{}, nil, "ok"},
+		{"login starts over", &tailcfg.RegisterResponse{AuthURL: "https://x"}, nil, "refused"},
 		{"refused in the response", &tailcfg.RegisterResponse{Error: "rejected"}, nil, "refused"},
 		{"client error", nil, NewHTTPError(http.StatusUnauthorized, "no", nil), "refused"},
 		{"server error", nil, NewHTTPError(http.StatusServiceUnavailable, "down", nil), "error"},
@@ -6698,9 +6700,19 @@ func TestRegisterResult(t *testing.T) {
 		{"plain error", nil, errDB, "error"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, registerResult(tt.resp, tt.err))
+			assert.Equal(t, tt.want, registerResult("followup", tt.resp, tt.err))
 		})
 	}
+}
+
+func TestRegisterResultLoginURL(t *testing.T) {
+	resp := &tailcfg.RegisterResponse{AuthURL: "https://x"}
+	assert.Equal(
+		t,
+		"ok",
+		registerResult("interactive", resp, nil),
+		"a login URL is what it asks for",
+	)
 }
 
 // A key the client got wrong is no failure of headscale, however wrong it is.
@@ -6756,24 +6768,35 @@ func TestRegisterRefusesBadAuthKey(t *testing.T) {
 func registerCount(t *testing.T, kind, result string) float64 {
 	t.Helper()
 
+	return counterValue(t, "headscale_register_requests_total", kind, result)
+}
+
+// counterValue is a counter as a scrape sees it, by its label values in the
+// order of the label names.
+func counterValue(t *testing.T, name string, labels ...string) float64 {
+	t.Helper()
+
 	families, err := prometheus.DefaultGatherer.Gather()
 	require.NoError(t, err)
 
 	for _, f := range families {
-		if f.GetName() != "headscale_register_requests_total" {
+		if f.GetName() != name {
 			continue
 		}
 
 		for _, m := range f.GetMetric() {
-			// Gather sorts labels by name: kind, result.
-			l := m.GetLabel()
-			if l[0].GetValue() == kind && l[1].GetValue() == result {
+			var got []string
+			for _, l := range m.GetLabel() {
+				got = append(got, l.GetValue())
+			}
+
+			if slices.Equal(got, labels) {
 				return m.GetCounter().GetValue()
 			}
 		}
 	}
 
-	t.Fatalf("no series for kind %q, result %q", kind, result)
+	t.Fatalf("no series %s%v", name, labels)
 
 	return 0
 }
