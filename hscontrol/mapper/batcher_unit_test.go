@@ -20,6 +20,7 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/puzpuzpuz/xsync/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -637,6 +638,8 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 	)
 	<-slow
 
+	delays, waited := updateDelays(t)
+
 	for i := range 9 {
 		// Drain slower than the old send timeout, including between retries.
 		<-time.After(70 * time.Millisecond)
@@ -661,6 +664,9 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 				oldestWaiting(b, queued.Add(time.Minute)),
 				time.Minute,
 			)
+
+			n, _ := updateDelays(t)
+			require.Equal(t, delays, n, "a partly delivered bundle is no update yet")
 		}
 
 		if i == 0 {
@@ -670,6 +676,15 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 			require.Equal(t, fmt.Sprintf("https://ping/%d", i-1), resp.PingRequest.URL)
 		}
 	}
+
+	n, sum := updateDelays(t)
+	require.Equal(t, delays+1, n, "the whole bundle is one update")
+	require.GreaterOrEqual(
+		t,
+		sum-waited,
+		(9 * 70 * time.Millisecond).Seconds(),
+		"its delay counts from the first change queued",
+	)
 
 	_, tracked = nc.lastSentPeers.Load(999)
 	require.False(t, tracked, "delivered removal must update peer tracking")
@@ -2213,4 +2228,25 @@ func TestPendingSinceIsOldestPending(t *testing.T) {
 	nc.prependPending(old, ping)
 	_, since = nc.drainPendingSince()
 	require.Equal(t, old, since)
+}
+
+// updateDelays is how many updates [updateDelay] holds, and their sum in
+// seconds.
+func updateDelays(t *testing.T) (uint64, float64) {
+	t.Helper()
+
+	families, err := prometheus.DefaultGatherer.Gather()
+	require.NoError(t, err)
+
+	for _, f := range families {
+		if f.GetName() == "headscale_node_update_delay_seconds" {
+			h := f.GetMetric()[0].GetHistogram()
+
+			return h.GetSampleCount(), h.GetSampleSum()
+		}
+	}
+
+	t.Fatal("the update delay is not exported")
+
+	return 0, 0
 }
