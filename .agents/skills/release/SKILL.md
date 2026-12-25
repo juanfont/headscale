@@ -36,7 +36,7 @@ The human owns the release. You prepare each step and ask before every step that
    - Cherry-pick the backports with `git cherry-pick -x`. Leave `CHANGELOG.md` out of each pick.
    - Set `extra.headscale.version` in `mkdocs.yml` to the version without `v`.
    - Update `CHANGELOG.md` as the release kind below says. For a later pre-release and the final release, first correct the section on `main`, then copy it to the branch (see "Next version" in the changelog skill).
-3. After the merge, check that CI was green on the PR and that its base did not move. For the first pre-release, create the release branch at the merged commit and push it. Ask first.
+3. After the merge, check that CI was green on the PR and that its base did not move. For the first pre-release, create the release branch at the merged commit and push it. Ask first. Fetch, and check out the tip of the release branch: the merge gave the commits new IDs.
 4. Run `git fetch <remote> --tags && RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass immediately before the tag push: the push itself moves the container and docs aliases, before you publish the release.
 5. Create the tag on the tip of the release branch and push it. Ask first.
 6. Watch the Release action: `gh run watch` on the run for the tag. Read the log if it fails.
@@ -47,7 +47,7 @@ The human owns the release. You prepare each step and ask before every step that
 ## First pre-release of a minor (alpha.1)
 
 - Changelog: the heading stays `## 0.30.0 (202x-xx-xx)`. No "Changes since" block.
-- Follow-up: open the next version section on `main`. See "Next version" in the changelog skill.
+- Right after the tag push: open the next version section in the first commit on `main`. See "Next version" in the changelog skill.
 - Release text: the whole section.
 
 ## Later pre-release (beta.1, rc.1)

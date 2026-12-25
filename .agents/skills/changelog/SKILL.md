@@ -133,6 +133,7 @@ From the first pre-release of a minor version until its final release, `main` ho
 - Put every other entry in the next section. That section compares with the release in progress: a change to something the release ships is a new entry there, never an edit or a removal in the release section.
 - Before each release, make the release section on `main` say exactly what the release ships: the release branch with the picks of its PR. Check with `git log <last pre-release tag of this minor>..<tip of that PR>`, and with the section at that tag.
 - Move the entry of a change that is not in the release to the next section. When that change edited or removed text in the release section, put the text back. Move the entry of a picked change to the release section. Never keep an entry in both.
+- When you empty the pre-release block after a tag, keep the lines of changes that the tag does not have.
 - Copy only the release section to the release branch. The next section stays on `main`.
 
 ## Late PRs
