@@ -1,9 +1,7 @@
 // This file replays re-authentication captures from Tailscale SaaS.
 //
-// Test data source: testdata/steps/{owner-routes,reauth,reauth-foreign,
-// reauth-owner,identity,reauth-user,tag-owner-chain,tag-member,tag-tagged,reauth-wake,
-// reauth-wake-tsnet,reauth-wake-tags,tag-gone,tag-claim}.hujson, loaded by
-// name.
+// Test data source: testdata/steps/{owner-routes and reauthCompatTests}.hujson,
+// loaded by name.
 // owner-routes is checked by runRouteLifecycleCompat in
 // lifecycle_compat_test.go. tag-owner-chain's joins are replayed here; its
 // OAuth mints and the tag owner functions are checked in ../policy/v2. The
@@ -107,187 +105,6 @@ var reauthSkipReasons = map[string]string{
 	"reauth-wake-tags/wt-more-tsnet-restart/wt-more-tsnet/expiry":              tagsAwake,
 	"reauth-wake-tags/wt-more-tsnet-restart/wt-more-tsnet/expiry-switch":       tagsAwake,
 	"reauth-wake-tags/wt-more-tsnet-restart/wt-more-tsnet/peer-obs":            tagsAwake,
-
-	"node-key-gone/kg-none-restart/kg-none/key-refused":  keyGone,
-	"node-key-gone/kg-none-restart/kg-none/peer-key-obs": keyGone,
-	"node-key-gone/kg-none-restart/kg-none/disco-obs":    keyGone,
-
-	"node-key-gone/kg-none-force/kg-none/peer-key-obs": keyGone,
-
-	"node-expired/ex-tagged-force/ex-tagged/expires": expiryTimeKept,
-
-	"node-routes-retag/rr-user-at-once/rr-user/routes": routesKept,
-
-	"node-routes-retag/rr-user-late-tags/rr-user-late/routes": routesKept,
-
-	"node-routes-retag/rr-tag-at-once/rr-tag/routes": routesKept,
-
-	"node-routes-retag/rr-tag-late-tags/rr-tag-late/routes": routesKept,
-
-	"node-routes-retag/rr-known-login/rr-known/routes": routesKept,
-
-	"node-routes-retag/rr-twice/rr-twice/routes": routesKept,
-
-	"node-approval/ap-first-third/ap-first/devices":       profileTagged,
-	"node-approval/ap-first-third/ap-first/owner":         profileTagged,
-	"node-approval/ap-first-third/ap-first/created-by":    profileTagged,
-	"node-approval/ap-first-third/ap-first/node-key":      profileTagged,
-	"node-approval/ap-first-third/ap-first/expiry":        profileTagged,
-	"node-approval/ap-first-third/ap-first/expires":       profileTagged,
-	"node-approval/ap-first-third/ap-first/expiry-switch": profileTagged,
-	"node-approval/ap-first-third/ap-first/ephemeral":     profileTagged,
-	"node-approval/ap-first-third/ap-first/name":          profileTagged,
-	"node-approval/ap-first-third/ap-first/approved":      profileTagged,
-	"node-approval/ap-first-third/ap-first/routes":        profileTagged,
-	"node-approval/ap-first-third/ap-first/peer-obs":      profileTagged,
-
-	"node-one-key/ok-users-second/ok-users/devices":                    secondNode,
-	"node-one-key/ok-users-second/ok-users/owner":                      secondNode,
-	"node-one-key/ok-users-second/ok-users/created-by":                 secondNode,
-	"node-one-key/ok-users-second/ok-users/node-key":                   secondNode,
-	"node-one-key/ok-users-second/ok-users/expiry":                     secondNode,
-	"node-one-key/ok-users-second/ok-users/expires":                    secondNode,
-	"node-one-key/ok-users-second/ok-users/expiry-switch":              secondNode,
-	"node-one-key/ok-users-second/ok-users/ephemeral":                  secondNode,
-	"node-one-key/ok-users-second/ok-users/name":                       secondNode,
-	"node-one-key/ok-users-second/ok-users/approved":                   secondNode,
-	"node-one-key/ok-users-second/ok-users/routes":                     secondNode,
-	"node-one-key/ok-users-second/ok-users/peer-obs":                   secondNode,
-	"node-one-key/ok-users-second/obs/filter":                          secondNode,
-	"node-one-key/ok-users-first/ok-users/devices":                     secondNode,
-	"node-one-key/ok-users-first/ok-users/owner":                       secondNode,
-	"node-one-key/ok-users-first/ok-users/created-by":                  secondNode,
-	"node-one-key/ok-users-first/ok-users/node-key":                    secondNode,
-	"node-one-key/ok-users-first/ok-users/expiry":                      secondNode,
-	"node-one-key/ok-users-first/ok-users/expires":                     secondNode,
-	"node-one-key/ok-users-first/ok-users/expiry-switch":               secondNode,
-	"node-one-key/ok-users-first/ok-users/ephemeral":                   secondNode,
-	"node-one-key/ok-users-first/ok-users/name":                        secondNode,
-	"node-one-key/ok-users-first/ok-users/approved":                    secondNode,
-	"node-one-key/ok-users-first/ok-users/routes":                      secondNode,
-	"node-one-key/ok-users-first/ok-users/peer-obs":                    secondNode,
-	"node-one-key/ok-users-first/obs/filter":                           secondNode,
-	"node-one-key/ok-users-restart/ok-users/devices":                   secondNode,
-	"node-one-key/ok-users-restart/ok-users/owner":                     secondNode,
-	"node-one-key/ok-users-restart/ok-users/created-by":                secondNode,
-	"node-one-key/ok-users-restart/ok-users/node-key":                  secondNode,
-	"node-one-key/ok-users-restart/ok-users/expiry":                    secondNode,
-	"node-one-key/ok-users-restart/ok-users/expires":                   secondNode,
-	"node-one-key/ok-users-restart/ok-users/expiry-switch":             secondNode,
-	"node-one-key/ok-users-restart/ok-users/ephemeral":                 secondNode,
-	"node-one-key/ok-users-restart/ok-users/name":                      secondNode,
-	"node-one-key/ok-users-restart/ok-users/approved":                  secondNode,
-	"node-one-key/ok-users-restart/ok-users/routes":                    secondNode,
-	"node-one-key/ok-users-restart/ok-users/peer-obs":                  secondNode,
-	"node-one-key/ok-users-restart/obs/filter":                         secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/devices":          secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/owner":            secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/created-by":       secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/node-key":         secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/expiry":           secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/expires":          secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/expiry-switch":    secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/ephemeral":        secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/name":             secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/approved":         secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/routes":           secondNode,
-	"node-one-key/ok-users-back-second/ok-users-back/peer-obs":         secondNode,
-	"node-one-key/ok-users-back-second/obs/filter":                     secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/devices":           secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/owner":             secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/created-by":        secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/node-key":          secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/expiry":            secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/expires":           secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/expiry-switch":     secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/ephemeral":         secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/name":              secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/approved":          secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/routes":            secondNode,
-	"node-one-key/ok-users-back-first/ok-users-back/peer-obs":          secondNode,
-	"node-one-key/ok-users-back-first/obs/filter":                      secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/devices":         secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/owner":           secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/created-by":      secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/node-key":        secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/expiry":          secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/expires":         secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/expiry-switch":   secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/ephemeral":       secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/name":            secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/approved":        secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/routes":          secondNode,
-	"node-one-key/ok-users-back-restart/ok-users-back/peer-obs":        secondNode,
-	"node-one-key/ok-users-back-restart/obs/filter":                    secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/devices":        secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/owner":          secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/created-by":     secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/node-key":       secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/expiry":         secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/expires":        secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/expiry-switch":  secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/ephemeral":      secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/name":           secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/approved":       secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/routes":         secondNode,
-	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/peer-obs":       secondNode,
-	"node-one-key/ok-users-tsnet-second/obs/filter":                    secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/devices":         secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/owner":           secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/created-by":      secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/node-key":        secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/expiry":          secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/expires":         secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/expiry-switch":   secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/ephemeral":       secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/name":            secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/approved":        secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/routes":          secondNode,
-	"node-one-key/ok-users-tsnet-first/ok-users-tsnet/peer-obs":        secondNode,
-	"node-one-key/ok-users-tsnet-first/obs/filter":                     secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/devices":       secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/owner":         secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/created-by":    secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/node-key":      secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/expiry":        secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/expires":       secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/expiry-switch": secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/ephemeral":     secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/name":          secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/approved":      secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/routes":        secondNode,
-	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/peer-obs":      secondNode,
-	"node-one-key/ok-users-tsnet-restart/obs/filter":                   secondNode,
-	"node-one-key/ok-forced-first/ok-forced/node-key":                  secondNode,
-	"node-one-key/ok-forced-first/ok-forced/expiry":                    secondNode,
-	"node-one-key/ok-forced-first/ok-forced/peer-obs":                  secondNode,
-	"node-one-key/ok-forced-second-again/ok-forced/node-key":           secondNode,
-	"node-one-key/ok-forced-second-again/ok-forced/expiry":             secondNode,
-	"node-one-key/ok-forced-second-again/ok-forced/peer-obs":           secondNode,
-	"node-one-key/ok-expired-second/ok-expired/outcome":                secondNode,
-	"node-one-key/ok-expired-second/ok-expired/peer-obs":               secondNode,
-	"node-one-key/ok-expired-first/ok-expired/outcome":                 secondNode,
-	"node-one-key/ok-expired-first/ok-expired/node-key":                secondNode,
-	"node-one-key/ok-expired-first/ok-expired/expiry":                  secondNode,
-	"node-one-key/ok-expired-first/ok-expired/peer-obs":                secondNode,
-
-	"node-routes-owner/ro-login-prod/ro-login/expires":  expiryTimeKept,
-	"node-routes-owner/ro-login-prod/ro-login/routes":   routesKept,
-	"node-routes-owner/ro-user-prod/ro-user/routes":     routesKept,
-	"node-routes-owner/ro-untag-own/ro-untag/routes":    routesKept,
-	"node-routes-owner/ro-back-prod/ro-back/routes":     routesKept,
-	"node-routes-owner/ro-back-client/ro-back/routes":   routesKept,
-	"node-routes-owner/ro-exit-prod/ro-exit/routes":     routesKept,
-	"node-routes-owner/ro-policy-none/ro-login/expires": expiryTimeKept,
-	"node-routes-owner/ro-policy-none/ro-login/routes":  routesKept,
-	"node-routes-owner/ro-policy-none/ro-untag/routes":  routesKept,
-	"node-routes-owner/ro-policy-none/ro-user/routes":   routesKept,
-	"node-routes-owner/ro-none-tags/ro-auto/routes":     routesKept,
-	"node-routes-owner/ro-policy-back/ro-auto/routes":   routesKept,
-	"node-routes-owner/ro-policy-back/ro-login/expires": expiryTimeKept,
-	"node-routes-owner/ro-policy-back/ro-login/routes":  routesKept,
-	"node-routes-owner/ro-policy-back/ro-untag/routes":  routesKept,
-	"node-routes-owner/ro-policy-back/ro-user/routes":   routesKept,
 }
 
 const (
@@ -305,12 +122,160 @@ const (
 		"not exist; headscale refuses the key first"
 	routesKept = "ROUTES_KEPT: SaaS drops the routes that only autoApprovers approved when the device's new tags " +
 		"are not approved for them; headscale keeps every approval on an owner change"
-	secondNode = "SECOND_NODE: SaaS keeps the device a live node key belongs to, whoever's auth key comes with it, " +
-		"and answers an expired node key before it looks at the auth key; headscale makes the key's user a " +
-		"second node on the same node key"
+	secondNode = "SECOND_NODE: SaaS keeps the device a live node key belongs to, whoever's auth key comes with it; " +
+		"headscale makes the key's user a second node on the same node key, and peers see only one of the two"
+	expiredSecond = "EXPIRED_SECOND: SaaS answers an expired node key before it looks at the auth key, so another " +
+		"user's second device gets a node key of its own; headscale makes the second node on the old node key"
+	expiryFirst = "EXPIRY_FIRST: SaaS tells a user's expired device so before it refuses an unknown auth key; " +
+		"headscale refuses the key at once"
+	waitingSource = "WAITING_SOURCE: SaaS leaves a device that waits for approval out of its peers' packet " +
+		"filters; headscale has it there as a source"
 	profileTagged = "PROFILE_TAGGED: a tagged key's login on a new profile makes a device of its own on SaaS; " +
 		"headscale turns the machine's only user node into the tagged one"
 )
+
+// reauthDiffers lists, by reason, checks where headscale differs from SaaS,
+// keyed as [reauthSkipReasons], and what headscale has there: nothing else can
+// change behind an entry.
+var reauthDiffers = map[string]map[string]string{
+	keyGone: {
+		"node-key-gone/kg-none-restart/kg-none/key-refused": "true",
+	},
+	expiryTimeKept: {
+		"node-expired/ex-tagged-force/ex-tagged/expires":    "set",
+		"node-routes-owner/ro-login-prod/ro-login/expires":  "set",
+		"node-routes-owner/ro-policy-none/ro-login/expires": "set",
+		"node-routes-owner/ro-policy-back/ro-login/expires": "set",
+	},
+	routesKept: {
+		"node-routes-retag/rr-user-at-once/rr-user/routes":            "[10.20.1.0/24 10.22.1.0/24 10.23.1.0/24]",
+		"node-routes-retag/rr-user-at-once/rr-user/served-obs":        "allowed [10.20.1.0/24 10.22.1.0/24 10.23.1.0/24] primary [10.20.1.0/24 10.22.1.0/24 10.23.1.0/24]",
+		"node-routes-retag/rr-user-late-tags/rr-user-late/routes":     "[10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
+		"node-routes-retag/rr-user-late-tags/rr-user-late/served-obs": "allowed [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24] primary [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
+		"node-routes-retag/rr-tag-at-once/rr-tag/routes":              "[10.21.3.0/24 10.22.3.0/24 10.23.3.0/24]",
+		"node-routes-retag/rr-tag-at-once/rr-tag/served-obs":          "allowed [10.21.3.0/24 10.22.3.0/24 10.23.3.0/24] primary [10.21.3.0/24 10.22.3.0/24 10.23.3.0/24]",
+		"node-routes-retag/rr-tag-late-tags/rr-tag-late/routes":       "[10.21.4.0/24 10.22.4.0/24 10.23.4.0/24]",
+		"node-routes-retag/rr-tag-late-tags/rr-tag-late/served-obs":   "allowed [10.21.4.0/24 10.22.4.0/24 10.23.4.0/24] primary [10.21.4.0/24 10.22.4.0/24 10.23.4.0/24]",
+		"node-routes-retag/rr-known-login/rr-known/routes":            "[10.20.5.0/24 10.22.5.0/24 10.23.5.0/24]",
+		"node-routes-retag/rr-known-login/rr-known/served-obs":        "allowed [10.20.5.0/24 10.22.5.0/24 10.23.5.0/24] primary [10.20.5.0/24 10.22.5.0/24 10.23.5.0/24]",
+		"node-routes-retag/rr-twice/rr-twice/routes":                  "[10.20.6.0/24 10.21.6.0/24 10.22.6.0/24 10.23.6.0/24]",
+		"node-routes-retag/rr-twice/rr-twice/served-obs":              "allowed [10.20.6.0/24 10.21.6.0/24 10.22.6.0/24 10.23.6.0/24] primary [10.20.6.0/24 10.21.6.0/24 10.22.6.0/24 10.23.6.0/24]",
+		"node-routes-owner/ro-login-prod/ro-login/routes":             "[10.21.1.0/24 10.22.1.0/24 10.23.1.0/24]",
+		"node-routes-owner/ro-login-prod/ro-login/served-obs":         "allowed [10.21.1.0/24 10.22.1.0/24 10.23.1.0/24] primary [10.21.1.0/24 10.22.1.0/24 10.23.1.0/24]",
+		"node-routes-owner/ro-user-prod/ro-user/routes":               "[10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
+		"node-routes-owner/ro-user-prod/ro-user/served-obs":           "allowed [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24] primary [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
+		"node-routes-owner/ro-untag-own/ro-untag/routes":              "[10.20.3.0/24 10.22.3.0/24 10.23.3.0/24]",
+		"node-routes-owner/ro-untag-own/ro-untag/served-obs":          "allowed [10.20.3.0/24 10.22.3.0/24 10.23.3.0/24] primary [10.20.3.0/24 10.22.3.0/24 10.23.3.0/24]",
+		"node-routes-owner/ro-back-prod/ro-back/routes":               "[10.21.5.0/24 10.22.5.0/24 10.23.5.0/24]",
+		"node-routes-owner/ro-back-prod/ro-back/served-obs":           "allowed [10.21.5.0/24 10.22.5.0/24 10.23.5.0/24] primary [10.21.5.0/24 10.22.5.0/24 10.23.5.0/24]",
+		"node-routes-owner/ro-back-client/ro-back/routes":             "[10.21.5.0/24 10.22.5.0/24 10.23.5.0/24]",
+		"node-routes-owner/ro-back-client/ro-back/served-obs":         "allowed [10.21.5.0/24 10.22.5.0/24 10.23.5.0/24] primary [10.21.5.0/24 10.22.5.0/24 10.23.5.0/24]",
+		"node-routes-owner/ro-exit-prod/ro-exit/routes":               "[0.0.0.0/0 ::/0]",
+		"node-routes-owner/ro-exit-prod/ro-exit/served-obs":           "allowed [0.0.0.0/0 ::/0] primary []",
+		"node-routes-owner/ro-policy-none/ro-login/routes":            "[10.21.1.0/24 10.22.1.0/24 10.23.1.0/24]",
+		"node-routes-owner/ro-policy-none/ro-untag/routes":            "[10.20.3.0/24 10.22.3.0/24 10.23.3.0/24]",
+		"node-routes-owner/ro-policy-none/ro-user/routes":             "[10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
+		"node-routes-owner/ro-policy-none/ro-login/served-obs":        "allowed [10.21.1.0/24 10.22.1.0/24 10.23.1.0/24] primary [10.21.1.0/24 10.22.1.0/24 10.23.1.0/24]",
+		"node-routes-owner/ro-policy-none/ro-untag/served-obs":        "allowed [10.20.3.0/24 10.22.3.0/24 10.23.3.0/24] primary [10.20.3.0/24 10.22.3.0/24 10.23.3.0/24]",
+		"node-routes-owner/ro-policy-none/ro-user/served-obs":         "allowed [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24] primary [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
+		"node-routes-owner/ro-none-tags/ro-auto/routes":               "[10.20.6.0/24 10.23.6.0/24]",
+		"node-routes-owner/ro-none-tags/ro-auto/served-obs":           "allowed [10.20.6.0/24 10.23.6.0/24] primary [10.20.6.0/24 10.23.6.0/24]",
+		"node-routes-owner/ro-policy-back/ro-auto/routes":             "[10.20.6.0/24 10.23.6.0/24]",
+		"node-routes-owner/ro-policy-back/ro-login/routes":            "[10.21.1.0/24 10.22.1.0/24 10.23.1.0/24]",
+		"node-routes-owner/ro-policy-back/ro-untag/routes":            "[10.20.3.0/24 10.22.3.0/24 10.23.3.0/24]",
+		"node-routes-owner/ro-policy-back/ro-user/routes":             "[10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
+		"node-routes-owner/ro-policy-back/ro-auto/served-obs":         "allowed [10.20.6.0/24 10.23.6.0/24] primary [10.20.6.0/24 10.23.6.0/24]",
+		"node-routes-owner/ro-policy-back/ro-login/served-obs":        "allowed [10.21.1.0/24 10.22.1.0/24 10.23.1.0/24] primary [10.21.1.0/24 10.22.1.0/24 10.23.1.0/24]",
+		"node-routes-owner/ro-policy-back/ro-untag/served-obs":        "allowed [10.20.3.0/24 10.22.3.0/24 10.23.3.0/24] primary [10.20.3.0/24 10.22.3.0/24 10.23.3.0/24]",
+		"node-routes-owner/ro-policy-back/ro-user/served-obs":         "allowed [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24] primary [10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
+	},
+	waitingSource: {
+		"node-approval/ap-gone-join/obs/filter":         "ap-gone => 0-65535\nobs => 0-65535",
+		"node-approval/ap-gone-delete-key/obs/filter":   "ap-gone => 0-65535\nobs => 0-65535",
+		"node-approval/ap-gone-restart/obs/filter":      "ap-gone => 0-65535\nobs => 0-65535",
+		"node-approval/ap-first-join/obs/filter":        "ap-first => 0-65535\nobs => 0-65535",
+		"node-approval/ap-wait-join/obs/filter":         "ap-wait => 0-65535\nobs => 0-65535",
+		"node-approval/ap-wait-second/obs/filter":       "ap-wait,ap-wait#2 => 0-65535\nobs => 0-65535",
+		"node-approval/ap-wait-delete-first/obs/filter": "ap-wait#2 => 0-65535\nobs => 0-65535",
+		"node-approval/ap-last-join/obs/filter":         "ap-last => 0-65535\nobs => 0-65535",
+		"node-approval/ap-last-login/obs/filter":        "ap-last#2 => 0-65535\nobs => 0-65535",
+	},
+	profileTagged: {
+		"node-approval/ap-first-third/ap-first/devices":       "devices 1, first kept false",
+		"node-approval/ap-first-third/ap-first/owner":         "tags [tag:prod]",
+		"node-approval/ap-first-third/ap-first/created-by":    "user odin",
+		"node-approval/ap-first-third/ap-first/node-key":      "rotated",
+		"node-approval/ap-first-third/ap-first/expiry":        "disabled",
+		"node-approval/ap-first-third/ap-first/expires":       "set",
+		"node-approval/ap-first-third/ap-first/expiry-switch": "off",
+		"node-approval/ap-first-third/ap-first/ephemeral":     "false",
+		"node-approval/ap-first-third/ap-first/name":          "ap-first-1",
+		"node-approval/ap-first-third/ap-first/approved":      "true",
+		"node-approval/ap-first-third/ap-first/routes":        "[]",
+		"node-approval/ap-first-third/ap-first/peer-obs":      "valid",
+		"node-approval/ap-first-third/ap-first/announced":     "[]",
+		"node-approval/ap-first-third/ap-first/served-obs":    "allowed [] primary []",
+		"node-approval/ap-first-third/obs/filter":             "obs => 0-65535",
+	},
+	secondNode: {
+		"node-one-key/ok-users-second/ok-users/second-node":              "user thor, first's node key true, peer valid",
+		"node-one-key/ok-users-second/obs/filter":                        "obs => 0-65535\nok-users => 1001-1001\nok-users#2 => 1002-1002\nok-users,ok-users#2 => 0-65535",
+		"node-one-key/ok-users-second/ok-users/peer-obs":                 "absent",
+		"node-one-key/ok-users-second/ok-users/served-obs":               "absent",
+		"node-one-key/ok-users-first/ok-users/second-node":               "user thor, first's node key true, peer valid",
+		"node-one-key/ok-users-first/obs/filter":                         "obs => 0-65535\nok-users => 1001-1001\nok-users#2 => 1002-1002\nok-users,ok-users#2 => 0-65535",
+		"node-one-key/ok-users-first/ok-users/peer-obs":                  "absent",
+		"node-one-key/ok-users-first/ok-users/served-obs":                "absent",
+		"node-one-key/ok-users-restart/ok-users/second-node":             "user thor, first's node key true, peer valid",
+		"node-one-key/ok-users-restart/obs/filter":                       "obs => 0-65535\nok-users => 1001-1001\nok-users#2 => 1002-1002\nok-users,ok-users#2 => 0-65535",
+		"node-one-key/ok-users-restart/ok-users/peer-obs":                "absent",
+		"node-one-key/ok-users-restart/ok-users/served-obs":              "absent",
+		"node-one-key/ok-users-back-second/ok-users-back/second-node":    "user odin, first's node key true, peer valid",
+		"node-one-key/ok-users-back-second/obs/filter":                   "obs => 0-65535\nok-users-back => 1002-1002\nok-users-back#2 => 1001-1001\nok-users-back,ok-users-back#2 => 0-65535",
+		"node-one-key/ok-users-back-second/ok-users-back/peer-obs":       "absent",
+		"node-one-key/ok-users-back-second/ok-users-back/served-obs":     "absent",
+		"node-one-key/ok-users-back-first/ok-users-back/second-node":     "user odin, first's node key true, peer valid",
+		"node-one-key/ok-users-back-first/obs/filter":                    "obs => 0-65535\nok-users-back => 1002-1002\nok-users-back#2 => 1001-1001\nok-users-back,ok-users-back#2 => 0-65535",
+		"node-one-key/ok-users-back-first/ok-users-back/peer-obs":        "absent",
+		"node-one-key/ok-users-back-first/ok-users-back/served-obs":      "absent",
+		"node-one-key/ok-users-back-restart/ok-users-back/second-node":   "user odin, first's node key true, peer valid",
+		"node-one-key/ok-users-back-restart/obs/filter":                  "obs => 0-65535\nok-users-back => 1002-1002\nok-users-back#2 => 1001-1001\nok-users-back,ok-users-back#2 => 0-65535",
+		"node-one-key/ok-users-back-restart/ok-users-back/peer-obs":      "absent",
+		"node-one-key/ok-users-back-restart/ok-users-back/served-obs":    "absent",
+		"node-one-key/ok-users-tsnet-second/ok-users-tsnet/second-node":  "user thor, first's node key true, peer valid",
+		"node-one-key/ok-users-tsnet-second/obs/filter":                  "obs => 0-65535\nok-users-tsnet => 1001-1001\nok-users-tsnet#2 => 1002-1002\nok-users-tsnet,ok-users-tsnet#2 => 0-65535",
+		"node-one-key/ok-users-tsnet-second/ok-users-tsnet/peer-obs":     "absent",
+		"node-one-key/ok-users-tsnet-second/ok-users-tsnet/served-obs":   "absent",
+		"node-one-key/ok-users-tsnet-first/ok-users-tsnet/second-node":   "user thor, first's node key true, peer valid",
+		"node-one-key/ok-users-tsnet-first/obs/filter":                   "obs => 0-65535\nok-users-tsnet => 1001-1001\nok-users-tsnet#2 => 1002-1002\nok-users-tsnet,ok-users-tsnet#2 => 0-65535",
+		"node-one-key/ok-users-tsnet-first/ok-users-tsnet/peer-obs":      "absent",
+		"node-one-key/ok-users-tsnet-first/ok-users-tsnet/served-obs":    "absent",
+		"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/second-node": "user thor, first's node key true, peer valid",
+		"node-one-key/ok-users-tsnet-restart/obs/filter":                 "obs => 0-65535\nok-users-tsnet => 1001-1001\nok-users-tsnet#2 => 1002-1002\nok-users-tsnet,ok-users-tsnet#2 => 0-65535",
+		"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/peer-obs":    "absent",
+		"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/served-obs":  "absent",
+		"node-one-key/ok-forced-first/ok-forced/node-key":                "rotated; kept",
+		"node-one-key/ok-forced-first/ok-forced/expiry":                  "future, renewed; future, unchanged",
+		"node-one-key/ok-forced-first/ok-forced/peer-obs":                "absent; valid",
+		"node-one-key/ok-forced-first/ok-forced/served-obs":              "absent; allowed [] primary []",
+		"node-one-key/ok-forced-second-again/ok-forced/node-key":         "kept; rotated",
+		"node-one-key/ok-forced-second-again/ok-forced/expiry":           "future, unchanged; future, renewed",
+		"node-one-key/ok-forced-second-again/ok-forced/peer-obs":         "absent; valid",
+		"node-one-key/ok-forced-second-again/ok-forced/served-obs":       "absent; allowed [] primary []",
+	},
+	expiredSecond: {
+		"node-one-key/ok-expired-second/ok-expired/outcome":    "accepted",
+		"node-one-key/ok-expired-second/ok-expired/peer-obs":   "absent; valid",
+		"node-one-key/ok-expired-second/ok-expired/served-obs": "absent; allowed [] primary []",
+		"node-one-key/ok-expired-first/ok-expired/outcome":     "node-key-expired, accepted",
+		"node-one-key/ok-expired-first/ok-expired/node-key":    "rotated; kept",
+		"node-one-key/ok-expired-first/ok-expired/expiry":      "future; future, unchanged",
+		"node-one-key/ok-expired-first/ok-expired/peer-obs":    "valid; valid",
+	},
+	expiryFirst: {
+		"node-expired-gone/eg-user-login-none/eg-user/outcome": "refused",
+	},
+}
 
 // reauthNotCompared lists, by key prefix, checks left out: SaaS's answer
 // there is in doubt, so it is no reference, unless a comment says otherwise.
@@ -329,23 +294,14 @@ var reauthNotCompared = []string{
 	"reauth-user/a10-used-tagged-key-force/obs/filter",
 	"reauth-user/a10-used-tagged-key-force/t-server/filter",
 
-	// Under an expired node key SaaS names the expiry first for one device
-	// and refuses the unknown auth key first for the other.
-	"node-expired-gone/eg-user-login-none/eg-user/outcome",
-	"node-expired-gone/eg-tagged-login-none/eg-tagged/outcome",
-
 	// Not SaaS's doubt but headscale's: with two nodes on one node key, see
 	// SECOND_NODE, either may be the one it serves.
 	"node-one-key/ok-users-second/ok-users/peer-key-obs",
-	"node-one-key/ok-users-second/ok-users/disco-obs",
 	"node-one-key/ok-users-first/ok-users/peer-key-obs",
-	"node-one-key/ok-users-first/ok-users/disco-obs",
 	"node-one-key/ok-users-restart/ok-users/peer-key-obs",
 	"node-one-key/ok-users-restart/ok-users/disco-obs",
 	"node-one-key/ok-users-back-second/ok-users-back/peer-key-obs",
-	"node-one-key/ok-users-back-second/ok-users-back/disco-obs",
 	"node-one-key/ok-users-back-first/ok-users-back/peer-key-obs",
-	"node-one-key/ok-users-back-first/ok-users-back/disco-obs",
 	"node-one-key/ok-users-back-restart/ok-users-back/peer-key-obs",
 	"node-one-key/ok-users-back-restart/ok-users-back/disco-obs",
 	"node-one-key/ok-users-tsnet-second/ok-users-tsnet/peer-key-obs",
@@ -355,13 +311,9 @@ var reauthNotCompared = []string{
 	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/peer-key-obs",
 	"node-one-key/ok-users-tsnet-restart/ok-users-tsnet/disco-obs",
 	"node-one-key/ok-forced-first/ok-forced/peer-key-obs",
-	"node-one-key/ok-forced-first/ok-forced/disco-obs",
 	"node-one-key/ok-forced-second-again/ok-forced/peer-key-obs",
-	"node-one-key/ok-forced-second-again/ok-forced/disco-obs",
 	"node-one-key/ok-expired-second/ok-expired/peer-key-obs",
-	"node-one-key/ok-expired-second/ok-expired/disco-obs",
 	"node-one-key/ok-expired-first/ok-expired/peer-key-obs",
-	"node-one-key/ok-expired-first/ok-expired/disco-obs",
 }
 
 // reauthCompatTests are the captures [runReauthCompat] replays.
@@ -392,10 +344,18 @@ var reauthCompatTests = []string{
 
 // reauthOverlapped are the steps whose API write was sent while a login was
 // under way and that ended as if the write came first. Actions are recorded
-// by when they started, so the replay puts the write before the login.
+// by when they started, so the replay puts the write before the login. It
+// holds that end only: a write in the middle of a login is not replayed.
 var reauthOverlapped = map[string]bool{
-	"kr-0": true, "kr-50": true, "kr-100": true, "kr-200": true, "kr-400": true,
-	"rr-race0": true, "rr-race100": true, "rr-race200": true, "rr-race400": true,
+	"node-key-race/kr-0":           true,
+	"node-key-race/kr-50":          true,
+	"node-key-race/kr-100":         true,
+	"node-key-race/kr-200":         true,
+	"node-key-race/kr-400":         true,
+	"node-routes-retag/rr-race0":   true,
+	"node-routes-retag/rr-race100": true,
+	"node-routes-retag/rr-race200": true,
+	"node-routes-retag/rr-race400": true,
 }
 
 // reauthObservers stay up through a capture: their view of each cell and
@@ -435,6 +395,14 @@ func TestReauthCompat(t *testing.T) {
 //   - devices, owner, node-key, expiry, ephemeral: every device on the
 //     cell's machine, in join order;
 //   - peer-<observer>, peer-key, disco: how the observers see them;
+//   - gone-<observer>: whether they still list a deleted device;
+//
+// for a capture of [wholeDevice] also
+//   - outcome of a restart without a key;
+//   - key-refused: whether the server's last answer refused the auth key;
+//   - self: what the client was told of itself;
+//   - name, approved, announced, routes: more of every device;
+//   - served-<observer>: the routes the observers get;
 //
 // and, per step, each observer's filter and each key SaaS read back. With
 // viaLogin, a login SaaS accepted from a user's key is replayed as an
@@ -478,7 +446,15 @@ func runReauthCompat(t *testing.T, id string, viaLogin bool) {
 		run.step(t, step)
 	}
 
-	for k := range reauthSkipReasons {
+	if !viaLogin {
+		for _, p := range reauthNotCompared {
+			if strings.HasPrefix(p, id+"/") && !run.leftOut[p] {
+				t.Errorf("not-compared entry %q names no check", p)
+			}
+		}
+	}
+
+	for k := range run.skips {
 		check := k[strings.LastIndex(k, "/")+1:]
 		if !strings.HasPrefix(k, id+"/") || refusalCheck(check) ||
 			strings.HasPrefix(check, "login-") != viaLogin {
@@ -500,13 +476,26 @@ type reauthRun struct {
 
 	loggedOut map[string]bool
 
+	// skips are [reauthSkipReasons] and the reasons of [reauthDiffers],
+	// headscale what the latter says headscale has.
+	skips, headscale map[string]string
+
 	// saasFirst and hsFirst hold each cell's first device; saasPrev each
 	// SaaS device as last listed.
 	saasFirst, hsFirst map[string]deviceView
 	saasPrev           map[string]deviceView
 
 	prevCaptures map[string]testcapture.Node
-	evaluated    map[string]bool
+
+	// evaluated are the checks held, leftOut the [reauthNotCompared] entries
+	// that matched one.
+	evaluated, leftOut map[string]bool
+}
+
+// wholeDevice reports whether capture id records whole devices: one device
+// or one machine's devices at a time, through every state.
+func wholeDevice(id string) bool {
+	return strings.HasPrefix(id, "node-")
 }
 
 // before is headscale's state for a step's cells just before it runs.
@@ -520,7 +509,6 @@ func newReauthRun(
 	t *testing.T,
 	c *testcapture.Capture,
 	viaLogin bool,
-	opts ...servertest.ServerOption,
 ) *reauthRun {
 	t.Helper()
 
@@ -532,14 +520,23 @@ func newReauthRun(
 		r: newStepReplay(
 			t,
 			c,
-			append(opts, servertest.WithNodeExpiry(time.Duration(*days)*24*time.Hour))...,
+			servertest.WithNodeExpiry(time.Duration(*days)*24*time.Hour),
 		),
 		viaLogin:  viaLogin,
 		loggedOut: map[string]bool{},
+		skips:     maps.Clone(reauthSkipReasons),
+		headscale: map[string]string{},
 		saasFirst: map[string]deviceView{},
 		hsFirst:   map[string]deviceView{},
 		saasPrev:  map[string]deviceView{},
 		evaluated: map[string]bool{},
+		leftOut:   map[string]bool{},
+	}
+
+	for reason, checks := range reauthDiffers {
+		for k, headscale := range checks {
+			run.skips[k], run.headscale[k] = reason, headscale
+		}
 	}
 
 	// Never minted on Tailscale either: the captures log in with a key nobody
@@ -586,12 +583,17 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 		}
 	}
 
-	if reauthOverlapped[step.Name] {
+	prefix := run.c.TestID + "/" + step.Name + "/"
+
+	if reauthOverlapped[strings.TrimSuffix(prefix, "/")] {
+		require.Contains(t, []string{"relogin", "login"}, step.Actions[0].Kind, step.Name)
+		require.Equal(t, "api", step.Actions[1].Kind, step.Name)
+
 		step.Actions = slices.Clone(step.Actions)
 		step.Actions[0], step.Actions[1] = step.Actions[1], step.Actions[0]
 	}
 
-	refused := r.apply(t, step)
+	r.apply(t, step)
 
 	// After apply: a step's own mints decide its keys' tags.
 	replayed := map[string]bool{}
@@ -633,34 +635,31 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 				login,
 				isLogin,
 			)...)
-
-		// The outcome check stops at the first answer, and a restart in the
-		// same step comes before the login's.
-		if isLogin && !run.viaLogin && strings.HasPrefix(run.c.TestID, "node-") {
-			checks = append(checks, stepCheck{
-				cell + "/key-refused",
-				strconv.FormatBool(lastRefused(step.Register[login.Node])),
-				func() string { return strconv.FormatBool(refused[cell] != nil) },
-			})
-		}
 	}
 
 	if !run.viaLogin {
 		checks = append(checks, r.keyChecks(step)...)
-
-		// Tailscale keeps a deleted device's addresses in its peers' filters
-		// until something else changes, so there is nothing to hold here.
-		switch run.c.TestID {
-		case "node-key-gone", "node-name-taken", "node-approval", "node-expired-gone":
-		default:
-			checks = append(checks, r.filterChecks(t, step, devices)...)
-		}
+		deleted := run.deletedDevices(devices)
+		checks = append(checks, r.filterChecks(t, step, devices, deleted)...)
+		checks = append(checks, r.goneChecks(step, deleted)...)
 	}
 
-	prefix := run.c.TestID + "/" + step.Name + "/"
 	checks = slices.DeleteFunc(checks, func(ch stepCheck) bool {
-		return notCompared(reauthNotCompared, prefix+ch.name)
+		i := slices.IndexFunc(reauthNotCompared, func(p string) bool {
+			return strings.HasPrefix(prefix+ch.name, p)
+		})
+		if i >= 0 {
+			run.leftOut[reauthNotCompared[i]] = true
+		}
+
+		return i >= 0
 	})
+
+	for _, ch := range checks {
+		if want, ok := run.headscale[prefix+ch.name]; ok {
+			checks = append(checks, stepCheck{ch.name + "/headscale", want, ch.got})
+		}
+	}
 
 	// Marked here, so a run filtered to other steps does not call these
 	// entries stale.
@@ -670,7 +669,7 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 
 	if len(checks) > 0 {
 		t.Run(step.Name, func(t *testing.T) {
-			holdChecks(t, reauthSkipReasons, prefix, checks, run.evaluated)
+			holdChecks(t, run.skips, prefix, checks, run.evaluated)
 		})
 	}
 
@@ -693,6 +692,104 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 	}
 }
 
+// deletedDevices are the devices SaaS listed in an earlier step and lists no
+// more.
+func (run *reauthRun) deletedDevices(devices []saasDevice) []deviceView {
+	deleted := maps.Clone(run.saasPrev)
+	for _, d := range devices {
+		delete(deleted, d.ID)
+	}
+
+	return slices.Collect(maps.Values(deleted))
+}
+
+// goneChecks compares how many deleted devices each observer still lists.
+func (r *stepReplay) goneChecks(
+	step testcapture.Step,
+	deleted []deviceView,
+) []stepCheck {
+	listed := func(nm *netmap.NetworkMap, ids []tailcfg.NodeID) string {
+		if nm == nil {
+			return "no netmap"
+		}
+
+		n := 0
+
+		for _, p := range nm.Peers {
+			if slices.Contains(ids, p.ID()) {
+				n++
+			}
+		}
+
+		return strconv.Itoa(n)
+	}
+
+	saasIDs := make([]tailcfg.NodeID, len(deleted))
+	for i, v := range deleted {
+		saasIDs[i] = v.nodeID
+	}
+
+	var checks []stepCheck
+
+	for _, obs := range reauthObservers {
+		view, captured := step.Captures[obs]
+		if !captured || len(deleted) == 0 {
+			continue
+		}
+
+		checks = append(
+			checks,
+			stepCheck{obs + "/gone", listed(view.Netmap, saasIDs), func() string {
+				var ids []tailcfg.NodeID
+
+				for alias, made := range r.made {
+					for _, id := range made {
+						if !slices.ContainsFunc(
+							r.hsViews(alias),
+							func(v deviceView) bool { return v.id == id },
+						) {
+							n, _ := strconv.ParseInt(id, 10, 64)
+							ids = append(ids, tailcfg.NodeID(n))
+						}
+					}
+				}
+
+				return listed(r.clients[obs].Netmap(), ids)
+			}},
+		)
+	}
+
+	return checks
+}
+
+// firstNode is the first node on cell's machine, or with first unset the
+// others.
+func (run *reauthRun) firstNode(cell string, first bool) []deviceView {
+	return slices.DeleteFunc(run.r.hsViews(cell), func(v deviceView) bool {
+		return (v.id == run.hsFirst[cell].id) != first
+	})
+}
+
+// renderSecondNode describes the nodes beside cell's first one.
+func (run *reauthRun) renderSecondNode(cell string) string {
+	views := run.firstNode(cell, false)
+	if len(views) == 0 {
+		return "none"
+	}
+
+	return renderEach(views, func(v deviceView) string {
+		return fmt.Sprintf(
+			"%s, first's node key %t, peer %s",
+			v.owner,
+			slices.ContainsFunc(
+				run.firstNode(cell, true),
+				func(f deviceView) bool { return f.nodeKey == v.nodeKey },
+			),
+			renderPeers([]deviceView{v}, run.r.clients["obs"].Netmap()),
+		)
+	})
+}
+
 // cellChecks builds one cell's checks for a step; want is SaaS's view of
 // the cell's devices.
 func (run *reauthRun) cellChecks(
@@ -707,6 +804,18 @@ func (run *reauthRun) cellChecks(
 	got := func() []deviceView { return r.hsViews(cell) }
 
 	var checks []stepCheck
+
+	// The device SaaS has is held as ever, and the one headscale makes beside
+	// it on its own.
+	second := cell + "/second-node"
+	if _, ok := run.headscale[run.c.TestID+"/"+step.Name+"/"+second]; ok &&
+		!run.viaLogin {
+		got = func() []deviceView { return run.firstNode(cell, true) }
+
+		checks = append(checks, stepCheck{second, "none", func() string {
+			return run.renderSecondNode(cell)
+		}})
+	}
 
 	check := func(name, want string, got func() string) {
 		if run.viaLogin {
@@ -747,12 +856,34 @@ func (run *reauthRun) cellChecks(
 		return checks
 	}
 
-	if isLogin {
-		check("outcome", registerOutcome(step.Register[login.Node]), func() string {
+	restarted := slices.ContainsFunc(step.Actions, func(a testcapture.Action) bool {
+		return a.Kind == "restart" && a.Node == cell
+	})
+	whole := wholeDevice(run.c.TestID)
+
+	// The outcome stops at the first answer, and a restart in the same step
+	// comes before the login's.
+	if isLogin && whole {
+		check(
+			"key-refused",
+			strconv.FormatBool(lastRefused(step.Register[cell])),
+			func() string {
+				return strconv.FormatBool(
+					lastRefused(r.clients[cell].RegisterAttempts()[prev.attempts[cell]:]),
+				)
+			},
+		)
+	}
+
+	if isLogin || restarted && whole {
+		check("outcome", registerOutcome(step.Register[cell]), func() string {
 			return registerOutcome(
 				r.clients[cell].RegisterAttempts()[prev.attempts[cell]:],
 			)
 		})
+	}
+
+	if isLogin {
 		check("tag-refusal", tagRefusal(step.Register[login.Node]), func() string {
 			return tagRefusal(r.clients[cell].RegisterAttempts()[prev.attempts[cell]:])
 		})
@@ -790,20 +921,11 @@ func (run *reauthRun) cellChecks(
 		func() string { return renderEphemeral(got()) },
 	)
 
-	if strings.HasPrefix(run.c.TestID, "node-") {
-		check("name", renderNames(want), func() string { return renderNames(got()) })
-		check(
-			"approved",
-			renderApproved(want),
-			func() string { return renderApproved(got()) },
-		)
-		check("routes", renderRoutes(want), func() string { return renderRoutes(got()) })
-	}
-
 	self := step.Captures[cell]
-	restarted := slices.ContainsFunc(step.Actions, func(a testcapture.Action) bool {
-		return a.Kind == "restart" && a.Node == cell
-	})
+
+	if whole {
+		checks = append(checks, r.wholeChecks(cell, self, want, got)...)
+	}
 
 	for _, obs := range reauthObservers {
 		view, captured := step.Captures[obs]
@@ -814,6 +936,12 @@ func (run *reauthRun) cellChecks(
 		check("peer-"+obs, renderPeers(want, view.Netmap), func() string {
 			return renderPeers(got(), r.clients[obs].Netmap())
 		})
+
+		if whole {
+			check("served-"+obs, renderServed(want, view.Netmap), func() string {
+				return renderServed(got(), r.clients[obs].Netmap())
+			})
+		}
 
 		if self.Netmap == nil {
 			continue
@@ -856,6 +984,38 @@ func (run *reauthRun) cellChecks(
 	return checks
 }
 
+// wholeChecks are the checks of a [wholeDevice] capture on the cell itself.
+func (r *stepReplay) wholeChecks(
+	cell string,
+	self testcapture.Node,
+	want []deviceView,
+	got func() []deviceView,
+) []stepCheck {
+	var checks []stepCheck
+
+	for name, render := range map[string]func([]deviceView) string{
+		"name":      renderNames,
+		"approved":  renderApproved,
+		"announced": renderAnnounced,
+		"routes":    renderRoutes,
+	} {
+		checks = append(checks, stepCheck{cell + "/" + name, render(want), func() string {
+			return render(got())
+		}})
+	}
+
+	if state := self.BackendState; state == "Running" || state == "NeedsMachineAuth" {
+		checks = append(
+			checks,
+			stepCheck{cell + "/self", renderSelf(self.Netmap), func() string {
+				return renderSelf(r.clients[cell].Netmap())
+			}},
+		)
+	}
+
+	return checks
+}
+
 // stepCells returns the nodes a step acts on, in order, and the last login
 // each made. A step that names none, such as a key deletion, acts on every
 // captured node that is not an observer.
@@ -887,7 +1047,8 @@ func stepCells(step testcapture.Step) ([]string, map[string]testcapture.Action) 
 		case "api":
 			if strings.HasPrefix(a.Path, "/device/") {
 				label := strings.TrimPrefix(a.Path, "/device/{device:")
-				alias := label[:strings.IndexAny(label, "#}")]
+				label, _, _ = strings.Cut(label, "}")
+				alias, _, _ := strings.Cut(label, "#")
 				add(alias)
 			}
 		}
@@ -958,10 +1119,14 @@ func tagRefusal(attempts []testcapture.RegisterAttempt) string {
 
 // registerOutcome reads a login's register exchanges up to the answer that
 // ends it: "node-key-expired" for each answer asking for a new node key,
-// then "accepted", "refused" or "auth-url". Errors of a login the client
-// cancelled to start another are skipped.
+// then "accepted", "refused", "auth-url", or "waits" for a device nobody has
+// approved. Errors of a login the client cancelled to start another are
+// skipped.
 func registerOutcome(attempts []testcapture.RegisterAttempt) string {
 	var out []string
+
+	// A refusal's answer says the device is not authorized too.
+	last := "unanswered"
 
 	for _, a := range attempts {
 		switch {
@@ -974,13 +1139,15 @@ func registerOutcome(attempts []testcapture.RegisterAttempt) string {
 			out = append(out, "node-key-expired")
 		case a.MachineAuthorized != nil && *a.MachineAuthorized:
 			return strings.Join(append(out, "accepted"), ", ")
+		case a.MachineAuthorized != nil:
+			last = "waits"
 		}
 	}
 
-	return strings.Join(append(out, "unanswered"), ", ")
+	return strings.Join(append(out, last), ", ")
 }
 
-// lastRefused reports whether the server's last answer refused the login.
+// lastRefused reports whether the server's last answer refused the auth key.
 // tailscaled goes on trying after a refusal, so what follows may hold no answer.
 func lastRefused(attempts []testcapture.RegisterAttempt) bool {
 	refused := false
@@ -989,13 +1156,24 @@ func lastRefused(attempts []testcapture.RegisterAttempt) bool {
 		switch {
 		case strings.Contains(a.Err, "context canceled"):
 		case a.Err != "":
-			refused = true
+			refused = keyRefusal(a.Err)
+		case a.AuthURL != "":
+			refused = false
 		case a.MachineAuthorized != nil && *a.MachineAuthorized:
 			refused = false
 		}
 	}
 
 	return refused
+}
+
+// keyRefusal reports whether a login's error is the server's refusal of its
+// auth key, as SaaS or headscale words it, and not a fault on the way.
+func keyRefusal(err string) bool {
+	return slices.ContainsFunc(
+		[]string{"invalid key: ", "invalid pre auth key", "authkey"},
+		func(s string) bool { return strings.Contains(err, s) },
+	)
 }
 
 // stepDeviceRead returns the step's last device list and when SaaS read it.
@@ -1039,6 +1217,7 @@ type deviceView struct {
 	addrs     string
 	ips       []netip.Addr
 	name      string // the MagicDNS label
+	announced string
 	routes    string // the enabled routes, announced or not
 	approved  bool   // device approval, always true with approval off
 }
@@ -1069,6 +1248,15 @@ func saasDeviceViews(
 func saasDeviceView(c *testcapture.Capture, d saasDevice, at time.Time) deviceView {
 	expiry := "disabled"
 
+	var ips []netip.Addr
+
+	for _, s := range d.Addresses {
+		addr, err := netip.ParseAddr(s)
+		if err == nil {
+			ips = append(ips, addr)
+		}
+	}
+
 	exp, err := time.Parse(time.RFC3339, d.Expires)
 
 	deadline := "none"
@@ -1096,7 +1284,9 @@ func saasDeviceView(c *testcapture.Capture, d saasDevice, at time.Time) deviceVi
 		ephemeral: d.IsEphemeral,
 		nodeKey:   d.NodeKey,
 		addrs:     sortedStrings(d.Addresses),
-		name:      strings.SplitN(d.Name, ".", 2)[0],
+		ips:       ips,
+		name:      firstLabel(d.Name),
+		announced: sortedStrings(d.AdvertisedRoutes),
 		routes:    sortedStrings(d.EnabledRoutes),
 		approved:  d.Authorized,
 	}
@@ -1139,6 +1329,9 @@ func (r *stepReplay) hsViews(alias string) []deviceView {
 			addrs:     sortedStrings(nv.IPsAsString()),
 			ips:       nv.IPs(),
 			name:      nv.GivenName(),
+			announced: sortedStrings(
+				util.PrefixesToString(nv.AnnouncedRoutes().AsSlice()),
+			),
 			routes: sortedStrings(
 				util.PrefixesToString(nv.ApprovedRoutes().AsSlice()),
 			),
@@ -1264,6 +1457,32 @@ func renderRoutes(views []deviceView) string {
 	return renderEach(views, func(v deviceView) string { return v.routes })
 }
 
+func renderAnnounced(views []deviceView) string {
+	return renderEach(views, func(v deviceView) string { return v.announced })
+}
+
+// renderServed gives the routes an observer is sent for each device.
+func renderServed(views []deviceView, nm *netmap.NetworkMap) string {
+	return renderEach(
+		views,
+		func(v deviceView) string { return servedRoutes(peerByID(nm, v.nodeID)) },
+	)
+}
+
+// renderSelf gives what a client was told of itself: a device that waits for
+// approval sees no peers.
+func renderSelf(nm *netmap.NetworkMap) string {
+	if nm == nil || !nm.SelfNode.Valid() {
+		return "no self"
+	}
+
+	return fmt.Sprintf(
+		"approved %t, sees peers %t",
+		nm.SelfNode.MachineAuthorized(),
+		len(nm.Peers) > 0,
+	)
+}
+
 func renderEphemeral(views []deviceView) string {
 	return renderEach(
 		views,
@@ -1387,11 +1606,13 @@ func (r *stepReplay) keyChecks(step testcapture.Step) []stepCheck {
 
 // filterChecks compares each captured observer's packet filter, as source
 // devices and ports per rule. The observer is every rule's destination, so
-// destinations are left out.
+// destinations are left out. So are the addresses of deleted devices, which
+// Tailscale keeps in its filters until something else changes.
 func (r *stepReplay) filterChecks(
 	t *testing.T,
 	step testcapture.Step,
 	devices []saasDevice,
+	deleted []deviceView,
 ) []stepCheck {
 	t.Helper()
 
@@ -1404,6 +1625,13 @@ func (r *stepReplay) filterChecks(
 				saasNames[addr] = deviceLabelAlias(d.ID)
 			}
 		}
+	}
+
+	stale := func(p netip.Prefix) bool {
+		return p.IsSingleIP() && saasNames[p.Addr()] == "" &&
+			slices.ContainsFunc(deleted, func(v deviceView) bool {
+				return slices.Contains(v.ips, p.Addr())
+			})
 	}
 
 	var checks []stepCheck
@@ -1424,6 +1652,11 @@ func (r *stepReplay) filterChecks(
 				require.NoError(t, err, "%s: %s filter source", step.Name, obs)
 
 				srcs = append(srcs, pfxs...)
+			}
+
+			srcs = slices.DeleteFunc(srcs, stale)
+			if len(srcs) == 0 {
+				continue
 			}
 
 			for _, dp := range rule.DstPorts {
@@ -1515,9 +1748,11 @@ func (r *stepReplay) addrNames() map[netip.Addr]string {
 	out := map[netip.Addr]string{}
 
 	for alias := range r.clients {
-		for i, v := range r.hsViews(alias) {
+		r.remember(alias)
+
+		for _, v := range r.hsViews(alias) {
 			name := alias
-			if i > 0 {
+			if i := slices.Index(r.made[alias], v.id); i > 0 {
 				name = fmt.Sprintf("%s#%d", alias, i+1)
 			}
 
