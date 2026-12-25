@@ -20,14 +20,22 @@ const UID = "headscale"
 // Requests whose time is not Headscale's: a streaming map poll lasts as
 // long as the node is online; an SSH check action and a registration
 // follow-up wait for a human; the noise upgrades (POST, and GET for
-// WebSocket clients) and DERP hand the connection off. Latency panels
-// leave them out.
-const shortLived = `endpoint!~"POST /machine/map|POST /machine/register|` +
-	`(GET|POST) /ts2021|GET /machine/ssh/action/.*|GET /derp.*"`
+// WebSocket clients) and DERP hand the connection off. Health probes are
+// nobody's wait, and their volume would hide slow requests. Latency panels
+// leave them all out.
+const shortLived = `endpoint!~"GET /health|GET /ready|POST /machine/map|` +
+	`POST /machine/register|GET /ts2021|POST /ts2021|GET /machine/ssh/action/.*|GET /derp.*"`
 
 // served are the requests the error share counts: all but health probes,
 // whose volume would hide the failures of real requests.
 const served = `endpoint!~"GET /health|GET /ready"`
+
+// answered leaves out requests whose client hung up first: a cancelled
+// request often ends in an error that is nobody's failure.
+const answered = `client_aborted!="true"`
+
+// writes are the node store operations that go through its queue.
+const writes = `operation!~"get.*|list.*"`
 
 // serverError is a 5xx Headscale did not mean as an answer: 501 is the
 // deliberate reply to client features Headscale does not implement.
@@ -45,39 +53,43 @@ var (
 	fdShare = metric("process_open_fds") + " / " + metric("process_max_fds")
 )
 
-// writeWait is how long node store writes wait while the queue never
-// empties: the writes queued over the writes applied per second. Depth
-// alone grows with load on a healthy server, as every writer waits for its
-// batch. +Inf is a store that applies nothing.
-var writeWait = "(min_over_time(" + metric("headscale_nodestore_queue_depth") + rateWin +
-	") > 0) / rate(" + metric("headscale_nodestore_batch_size_sum") + rateWin + ")"
+// writeTime is how long a node store write takes, the wait for its batch
+// included. Queue depth would not say: it grows with load on a healthy
+// server, as every writer waits for its batch.
+func writeTime(by string) string {
+	return mean(by, "headscale_nodestore_operation_duration_seconds", writes)
+}
 
 // apiErrors is the share of requests Headscale failed, streams included.
 func apiErrors(by string) string {
 	return share(
-		rate(by, "http_requests_total", served, serverError),
-		rate(by, "http_requests_total", served),
+		rate(by, "http_requests_total", served, answered, serverError),
+		rate(by, "http_requests_total", served, answered),
 	)
 }
 
-// loginErrors is the share of register requests Headscale failed.
+// loginErrors is the share of register requests Headscale failed, of those
+// it did not refuse: clients retrying a bad key would hide the failures.
 func loginErrors(by string) string {
 	return share(
 		rate(by, "headscale_register_requests_total", `result="error"`),
-		rate(by, "headscale_register_requests_total"),
+		rate(by, "headscale_register_requests_total", `result!="refused"`),
 	)
 }
 
-// share is part over whole. With no part series, as with no errors yet,
-// the share is 0, not empty.
+// share is part over whole: 0 with no part series, as with no errors yet,
+// and empty, not NaN, when the whole is 0.
 func share(part, whole string) string {
-	return "(" + part + " or " + whole + " * 0) / " + whole
+	return "(" + part + " or " + whole + " * 0) / (" + whole + " > 0)"
 }
 
 // firing is the alerts of `headscale generate prometheus-rules` that fire
-// now. Prometheus writes ALERTS for every rule it evaluates; it keeps the
-// rule's job and instance.
-var firing = metric("ALERTS", `alertstate="firing"`, `alertname=~"Headscale.+"`)
+// now: the server's, and those of the whole job, which have no instance
+// (HeadscaleMissing). Prometheus writes ALERTS for every rule it evaluates.
+var firing = "(" + metric("ALERTS", firingRules) + ` or ALERTS{job="$` + jobVar +
+	`", instance="", ` + firingRules + "})"
+
+const firingRules = `alertstate="firing", alertname=~"Headscale.+"`
 
 // JSON is the dashboard as indented JSON for file provisioning or import.
 func JSON() ([]byte, error) {
@@ -110,7 +122,7 @@ func Build() (dashboard.Dashboard, error) {
 		Time("now-6h", "now").
 		Timezone(common.TimeZoneBrowser).
 		Tooltip(dashboard.DashboardCursorSyncCrosshair).
-		Link(dashboard.NewDashboardLinkBuilder("Metrics reference").
+		Link(dashboard.NewDashboardLinkBuilder("Documentation").
 			Type(dashboard.DashboardLinkTypeLink).
 			Icon("doc").
 			Url("https://headscale.net/stable/ref/debug/").
@@ -121,14 +133,17 @@ func Build() (dashboard.Dashboard, error) {
 		WithVariable(labelVariable(
 			jobVar,
 			"Job",
-			"label_values(headscale_nodestore_nodes, job)",
+			// ALERTS keeps a job in the list after its metrics are gone.
+			`label_values({__name__=~"headscale_nodestore_nodes|ALERTS", `+
+				`alertname=~"|Headscale.+"}, job)`,
 		)).
 		// One server at a time: the tiles add or take the max over what is
 		// selected, and two servers' numbers in one tile mean nothing.
 		WithVariable(labelVariable(
 			instanceVar,
 			"Headscale",
-			`label_values(headscale_nodestore_nodes{job="$job"}, instance)`,
+			// up, not a metric of Headscale's: a server that is down stays.
+			`label_values(up{job="$job"}, instance)`,
 		).
 			Description("The Headscale server to show. Job narrows the list " +
 				"when Prometheus scrapes several.")).
@@ -199,7 +214,8 @@ func overview(b *dashboard.DashboardBuilder) {
 		WithPanel(tile(
 			"Update delay (p95)",
 			"Time from a change (a peer joins, a route or the policy "+
-				"changes) to the nodes it concerns getting it. This is what "+
+				"changes) to its update handed to the session of a node it "+
+				"concerns, which writes it to the client. This is what "+
 				"users feel as \"the new device does not show up\". Changes "+
 				"go out every tuning.batch_change_delay, so most wait part "+
 				"of that; a slow client draining its stream adds its own "+
@@ -212,11 +228,12 @@ func overview(b *dashboard.DashboardBuilder) {
 			Span(6)).
 		WithPanel(tile(
 			"Login failures",
-			"Share of register requests (logins, key refreshes, logouts) "+
-				"that failed in Headscale. A refused key is the client's "+
-				"doing and does not count. Any failure is in the log.",
+			"Share of register requests that failed in Headscale, of the "+
+				"kind that fails most: logins, auth keys, key refreshes or "+
+				"logouts. A refused key is the client's doing and does not "+
+				"count. Any failure is in the log.",
 			units.PercentUnit,
-			loginErrors(""),
+			"max("+loginErrors("kind")+")",
 		).
 			Decimals(1).
 			NoValue("No logins").
@@ -225,7 +242,8 @@ func overview(b *dashboard.DashboardBuilder) {
 		WithPanel(tile(
 			"API errors",
 			"Share of HTTP requests Headscale failed (5xx), map streams "+
-				"included, health probes left out. 501 is the deliberate "+
+				"included; health probes and clients that hung up are left "+
+				"out. 501 is the deliberate "+
 				"answer to client features Headscale lacks, so it does not "+
 				"count. A failed login answers 200: see Login failures.",
 			units.PercentUnit,
@@ -239,7 +257,8 @@ func overview(b *dashboard.DashboardBuilder) {
 			"API p99",
 			"99th percentile time to answer an HTTP request, left out "+
 				"what waits on a human or a stream: map polls, registration "+
-				"follow-ups, SSH checks, noise upgrades and DERP. Above a "+
+				"follow-ups, SSH checks, noise upgrades and DERP; and health "+
+				"probes, which nobody waits for. Above a "+
 				"second, the web pages and the remote CLI feel slow.",
 			units.Seconds,
 			quantile("0.99", "", "http_request_duration_seconds", shortLived),
@@ -286,15 +305,16 @@ func overview(b *dashboard.DashboardBuilder) {
 			Thresholds(worseAbove(fdLimit*7/8, fdLimit)).
 			Span(6)).
 		WithPanel(tile(
-			"Write backlog",
-			"How long a login or a node change waits for Headscale to apply "+
-				"it, while more keep queueing. Empty when the queue empties "+
-				"between scrapes, as it does on a healthy server.",
+			"Write time",
+			"Mean time a login or a node change waits for Headscale to apply "+
+				"it to its state in memory. Up to "+
+				"tuning.node_store_batch_timeout is normal, as writes go in "+
+				"batches; above it, Headscale does not keep up.",
 			units.Seconds,
-			"max("+writeWait+")",
+			writeTime(""),
 		).
-			NoValue("None").
-			Thresholds(worseAbove(writeWaitLimit/2, writeWaitLimit)).
+			NoValue("No writes").
+			Thresholds(worseAbove(writeTimeLimit/2, writeTimeLimit)).
 			Span(6)).
 		WithPanel(tile(
 			"Alerts",
@@ -323,21 +343,19 @@ func service(b *dashboard.DashboardBuilder) {
 		WithPanel(limited(
 			graph(
 				"Update delay",
-				"Time from a change to the nodes it concerns getting it, as "+
+				"Time from a change to its update handed to a node's session, as "+
 					"percentiles over all nodes and changes, and how long the "+
 					"oldest change still waiting has waited. p99 rising alone "+
 					"is a few slow nodes or large maps; all rising together is "+
-					"a server out of CPU or a write backlog. Oldest "+
+					"a server out of CPU or slow writes. Oldest "+
 					"waiting climbing while the percentiles stop is a stuck "+
-					"server: nothing is delivered to measure.",
+					"server: nothing is delivered to measure. Climbing alone "+
+					"is one node that takes changes slower than they come.",
 				units.Seconds,
 				query(quantile("0.5", "", "headscale_node_update_delay_seconds"), "p50"),
 				query(quantile("0.95", "", "headscale_node_update_delay_seconds"), "p95"),
 				query(quantile("0.99", "", "headscale_node_update_delay_seconds"), "p99"),
-				query(
-					sumBy("", metric("headscale_node_update_oldest_waiting_seconds")),
-					"oldest waiting",
-				),
+				query("max("+oldestWaiting+")", "oldest waiting"),
 			),
 			worseAbove(updateDelayLimit*2/5, updateDelayLimit),
 		)).
@@ -345,7 +363,9 @@ func service(b *dashboard.DashboardBuilder) {
 			"Logins",
 			"Register requests per second by kind and result. \"refused\" is "+
 				"an expired, unknown or wrong key, or a login rejected or not "+
-				"finished in time; \"error\" is Headscale failing. "+
+				"finished in time; \"error\" is Headscale failing. \"OIDC "+
+				"error\" is a login that failed in the browser: the provider, "+
+				"or saving the user or node. "+
 				"\"interactive ok\" is a login URL handed out; \"followup "+
 				"ok\" is a login done. A burst of \"refresh\" is nodes "+
 				"restarting.",
@@ -354,6 +374,7 @@ func service(b *dashboard.DashboardBuilder) {
 				rate("kind, result", "headscale_register_requests_total"),
 				"{{kind}} {{result}}",
 			),
+			query(rate("", "headscale_oidc_login_errors_total"), "OIDC error"),
 		)).
 		WithPanel(limited(
 			graph(
@@ -363,7 +384,7 @@ func service(b *dashboard.DashboardBuilder) {
 					"in the HTTP row, names the route.",
 				units.PercentUnit,
 				query(apiErrors(""), "HTTP requests"),
-				query(loginErrors(""), "logins"),
+				query(loginErrors("kind"), "{{kind}}"),
 			).Min(0).Max(1).Span(24),
 			worseAbove(serverErrorLimit/5, serverErrorLimit),
 		))
@@ -407,7 +428,7 @@ func sessions(b *dashboard.DashboardBuilder) {
 	b.WithRow(dashboard.NewRowBuilder("Sessions: do nodes stay connected?")).
 		WithPanel(graph(
 			"Connections and sessions",
-			"New noise connections (POST /ts2021) and ended map sessions per "+
+			"Ended noise connections (POST /ts2021) and ended map sessions per "+
 				"second. On a stable tailnet both stay low. Both climbing "+
 				"together is a reconnect storm: a proxy timing out streams, "+
 				"a network flap or a restart. \"cancelled\" sessions were "+
@@ -415,7 +436,7 @@ func sessions(b *dashboard.DashboardBuilder) {
 			units.RequestsPerSecond,
 			query(
 				rate("", "http_requests_total", `endpoint="POST /ts2021"`),
-				"noise connections",
+				"ended: noise connection",
 			),
 			query(
 				rate("reason", "headscale_mapresponse_ended_total"),
@@ -515,11 +536,12 @@ func traffic(b *dashboard.DashboardBuilder) {
 		WithPanel(graph(
 			"Errors by endpoint",
 			"Requests per second answered 5xx, by route and status. Should be "+
-				"empty. Each one has an error line in the log with its "+
-				"request ID.",
+				"empty: 501, the answer to features Headscale lacks, and "+
+				"clients that hung up are left out. The request log, at level "+
+				"info, has path, status and request ID.",
 			units.RequestsPerSecond,
 			query(
-				rate("endpoint, status", "http_requests_total", `status=~"5.."`),
+				rate("endpoint, status", "http_requests_total", answered, serverError),
 				"{{endpoint}} {{status}}",
 			),
 		).NoValue("No server errors"))
@@ -583,16 +605,15 @@ func nodeStore(b *dashboard.DashboardBuilder) {
 	b.WithRow(dashboard.NewRowBuilder("Node store: does state keep up with writes?")).
 		WithPanel(limited(
 			graph(
-				"Write backlog",
-				"How long writes wait while the queue never empties. Each "+
-					"batch rebuilds the snapshot every reader sees, so a "+
-					"backlog means builds are too slow for the write rate: see "+
-					"Write path time. Empty on a healthy server; the line "+
-					"leaving the top is a store that applies nothing.",
+				"Write time",
+				"Mean time a node store write takes, the wait for its batch "+
+					"included. Each batch rebuilds the snapshot every reader "+
+					"sees, so a climb means builds are too slow for the write "+
+					"rate: see Write path time.",
 				units.Seconds,
-				query("max("+writeWait+")", "wait"),
+				query(writeTime(""), "mean"),
 			),
-			worseAbove(writeWaitLimit/2, writeWaitLimit),
+			worseAbove(writeTimeLimit/2, writeTimeLimit),
 		)).
 		WithPanel(graph(
 			"Queue and batch size",
@@ -664,8 +685,9 @@ func nodeStore(b *dashboard.DashboardBuilder) {
 		WithPanel(graph(
 			"Slowest operations (p95)",
 			"95th percentile time per operation kind. A write is timed until "+
-				"its batch is applied, so it includes the queue wait; reads "+
-				"should stay in microseconds.",
+				"its batch is applied, so it includes the queue wait. Reads "+
+				"take microseconds; the smallest bucket is 5 ms, so they show "+
+				"just under it.",
 			units.Seconds,
 			query(
 				"topk(8, "+quantile(

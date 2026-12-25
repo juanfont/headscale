@@ -32,6 +32,8 @@ tests:
     input_series:
       - series: 'up{instance="hs:9090", job="headscale"}'
         values: "1x5 _x20"
+      - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
+        values: "0x5 _x20"
       - series: 'up{instance="other:9090", job="other"}'
         values: "1x30"
     alert_rule_test:
@@ -45,19 +47,88 @@ tests:
               severity: critical
               job: headscale
             exp_annotations:
-              summary: "Prometheus scrapes no Headscale in the job headscale"
-              description: "Every other Headscale alert is blind. The scrape job was removed or finds no target, or the rules were generated for the wrong --job."
+              summary: "Prometheus gets no Headscale metrics from the job headscale"
+              description: "Every other Headscale alert is blind. The scrape job is gone or finds no target, or the rules were generated for another --job or another version of Headscale."
 
-  - name: a node waits minutes for a change
+  - name: the job is scraped but is no Headscale these rules know
+    interval: 1m
+    input_series:
+      - series: 'up{instance="hs:9090", job="headscale"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HeadscaleMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: headscale
+            exp_annotations:
+              summary: "Prometheus gets no Headscale metrics from the job headscale"
+              description: "Every other Headscale alert is blind. The scrape job is gone or finds no target, or the rules were generated for another --job or another version of Headscale."
+
+  - name: a server that is down is not missing
+    interval: 1m
+    input_series:
+      - series: 'up{instance="hs:9090", job="headscale"}'
+        values: "1x5 0x25"
+      - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
+        values: "0x5 _x25"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HeadscaleMissing
+        exp_alerts: []
+
+  - name: the database is gone
+    interval: 1m
+    input_series:
+      - series: 'up{instance="hs:9090", job="headscale"}'
+        values: "1x30"
+      - series: 'http_requests_total{endpoint="GET /health", status="200", instance="hs:9090", job="headscale"}'
+        values: "0+4x5 20x25"
+      - series: 'http_requests_total{endpoint="GET /health", status="500", instance="hs:9090", job="headscale"}'
+        values: "_x5 1+4x25"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HeadscaleUnhealthy
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HeadscaleUnhealthy
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: hs:9090
+              job: headscale
+            exp_annotations:
+              summary: "Headscale on hs:9090 fails its health check"
+              description: 'Headscale cannot reach its database: logins and changes fail. Seen only when something probes /health. Dashboard: "Errors by endpoint".'
+      - eval_time: 20m
+        alertname: HeadscaleDown
+        exp_alerts: []
+
+  - name: a health check fails now and then
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{endpoint="GET /health", status="200", instance="hs:9090", job="headscale"}'
+        values: "0+4x40"
+      - series: 'http_requests_total{endpoint="GET /health", status="500", instance="hs:9090", job="headscale"}'
+        values: "0+0.5x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleUnhealthy
+        exp_alerts: []
+
+  - name: nobody gets changes
     interval: 1m
     input_series:
       - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
         values: "0x10 120x20"
+      - series: 'headscale_node_update_delay_seconds_count{instance="hs:9090", job="headscale"}'
+        values: "0+5x10 50x20"
     alert_rule_test:
       - eval_time: 12m
         alertname: HeadscaleUpdatesStalled
         exp_alerts: []
-      - eval_time: 20m
+      - eval_time: 25m
         alertname: HeadscaleUpdatesStalled
         exp_alerts:
           - exp_labels:
@@ -65,17 +136,57 @@ tests:
               instance: hs:9090
               job: headscale
             exp_annotations:
+              summary: "No node on hs:9090 gets changes; one has waited 2m 0s"
+              description: 'New devices, routes and policy changes do not arrive. Update delay shows nothing then, as nothing is delivered. Look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
+      - eval_time: 25m
+        alertname: HeadscaleNodeWaiting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+            exp_annotations:
               summary: "A node on hs:9090 has waited 2m 0s for a change"
-              description: 'Changes stop reaching connected nodes: new devices, routes and policy changes do not arrive. Update delay shows nothing then, as nothing is delivered. Look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
+              description: 'At least one connected node is behind. Often its own link: it takes changes slower than they come. If it stays, look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
+
+  - name: one slow node waits while the others are served
+    interval: 1m
+    input_series:
+      - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
+        values: "0x10 120x20"
+      - series: 'headscale_node_update_delay_seconds_count{instance="hs:9090", job="headscale"}'
+        values: "0+5x40"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: HeadscaleNodeWaiting
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: HeadscaleUpdatesStalled
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: HeadscaleNodeWaiting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+            exp_annotations:
+              summary: "A node on hs:9090 has waited 2m 0s for a change"
+              description: 'At least one connected node is behind. Often its own link: it takes changes slower than they come. If it stays, look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
 
   - name: changes wait a few seconds
     interval: 1m
     input_series:
       - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
         values: "3x40"
+      - series: 'headscale_node_update_delay_seconds_count{instance="hs:9090", job="headscale"}'
+        values: "50x40"
     alert_rule_test:
       - eval_time: 30m
         alertname: HeadscaleUpdatesStalled
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: HeadscaleNodeWaiting
         exp_alerts: []
 
   - name: a sixth of updates take over 5 seconds
@@ -97,8 +208,30 @@ tests:
               instance: hs:9090
               job: headscale
             exp_annotations:
-              summary: "16.67% of updates on hs:9090 take over 5s"
-              description: 'New devices, routes and policy changes reach nodes late. All nodes slow: look for a full CPU, a write backlog or a slow map build. A few: clients on slow links draining their streams. Dashboard: "Update delay".'
+              summary: "Only 83.33% of updates on hs:9090 arrive within 5s"
+              description: 'New devices, routes and policy changes reach nodes late. All nodes slow: look for a full CPU, slow writes or a slow map build. A few: clients on slow links draining their streams. Dashboard: "Update delay".'
+
+  - name: exactly a twentieth of updates take over 5 seconds
+    interval: 1m
+    input_series:
+      - series: 'headscale_node_update_delay_seconds_bucket{le="5.0", instance="hs:9090", job="headscale"}'
+        values: "0+57x40"
+      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
+        values: "0+60x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleUpdatesSlow
+        exp_alerts: []
+
+  - name: without the 5 second bucket nothing is known
+    interval: 1m
+    input_series:
+      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
+        values: "0+60x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleUpdatesSlow
+        exp_alerts: []
 
   - name: updates under 5 seconds
     interval: 1m
@@ -136,7 +269,19 @@ tests:
               job: headscale
             exp_annotations:
               summary: "Headscale on hs:9090 fails 10% of HTTP requests"
-              description: 'Requests are answered 5xx. Each one has an error line in the log with its request ID; Errors by endpoint names the route. Dashboard: "API errors".'
+              description: 'Requests are answered 5xx. Errors by endpoint names the route; the request log, at level info, has path, status and request ID. Dashboard: "API errors".'
+
+  - name: clients that hung up are no errors
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{endpoint="POST /machine/register", status="200", instance="hs:9090", job="headscale"}'
+        values: "0+1x40"
+      - series: 'http_requests_total{endpoint="GET /oidc/callback", status="502", client_aborted="true", instance="hs:9090", job="headscale"}'
+        values: "0+5x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
 
   - name: a single failed request is no alert
     interval: 1m
@@ -170,7 +315,7 @@ tests:
       - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
         values: "0+5x40"
       - series: 'headscale_register_requests_total{kind="authkey", result="refused", instance="hs:9090", job="headscale"}'
-        values: "0+20x40"
+        values: "0+2000x40"
     alert_rule_test:
       - eval_time: 10m
         alertname: HeadscaleLoginErrors
@@ -182,8 +327,60 @@ tests:
               severity: warning
               instance: hs:9090
               job: headscale
+              kind: authkey
             exp_annotations:
-              summary: "Headscale on hs:9090 fails 11.11% of logins"
+              summary: "Headscale on hs:9090 fails 20% of authkey requests"
+              description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
+
+  - name: refreshes do not hide that every new login fails
+    interval: 1m
+    input_series:
+      - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
+        values: "0+5x40"
+      - series: 'headscale_register_requests_total{kind="refresh", result="ok", instance="hs:9090", job="headscale"}'
+        values: "0+1000x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleLoginErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+              kind: authkey
+            exp_annotations:
+              summary: "Headscale on hs:9090 fails 100% of authkey requests"
+              description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
+
+  - name: logins fail in bursts, with quiet between
+    interval: 1m
+    input_series:
+      - series: 'headscale_register_requests_total{kind="authkey", result="ok", instance="hs:9090", job="headscale"}'
+        values: "0x70"
+      - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
+        values: "0x5 4x5 8x5 12x5 16x5 20x5 24x5 28x5 32x5 36x5 40x5"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: HeadscaleLoginErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+              kind: authkey
+            exp_annotations:
+              summary: "Headscale on hs:9090 fails 100% of authkey requests"
+              description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
+      - eval_time: 70m
+        alertname: HeadscaleLoginErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+              kind: authkey
+            exp_annotations:
+              summary: "Headscale on hs:9090 fails 100% of authkey requests"
               description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
 
   - name: refused logins are no errors
@@ -198,18 +395,16 @@ tests:
         alertname: HeadscaleLoginErrors
         exp_alerts: []
 
-  - name: the OIDC provider does not answer
+  - name: three OIDC logins fail on a quiet server
     interval: 1m
     input_series:
-      - series: 'http_requests_total{endpoint="GET /oidc/callback", status="502", instance="hs:9090", job="headscale"}'
-        values: "0x5 1+1x40"
-      - series: 'http_requests_total{endpoint="POST /machine/register", status="200", instance="hs:9090", job="headscale"}'
-        values: "0+6000x45"
+      - series: 'headscale_oidc_login_errors_total{instance="hs:9090", job="headscale"}'
+        values: "0x5 3x40"
     alert_rule_test:
-      - eval_time: 10m
+      - eval_time: 4m
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
-      - eval_time: 30m
+      - eval_time: 8m
         alertname: HeadscaleOIDCErrors
         exp_alerts:
           - exp_labels:
@@ -218,33 +413,37 @@ tests:
               job: headscale
             exp_annotations:
               summary: "OIDC logins fail on hs:9090"
-              description: 'Users come back from the OIDC provider, but Headscale cannot finish their login: the provider does not answer or refuses the client ID and secret, or the user cannot be saved. The log has the cause. Dashboard: "Errors by endpoint".'
-      - eval_time: 30m
-        alertname: HeadscaleServerErrors
-        exp_alerts: []
-
-  - name: users who may not log in are no OIDC errors
-    interval: 1m
-    input_series:
-      - series: 'http_requests_total{endpoint="GET /oidc/callback", status="403", instance="hs:9090", job="headscale"}'
-        values: "0+5x40"
-    alert_rule_test:
+              description: 'Users come back from the OIDC provider, but Headscale cannot finish their login: the provider does not answer, refuses the client ID and secret or sends a bad token, or the user or node cannot be saved. The log has the cause. Dashboard: "Logins".'
       - eval_time: 30m
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
 
-  - name: writes wait for seconds
+  - name: two failed OIDC logins are no alert
     interval: 1m
     input_series:
-      - series: 'headscale_nodestore_queue_depth{instance="hs:9090", job="headscale"}'
-        values: "0x10 40x30"
-      - series: 'headscale_nodestore_batch_size_sum{instance="hs:9090", job="headscale"}'
-        values: "0+600x40"
+      - series: 'headscale_oidc_login_errors_total{instance="hs:9090", job="headscale"}'
+        values: "0x5 2x40"
     alert_rule_test:
-      - eval_time: 15m
+      - eval_time: 8m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+
+  - name: writes take seconds
+    interval: 1m
+    input_series:
+      - series: 'headscale_nodestore_operation_duration_seconds_sum{operation="put", instance="hs:9090", job="headscale"}'
+        values: "0+1800x40"
+      - series: 'headscale_nodestore_operation_duration_seconds_count{operation="put", instance="hs:9090", job="headscale"}'
+        values: "0+600x40"
+      - series: 'headscale_nodestore_operation_duration_seconds_sum{operation="get", instance="hs:9090", job="headscale"}'
+        values: "0+1x40"
+      - series: 'headscale_nodestore_operation_duration_seconds_count{operation="get", instance="hs:9090", job="headscale"}'
+        values: "0+60000x40"
+    alert_rule_test:
+      - eval_time: 9m
         alertname: HeadscaleWritesSlow
         exp_alerts: []
-      - eval_time: 30m
+      - eval_time: 20m
         alertname: HeadscaleWritesSlow
         exp_alerts:
           - exp_labels:
@@ -252,52 +451,66 @@ tests:
               instance: hs:9090
               job: headscale
             exp_annotations:
-              summary: "Node store writes on hs:9090 wait 4s"
-              description: 'Logins and node changes wait for the in-memory node store, which rebuilds its snapshot for each batch of writes. Look for a full CPU or a slow snapshot build in Write path time; +Inf is a store that applies nothing, so take the goroutine dump at /debug/pprof/goroutine. Dashboard: "Write backlog".'
+              summary: "Node store writes on hs:9090 take 3s"
+              description: 'Logins and node changes wait for the in-memory node store, which rebuilds its snapshot for each batch of writes. Look for a full CPU, or a slow snapshot build in Write path time. Dashboard: "Write time".'
 
   - name: the node store applies nothing
     interval: 1m
     input_series:
       - series: 'headscale_nodestore_queue_depth{instance="hs:9090", job="headscale"}'
         values: "0x10 3x30"
-      - series: 'headscale_nodestore_batch_size_sum{instance="hs:9090", job="headscale"}'
+      - series: 'headscale_nodestore_batch_size_count{instance="hs:9090", job="headscale"}'
         values: "0+60x10 600x30"
     alert_rule_test:
       - eval_time: 15m
-        alertname: HeadscaleWritesSlow
+        alertname: HeadscaleWritesStuck
         exp_alerts: []
-      - eval_time: 35m
-        alertname: HeadscaleWritesSlow
+      - eval_time: 25m
+        alertname: HeadscaleWritesStuck
         exp_alerts:
           - exp_labels:
-              severity: warning
+              severity: critical
               instance: hs:9090
               job: headscale
             exp_annotations:
-              summary: "Node store writes on hs:9090 wait +Inf"
-              description: 'Logins and node changes wait for the in-memory node store, which rebuilds its snapshot for each batch of writes. Look for a full CPU or a slow snapshot build in Write path time; +Inf is a store that applies nothing, so take the goroutine dump at /debug/pprof/goroutine. Dashboard: "Write backlog".'
+              summary: "The node store on hs:9090 applies no writes"
+              description: 'Logins and node changes hang. Take the goroutine dump at /debug/pprof/goroutine, then restart Headscale. Dashboard: "Queue and batch size".'
 
-  - name: many writers wait for one healthy batch
+  - name: many writers wait for healthy batches
     interval: 1m
     input_series:
       - series: 'headscale_nodestore_queue_depth{instance="hs:9090", job="headscale"}'
         values: "40x40"
-      - series: 'headscale_nodestore_batch_size_sum{instance="hs:9090", job="headscale"}'
+      - series: 'headscale_nodestore_batch_size_count{instance="hs:9090", job="headscale"}'
+        values: "0+120x40"
+      - series: 'headscale_nodestore_operation_duration_seconds_sum{operation="put", instance="hs:9090", job="headscale"}'
+        values: "0+2400x40"
+      - series: 'headscale_nodestore_operation_duration_seconds_count{operation="put", instance="hs:9090", job="headscale"}'
         values: "0+4800x40"
     alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleWritesStuck
+        exp_alerts: []
       - eval_time: 30m
         alertname: HeadscaleWritesSlow
         exp_alerts: []
 
-  - name: a reconnect wave queues writes for a few minutes
+  - name: a write waits at every scrape
     interval: 1m
     input_series:
       - series: 'headscale_nodestore_queue_depth{instance="hs:9090", job="headscale"}'
-        values: "0x10 40x5 0x30"
-      - series: 'headscale_nodestore_batch_size_sum{instance="hs:9090", job="headscale"}'
-        values: "0+600x45"
+        values: "1x40"
+      - series: 'headscale_nodestore_batch_size_count{instance="hs:9090", job="headscale"}'
+        values: "0+1x40"
+      - series: 'headscale_nodestore_operation_duration_seconds_sum{operation="update", instance="hs:9090", job="headscale"}'
+        values: "0+0.5x40"
+      - series: 'headscale_nodestore_operation_duration_seconds_count{operation="update", instance="hs:9090", job="headscale"}'
+        values: "0+1x40"
     alert_rule_test:
-      - eval_time: 20m
+      - eval_time: 30m
+        alertname: HeadscaleWritesStuck
+        exp_alerts: []
+      - eval_time: 30m
         alertname: HeadscaleWritesSlow
         exp_alerts: []
 

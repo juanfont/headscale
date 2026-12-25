@@ -2,8 +2,10 @@ package servertest_test
 
 import (
 	"encoding/json"
+	"net/http"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +23,23 @@ import (
 func TestGrafanaDashboardMetricsExist(t *testing.T) {
 	h := servertest.NewHarness(t, 2)
 	h.WaitForMeshComplete(t, 10*time.Second)
+	requireConnected(t, 2)
 	h.Client(1).Disconnect(t)
+	requireConnected(t, 1)
+
+	for _, probe := range []string{"/health", "/ready"} {
+		req, err := http.NewRequestWithContext(
+			t.Context(),
+			http.MethodGet,
+			h.Server.URL+probe,
+			nil,
+		)
+		require.NoError(t, err)
+
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+	}
 
 	// Exported only after events this harness does not cause.
 	eventOnly := map[string]string{
@@ -54,9 +72,34 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 		require.NoError(c, err)
 
 		exported := map[string]bool{}
+		endpoints := map[string]bool{}
+		bounds := map[float64]bool{}
+
 		for _, f := range families {
 			exported[f.GetName()] = true
+
+			for _, m := range f.GetMetric() {
+				for _, l := range m.GetLabel() {
+					if l.GetName() == "endpoint" {
+						endpoints[l.GetValue()] = true
+					}
+				}
+
+				if f.GetName() == "headscale_node_update_delay_seconds" {
+					for _, b := range m.GetHistogram().GetBucket() {
+						bounds[b.GetUpperBound()] = true
+					}
+				}
+			}
 		}
+
+		// A route or bucket renamed in the server leaves these selectors
+		// without a match, which the metric names do not show.
+		for _, e := range selectedEndpoints(t, b, rules...) {
+			assert.Contains(c, endpoints, e, "a query selects a route nothing serves")
+		}
+
+		assert.Contains(c, bounds, 5.0, "HeadscaleUpdatesSlow reads this bucket")
 
 		for name := range used {
 			// The Host row reads node_exporter, a separate target. The
@@ -87,6 +130,46 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 	}
 }
 
+func requireConnected(t *testing.T, want float64) {
+	t.Helper()
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		families, err := prometheus.DefaultGatherer.Gather()
+		require.NoError(c, err)
+
+		for _, f := range families {
+			if f.GetName() == "headscale_nodes_connected" {
+				assert.InDelta(c, want, f.GetMetric()[0].GetGauge().GetValue(), 0)
+			}
+		}
+	}, 10*time.Second, 50*time.Millisecond)
+}
+
+// selectedEndpoints is every route a query names in full. Left out are
+// patterns, and the WebSocket upgrade of browser clients, which this harness
+// has none of.
+func selectedEndpoints(t *testing.T, b []byte, extra ...string) []string {
+	t.Helper()
+
+	selector := regexp.MustCompile(`endpoint(?:=|!=|=~|!~)"([^"]*)"`)
+
+	var out []string
+
+	for _, e := range expressions(t, b, extra...) {
+		for _, m := range selector.FindAllStringSubmatch(e, -1) {
+			for route := range strings.SplitSeq(m[1], "|") {
+				if route != "GET /ts2021" && !strings.Contains(route, "*") {
+					out = append(out, route)
+				}
+			}
+		}
+	}
+
+	require.NotEmpty(t, out)
+
+	return out
+}
+
 // histogram is the family of a histogram's series.
 func histogram(series string) string {
 	for _, suffix := range []string{"_bucket", "_sum", "_count"} {
@@ -98,12 +181,11 @@ func histogram(series string) string {
 	return series
 }
 
-// dashboardMetrics is every metric family a query of the dashboard, or
-// one of the extra expressions, reads.
-func dashboardMetrics(t *testing.T, b []byte, extra ...string) map[string]bool {
+// expressions is every query of the dashboard b, and extra.
+func expressions(t *testing.T, b []byte, extra ...string) []string {
 	t.Helper()
 
-	exprs := extra
+	exprs := slices.Clone(extra)
 
 	var walk func(any)
 
@@ -128,11 +210,19 @@ func dashboardMetrics(t *testing.T, b []byte, extra ...string) map[string]bool {
 	require.NoError(t, json.Unmarshal(b, &d))
 	walk(d)
 
+	return exprs
+}
+
+// dashboardMetrics is every metric family a query of the dashboard, or
+// one of the extra expressions, reads.
+func dashboardMetrics(t *testing.T, b []byte, extra ...string) map[string]bool {
+	t.Helper()
+
 	// Every query in the generator writes its metric with a selector.
 	name := regexp.MustCompile(`([a-zA-Z_:][a-zA-Z0-9_:]*)\{`)
 	used := map[string]bool{}
 
-	for _, e := range exprs {
+	for _, e := range expressions(t, b, extra...) {
 		for _, m := range name.FindAllStringSubmatch(e, -1) {
 			used[m[1]] = true
 		}

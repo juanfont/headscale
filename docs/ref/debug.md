@@ -127,7 +127,7 @@ paths, including statsviz. `/metrics` accepts any Host.
 
 Headscale makes a [Grafana](https://grafana.com) dashboard for its metrics. The top answers two questions: what do
 users feel (how fast changes reach nodes, whether logins and the API work), and how much headroom is left (CPU, memory,
-file descriptors, the write backlog). Below it, the capacity row shows what each connected node costs, to size the server.
+file descriptors, the time a write takes). Below it, the capacity row shows what each connected node costs, to size the server.
 The rows further down are for finding why: map updates, sessions, HTTP, the node store, the process, the Go runtime and
 the host, from [node_exporter](https://github.com/prometheus/node_exporter).
 
@@ -161,6 +161,10 @@ The dashboard's Alerts panel shows the rules that fire. Give the scrape job of y
 ```console
 headscale generate prometheus-rules --job headscale > headscale.rules.yaml
 ```
+
+`HeadscaleMissing` fires when the whole job gives no metrics. When only one of several servers leaves the job, as with
+service discovery, no rule can tell whether you removed it on purpose. `HeadscaleUnhealthy` needs something that probes
+`/health`, such as a load balancer.
 
 Load the file with `rule_files` in the Prometheus configuration. The rules for the job `headscale` are also
 [here](prometheus-rules.yaml). With Nix, the flake makes the file for a job:

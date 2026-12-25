@@ -12,9 +12,9 @@ import (
 
 // Limits shared by the alert rules and the panels that chart them.
 const (
-	// Seconds a node store write may wait in a queue that never empties.
-	// Above tuning.node_store_batch_timeout, which a healthy write waits.
-	writeWaitLimit = 2
+	// Seconds a node store write may take on average. Above
+	// tuning.node_store_batch_timeout, which a healthy write waits.
+	writeTimeLimit = 2
 	// Open file descriptors over the limit.
 	fdLimit = 0.8
 	// CPU used over GOMAXPROCS.
@@ -25,7 +25,8 @@ const (
 	// Share of updates that may take longer than updateDelayLimit: p95.
 	slowUpdateLimit = 0.05
 	// Seconds the oldest undelivered change may wait. Far above any
-	// healthy delay: a client that stops draining is dropped in seconds.
+	// healthy delay. A client that stops draining is dropped in seconds; one
+	// that drains slower than changes come is not.
 	stalledLimit = 60
 	// Share of requests or logins Headscale may fail.
 	serverErrorLimit = 0.05
@@ -34,6 +35,20 @@ const (
 // alertWin replaces the dashboard's rate window: a rule has no step to
 // follow.
 const alertWin = "[5m]"
+
+// errorWin is the window of the rules that count errors, for the share and
+// the count alike. Longer than their hold, so a quiet minute between bursts
+// does not reset it.
+const errorWin = "[15m]"
+
+// over is expr with win for its rate window.
+func over(win, expr string) string {
+	return strings.ReplaceAll(expr, rateWin, win)
+}
+
+const health = `endpoint="GET /health"`
+
+var oldestWaiting = metric("headscale_node_update_oldest_waiting_seconds")
 
 // Rule is a Prometheus alerting rule. Panel is the title of the panel
 // that charts what the rule watches, if one does.
@@ -70,90 +85,123 @@ var rules = []Rule{
 		),
 	},
 	{
-		// A target that is gone has no up series to compare with 0.
-		Alert:  "HeadscaleMissing",
-		Expr:   "absent(" + metric("up") + ")",
+		// Watches a metric of Headscale's, not only up: a wrong job, or a
+		// version without these metrics, would leave every rule silent.
+		Alert: "HeadscaleMissing",
+		Expr: "absent(" + metric("headscale_node_update_oldest_waiting_seconds") +
+			") unless on (job) " + metric("up") + " == 0",
 		For:    "5m",
 		Labels: critical,
 		Annotations: about(
-			"Prometheus scrapes no Headscale in the job {{ $labels.job }}",
-			"Every other Headscale alert is blind. The scrape job was removed "+
-				"or finds no target, or the rules were generated for the "+
-				"wrong --job.",
+			"Prometheus gets no Headscale metrics from the job {{ $labels.job }}",
+			"Every other Headscale alert is blind. The scrape job is gone or "+
+				"finds no target, or the rules were generated for another "+
+				"--job or another version of Headscale.",
 		),
 	},
 	{
-		Alert: "HeadscaleUpdatesStalled",
-		Expr: metric(
-			"headscale_node_update_oldest_waiting_seconds",
-		) + " > " + num(
-			stalledLimit,
-		),
+		// up says nothing of the database: the metrics listener answers
+		// without it.
+		Alert: "HeadscaleUnhealthy",
+		Expr: share(
+			rate("job, instance", "http_requests_total", health, `status=~"5.."`),
+			rate("job, instance", "http_requests_total", health),
+		) + " > 0.5",
 		For:    "5m",
 		Labels: critical,
 		Annotations: about(
-			"A node on {{ $labels.instance }} has waited {{ $value | humanizeDuration }} for a change",
-			"Changes stop reaching connected nodes: new devices, routes and "+
-				"policy changes do not arrive. Update delay shows nothing "+
-				"then, as nothing is delivered. Look for a stuck worker in "+
-				"the goroutine dump at /debug/pprof/goroutine.",
+			"Headscale on {{ $labels.instance }} fails its health check",
+			"Headscale cannot reach its database: logins and changes fail. "+
+				"Seen only when something probes /health.",
+		),
+		Panel: "Errors by endpoint",
+	},
+	{
+		Alert: "HeadscaleUpdatesStalled",
+		Expr: oldestWaiting + " > " + num(stalledLimit) + " and on (job, instance) " +
+			rate("job, instance", "headscale_node_update_delay_seconds_count") + " == 0",
+		For:    "5m",
+		Labels: critical,
+		Annotations: about(
+			"No node on {{ $labels.instance }} gets changes; one has waited {{ $value | humanizeDuration }}",
+			"New devices, routes and policy changes do not arrive. Update "+
+				"delay shows nothing then, as nothing is delivered. Look for a "+
+				"stuck worker in the goroutine dump at /debug/pprof/goroutine.",
 		),
 		Panel: "Update delay",
 	},
 	{
+		Alert:  "HeadscaleNodeWaiting",
+		Expr:   oldestWaiting + " > " + num(stalledLimit),
+		For:    "5m",
+		Labels: warning,
+		Annotations: about(
+			"A node on {{ $labels.instance }} has waited {{ $value | humanizeDuration }} for a change",
+			"At least one connected node is behind. Often its own link: it "+
+				"takes changes slower than they come. If it stays, look for a "+
+				"stuck worker in the goroutine dump at /debug/pprof/goroutine.",
+		),
+		Panel: "Update delay",
+	},
+	{
+		// Compares the fast share: 1 minus it rounds to just over the limit
+		// at the limit. Without the bucket there is no answer, not "all slow".
 		Alert: "HeadscaleUpdatesSlow",
-		Expr: "1 - " + share(
-			rate(
-				"job, instance",
-				"headscale_node_update_delay_seconds_bucket",
-				`le=~"`+num(updateDelayLimit)+`|`+num(updateDelayLimit)+`.0"`,
-			),
-			rate(
-				"job, instance",
-				"headscale_node_update_delay_seconds_bucket",
-				`le="+Inf"`,
-			),
-		) + " > " + num(slowUpdateLimit),
+		Expr: rate(
+			"job, instance",
+			"headscale_node_update_delay_seconds_bucket",
+			`le=~"`+num(updateDelayLimit)+`|`+num(updateDelayLimit)+`.0"`,
+		) + " / " + rate(
+			"job, instance",
+			"headscale_node_update_delay_seconds_bucket",
+			`le="+Inf"`,
+		) + " < " + num(1-slowUpdateLimit),
 		For:    "10m",
 		Labels: warning,
 		Annotations: about(
-			"{{ $value | humanizePercentage }} of updates on {{ $labels.instance }} take over "+
+			"Only {{ $value | humanizePercentage }} of updates on {{ $labels.instance }} arrive within "+
 				num(
 					updateDelayLimit,
 				)+"s",
 			"New devices, routes and policy changes reach nodes late. All "+
-				"nodes slow: look for a full CPU, a write backlog or a slow "+
-				"map build. A few: clients on slow links draining their "+
-				"streams.",
+				"nodes slow: look for a full CPU, slow writes or a slow map "+
+				"build. A few: clients on slow links draining their streams.",
 		),
 		Panel: "Update delay",
 	},
 	{
 		Alert: "HeadscaleServerErrors",
-		Expr: apiErrors("job, instance") + " > " + num(serverErrorLimit) +
-			" and " + sumBy("job, instance", "increase("+
-			metric("http_requests_total", served, serverError)+"[10m])") + " >= 5",
+		Expr: over(errorWin, apiErrors("job, instance")+" > "+num(serverErrorLimit)+
+			" and "+increase(
+			"job, instance",
+			"http_requests_total",
+			served,
+			answered,
+			serverError,
+		)+" >= 5"),
 		For:    "10m",
 		Labels: warning,
 		Annotations: about(
 			"Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of HTTP requests",
-			"Requests are answered 5xx. Each one has an error line in the "+
-				"log with its request ID; Errors by endpoint names the route.",
+			"Requests are answered 5xx. Errors by endpoint names the route; "+
+				"the request log, at level info, has path, status and request ID.",
 		),
 		Panel: "API errors",
 	},
 	{
+		// Per kind: key refreshes, the bulk, would hide that every new
+		// login fails.
 		Alert: "HeadscaleLoginErrors",
-		Expr: loginErrors("job, instance") + " > " + num(serverErrorLimit) +
-			" and " + sumBy("job, instance", "increase("+
-			metric(
-				"headscale_register_requests_total",
-				`result="error"`,
-			)+"[15m])") + " >= 3",
+		Expr: over(errorWin, loginErrors("job, instance, kind")+" > "+
+			num(serverErrorLimit)+" and "+increase(
+			"job, instance, kind",
+			"headscale_register_requests_total",
+			`result="error"`,
+		)+" >= 3"),
 		For:    "10m",
 		Labels: warning,
 		Annotations: about(
-			"Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of logins",
+			"Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of {{ $labels.kind }} requests",
 			"Logins, auth keys or key refreshes fail inside Headscale, often "+
 				"the database. The client sees an error; the log has the cause.",
 		),
@@ -161,39 +209,48 @@ var rules = []Rule{
 	},
 	{
 		// The node only sees its login time out, so these are missing from
-		// headscale_register_requests_total.
+		// headscale_register_requests_total. The count is its own hold.
 		Alert: "HeadscaleOIDCErrors",
-		Expr: sumBy("job, instance", "increase("+
-			metric(
-				"http_requests_total",
-				`endpoint="GET /oidc/callback"`,
-				serverError,
-			)+"[15m])") + " >= 3",
-		For:    "10m",
+		Expr: over(errorWin, increase(
+			"job, instance",
+			"headscale_oidc_login_errors_total",
+		)+" >= 3"),
 		Labels: warning,
 		Annotations: about(
 			"OIDC logins fail on {{ $labels.instance }}",
 			"Users come back from the OIDC provider, but Headscale cannot "+
-				"finish their login: the provider does not answer or refuses "+
-				"the client ID and secret, or the user cannot be saved. The "+
-				"log has the cause.",
+				"finish their login: the provider does not answer, refuses "+
+				"the client ID and secret or sends a bad token, or the user or "+
+				"node cannot be saved. The log has the cause.",
 		),
-		Panel: "Errors by endpoint",
+		Panel: "Logins",
+	},
+	{
+		Alert: "HeadscaleWritesStuck",
+		Expr: "min_over_time(" + metric("headscale_nodestore_queue_depth") + rateWin +
+			") > 0 and rate(" + metric("headscale_nodestore_batch_size_count") +
+			rateWin + ") == 0",
+		For:    "5m",
+		Labels: critical,
+		Annotations: about(
+			"The node store on {{ $labels.instance }} applies no writes",
+			"Logins and node changes hang. Take the goroutine dump at "+
+				"/debug/pprof/goroutine, then restart Headscale.",
+		),
+		Panel: "Queue and batch size",
 	},
 	{
 		Alert:  "HeadscaleWritesSlow",
-		Expr:   writeWait + " > " + num(writeWaitLimit),
+		Expr:   writeTime("job, instance") + " > " + num(writeTimeLimit),
 		For:    "10m",
 		Labels: warning,
 		Annotations: about(
-			"Node store writes on {{ $labels.instance }} wait {{ $value | humanizeDuration }}",
+			"Node store writes on {{ $labels.instance }} take {{ $value | humanizeDuration }}",
 			"Logins and node changes wait for the in-memory node store, which "+
 				"rebuilds its snapshot for each batch of writes. Look for a "+
-				"full CPU or a slow snapshot build in Write path time; +Inf "+
-				"is a store that applies nothing, so take the goroutine dump "+
-				"at /debug/pprof/goroutine.",
+				"full CPU, or a slow snapshot build in Write path time.",
 		),
-		Panel: "Write backlog",
+		Panel: "Write time",
 	},
 	{
 		Alert:  "HeadscaleFileDescriptors",
