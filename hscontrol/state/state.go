@@ -821,10 +821,14 @@ func (s *State) DERPMap() tailcfg.DERPMapView {
 // [State.CreateLocalUser], which checks its texts.
 func (s *State) CreateUser(user types.User) (*types.User, change.Change, error) {
 	s.userUpdateMu.Lock()
-	err := s.db.DB.Save(&user).Error
+	saved, err := hsdb.Write(s.db.DB, func(tx *gorm.DB) (*types.User, error) {
+		return &user, tx.Save(&user).Error
+	})
 	s.userUpdateMu.Unlock()
 
 	if err != nil {
+		s.userWriteUnanswered(saved)
+
 		return nil, change.Change{}, fmt.Errorf("creating user: %w", err)
 	}
 
@@ -848,10 +852,21 @@ func (s *State) CreateLocalUser(user types.User) (*types.User, change.Change, er
 		return hsdb.CreateUser(tx, user)
 	})
 	if err != nil {
+		s.userWriteUnanswered(created)
+
 		return nil, change.Change{}, err
 	}
 
 	return s.userCreated(*created)
+}
+
+// userWriteUnanswered marks the policy users stale after a user write whose
+// statements ran, as [hsdb.Write] returns what fn gave, and whose COMMIT
+// failed: it may have landed, and [State.CatchUpPolicyUsers] reads whether.
+func (s *State) userWriteUnanswered(written *types.User) {
+	if written != nil {
+		s.policyUsersStale.Store(true)
+	}
 }
 
 // userCreated brings the policy up to a user that was just stored.
@@ -930,6 +945,8 @@ func (s *State) updateUser(
 		return user, nil
 	})
 	if err != nil {
+		s.userWriteUnanswered(user)
+
 		return nil, change.Change{}, err
 	}
 
