@@ -126,14 +126,13 @@ A tester moves from one alpha or beta to the next. The block tells them what cha
 
 ## Next version
 
-From the first pre-release of a minor version, the release branch takes cherry-picks only. Work for the next minor version goes on `main` at the same time, so `main` holds two sections.
+From the first pre-release of a minor version until its final release, `main` holds two sections: the release in progress and the next minor version.
 
 - Open `## <next minor>.0 (202x-xx-xx)` above the release section in the first commit on `main` after the first pre-release tag.
-- Put an entry in the release section only when its change is on the release branch.
-- Put every other entry in the next section.
-- Compare the next section with the release in progress, not with the last final release.
-- Move an entry when its change moves to the other release. Never keep it in both.
-- Ask the human where an entry goes when the PR does not say.
+- Put an entry in the release section only when the human wants its change in that release. Ask when the PR does not say.
+- Put every other entry in the next section. That section compares with the release in progress: a change to something the release ships is a new entry there, never an edit or a removal in the release section.
+- Before each release, compare the release section on `main` with the commits on the release branch. Move the entry of a change the branch lacks to the next section, and the entry of a picked change to the release section. Never keep an entry in both.
+- Copy only the release section to the release branch. The next section stays on `main`.
 
 ## Late PRs
 
