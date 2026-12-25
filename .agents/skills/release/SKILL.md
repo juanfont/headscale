@@ -47,6 +47,7 @@ The human owns the release. You prepare each step and ask before every step that
 - Changelog: the heading stays `## 0.30.0 (202x-xx-xx)`. No "Changes since" block.
 - Create the release branch at the commit.
 - Release text: the whole section.
+- Follow-up: add the empty "Changes since" block in the first commit on `main` after the tag.
 
 ## Later pre-release (beta.1, rc.1)
 
@@ -72,10 +73,10 @@ The human owns the release. You prepare each step and ask before every step that
 
 - Keep what GoReleaser wrote: "## Upgrade" and "## Changelog".
 - Put the tagged release notes first, then one `## Contributors` section immediately before `## Upgrade`. Keep credits out of `CHANGELOG.md`.
-- Copy the text from `CHANGELOG.md` at the tag. Do not rewrite it.
+- Copy the text from `CHANGELOG.md` at the tag. Do not rewrite it, except to fit the size limit below.
 - Use `gh release view <tag> --json body` and `gh release edit <tag> --notes-file <file>`.
 - Check the complete body against GitHub’s 125,000-character limit before writing the draft. When the text does not fit, remove the padding spaces from the table cells and shorten the dashes in the delimiter rows (`| --- | :---: |`) to three. Keep the alignment colons. Leave code blocks alone. The rendered text must not change.
-- If the body still exceeds the limit, replace the commit list under "## Changelog" with the compare link: `https://github.com/juanfont/headscale/compare/<base>...<tag>`. The base is the preceding pre-release of this minor. For a first pre-release or a final release, it is the latest patch of the previous minor. For a patch, it is the preceding patch.
+- If the body still exceeds the limit, replace the commit list under "## Changelog" with the compare link: `https://github.com/juanfont/headscale/compare/<base>...<tag>`. The base is the preceding tag of this minor. For a first pre-release or a final release, it is the latest stable tag of the previous minor.
 - If the body still exceeds the limit, attach the full list as `CONTRIBUTORS.md` and link it below the thank-you in place of the inline list. Check the link and size again. Never truncate the list.
 
 ## Contributors
@@ -93,7 +94,7 @@ Thank you to everyone who opened a pull request, wrote or co-authored a commit, 
 Choose the range for `git log <base>..<tag>` by release kind.
 
 - First pre-release and final release: use the merge base of the previous stable minor’s latest patch (or its initial release) and the target tag. The final credits the whole cycle, including all pre-releases.
-- Later pre-release: use the preceding pre-release of this minor. For example, `v0.30.0-alpha.1..v0.30.0-beta.1`. When that pre-release credited no contributors, start at the last pre-release of this minor that did. When none did, start at the merge base that a first pre-release uses. The range always ends at the tag you release.
+- Later pre-release: use the preceding pre-release of this minor. For example, `v0.30.0-beta.1..v0.30.0-beta.2`.
 - Patch: use the preceding stable tag on this release branch. Trace backports to the original PR and credit both the original work and the backport.
 
 Build the list from public evidence. Keep source links for review.
