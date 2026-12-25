@@ -73,21 +73,21 @@ The human owns the release. You prepare each step and ask before every step that
 ### Security updates
 
 - Read the Go release notes at `https://go.dev/doc/devel/release`. Use the newest patch of the branch's Go minor.
-- Change every Go pin together. Find them with `git grep -nF '<old version>'`. When the branch has `tools/bump`, `go run ./tools/bump verify` must pass.
+- Change every Go pin together. Find them with `git grep -nF '<old version>'`.
 - When the branch takes Go from nixpkgs and nixpkgs lacks that version, override `go` in the flake with the go.dev source tarball. Say why in one comment.
 - Update modules to the versions on `main` where they build on the branch. Some modules move only together: follow `tools/bump/AGENTS.md` on `main` and the notes in the branch's `go.mod`. Keep `tailscale.com` on the newest patch of the branch's Tailscale minor.
 - Leave out a module whose update pulls a newer `tailscale.com` minor. Say so in the PR.
 - Run `go run golang.org/x/vuln/cmd/govulncheck@latest -show verbose ./...`. Update each module that has a fix, indirect ones too. List the findings without a fix in the PR.
-- Run `go run ./cmd/vendorhash update` after each change of `go.mod` or `go.sum`.
+- Run `go run ./cmd/vendorhash update` after each change of `go.mod` or `go.sum`. Then, when the branch has `tools/bump`, run `go run ./tools/bump verify` and fix what it reports, except a newer Terraform provider.
 - Run the unit tests and `nix build`. Check the Go version of the binary with `go version <binary>`.
 
 ## Patch of an older minor (0.29.9 while 0.30 is in pre-release)
 
 - Use the skills and the tools of `main`. The release branch has old ones or none.
 - Tell the human which guards the branch's Release action and `.goreleaser.yml` run, and which they lack.
-- Run `tools/changelog-check.sh` and the guard of step 4 from a checkout of `main`, with the release branch as the working directory: `bash <main checkout>/tools/release-check.sh tag <tag>`.
+- Work in a checkout of the release branch, and take the scripts from a checkout of `main`. In step 4, put `<main checkout>/tools/release-check.sh` in place of the script path. Do the same for `tools/changelog-check.sh`.
 - The guard refuses the tag when a newer stable version is out, because `latest`, `stable` and the docs would move back. Stop and ask.
-- Run step 4 again before you publish. Then publish with `gh release edit <tag> --draft=false --latest`.
+- Publish with `gh release edit <tag> --draft=false --latest`. Look first at `git ls-remote --tags <remote>`: when a newer stable version came out after your tag, stop and ask.
 - Follow-up on `main`: put the section below the newer minor's section, above the previous patch of the same minor. Take what the patch shipped out of the newer minor's section, as the changelog skill says.
 
 ## Release text
