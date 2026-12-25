@@ -519,6 +519,46 @@ tests:
         alertname: HeadscaleLoginErrors
         exp_alerts: []
 
+  - name: a new target with fewer errors than the limits
+    # First scraped at 35s, then every 15s: off the evaluation, so increase
+    # extrapolates.
+    interval: 5s
+    input_series:
+      - series: 'http_requests_total{endpoint="POST /ts2021", status="500", instance="hs:9090", job="headscale"}'
+        values: "_x7 1 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4 _ _ 4"
+      - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
+        values: "_x7 0 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2"
+      - series: 'headscale_oidc_login_errors_total{instance="hs:9090", job="headscale"}'
+        values: "_x7 0 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2 _ _ 2"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HeadscaleServerErrors
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HeadscaleLoginErrors
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HeadscaleOIDCErrors
+        exp_alerts: []
+
   - name: three OIDC logins fail on a quiet server
     interval: 1m
     input_series:

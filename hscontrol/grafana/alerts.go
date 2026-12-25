@@ -38,8 +38,13 @@ const alertWin = "[5m]"
 
 // errorWin is the window of the rules that count errors, for the share and
 // the count alike. Long, so that a quiet server's rare failures add up. The
-// rules have no hold: it would start over whenever the count drops.
+// rules hold only for [errorHold]: a longer hold would start over whenever the
+// count drops.
 const errorWin = "[30m]"
+
+// errorHold outlasts the first evaluation of a new target, where increase
+// extrapolates two samples to more errors than there were.
+const errorHold = "1m"
 
 // over is expr with win for its rate window.
 func over(win, expr string) string {
@@ -190,6 +195,7 @@ var rules = []Rule{
 				serverError,
 			)+" >= 5",
 		),
+		For:    errorHold,
 		Labels: warning,
 		Annotations: about(
 			"Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of HTTP requests",
@@ -208,6 +214,7 @@ var rules = []Rule{
 			"headscale_register_requests_total",
 			`result="error"`,
 		)+" >= 3"),
+		For:    errorHold,
 		Labels: warning,
 		Annotations: about(
 			"Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of {{ $labels.kind }} requests",
@@ -224,6 +231,7 @@ var rules = []Rule{
 			"job, instance",
 			"headscale_oidc_login_errors_total",
 		)+" >= 3"),
+		For:    errorHold,
 		Labels: warning,
 		Annotations: about(
 			"OIDC logins fail on {{ $labels.instance }}",

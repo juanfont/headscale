@@ -161,8 +161,8 @@ func Build() (dashboard.Dashboard, error) {
 			Datasource(promDS()).
 			Enable(true).
 			IconColor("purple").
-			// Four steps, so a restart that costs a scrape still shows.
-			Expr("changes(" + metric("process_start_time_seconds") + "[4m]) > 0").
+			// Shows a restart that costs a scrape, up to one scrape in 2m.
+			Expr("changes(" + metric("process_start_time_seconds") + "[6m]) > 0").
 			Step("1m").
 			TitleFormat("Headscale restarted").
 			TextFormat("{{instance}}")).
