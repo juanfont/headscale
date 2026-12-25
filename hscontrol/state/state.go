@@ -339,11 +339,6 @@ type State struct {
 	// nothing.
 	persistMu sync.Mutex
 
-	// parted holds, by machine, the change of the nodes a login took a node
-	// key from, until the login returns it; see [State.publishParted].
-	partedMu sync.Mutex
-	parted   map[key.MachinePublic]change.Change
-
 	// userUpdateMu keeps committed user changes and cached copies in the same order.
 	userUpdateMu sync.RWMutex
 
@@ -4147,6 +4142,9 @@ type newNodeParams struct {
 
 	// Optional: Existing node for netinfo preservation
 	ExistingNodeForNetinfo types.NodeView
+
+	// Parted, if set, takes the change of the nodes the login parted.
+	Parted *change.Change
 }
 
 // authNodeUpdateParams contains parameters for updating an existing node during auth.
@@ -4167,6 +4165,8 @@ type authNodeUpdateParams struct {
 	RegisterMethod string
 	// Set true for tagged->user conversion. Affects RegisterMethod and expiry.
 	IsConvertFromTag bool
+	// Parted, if set, takes the change of the nodes the login parted.
+	Parted *change.Change
 }
 
 // sameOwner reports whether a and b have one owner: the same tag set for
@@ -4383,7 +4383,7 @@ func (s *State) applyAuthNodeUpdate(
 	s.publishAdmitted(siblings, err)
 
 	if err == nil {
-		s.publishParted(regData.MachineKey, parted)
+		setParted(params.Parted, s.publishParted(regData.MachineKey, parted))
 	}
 
 	if err != nil {
@@ -4405,15 +4405,16 @@ func (s *State) applyAuthNodeUpdate(
 }
 
 // publishParted gives the NodeStore the node keys a login's write gave the
-// nodes it took a node key from, and keeps their change for the login to
-// return: peers see the new key, and the nodes' sessions end as for a
-// replaced key. Such a node comes back only by its own login.
+// nodes it took a node key from, and returns their change: peers see the new
+// key, and the nodes' sessions end as for a replaced key. Such a node comes
+// back only by its own login. The change goes apart from the login's own: the
+// taker's session takes a change it made itself as about itself alone.
 func (s *State) publishParted(
 	machineKey key.MachinePublic,
 	parted map[types.NodeID]key.NodePublic,
-) {
+) change.Change {
 	if len(parted) == 0 {
-		return
+		return change.Change{}
 	}
 
 	updates := make(map[types.NodeID]UpdateNodeFunc, len(parted))
@@ -4436,26 +4437,14 @@ func (s *State) publishParted(
 			Msg("a login took the node key of this node; it has a new one")
 	}
 
-	s.partedMu.Lock()
-	defer s.partedMu.Unlock()
-
-	if s.parted == nil {
-		s.parted = make(map[key.MachinePublic]change.Change)
-	}
-
-	s.parted[machineKey] = s.parted[machineKey].Merge(c)
+	return c
 }
 
-// takeParted returns the change [State.publishParted] keeps for a login of
-// machineKey.
-func (s *State) takeParted(machineKey key.MachinePublic) change.Change {
-	s.partedMu.Lock()
-	defer s.partedMu.Unlock()
-
-	c := s.parted[machineKey]
-	delete(s.parted, machineKey)
-
-	return c
+// setParted stores c in dst, if dst is set.
+func setParted(dst *change.Change, c change.Change) {
+	if dst != nil {
+		*dst = c
+	}
 }
 
 // partDoubledNodeKeys gives every node that shares its node key with another,
@@ -4735,7 +4724,7 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 	// Add to [NodeStore] after database creates the ID
 	node := s.nodeStore.PutNode(nodeToRegister)
 	s.publishApproval(siblings, true)
-	s.publishParted(nodeToRegister.MachineKey, parted)
+	setParted(params.Parted, s.publishParted(nodeToRegister.MachineKey, parted))
 
 	if node.Valid() && node.GivenName() != nodeToRegister.GivenName {
 		fresh, err := s.persistNode(node)
@@ -4923,7 +4912,7 @@ func (s *State) HandleNodeFromAuthPath(
 	userID types.UserID,
 	expiry *time.Time,
 	registrationMethod string,
-) (types.NodeView, change.Change, error) {
+) (types.NodeView, []change.Change, error) {
 	nv, _, c, err := s.HandleNodeFromAuthPathBy(
 		context.Background(),
 		authID,
@@ -4952,12 +4941,12 @@ func (s *State) HandleNodeFromAuthPathBy(
 	userID types.UserID,
 	expiry *time.Time,
 	registrationMethod string,
-) (types.NodeView, types.UserView, change.Change, error) {
+) (types.NodeView, types.UserView, []change.Change, error) {
 	// An OIDC token's expiry arrives here without passing handleRegister.
 	if expiry != nil {
 		utc, err := types.ValidateExpiry(*expiry)
 		if err != nil {
-			return types.NodeView{}, types.UserView{}, change.Change{}, err
+			return types.NodeView{}, types.UserView{}, nil, err
 		}
 
 		expiry = &utc
@@ -4967,10 +4956,13 @@ func (s *State) HandleNodeFromAuthPathBy(
 	// waits for how it ends, and expiry decides it only if it fails.
 	regEntry, err := s.claimAuthRequest(ctx, authID, req)
 	if err != nil {
-		return types.NodeView{}, types.UserView{}, change.Change{}, err
+		return types.NodeView{}, types.UserView{}, nil, err
 	}
 
-	var by *types.User
+	var (
+		by     *types.User
+		parted change.Change
+	)
 
 	nv, c, err := s.registerAuthRequest(
 		authID,
@@ -4979,13 +4971,15 @@ func (s *State) HandleNodeFromAuthPathBy(
 		expiry,
 		registrationMethod,
 		&by,
+		&parted,
 	)
 
-	return nv, by.View(), c, err
+	return nv, by.View(), nonEmpty(c, parted), err
 }
 
 // registerAuthRequest is [State.HandleNodeFromAuthPath] under the claim of
-// regEntry: it delivers the verdict, or releases the claim when it fails.
+// regEntry: it delivers the verdict, or releases the claim when it fails. The
+// change of the nodes it parted goes to parted.
 func (s *State) registerAuthRequest(
 	authID types.AuthID,
 	regEntry *types.AuthRequest,
@@ -4993,31 +4987,7 @@ func (s *State) registerAuthRequest(
 	expiry *time.Time,
 	registrationMethod string,
 	by **types.User,
-) (types.NodeView, change.Change, error) {
-	nv, c, err := s.registerAuthRequestLocked(
-		authID,
-		regEntry,
-		userID,
-		expiry,
-		registrationMethod,
-		by,
-	)
-	if regEntry.IsRegistration() {
-		c = c.Merge(s.takeParted(regEntry.RegistrationData().MachineKey))
-	}
-
-	return nv, c, err
-}
-
-// registerAuthRequestLocked is [State.registerAuthRequest] without the change
-// of the nodes it parted.
-func (s *State) registerAuthRequestLocked(
-	authID types.AuthID,
-	regEntry *types.AuthRequest,
-	userID types.UserID,
-	expiry *time.Time,
-	registrationMethod string,
-	by **types.User,
+	parted *change.Change,
 ) (types.NodeView, change.Change, error) {
 	// An administrator who registers a device by hand has reviewed it.
 	approve := registrationMethod == util.RegisterMethodCLI
@@ -5125,6 +5095,7 @@ func (s *State) registerAuthRequestLocked(
 		User:           user,
 		Expiry:         expiry,
 		RegisterMethod: registrationMethod,
+		Parted:         parted,
 	}
 
 	var (
@@ -5177,6 +5148,7 @@ func (s *State) registerAuthRequestLocked(
 			registrationMethod,
 			approve,
 			existingNodeOtherUser,
+			parted,
 		)
 		if err != nil && !finalNode.Valid() {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
@@ -5194,6 +5166,7 @@ func (s *State) registerAuthRequestLocked(
 			registrationMethod,
 			approve,
 			types.NodeView{},
+			parted,
 		)
 		if err != nil && !finalNode.Valid() {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
@@ -5264,6 +5237,7 @@ func (s *State) createNewNodeFromAuth(
 	registrationMethod string,
 	approve bool,
 	existingNodeForNetinfo types.NodeView,
+	parted *change.Change,
 ) (types.NodeView, error) {
 	logger.Debug().
 		Interface("expiry", expiry).
@@ -5281,6 +5255,7 @@ func (s *State) createNewNodeFromAuth(
 		Expiry:                 cmp.Or(expiry, regData.Expiry),
 		RegisterMethod:         registrationMethod,
 		ExistingNodeForNetinfo: existingNodeForNetinfo,
+		Parted:                 parted,
 	})
 }
 
@@ -5528,23 +5503,32 @@ func requestedTagsErrorTakesPrecedence(tagsErr, keyErr error, reauth bool) bool 
 		(reauth || keyErr != nil)
 }
 
-//nolint:gocyclo // sequential validation/update/create paths with security-sensitive ordering
+// HandleNodeFromPreAuthKey registers or wakes the node of an auth key login.
+// It returns the login's change, then that of the nodes it parted, if any.
 func (s *State) HandleNodeFromPreAuthKey(
 	regReq tailcfg.RegisterRequest,
 	machineKey key.MachinePublic,
-) (types.NodeView, change.Change, error) {
-	nv, c, err := s.handleNodeFromPreAuthKey(regReq, machineKey)
+) (types.NodeView, []change.Change, error) {
+	var parted change.Change
 
-	return nv, c.Merge(s.takeParted(machineKey)), err
+	nv, c, err := s.handleNodeFromPreAuthKey(regReq, machineKey, &parted)
+
+	return nv, nonEmpty(c, parted), err
 }
 
-// handleNodeFromPreAuthKey is [State.HandleNodeFromPreAuthKey] without the
-// change of the nodes it parted.
+// nonEmpty returns the changes of cs that are not empty.
+func nonEmpty(cs ...change.Change) []change.Change {
+	return slices.DeleteFunc(cs, change.Change.IsEmpty)
+}
+
+// handleNodeFromPreAuthKey is [State.HandleNodeFromPreAuthKey] with the
+// change of the nodes it parted stored in parted.
 //
 //nolint:gocyclo // one decision table, split it and its order hides
 func (s *State) handleNodeFromPreAuthKey(
 	regReq tailcfg.RegisterRequest,
 	machineKey key.MachinePublic,
+	parted *change.Change,
 ) (types.NodeView, change.Change, error) {
 	// Serialise registration for this machine so concurrent restarts resolve
 	// to a single node rather than racing the find-then-create section.
@@ -5670,6 +5654,7 @@ func (s *State) handleNodeFromPreAuthKey(
 			machineKey,
 			hostname,
 			validHostinfo,
+			parted,
 		)
 		if err != nil {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
@@ -5751,6 +5736,7 @@ func (s *State) handleNodeFromPreAuthKey(
 			PreAuthKey:             pak,
 			Tags:                   requestedTags,
 			ExistingNodeForNetinfo: differentUserNode,
+			Parted:                 parted,
 		})
 		if err != nil {
 			c := s.policyChangeSince(genBefore)
@@ -5858,6 +5844,7 @@ func (s *State) reregisterNodeWithPAK(
 	machineKey key.MachinePublic,
 	hostname string,
 	validHostinfo *tailcfg.Hostinfo,
+	partedChange *change.Change,
 ) (types.NodeView, types.NodeView, error) {
 	log.Trace().
 		Caller().
@@ -6094,7 +6081,7 @@ func (s *State) reregisterNodeWithPAK(
 	s.publishAdmitted(siblings, err)
 
 	if err == nil {
-		s.publishParted(machineKey, parted)
+		setParted(partedChange, s.publishParted(machineKey, parted))
 	}
 
 	if authErr != nil || errors.Is(err, ErrNodeNotInNodeStore) {

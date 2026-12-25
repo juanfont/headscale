@@ -6125,13 +6125,16 @@ func TestHandleNodeFromAuthPath_ReloginWholeNode(t *testing.T) {
 				),
 			)
 
-			relogged, c, err := app.state.HandleNodeFromAuthPath(
+			relogged, cs, err := app.state.HandleNodeFromAuthPath(
 				authID,
 				types.UserID(user.ID),
 				nil,
 				"oidc",
 			)
 			require.NoError(t, err)
+			require.Len(t, cs, 1, "a relogin that parts no node is one change")
+
+			c := cs[0]
 			require.Equal(
 				t,
 				node.ID,

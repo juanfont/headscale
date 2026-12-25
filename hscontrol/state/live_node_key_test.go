@@ -412,12 +412,16 @@ func loginsPartTheKey(t *testing.T, method, steps string) {
 			if step[i] != '+' {
 				nv, c := browserLogin(t, s, mk, nk, users[step[i]], method)
 				if holder.Valid() && holder.ID() != nv.ID() {
+					// Apart from the login's change: the taker's own session
+					// takes that as about itself alone.
+					require.Len(t, c, 2, "the parted nodes' change goes apart")
 					assert.Contains(
 						t,
-						c.EndedSessions,
+						c[1].EndedSessions,
 						holder.ID(),
 						"the parted node's sessions end",
 					)
+					assert.NotEqual(t, nv.ID(), c[1].OriginNode)
 				}
 
 				holder = nv
@@ -446,7 +450,11 @@ func loginsPartTheKey(t *testing.T, method, steps string) {
 			)
 			require.NoError(t, err)
 			require.Equal(t, holder.ID(), woken.ID(), "an auth key wakes the holder")
-			assert.Empty(t, c.EndedSessions)
+
+			for _, c := range c {
+				assert.Empty(t, c.EndedSessions)
+			}
+
 			assert.Equal(t, before, keys(), "an auth key's wake parts nothing")
 
 			break
@@ -471,7 +479,7 @@ func browserLogin(
 	nk key.NodePublic,
 	user *types.User,
 	method string,
-) (types.NodeView, change.Change) {
+) (types.NodeView, []change.Change) {
 	t.Helper()
 
 	nv, c, err := tryBrowserLogin(t, s, mk, nk, user, method)
@@ -487,7 +495,7 @@ func tryBrowserLogin(
 	nk key.NodePublic,
 	user *types.User,
 	method string,
-) (types.NodeView, change.Change, error) {
+) (types.NodeView, []change.Change, error) {
 	t.Helper()
 
 	id := types.MustAuthID()

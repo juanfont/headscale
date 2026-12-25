@@ -2574,6 +2574,7 @@ func (c pakReregCase) reregister(
 		c.machineKey,
 		hi.Hostname,
 		hi,
+		nil,
 	)
 
 	return node, err

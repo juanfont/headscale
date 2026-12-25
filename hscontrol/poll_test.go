@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1237,7 +1238,7 @@ func TestPartedNodeEndsLongPoll(t *testing.T) {
 	require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
 
 	mk, nk := key.NewMachine().Public(), key.NewNode().Public()
-	login := func(user *types.User) (types.NodeView, change.Change) {
+	login := func(user *types.User) (types.NodeView, []change.Change) {
 		id := types.MustAuthID()
 		require.NoError(t, app.state.SetAuthCacheEntry(
 			id,
@@ -1292,8 +1293,10 @@ func TestPartedNodeEndsLongPoll(t *testing.T) {
 
 	taker, c := login(bob)
 	require.NotEqual(t, parted.ID(), taker.ID())
-	assert.Contains(t, c.EndedSessions, parted.ID())
-	app.Change(c)
+	assert.True(t, slices.ContainsFunc(c, func(c change.Change) bool {
+		return slices.Contains(c.EndedSessions, parted.ID())
+	}))
+	app.Change(c...)
 
 	// Well below the reconnect grace.
 	select {

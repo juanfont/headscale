@@ -407,7 +407,7 @@ func (r *apiReplay) join(
 		},
 		key.NewMachine().Public(),
 	)
-	r.app.Change(change)
+	r.app.Change(change...)
 
 	got := "accepted"
 	if err != nil {
