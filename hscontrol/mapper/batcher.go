@@ -806,8 +806,6 @@ func (b *Batcher) worker(workerID int) {
 				nc.workMu.Lock()
 				nc.sendBlocked.Store(0)
 
-				delivered := nc.delivered.Load()
-
 				for i, ch := range w.changes {
 					// A node that drains slower than it is sent to must not
 					// hold the worker from the other nodes for its whole bundle.
@@ -822,7 +820,13 @@ func (b *Batcher) worker(workerID int) {
 						break
 					}
 
+					delivered := nc.delivered.Load()
+
 					err := nc.change(ch)
+					if nc.delivered.Load() != delivered {
+						nc.lastDelivery = time.Now()
+					}
+
 					if errors.Is(err, errNoReadyConnections) ||
 						errors.Is(err, errConnectionBackpressure) {
 						// Keep the unsent suffix ahead of newer pending changes.
@@ -839,20 +843,23 @@ func (b *Batcher) worker(workerID int) {
 							Msg("failed to apply change")
 					}
 				}
+
+				if len(retry) == 0 {
+					// Only a bundle that reached the node is an update: one may
+					// render nothing for it. A delivery before the bundle was
+					// queued is of a retry dropped when the node disconnected.
+					if nc.lastDelivery.After(w.since) {
+						updateDelay.Observe(nc.lastDelivery.Sub(w.since).Seconds())
+					}
+
+					nc.lastDelivery = time.Time{}
+				}
 				nc.workMu.Unlock()
 
-				if len(retry) > 0 {
-					// The rest keeps the bundle's start, also after a delivered
-					// prefix: a clock that restarts on progress never shows a
-					// node that drains slower than it is sent to.
-					nc.prependPending(w.since, retry...)
-				} else if nc.delivered.Load() != delivered {
-					// Only a bundle that reached the node counts: one that rendered
-					// nothing for it or found no connection is no update.
-					updateDelay.Observe(time.Since(w.since).Seconds())
-				}
-
-				nc.inFlightSince.Store(0)
+				// A retry keeps the bundle's start, also after a delivered
+				// prefix: a clock that restarts on progress never shows a node
+				// that drains slower than it is sent to.
+				nc.finishBundle(w.since, retry...)
 
 				// Bundle delivered or requeued; allow the next tick's bundle to queue.
 				nc.inFlight.Store(false)
@@ -978,7 +985,6 @@ func (b *Batcher) processBatchedChanges() {
 
 		// Queue a single work item containing all pending changes.
 		nc.inFlight.Store(true)
-		nc.inFlightSince.Store(since.UnixNano())
 		b.queueWork(work{
 			changes: pending,
 			nodeID:  nodeID,

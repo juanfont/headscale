@@ -537,11 +537,11 @@ func TestPendingBacklogCollapsesToCurrentState(t *testing.T) {
 	nc.collapsePendingToFull(
 		[]change.Change{change.PingNode(id, &tailcfg.PingRequest{URL: "https://new"})},
 	)
-	nc.prependPending(time.Time{}, pending...)
+	nc.finishBundle(time.Now(), pending...)
 	pending = nc.drainPending()
 	require.Len(t, pending, 5)
 	require.True(t, pending[0].IsFull())
-	nc.prependPending(time.Time{}, pending...)
+	nc.finishBundle(time.Now(), pending...)
 	b.processBatchedChanges()
 	require.Eventually(
 		t,
@@ -638,7 +638,7 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 	)
 	<-slow
 
-	delays, waited := updateDelays(t)
+	delays, waited := exported(t, updateDelayName)
 
 	for i := range 9 {
 		// Drain slower than the old send timeout, including between retries.
@@ -665,7 +665,16 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 				time.Minute,
 			)
 
-			n, _ := updateDelays(t)
+			_, oldest := exported(t, "headscale_node_update_oldest_waiting_seconds")
+			require.InDelta(
+				t,
+				time.Since(queued).Seconds(),
+				oldest,
+				1,
+				"the gauge reads this batcher",
+			)
+
+			n, _ := exported(t, updateDelayName)
 			require.Equal(t, delays, n, "a partly delivered bundle is no update yet")
 		}
 
@@ -677,7 +686,7 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 		}
 	}
 
-	n, sum := updateDelays(t)
+	n, sum := exported(t, updateDelayName)
 	require.Equal(t, delays+1, n, "the whole bundle is one update")
 	require.GreaterOrEqual(
 		t,
@@ -877,8 +886,8 @@ func TestPendingFullAbsorbsRetriedPingPrefix(t *testing.T) {
 	nc.collapsePendingToFull(
 		[]change.Change{change.PingNode(1, &tailcfg.PingRequest{URL: "https://new"})},
 	)
-	nc.prependPending(
-		time.Time{},
+	nc.finishBundle(
+		time.Now(),
 		change.PingNode(1, &tailcfg.PingRequest{URL: "https://old"}),
 	)
 	nc.appendPending(change.NodeOnline(2))
@@ -2206,47 +2215,127 @@ func TestEmptyMapResponse(t *testing.T) {
 	}
 }
 
-// The update delay clock starts at the oldest change still pending: a
-// retried bundle keeps its start, and a drain stops the clock.
-func TestPendingSinceIsOldestPending(t *testing.T) {
+// The update delay clock starts at the oldest change not yet delivered,
+// pending or in flight: it never restarts while that change waits.
+func TestWaitingSinceIsOldestUndelivered(t *testing.T) {
 	nc := newMultiChannelNodeConn(1, nil)
+	nc.addConnection(makeConnectionEntry("c", make(chan *tailcfg.MapResponse, 1)))
+
 	ping := change.PingNode(1, &tailcfg.PingRequest{URL: "https://x"})
 
-	before := time.Now()
+	require.True(t, nc.waitingSince().IsZero(), "nothing waits")
 
 	nc.appendPending(ping)
-	p, since := nc.drainPendingSince()
+
+	queued := nc.waitingSince()
+	require.False(t, queued.IsZero())
+
+	p, since := nc.takePending()
 	require.Len(t, p, 1)
-	require.False(t, since.Before(before))
-
-	_, since = nc.drainPendingSince()
-	require.True(t, since.IsZero(), "empty pending has no start")
-
-	old := before.Add(-time.Minute)
+	require.Equal(t, queued, since)
+	require.Equal(t, queued, nc.waitingSince(), "in flight, it still waits")
 
 	nc.appendPending(ping)
-	nc.prependPending(old, ping)
-	_, since = nc.drainPendingSince()
-	require.Equal(t, old, since)
+	require.Equal(t, queued, nc.waitingSince(), "a newer change does not hide it")
+
+	nc.finishBundle(since, p...)
+	require.Equal(t, queued, nc.waitingSince(), "a retry keeps its start")
+
+	_, since = nc.takePending()
+	require.Equal(t, queued, since)
+	nc.finishBundle(since)
+	require.True(t, nc.waitingSince().IsZero(), "delivered, nothing waits")
 }
 
-// updateDelays is how many updates [updateDelay] holds, and their sum in
-// seconds.
-func updateDelays(t *testing.T) (uint64, float64) {
+// A bundle is one update when any of it reached the node, whichever attempt
+// that was, and none when it rendered nothing for the node.
+func TestUpdateDelayCountsDeliveredBundles(t *testing.T) {
+	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 2, 10)
+	defer cleanup()
+
+	b := NewBatcher(time.Hour, 1, testData.Batcher.mapper)
+
+	b.Start()
+	defer b.Close()
+
+	id := testData.Nodes[0].n.ID
+	nc := newMultiChannelNodeConn(id, b.mapper)
+	ch := make(chan *tailcfg.MapResponse, 10)
+	nc.addConnection(makeConnectionEntry("c", ch))
+	b.nodes.Store(id, nc)
+
+	// A patch for a peer the node cannot see renders nothing.
+	nothing := change.NodeOnline(999)
+	ping := change.PingNode(id, &tailcfg.PingRequest{URL: "https://x"})
+
+	process := func(changes ...change.Change) {
+		t.Helper()
+		nc.appendPending(changes...)
+		b.processBatchedChanges()
+		require.Eventually(
+			t,
+			func() bool { return !nc.inFlight.Load() },
+			time.Second,
+			time.Millisecond,
+		)
+	}
+
+	n0, _ := exported(t, updateDelayName)
+
+	process(nothing)
+
+	n, _ := exported(t, updateDelayName)
+	require.Equal(t, n0, n, "nothing reached the node")
+
+	process(ping, nothing)
+
+	n, _ = exported(t, updateDelayName)
+	require.Equal(t, n0+1, n, "the ping did")
+
+	// The retry of a bundle whose first attempt delivered the ping.
+	nc.workMu.Lock()
+	nc.lastDelivery = time.Now().Add(time.Hour)
+	nc.workMu.Unlock()
+	process(nothing)
+
+	n, _ = exported(t, updateDelayName)
+	require.Equal(t, n0+2, n, "the first attempt did")
+
+	// A delivery of a bundle whose retry was dropped is not this bundle's.
+	nc.workMu.Lock()
+	nc.lastDelivery = time.Now().Add(-time.Hour)
+	nc.workMu.Unlock()
+	process(nothing)
+
+	n, _ = exported(t, updateDelayName)
+	require.Equal(t, n0+2, n)
+	require.Zero(t, b.workErrors.Load())
+}
+
+const updateDelayName = "headscale_node_update_delay_seconds"
+
+// exported is the sample count and sum of a histogram as a scrape sees it,
+// or 0 and the value of a gauge.
+func exported(t *testing.T, name string) (uint64, float64) {
 	t.Helper()
 
 	families, err := prometheus.DefaultGatherer.Gather()
 	require.NoError(t, err)
 
 	for _, f := range families {
-		if f.GetName() == "headscale_node_update_delay_seconds" {
-			h := f.GetMetric()[0].GetHistogram()
+		if f.GetName() != name {
+			continue
+		}
 
+		m := f.GetMetric()[0]
+		if h := m.GetHistogram(); h != nil {
 			return h.GetSampleCount(), h.GetSampleSum()
 		}
+
+		return 0, m.GetGauge().GetValue()
 	}
 
-	t.Fatal("the update delay is not exported")
+	t.Fatalf("%s is not exported", name)
 
 	return 0, 0
 }

@@ -140,15 +140,18 @@ type multiChannelNodeConn struct {
 	// while pending is empty: where [updateDelay] starts its clock.
 	pendingSince time.Time
 
-	// inFlightSince is the pendingSince of the bundle in flight, in Unix
-	// nanoseconds, 0 while none is: with pendingSince, how long the
-	// oldest undelivered change has waited ([oldestWaiting]).
-	inFlightSince atomic.Int64
+	// inFlightSince is the pendingSince of the bundle in flight, zero while
+	// none is. pendingMu guards it too, so a change that moves from pending
+	// to in flight never looks delivered to [oldestWaiting].
+	inFlightSince time.Time
 
-	// delivered counts responses written to at least one connection, so a
-	// worker can tell a bundle that reached the node from one that
-	// rendered nothing or found no connection.
+	// delivered counts responses a connection took, so a worker can tell a
+	// change that reached the node from one that rendered nothing for it.
 	delivered atomic.Uint64
+
+	// lastDelivery is when the bundle in flight, retries included, last
+	// reached the node: where [updateDelay] stops its clock. workMu guards it.
+	lastDelivery time.Time
 
 	// pendingSize is [changesSize] of pending. A fold keeps every peer and
 	// patch it merges, so the change count alone hides the backlog.
@@ -409,30 +412,29 @@ func (mc *multiChannelNodeConn) appendPending(changes ...change.Change) {
 	mc.pendingMu.Unlock()
 }
 
-// prependPending puts changes at the head of the pending list, ahead of
-// anything queued since. Used to retry changes that could not be
-// delivered yet (initial map in flight): they were emitted before the
-// currently pending ones, and order matters for stateful patches like
-// online/offline. since is when they were first queued; zero is now.
-func (mc *multiChannelNodeConn) prependPending(
-	since time.Time,
-	changes ...change.Change,
-) {
-	if since.IsZero() {
-		since = time.Now()
+// finishBundle ends the bundle in flight. retry is what could not be
+// delivered yet, as while the initial map is in flight, queued since. It goes
+// ahead of anything pending: it was emitted before, and order matters for
+// stateful patches like online/offline.
+func (mc *multiChannelNodeConn) finishBundle(since time.Time, retry ...change.Change) {
+	mc.pendingMu.Lock()
+	defer mc.pendingMu.Unlock()
+
+	mc.inFlightSince = time.Time{}
+
+	if len(retry) == 0 {
+		return
 	}
 
-	mc.pendingMu.Lock()
 	mc.queuedLocked(since)
-	full := startsWithFullUpdate(mc.pending) || startsWithFullUpdate(changes)
+	full := startsWithFullUpdate(mc.pending) || startsWithFullUpdate(retry)
 
-	mc.pending = append(changes, mc.pending...)
-	mc.pendingSize += changesSize(changes)
+	mc.pending = append(retry, mc.pending...)
+	mc.pendingSize += changesSize(retry)
 
 	if full || mc.pendingSize > maxPendingSize {
 		mc.setPendingLocked(change.CollapseToFull(mc.id, mc.pending))
 	}
-	mc.pendingMu.Unlock()
 }
 
 func startsWithFullUpdate(changes []change.Change) bool {
@@ -451,20 +453,12 @@ func (mc *multiChannelNodeConn) collapsePendingToFull(incoming []change.Change) 
 // drainPending atomically removes and returns all pending changes.
 // Returns nil if there are no pending changes.
 func (mc *multiChannelNodeConn) drainPending() []change.Change {
-	p, _ := mc.drainPendingSince()
-
-	return p
-}
-
-// drainPendingSince is [multiChannelNodeConn.drainPending] and when the
-// oldest of the changes was queued.
-func (mc *multiChannelNodeConn) drainPendingSince() ([]change.Change, time.Time) {
 	mc.pendingMu.Lock()
-	p, since := mc.pending, mc.pendingSince
+	p := mc.pending
 	mc.setPendingLocked(nil)
 	mc.pendingMu.Unlock()
 
-	return p, since
+	return p
 }
 
 // queuedLocked records changes queued at t, unless pending holds older
@@ -496,22 +490,29 @@ func changesSize(changes []change.Change) int {
 	return n
 }
 
-// takePending drains the pending changes for rendering. A node without a
+// takePending drains the pending changes for rendering, now in flight, and
+// returns them with when the oldest was queued. A node without a
 // connection gets none and its changes are dropped: send would discard what
 // they render, and its next connection opens with a full map rendered after
 // it registered. The read lock keeps that registration out of the gap between
 // the check and the drain.
-// It also returns when the oldest change was queued.
 func (mc *multiChannelNodeConn) takePending() ([]change.Change, time.Time) {
 	mc.mutex.RLock()
 	defer mc.mutex.RUnlock()
 
-	p, since := mc.drainPendingSince()
+	mc.pendingMu.Lock()
+	defer mc.pendingMu.Unlock()
+
+	p, since := mc.pending, mc.pendingSince
+	mc.setPendingLocked(nil)
+
 	if len(mc.connections) == 0 {
 		mapperChangesDropped.WithLabelValues("no_connection").Add(float64(len(p)))
 
 		return nil, time.Time{}
 	}
+
+	mc.inFlightSince = since
 
 	return p, since
 }
@@ -811,12 +812,12 @@ func (mc *multiChannelNodeConn) waitingSince() time.Time {
 		return time.Time{}
 	}
 
-	if ns := mc.inFlightSince.Load(); ns != 0 {
-		return time.Unix(0, ns)
-	}
-
 	mc.pendingMu.Lock()
 	defer mc.pendingMu.Unlock()
+
+	if !mc.inFlightSince.IsZero() {
+		return mc.inFlightSince
+	}
 
 	return mc.pendingSince
 }
