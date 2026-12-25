@@ -1039,6 +1039,7 @@ A policy must list the tag: add `"tag:tailsql": []` to `tagOwners`. Without it, 
 - Reusing a node key keeps its expiry. Expired nodes must rotate node keys before login. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Spent, expired, or revoked auth keys can only wake existing live nodes. They cannot change ownership, tags, keys, or expiry. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Expiry or source-owner changes clear SSH check approvals. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- An SSH check approval that is still pending counts only for the owner and login the source node had when it was asked. After a change, the user is asked again. [#3932](https://github.com/juanfont/headscale/pull/3932)
 - A node that withdraws a route loses the approval when only auto-approval granted it. Manual approvals, and approvals made before this upgrade, stay. Registration checks auto-approval again only after a key rotation or a change of advertised routes. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Route APIs and `autoApprovers.routes` reject host bits. Mask prefixes: `10.0.0.1/24` becomes `10.0.0.0/24`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Exit routes need access to an internet address. Private-only rules no longer offer exit routes. [#3619](https://github.com/juanfont/headscale/pull/3619)
