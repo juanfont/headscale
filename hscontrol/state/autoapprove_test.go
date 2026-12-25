@@ -558,6 +558,9 @@ func approvalWithRetag(
 	}
 
 	if !interleave {
+		// The write by itself approved the route, so the two runs compare it.
+		require.Equal(t, []netip.Prefix{route}, node().ApprovedRoutes().AsSlice())
+
 		retagged()
 	}
 
