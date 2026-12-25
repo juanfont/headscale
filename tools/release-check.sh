@@ -21,7 +21,7 @@ check_tag() {
         fail "tag $tag is not vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N"
     fi
     local minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" patch=${BASH_REMATCH[3]} pre=${BASH_REMATCH[4]}
-    local version=${tag#v} branch head tip docs heading block tags other
+    local version=${tag#v} branch head tip docs heading block tags other newest
     branch="$remote/release-branch/$minor"
     head=$(git rev-parse HEAD)
 
@@ -54,9 +54,9 @@ check_tag() {
     tags=$(git tag --list 'v[0-9]*')
     for other in $tags; do
         [[ $other =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
-        if [[ $other != "$tag" && $(printf '%s\n%s\n' "$tag" "$other" | sort -V | tail -n1) == "$other" ]]; then
-            fail "$other is already released: $tag would move latest and stable back to an older version"
-        fi
+        newest=$(printf '%s\n%s\n' "$tag" "$other" | sort -V | tail -n1)
+        [[ $newest == "$tag" ]] \
+            || fail "$other is already released: $tag would move latest and stable back to an older version"
     done
 }
 
