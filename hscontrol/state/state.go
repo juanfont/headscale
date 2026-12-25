@@ -3719,13 +3719,18 @@ func (s *State) ExpirePreAuthKey(id uint64) error {
 //
 // TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) DeletePreAuthKey(id uint64) error {
+	// Exclusive, as a user delete: every login holds the shared side until it
+	// has published, so none commits a node on the key, nor moves one off it,
+	// between the delete and the NodeStore write.
+	s.ownersMu.Lock()
+	defer s.ownersMu.Unlock()
+
 	cleared, err := s.db.DeletePreAuthKey(id)
 	if err != nil {
 		return err
 	}
 
-	// Only the nodes whose rows lost the key: a login that moved a node to
-	// another key may have committed and not yet reached the NodeStore.
+	// Only the nodes whose rows lost the key.
 	updates := make(map[types.NodeID]UpdateNodeFunc, len(cleared))
 	for _, nid := range cleared {
 		updates[nid] = func(n *types.Node) {

@@ -670,14 +670,17 @@ func destroyPreAuthKey(db *gorm.DB, id uint64, again bool) ([]types.NodeID, erro
 
 	var using []types.NodeID
 
-	err = db.Model(&types.Node{}).Where("auth_key_id = ?", id).Pluck("id", &using).Error
+	err = db.Model(&types.Node{}).
+		Where("auth_key_id = ?", id).
+		Order("id").
+		Pluck("id", &using).
+		Error
 	if err != nil {
 		return nil, fmt.Errorf("reading the nodes of the key: %w", err)
 	}
 
-	if again && slices.ContainsFunc(using, func(n types.NodeID) bool {
-		return !slices.Contains(held, n)
-	}) {
+	// Both ordered by id: any difference is a login that committed meanwhile.
+	if again && !slices.Equal(held, using) {
 		return nil, errKeyGainedNodes
 	}
 
