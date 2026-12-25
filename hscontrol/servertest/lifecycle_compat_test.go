@@ -872,8 +872,9 @@ func runEphemeralLifecycleCompat(t *testing.T, id, observer string) {
 	c := readStepCapture(t, id)
 
 	// Short, so the killed devices can be collected while the last read is
-	// checked; collection timing is not compared.
-	r := newStepReplay(t, c, servertest.WithEphemeralTimeout(2*time.Second))
+	// checked; collection timing is not compared. Not shorter than a client
+	// may take to its first map: the timeout runs from registration.
+	r := newStepReplay(t, c, servertest.WithEphemeralTimeout(10*time.Second))
 	r.readAPI = true
 
 	lastRead := -1
