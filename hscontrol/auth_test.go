@@ -2381,11 +2381,11 @@ func TestAuthenticationFlows(t *testing.T) {
 				assert.Equal(t, "future-expiry-node", node.Hostname())
 			},
 		},
-		// TEST: Re-authentication with different user's auth key
-		// WHAT: Tests node transfer when re-authenticating with a different user's auth key
-		// INPUT: Node registered with user1's auth key, re-authenticates with user2's auth key
-		// EXPECTED: Node is transferred to user2 (updates UserID and related fields)
-		// WHY: Validates device reassignment scenarios where a machine moves between users
+		// TEST: Re-authentication with different user's auth key under the live node key
+		// WHAT: Tests that another user's auth key under a live node key only wakes the node
+		// INPUT: Node registered with user1's auth key, logs in again with user2's auth key, same node key
+		// EXPECTED: The node stays user1's; no second node takes the node key
+		// WHY: As on Tailscale, a device stays what it is while its node key lives
 		{
 			name: "reauth_existing_node_different_user_auth_key",
 			//nolint:thelper
@@ -2461,36 +2461,13 @@ func TestAuthenticationFlows(t *testing.T) {
 				assert.True(t, resp.MachineAuthorized)
 				assert.False(t, resp.NodeKeyExpired)
 
-				// Verify NEW node was created for user2
-				node2, found := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(2)]
-				require.True(t, found, "new node should exist for user2")
-				assert.Equal(
-					t,
-					uint(2),
-					node2.UserID().Get(),
-					"new node should belong to user2",
-				)
+				// The live node key keeps user1's node; user2's key only wakes it.
+				nodes := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())
+				require.Len(t, nodes, 1, "no second node on the same node key")
 
-				user := node2.User()
-				assert.Equal(
-					t,
-					"user2-context",
-					user.Name(),
-					"new node should show user2 username",
-				)
-
-				// Verify original node still exists for user1
-				node1, found := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(1)]
-				require.True(t, found, "original node should still exist for user1")
-				assert.Equal(
-					t,
-					uint(1),
-					node1.UserID().Get(),
-					"original node should still belong to user1",
-				)
-
-				// Verify they are different nodes (different IDs)
-				assert.NotEqual(t, node1.ID(), node2.ID(), "should be different node IDs")
+				node1, found := nodes[types.UserID(1)]
+				require.True(t, found, "the node still belongs to user1")
+				assert.Equal(t, "user1-context", node1.User().Name())
 			},
 		},
 		// TEST: Re-authentication with different user via interactive flow creates new node
@@ -3979,7 +3956,8 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 			Auth: &tailcfg.RegisterResponseAuth{
 				AuthKey: newPak1.Key,
 			},
-			NodeKey: node.nodeKey.Public(),
+			// A client logged out logs in again under a new node key.
+			NodeKey: key.NewNode().Public(),
 			Hostinfo: &tailcfg.Hostinfo{
 				Hostname: node.hostname,
 			},
