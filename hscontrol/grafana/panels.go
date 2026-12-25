@@ -163,7 +163,7 @@ func latencyHeatmap(title, desc, expr string) *heatmap.PanelBuilder {
 		Description(desc).
 		Datasource(promDS()).
 		Span(12).
-		Height(8).
+		Height(10).
 		Calculate(false).
 		CellGap(1).
 		Color(heatmap.NewHeatmapColorOptionsBuilder().

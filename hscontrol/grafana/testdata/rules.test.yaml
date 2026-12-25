@@ -27,6 +27,27 @@ tests:
               summary: "Prometheus cannot scrape Headscale on hs:9090"
               description: "The process is down or metrics_listen_addr is unreachable. Every other Headscale alert is blind until it is back."
 
+  - name: the scrape job is gone
+    interval: 1m
+    input_series:
+      - series: 'up{instance="hs:9090", job="headscale"}'
+        values: "1x5 _x20"
+      - series: 'up{instance="other:9090", job="other"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HeadscaleMissing
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HeadscaleMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: headscale
+            exp_annotations:
+              summary: "Prometheus scrapes no Headscale in the job headscale"
+              description: "Every other Headscale alert is blind. The scrape job was removed or finds no target, or the rules were generated for the wrong --job."
+
   - name: a node waits minutes for a change
     interval: 1m
     input_series:
@@ -212,34 +233,72 @@ tests:
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
 
-  - name: writes stay queued
+  - name: writes wait for seconds
     interval: 1m
     input_series:
       - series: 'headscale_nodestore_queue_depth{instance="hs:9090", job="headscale"}'
-        values: "0x10 20x30"
+        values: "0x10 40x30"
+      - series: 'headscale_nodestore_batch_size_sum{instance="hs:9090", job="headscale"}'
+        values: "0+600x40"
     alert_rule_test:
       - eval_time: 15m
-        alertname: HeadscaleQueueBacklog
+        alertname: HeadscaleWritesSlow
         exp_alerts: []
-      - eval_time: 25m
-        alertname: HeadscaleQueueBacklog
+      - eval_time: 30m
+        alertname: HeadscaleWritesSlow
         exp_alerts:
           - exp_labels:
               severity: warning
               instance: hs:9090
               job: headscale
             exp_annotations:
-              summary: "Headscale on hs:9090 has 20 node store writes queued"
-              description: 'Node store writes are queueing faster than snapshots are rebuilt: database contention or an overloaded event loop. Dashboard: "Write queue and batches".'
+              summary: "Node store writes on hs:9090 wait 4s"
+              description: 'Logins and node changes wait for the in-memory node store, which rebuilds its snapshot for each batch of writes. Look for a full CPU or a slow snapshot build in Write path time; +Inf is a store that applies nothing, so take the goroutine dump at /debug/pprof/goroutine. Dashboard: "Write backlog".'
+
+  - name: the node store applies nothing
+    interval: 1m
+    input_series:
+      - series: 'headscale_nodestore_queue_depth{instance="hs:9090", job="headscale"}'
+        values: "0x10 3x30"
+      - series: 'headscale_nodestore_batch_size_sum{instance="hs:9090", job="headscale"}'
+        values: "0+60x10 600x30"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HeadscaleWritesSlow
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: HeadscaleWritesSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+            exp_annotations:
+              summary: "Node store writes on hs:9090 wait +Inf"
+              description: 'Logins and node changes wait for the in-memory node store, which rebuilds its snapshot for each batch of writes. Look for a full CPU or a slow snapshot build in Write path time; +Inf is a store that applies nothing, so take the goroutine dump at /debug/pprof/goroutine. Dashboard: "Write backlog".'
+
+  - name: many writers wait for one healthy batch
+    interval: 1m
+    input_series:
+      - series: 'headscale_nodestore_queue_depth{instance="hs:9090", job="headscale"}'
+        values: "40x40"
+      - series: 'headscale_nodestore_batch_size_sum{instance="hs:9090", job="headscale"}'
+        values: "0+4800x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleWritesSlow
+        exp_alerts: []
 
   - name: a reconnect wave queues writes for a few minutes
     interval: 1m
     input_series:
       - series: 'headscale_nodestore_queue_depth{instance="hs:9090", job="headscale"}'
-        values: "0x10 20x5 0x30"
+        values: "0x10 40x5 0x30"
+      - series: 'headscale_nodestore_batch_size_sum{instance="hs:9090", job="headscale"}'
+        values: "0+600x45"
     alert_rule_test:
       - eval_time: 20m
-        alertname: HeadscaleQueueBacklog
+        alertname: HeadscaleWritesSlow
         exp_alerts: []
 
   - name: file descriptors near the limit

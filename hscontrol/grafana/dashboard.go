@@ -45,6 +45,13 @@ var (
 	fdShare = metric("process_open_fds") + " / " + metric("process_max_fds")
 )
 
+// writeWait is how long node store writes wait while the queue never
+// empties: the writes queued over the writes applied per second. Depth
+// alone grows with load on a healthy server, as every writer waits for its
+// batch. +Inf is a store that applies nothing.
+var writeWait = "(min_over_time(" + metric("headscale_nodestore_queue_depth") + rateWin +
+	") > 0) / rate(" + metric("headscale_nodestore_batch_size_sum") + rateWin + ")"
+
 // apiErrors is the share of requests Headscale failed, streams included.
 func apiErrors(by string) string {
 	return share(
@@ -279,14 +286,15 @@ func overview(b *dashboard.DashboardBuilder) {
 			Thresholds(worseAbove(fdLimit*7/8, fdLimit)).
 			Span(6)).
 		WithPanel(tile(
-			"Write queue",
-			"Node store writes waiting to be applied. Short spikes are "+
-				"normal; a queue that stays up means writes arrive faster "+
-				"than Headscale applies them.",
-			units.Short,
-			"max("+metric("headscale_nodestore_queue_depth")+")",
+			"Write backlog",
+			"How long a login or a node change waits for Headscale to apply "+
+				"it, while more keep queueing. Empty when the queue empties "+
+				"between scrapes, as it does on a healthy server.",
+			units.Seconds,
+			"max("+writeWait+")",
 		).
-			Thresholds(worseAbove(queueBacklog/2, queueBacklog)).
+			NoValue("None").
+			Thresholds(worseAbove(writeWaitLimit/2, writeWaitLimit)).
 			Span(6)).
 		WithPanel(tile(
 			"Alerts",
@@ -319,7 +327,7 @@ func service(b *dashboard.DashboardBuilder) {
 					"percentiles over all nodes and changes, and how long the "+
 					"oldest change still waiting has waited. p99 rising alone "+
 					"is a few slow nodes or large maps; all rising together is "+
-					"a server out of CPU or a backlog (Write queue). Oldest "+
+					"a server out of CPU or a write backlog. Oldest "+
 					"waiting climbing while the percentiles stop is a stuck "+
 					"server: nothing is delivered to measure.",
 				units.Seconds,
@@ -575,26 +583,28 @@ func nodeStore(b *dashboard.DashboardBuilder) {
 	b.WithRow(dashboard.NewRowBuilder("Node store: does state keep up with writes?")).
 		WithPanel(limited(
 			graph(
-				"Write queue and batches",
-				"Writes waiting in the queue, and batches applied per second. "+
-					"Each batch rebuilds the snapshot every reader sees, so a "+
-					"queue that grows while batches stay flat means snapshot "+
-					"builds are too slow for the write rate.",
-				units.Short,
-				query(
-					"max("+metric("headscale_nodestore_queue_depth")+")",
-					"queue depth",
-				),
-				query(rate("", "headscale_nodestore_batch_size_count"), "batches/s"),
+				"Write backlog",
+				"How long writes wait while the queue never empties. Each "+
+					"batch rebuilds the snapshot every reader sees, so a "+
+					"backlog means builds are too slow for the write rate: see "+
+					"Write path time. Empty on a healthy server; the line "+
+					"leaving the top is a store that applies nothing.",
+				units.Seconds,
+				query("max("+writeWait+")", "wait"),
 			),
-			worseAbove(queueBacklog/2, queueBacklog),
+			worseAbove(writeWaitLimit/2, writeWaitLimit),
 		)).
 		WithPanel(graph(
-			"Batch size",
-			"Writes per applied batch. Larger batches mean writes arrive in "+
-				"bursts, a reconnect wave or a policy change, and the batcher "+
-				"is absorbing them; it is the healthy answer to load.",
+			"Queue and batch size",
+			"Writes waiting, and writes per applied batch. Both grow when "+
+				"writes arrive in bursts, a reconnect wave or a policy change: "+
+				"every writer waits for its batch, and larger batches are the "+
+				"healthy answer to load.",
 			units.Short,
+			query(
+				"max("+metric("headscale_nodestore_queue_depth")+")",
+				"queued",
+			),
 			query(quantile("0.5", "", "headscale_nodestore_batch_size"), "p50"),
 			query(quantile("0.95", "", "headscale_nodestore_batch_size"), "p95"),
 			query(mean("", "headscale_nodestore_batch_size"), "mean"),

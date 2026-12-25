@@ -10,11 +10,11 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// Limits shared by the alert rules and the panels that chart them: a
-// panel's red line is where its alert fires.
+// Limits shared by the alert rules and the panels that chart them.
 const (
-	// Writes waiting in the node store queue.
-	queueBacklog = 10
+	// Seconds a node store write may wait in a queue that never empties.
+	// Above tuning.node_store_batch_timeout, which a healthy write waits.
+	writeWaitLimit = 2
 	// Open file descriptors over the limit.
 	fdLimit = 0.8
 	// CPU used over GOMAXPROCS.
@@ -67,6 +67,19 @@ var rules = []Rule{
 			"Prometheus cannot scrape Headscale on {{ $labels.instance }}",
 			"The process is down or metrics_listen_addr is unreachable. "+
 				"Every other Headscale alert is blind until it is back.",
+		),
+	},
+	{
+		// A target that is gone has no up series to compare with 0.
+		Alert:  "HeadscaleMissing",
+		Expr:   "absent(" + metric("up") + ")",
+		For:    "5m",
+		Labels: critical,
+		Annotations: about(
+			"Prometheus scrapes no Headscale in the job {{ $labels.job }}",
+			"Every other Headscale alert is blind. The scrape job was removed "+
+				"or finds no target, or the rules were generated for the "+
+				"wrong --job.",
 		),
 	},
 	{
@@ -168,16 +181,19 @@ var rules = []Rule{
 		Panel: "Errors by endpoint",
 	},
 	{
-		Alert:  "HeadscaleQueueBacklog",
-		Expr:   metric("headscale_nodestore_queue_depth") + " > " + num(queueBacklog),
+		Alert:  "HeadscaleWritesSlow",
+		Expr:   writeWait + " > " + num(writeWaitLimit),
 		For:    "10m",
 		Labels: warning,
 		Annotations: about(
-			"Headscale on {{ $labels.instance }} has {{ $value }} node store writes queued",
-			"Node store writes are queueing faster than snapshots are rebuilt: "+
-				"database contention or an overloaded event loop.",
+			"Node store writes on {{ $labels.instance }} wait {{ $value | humanizeDuration }}",
+			"Logins and node changes wait for the in-memory node store, which "+
+				"rebuilds its snapshot for each batch of writes. Look for a "+
+				"full CPU or a slow snapshot build in Write path time; +Inf "+
+				"is a store that applies nothing, so take the goroutine dump "+
+				"at /debug/pprof/goroutine.",
 		),
-		Panel: "Write queue and batches",
+		Panel: "Write backlog",
 	},
 	{
 		Alert:  "HeadscaleFileDescriptors",

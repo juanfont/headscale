@@ -127,7 +127,7 @@ paths, including statsviz. `/metrics` accepts any Host.
 
 Headscale makes a [Grafana](https://grafana.com) dashboard for its metrics. The top answers two questions: what do
 users feel (how fast changes reach nodes, whether logins and the API work), and how much headroom is left (CPU, memory,
-file descriptors, the write queue). Below it, the capacity row shows what each connected node costs, to size the server.
+file descriptors, the write backlog). Below it, the capacity row shows what each connected node costs, to size the server.
 The rows further down are for finding why: map updates, sessions, HTTP, the node store, the process, the Go runtime and
 the host, from [node_exporter](https://github.com/prometheus/node_exporter).
 
@@ -155,8 +155,8 @@ services.grafana.provision.dashboards.settings.providers = [
 
 ### Prometheus alert rules
 
-Headscale also makes the alert rules that go with the dashboard. Most rules name the panel that charts what they watch,
-and fire where that panel draws its red line. The dashboard's Alerts panel shows the rules that fire. Give the scrape job of your Headscale servers:
+Headscale also makes the alert rules that go with the dashboard. Most rules name the panel that charts what they watch.
+The dashboard's Alerts panel shows the rules that fire. Give the scrape job of your Headscale servers:
 
 ```console
 headscale generate prometheus-rules --job headscale > headscale.rules.yaml
