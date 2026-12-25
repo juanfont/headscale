@@ -119,8 +119,8 @@ const (
 		"requested tags only at login"
 	keyGone = "KEY_GONE: SaaS lets a device that proves its own live node key log in with an auth key that does " +
 		"not exist; headscale refuses the key first"
-	routesKept = "ROUTES_KEPT: SaaS drops the routes that only autoApprovers approved when the device's new tags " +
-		"are not approved for them; headscale keeps every approval on an owner change"
+	routesKept = "ROUTES_KEPT: SaaS drops the routes that only autoApprovers approved when the device's new owner " +
+		"is not approved for them; headscale keeps every approval on an owner change"
 	secondNode = "SECOND_NODE: SaaS keeps the device a live node key belongs to, whoever's auth key comes with it; " +
 		"headscale makes the key's user a second node on the same node key, and peers see only one of the two"
 	expiredSecond = "EXPIRED_SECOND: SaaS answers an expired node key before it looks at the auth key, so another " +
@@ -644,12 +644,17 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 
 	defer func() { run.prevCaptures = step.Captures }()
 
-	devices, readAt, ok := stepDeviceRead(step)
-	if !ok {
-		return
+	var checks []stepCheck
+	if !run.viaLogin {
+		checks = r.keyChecks(step)
 	}
 
-	var checks []stepCheck
+	devices, readAt, ok := stepDeviceRead(step)
+	if !ok {
+		run.hold(t, step.Name, checks)
+
+		return
+	}
 
 	for _, cell := range cells {
 		if run.viaLogin && !replayed[cell] {
@@ -670,11 +675,42 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 	}
 
 	if !run.viaLogin {
-		checks = append(checks, r.keyChecks(step)...)
 		deleted := run.deletedDevices(devices)
 		checks = append(checks, r.filterChecks(t, step, devices, deleted)...)
 		checks = append(checks, r.goneChecks(step, deleted)...)
 	}
+
+	run.hold(t, step.Name, checks)
+
+	for _, cell := range cells {
+		if want := saasDeviceViews(run.c, devices, cell, readAt); len(want) > 0 {
+			if _, ok := run.saasFirst[cell]; !ok {
+				run.saasFirst[cell] = want[0]
+			}
+
+			run.saasLast[cell] = want[0]
+		}
+
+		if got := r.hsViews(cell); len(got) > 0 {
+			if _, ok := run.hsFirst[cell]; !ok {
+				run.hsFirst[cell] = got[0]
+			}
+
+			run.hsLast[cell] = got[0]
+		}
+	}
+
+	for _, d := range devices {
+		run.saasPrev[d.ID] = saasDeviceView(run.c, d, readAt)
+	}
+}
+
+// hold runs a step's checks, less those [reauthNotCompared] leaves out, and
+// holds headscale's own answer where [reauthDiffers] has one.
+func (run *reauthRun) hold(t *testing.T, step string, checks []stepCheck) {
+	t.Helper()
+
+	prefix := run.c.TestID + "/" + step + "/"
 
 	checks = slices.DeleteFunc(checks, func(ch stepCheck) bool {
 		i := slices.IndexFunc(reauthNotCompared, func(p string) bool {
@@ -700,31 +736,9 @@ func (run *reauthRun) step(t *testing.T, step testcapture.Step) {
 	}
 
 	if len(checks) > 0 {
-		t.Run(step.Name, func(t *testing.T) {
+		t.Run(step, func(t *testing.T) {
 			holdChecks(t, run.skips, prefix, checks, run.evaluated)
 		})
-	}
-
-	for _, cell := range cells {
-		if want := saasDeviceViews(run.c, devices, cell, readAt); len(want) > 0 {
-			if _, ok := run.saasFirst[cell]; !ok {
-				run.saasFirst[cell] = want[0]
-			}
-
-			run.saasLast[cell] = want[0]
-		}
-
-		if got := r.hsViews(cell); len(got) > 0 {
-			if _, ok := run.hsFirst[cell]; !ok {
-				run.hsFirst[cell] = got[0]
-			}
-
-			run.hsLast[cell] = got[0]
-		}
-	}
-
-	for _, d := range devices {
-		run.saasPrev[d.ID] = saasDeviceView(run.c, d, readAt)
 	}
 }
 
