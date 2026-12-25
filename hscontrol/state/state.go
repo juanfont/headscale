@@ -5099,14 +5099,19 @@ func (s *State) createNewNodeFromAuth(
 	})
 }
 
-// findExistingNodeForPAK prefers a tagged node presenting its current node key
-// even when the auth key names another node on the machine. Otherwise the
-// auth key determines which node can reauthenticate.
+// findExistingNodeForPAK takes the node whose live node key the client
+// presents, whatever auth key it sends: as on Tailscale, a device stays what it
+// is while its node key lives, and pakReregister lets the key only wake it.
+// Otherwise the auth key determines which node can reauthenticate.
 func (s *State) findExistingNodeForPAK(
 	machineKey key.MachinePublic,
 	pak *types.PreAuthKey,
 	nodeKey, oldNodeKey key.NodePublic,
 ) (types.NodeView, bool, error) {
+	if node, ok := s.restartingNode(machineKey, nodeKey); ok {
+		return node, true, nil
+	}
+
 	all := s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey)
 	tagged, hasTagged := machineTaggedNode(
 		s.nodeStore.GetTaggedNodesByMachineKey(machineKey),
@@ -5147,13 +5152,6 @@ func (s *State) findExistingNodeForPAK(
 	}
 
 	if pak.User != nil {
-		// Under its own node key the machine's tagged node is that node
-		// restarting, whatever key it sends (#3312), even beside a node of the
-		// key's user; pakReregister lets that key only wake it.
-		if hasTagged && tagged.NodeKey() == nodeKey {
-			return tagged, true, nil
-		}
-
 		node, ok := all[types.UserID(pak.User.ID)]
 		if !ok {
 			// The machine's tagged node, when the key speaks for it.
@@ -5163,10 +5161,8 @@ func (s *State) findExistingNodeForPAK(
 		return node, ok, nil
 	}
 
-	// The key is gone, so only a restart can have a node.
-	node, ok := s.restartingNode(machineKey, nodeKey)
-
-	return node, ok, nil
+	// The key is gone, so only a restart, handled above, can have a node.
+	return types.NodeView{}, false, nil
 }
 
 // restartingNode is the node of machineKey that nodeKey is the current key of.
