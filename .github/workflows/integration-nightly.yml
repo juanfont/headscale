@@ -8,70 +8,141 @@ name: Nightly Integration
 #
 # A schedule only fires from the default branch, so this dispatches each
 # branch's own copy of the workflow: the branch must carry
-# test-integration.yaml with workflow_dispatch. Each run reports for itself.
+# test-integration.yaml with workflow_dispatch. Retrying and reporting happen
+# here, so a release branch needs no copy of them.
 on:
   schedule:
     # Off-peak (UTC), away from gc.yml, soak.yml and version-bump.yml.
     - cron: "23 2 * * *"
-    # Retries the night's failures once; see the retry job.
-    - cron: "23 6 * * *"
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
-  dispatch:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.repository == 'juanfont/headscale' && github.event.schedule == '23 2 * * *')
+  nightly:
+    name: ${{ matrix.line }}
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'juanfont/headscale'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Covers both waits of the watch step and the pause between them.
+    timeout-minutes: 355
     permissions:
       actions: write
       contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        line: [main, stable]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       # The stable branch is found from the latest release, not listed: GitHub's
       # latest excludes prereleases, so a new minor takes over when it ships
       # and the previous one drops out, with nothing to edit here.
       - name: Dispatch the integration suite
+        id: dispatch
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          # A manual run has a person watching it.
-          REPORT: ${{ github.event_name == 'schedule' }}
+          LINE: ${{ matrix.line }}
         run: |
-          tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
-          minor=$(echo "$tag" | sed -nE 's/^v([0-9]+\.[0-9]+)\.[0-9]+$/\1/p')
-          if [ -z "$minor" ]; then
-            echo "::error::cannot read a minor version from latest release '$tag'"
-            exit 1
+          branch=main
+          if [ "$LINE" = "stable" ]; then
+            tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+            minor=$(echo "$tag" | sed -nE 's/^v([0-9]+\.[0-9]+)\.[0-9]+$/\1/p')
+            if [ -z "$minor" ]; then
+              echo "::error::cannot read a minor version from latest release '$tag'"
+              exit 1
+            fi
+            branch="release-branch/$minor"
           fi
-          status=0
-          for branch in main "release-branch/$minor"; do
-            gh workflow run test-integration.yaml --ref "$branch" -f "report=$REPORT" || status=1
-          done
-          exit "$status"
+          run=$(gh api --method POST \
+            "repos/$GH_REPO/actions/workflows/test-integration.yaml/dispatches" \
+            -f "ref=$branch" -F return_run_details=true --jq .workflow_run_id)
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
 
-  # The tracking issue is updated only from a second attempt, so one bad
-  # minute of GitHub's network (an artifact upload, a download in the build)
-  # opens no issue. A rerun of the failed jobs runs the report job again.
-  retry:
-    if: github.repository == 'juanfont/headscale' && github.event.schedule == '23 6 * * *'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Rerun the night's failed jobs
+      # One bad minute of network fails a run as surely as a bug does, so a
+      # failure counts only when a second attempt does not pass either.
+      - name: Wait for the result, retrying a failure once
+        id: watch
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          RUN: ${{ steps.dispatch.outputs.run }}
         run: |
-          ids=$(gh run list --workflow test-integration.yaml --event workflow_dispatch \
-            --created ">=$(date -u +%F)" --json databaseId,attempt,conclusion \
-            --jq '.[] | select(.attempt == 1 and .conclusion == "failure") | .databaseId')
-          status=0
-          for id in $ids; do
-            gh run rerun "$id" --failed || status=1
-          done
-          exit "$status"
+          # Prints the attempt's conclusion, or "unfinished". A failed poll is
+          # polled again: the attempt may not exist yet, or the network blinked.
+          conclusion() {
+            local deadline=$((SECONDS + 140 * 60)) result
+            while [ "$SECONDS" -lt "$deadline" ]; do
+              result=$(gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/$1" \
+                --jq 'select(.status == "completed") | .conclusion') || result=""
+              if [ -n "$result" ]; then
+                echo "$result"
+                return
+              fi
+              sleep 60
+            done
+            echo unfinished
+          }
+
+          result=$(conclusion 1)
+          if [ "$result" != "success" ]; then
+            echo "::warning::first attempt: $result"
+            # Long enough for a GitHub incident to pass.
+            sleep 3600
+            # A refused rerun leaves the first attempt's result standing.
+            if gh run rerun "$RUN" --failed; then
+              result=$(conclusion 2)
+            fi
+          fi
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+
+      # One issue per branch, ever: a failure opens it or reopens it and
+      # rewrites its body, a pass closes it. Only an issue this workflow's bot
+      # opened and marked is ever touched. A manual run has a person watching it.
+      - name: Update the branch's tracking issue
+        if: github.event_name == 'schedule'
+        env:
+          RUN: ${{ steps.dispatch.outputs.run }}
+          BRANCH: ${{ steps.dispatch.outputs.branch }}
+          RESULT: ${{ steps.watch.outputs.result }}
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN"
+          export MARKER="<!-- headscale-nightly-integration $BRANCH -->"
+          title="Nightly integration is failing on $BRANCH"
+          found=$(gh issue list --state all --limit 100 \
+            --search "author:app/github-actions \"Nightly integration is failing\" in:title" \
+            --json number,state,body \
+            --jq '[.[] | select(.body | startswith(env.MARKER))][0] | select(. != null) | "\(.number) \(.state)"')
+          read -r number state <<<"$found" || true
+
+          if [ "$RESULT" = "success" ]; then
+            if [ "$state" = "OPEN" ]; then
+              gh issue close "$number" --comment "Passing again: $run_url"
+            fi
+            exit 0
+          fi
+
+          sha=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq .head_sha)
+          howto=$(cat <<'EOF'
+          The integration suite runs nightly on main and on the latest stable
+          release branch, against Tailscale `head` and `unstable` as well as
+          the released clients, so a client change that breaks Headscale shows
+          up before it is released. If the failing jobs involve `head` or
+          `unstable`, check what changed in Tailscale. If main already has the
+          fix and this is a release branch, backport it. A failed run is
+          retried once before it is reported here. This issue closes itself
+          when the suite passes and reopens when it fails again.
+          EOF
+          )
+          body="$MARKER
+          The nightly integration run did not pass on \`$BRANCH\` on $(date -u +%F) at $sha ($RESULT): $run_url
+
+          $howto"
+          if [ -z "$number" ]; then
+            gh issue create --title "$title" --body "$body"
+            exit 0
+          fi
+          gh issue edit "$number" --body "$body"
+          if [ "$state" = "CLOSED" ]; then
+            gh issue reopen "$number"
+          fi

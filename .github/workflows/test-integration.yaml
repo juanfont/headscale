@@ -8,11 +8,6 @@ on:
   # Tailscale change can break it all the same. integration-nightly.yml
   # dispatches this on main and on each supported release branch.
   workflow_dispatch:
-    inputs:
-      report:
-        description: "Track the result in the branch's issue"
-        type: boolean
-        default: false
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
@@ -456,68 +451,3 @@ jobs:
       test: ${{ matrix.test }}
       postgres_flag: "--postgres=1"
       database_name: "postgres"
-  report:
-    needs: [build, build-postgres, build-tailscale-released, sqlite, postgres]
-    if: ${{ !cancelled() && inputs.report }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    steps:
-      # One issue per branch, ever: a failure opens it or reopens it and
-      # rewrites its body, a pass closes it. Only an issue this workflow's bot
-      # opened and marked is ever touched.
-      - name: Update the branch's tracking issue
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          BRANCH: ${{ github.ref_name }}
-          FAILED: ${{ contains(needs.*.result, 'failure') }}
-          ATTEMPT: ${{ github.run_attempt }}
-        run: |
-          # A first failure is often the runner's network, not Headscale:
-          # integration-nightly.yml reruns the failed jobs, and this job
-          # with them, so only a failure that repeats is reported.
-          if [ "$FAILED" = "true" ] && [ "$ATTEMPT" = "1" ]; then
-            echo "::warning::failed on the first attempt; reported if the retry fails too"
-            exit 0
-          fi
-          export MARKER="<!-- headscale-nightly-integration $BRANCH -->"
-          title="Nightly integration is failing on $BRANCH"
-          found=$(gh issue list --state all --limit 100 \
-            --search "author:app/github-actions \"Nightly integration is failing\" in:title" \
-            --json number,state,body \
-            --jq '[.[] | select(.body | startswith(env.MARKER))][0] | select(. != null) | "\(.number) \(.state)"')
-          read -r number state <<<"$found" || true
-
-          if [ "$FAILED" != "true" ]; then
-            if [ "$state" = "OPEN" ]; then
-              gh issue close "$number" --comment "Passing again: $RUN_URL"
-            fi
-            exit 0
-          fi
-
-          howto=$(cat <<'EOF'
-          The integration suite runs nightly on main and on the latest stable
-          release branch, against Tailscale `head` and `unstable` as well as
-          the released clients, so a client change that breaks Headscale shows
-          up before it is released. If the failing jobs involve `head` or
-          `unstable`, check what changed in Tailscale. If main already has the
-          fix and this is a release branch, backport it. This issue closes
-          itself when the suite passes and reopens on the next failure.
-          EOF
-          )
-          body="$MARKER
-          The nightly integration run failed on \`$BRANCH\` on $(date -u +%F) at $GITHUB_SHA: $RUN_URL
-
-          $howto"
-          if [ -z "$number" ]; then
-            gh issue create --title "$title" --body "$body"
-            exit 0
-          fi
-          gh issue edit "$number" --body "$body"
-          if [ "$state" = "CLOSED" ]; then
-            gh issue reopen "$number"
-          fi
