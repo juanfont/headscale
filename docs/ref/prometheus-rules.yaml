@@ -51,6 +51,7 @@ groups:
       summary: Only {{ $value | humanizePercentage }} of updates on {{ $labels.instance }} arrive within 5s
   - alert: HeadscaleServerErrors
     expr: round((sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true", status=~"5..", status!="501"}[30m])) or sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true"}[30m])) * 0) / (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true"}[30m])) > 0), 0.000001) > 0.05 and sum by (job, instance) (increase(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true", status=~"5..", status!="501"}[30m])) >= 5
+    for: 1m
     labels:
       severity: warning
     annotations:
@@ -58,6 +59,7 @@ groups:
       summary: Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of HTTP requests
   - alert: HeadscaleLoginErrors
     expr: round((sum by (job, instance, kind) (rate(headscale_register_requests_total{job="headscale", result="error"}[30m])) or sum by (job, instance, kind) (rate(headscale_register_requests_total{job="headscale", result!="refused"}[30m])) * 0) / (sum by (job, instance, kind) (rate(headscale_register_requests_total{job="headscale", result!="refused"}[30m])) > 0), 0.000001) > 0.05 and sum by (job, instance, kind) (increase(headscale_register_requests_total{job="headscale", result="error"}[30m])) >= 3
+    for: 1m
     labels:
       severity: warning
     annotations:
@@ -65,6 +67,7 @@ groups:
       summary: Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of {{ $labels.kind }} requests
   - alert: HeadscaleOIDCErrors
     expr: sum by (job, instance) (increase(headscale_oidc_login_errors_total{job="headscale"}[30m])) >= 3
+    for: 1m
     labels:
       severity: warning
     annotations:
