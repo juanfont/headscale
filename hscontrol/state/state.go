@@ -5604,6 +5604,18 @@ func (s *State) handleNodeFromPreAuthKey(
 		pak = &types.PreAuthKey{Reusable: true, Revoked: &time.Time{}}
 	}
 
+	// The node can go away or change its node key meanwhile, so that this is a
+	// login. The key above is refused then, and the client is told of its own.
+	keyErr := err
+	told := func(err error) error {
+		_, refused := errors.AsType[types.PAKError](err)
+		if gone && (refused || errors.Is(err, ErrRequestedTagsInvalidOrNotPermitted)) {
+			return keyErr
+		}
+
+		return err
+	}
+
 	requestedTags, tagsErr := s.requestedTagsForPreAuthKey(regReq.Hostinfo, pak)
 
 	existingNodeSameUser, existsSameUser, err := s.findExistingNodeForPAK(
@@ -5638,11 +5650,11 @@ func (s *State) handleNodeFromPreAuthKey(
 
 	// A wake-up writes no tags, so the tags it asks for are not refused.
 	if requestedTagsErrorTakesPrecedence(tagsErr, err, reauth) {
-		return types.NodeView{}, s.policyChangeSince(genBefore), tagsErr
+		return types.NodeView{}, s.policyChangeSince(genBefore), told(tagsErr)
 	}
 
 	if err != nil {
-		return types.NodeView{}, s.policyChangeSince(genBefore), err
+		return types.NodeView{}, s.policyChangeSince(genBefore), told(err)
 	}
 
 	// Preserve the raw hostname as reported by the client. Sanitisation
@@ -5685,7 +5697,7 @@ func (s *State) handleNodeFromPreAuthKey(
 			parted,
 		)
 		if err != nil {
-			return types.NodeView{}, s.policyChangeSince(genBefore), err
+			return types.NodeView{}, s.policyChangeSince(genBefore), told(err)
 		}
 
 		changed = reloginChanged(before, finalNode, time.Now())
