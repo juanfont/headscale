@@ -12,6 +12,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 )
@@ -640,4 +641,80 @@ func requireOnKeyAlone(
 	live, stored := onKey(t, s, nodeKey)
 	assert.Equal(t, []types.NodeID{want}, live)
 	assert.Equal(t, []types.NodeID{want}, stored)
+}
+
+// TestLoginRefusesANodeKeyAnotherMachineStored: a login under a node key that
+// a node of another machine holds is refused, also when that node is stored
+// but not yet published, and the holder keeps its key.
+func TestLoginRefusesANodeKeyAnotherMachineStored(t *testing.T) {
+	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	alice, bob := s.CreateUserForTest("alice"), s.CreateUserForTest("bob")
+	nk := key.NewNode().Public()
+
+	held, _ := browserLogin(
+		t,
+		s,
+		key.NewMachine().Public(),
+		nk,
+		alice,
+		util.RegisterMethodCLI,
+	)
+
+	// Stored, not yet in the NodeStore.
+	s.DeleteNodeFromStoreForTest(held.ID())
+
+	_, _, err = tryBrowserLogin(
+		t,
+		s,
+		key.NewMachine().Public(),
+		nk,
+		bob,
+		util.RegisterMethodCLI,
+	)
+	require.ErrorIs(t, err, ErrNodeKeyInUse)
+
+	_, stored := onKey(t, s, nk)
+	assert.Equal(t, []types.NodeID{held.ID()}, stored)
+}
+
+// TestPersistKeepsAPartedNodeKey: between a login's COMMIT and its publish,
+// the NodeStore still has the old node key of the node it parted; an ordinary
+// persist of that node must not write the old key back.
+func TestPersistKeepsAPartedNodeKey(t *testing.T) {
+	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	alice := s.CreateUserForTest("alice")
+	nk, mk := key.NewNode().Public(), key.NewMachine().Public()
+
+	parted, _ := browserLogin(t, s, mk, nk, alice, util.RegisterMethodCLI)
+
+	// The login's write, without its publish.
+	fresh, err := hsdb.Write(
+		s.db.DB,
+		func(tx *gorm.DB) (map[types.NodeID]key.NodePublic, error) {
+			return hsdb.PartNodeKey(tx, nk, 0, mk, false)
+		},
+	)
+	require.NoError(t, err)
+	require.Contains(t, fresh, parted.ID())
+
+	mem, ok := s.GetNodeByID(parted.ID())
+	require.True(t, ok)
+	require.Equal(t, nk, mem.NodeKey())
+
+	_, err = s.persistNode(mem)
+	require.NoError(t, err)
+
+	stored, err := hsdb.GetNodeByID(s.db.DB, parted.ID())
+	require.NoError(t, err)
+	assert.Equal(t, fresh[parted.ID()], stored.NodeKey)
 }

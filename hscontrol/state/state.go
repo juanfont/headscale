@@ -98,11 +98,13 @@ var ErrNodeAddressOutside = errors.New("node address is outside the Tailscale ra
 //     PreAuthKey references after a key has been deleted (#2862).
 //   - Approved: only a device approval write sets it, for every node of
 //     the device at once.
+//   - NodeKey: only a login changes it, and names it; an ordinary persist
+//     of a node whose key a login just parted must not write the old one
+//     back.
 //   - User: GORM association, not a real column.
 //   - IsOnline: runtime-only field (gorm:"-").
 var nodeUpdateColumns = []string{
 	"MachineKey",
-	"NodeKey",
 	"DiscoKey",
 	"Endpoints",
 	"Hostinfo",
@@ -186,7 +188,7 @@ var ErrNodeKeyExpired = errors.New("node key expired")
 // ErrNodeKeyInUse is returned when a registration or re-auth claims a NodeKey
 // already bound to a different machine, enforcing the 1:1 NodeKey<->MachineKey
 // binding.
-var ErrNodeKeyInUse = errors.New("node key already in use by another machine")
+var ErrNodeKeyInUse = hsdb.ErrNodeKeyInUse
 
 // ErrExpiryExtension is returned when a client asks for an expiry no earlier
 // than its node's, or under a node key the node no longer holds.
@@ -4352,7 +4354,7 @@ func (s *State) applyAuthNodeUpdate(
 			// the #2862-safe column set untouched. The creator is written only
 			// by the logins that set it: an ordinary save could write back a
 			// user deleted since it read the node.
-			cols := append(slices.Clone(nodeUpdateColumns), "CreatedByUserID")
+			cols := append(slices.Clone(nodeUpdateColumns), "NodeKey", "CreatedByUserID")
 			if node.AuthKeyID == nil {
 				cols = append(cols, "AuthKeyID")
 			}
@@ -4362,7 +4364,13 @@ func (s *State) applyAuthNodeUpdate(
 		func(tx *gorm.DB, node *types.Node) error {
 			var err error
 
-			parted, err = hsdb.PartNodeKey(tx, node.NodeKey, node.ID)
+			parted, err = hsdb.PartNodeKey(
+				tx,
+				node.NodeKey,
+				node.ID,
+				node.MachineKey,
+				false,
+			)
 			if err != nil || !params.Approve {
 				return err
 			}
@@ -4490,7 +4498,7 @@ func partDoubledNodeKeys(db *hsdb.HSDatabase, nodes types.Nodes) error {
 		parted, err := hsdb.Write(
 			db.DB,
 			func(tx *gorm.DB) (map[types.NodeID]key.NodePublic, error) {
-				return hsdb.PartNodeKey(tx, keep.NodeKey, keep.ID)
+				return hsdb.PartNodeKey(tx, keep.NodeKey, keep.ID, keep.MachineKey, true)
 			},
 		)
 		if err != nil {
@@ -4685,7 +4693,13 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 			return nil, fmt.Errorf("saving node: %w", err)
 		}
 
-		parted, err = hsdb.PartNodeKey(tx, nodeToRegister.NodeKey, nodeToRegister.ID)
+		parted, err = hsdb.PartNodeKey(
+			tx,
+			nodeToRegister.NodeKey,
+			nodeToRegister.ID,
+			nodeToRegister.MachineKey,
+			false,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -6025,6 +6039,7 @@ func (s *State) reregisterNodeWithPAK(
 			if reauth {
 				return append(
 					slices.Clone(nodeUpdateColumns),
+					"NodeKey",
 					"AuthKeyID",
 					"CreatedByUserID",
 				)
@@ -6045,7 +6060,13 @@ func (s *State) reregisterNodeWithPAK(
 					return fmt.Errorf("using pre auth key: %w", err)
 				}
 
-				parted, err = hsdb.PartNodeKey(tx, node.NodeKey, node.ID)
+				parted, err = hsdb.PartNodeKey(
+					tx,
+					node.NodeKey,
+					node.ID,
+					node.MachineKey,
+					false,
+				)
 				if err != nil {
 					return err
 				}
