@@ -396,16 +396,25 @@ func TestEphemeralNodeGoneWhileServerRestarts(t *testing.T) {
 		require.True(t, n.IsEphemeral())
 	})
 
+	const timeout = 5 * time.Second
+
+	started := time.Now()
 	srv := servertest.NewServer(
 		t,
 		servertest.WithDir(dir),
-		servertest.WithEphemeralTimeout(5*time.Second),
+		servertest.WithEphemeralTimeout(timeout),
 	)
 	require.Eventually(t, func() bool {
 		_, ok := srv.State().GetNodeByID(off)
 
 		return !ok
 	}, 30*time.Second, 50*time.Millisecond, "an ephemeral node that never comes back must go")
+	assert.GreaterOrEqual(
+		t,
+		time.Since(started),
+		timeout,
+		"gone before it had a timeout to come back",
+	)
 
 	_, ok := srv.State().GetNodeByID(regular)
 	assert.True(t, ok, "a node that is not ephemeral stays")
