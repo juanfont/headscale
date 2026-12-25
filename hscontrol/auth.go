@@ -238,7 +238,9 @@ func registerResult(kind string, resp *tailcfg.RegisterResponse, err error) stri
 	if err == nil {
 		// A follow-up answered with a login URL did not finish: it starts over.
 		restarted := kind == "followup" && resp != nil && resp.AuthURL != ""
-		if restarted || resp != nil && resp.Error != "" {
+		// Expiry is what a logout asks for; else the node has to log in again.
+		expired := kind != "logout" && resp != nil && resp.NodeKeyExpired
+		if restarted || expired || resp != nil && resp.Error != "" {
 			return "refused"
 		}
 

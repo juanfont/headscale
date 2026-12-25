@@ -6705,6 +6705,18 @@ func TestRegisterResult(t *testing.T) {
 	}
 }
 
+func TestRegisterResultExpiredKey(t *testing.T) {
+	resp := &tailcfg.RegisterResponse{NodeKeyExpired: true}
+
+	for kind, want := range map[string]string{
+		"logout":  "ok",
+		"refresh": "refused",
+		"authkey": "refused",
+	} {
+		assert.Equal(t, want, registerResult(kind, resp, nil), kind)
+	}
+}
+
 func TestRegisterResultLoginURL(t *testing.T) {
 	resp := &tailcfg.RegisterResponse{AuthURL: "https://x"}
 	assert.Equal(
