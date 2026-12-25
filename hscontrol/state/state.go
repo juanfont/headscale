@@ -4117,15 +4117,17 @@ func preserveNetInfo(
 // newNodeParams contains parameters for creating a new node.
 type newNodeParams struct {
 	// Approve approves the device whatever the setting says.
-	Approve        bool
-	User           types.User
-	MachineKey     key.MachinePublic
-	NodeKey        key.NodePublic
-	DiscoKey       key.DiscoPublic
-	Hostname       string
-	Hostinfo       *tailcfg.Hostinfo
-	Endpoints      []netip.AddrPort
-	Expiry         *time.Time
+	Approve    bool
+	User       types.User
+	MachineKey key.MachinePublic
+	NodeKey    key.NodePublic
+	DiscoKey   key.DiscoPublic
+	Hostname   string
+	Hostinfo   *tailcfg.Hostinfo
+	Endpoints  []netip.AddrPort
+	Expiry     *time.Time
+	// AskedExpiry is the client's; Expiry, the server's, goes first.
+	AskedExpiry    *time.Time
 	RegisterMethod string
 
 	// Optional: Pre-auth key specific fields
@@ -4311,7 +4313,10 @@ func (s *State) applyAuthNodeUpdate(
 			// A tagged node that has not expired keeps its expiry; every other
 			// node takes it from this authentication.
 			if !isTagged || !wasTagged || node.IsExpired() {
-				node.Expiry = cmp.Or(params.Expiry, regData.Expiry)
+				node.Expiry = cmp.Or(
+					params.Expiry,
+					s.loginExpiry(regData.Expiry, isTagged),
+				)
 			}
 
 			// Apply the default node expiry when the resolved expiry is still
@@ -4428,7 +4433,6 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		LastSeen:       new(time.Now()),
 		IsOnline:       new(false), // Explicitly offline until [State.Connect] is called
 		RegisterMethod: params.RegisterMethod,
-		Expiry:         params.Expiry,
 	}
 
 	// Assign ownership based on PreAuthKey
@@ -4496,6 +4500,11 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 				Msg("approved advertise-tags during registration")
 		}
 	}
+
+	nodeToRegister.Expiry = cmp.Or(
+		params.Expiry,
+		s.loginExpiry(params.AskedExpiry, nodeToRegister.IsTagged()),
+	)
 
 	// Apply the default node expiry when the client did not request a
 	// specific expiry. A tagged node keeps it for when its expiry is turned
@@ -4608,6 +4617,22 @@ func (s *State) validateRequestTags(node types.NodeView, requestTags []string) [
 	}
 
 	return rejectedTags
+}
+
+// loginExpiry is the expiry a login takes from the one its client asked for:
+// no later than the configured node expiry from now, as on Tailscale SaaS. A
+// tagged node keeps the time it asked for.
+func (s *State) loginExpiry(asked *time.Time, tagged bool) *time.Time {
+	if asked == nil || tagged || s.cfg.Node.Expiry <= 0 {
+		return asked
+	}
+
+	limit := time.Now().Add(s.cfg.Node.Expiry)
+	if asked.After(limit) {
+		return &limit
+	}
+
+	return asked
 }
 
 func (s *State) needsDefaultNodeExpiry(node *types.Node) bool {
@@ -5093,7 +5118,8 @@ func (s *State) createNewNodeFromAuth(
 		Hostname:               hostname,
 		Hostinfo:               validHostinfo,
 		Endpoints:              regData.Endpoints,
-		Expiry:                 cmp.Or(expiry, regData.Expiry),
+		Expiry:                 expiry,
+		AskedExpiry:            regData.Expiry,
 		RegisterMethod:         registrationMethod,
 		ExistingNodeForNetinfo: existingNodeForNetinfo,
 	})
@@ -5524,7 +5550,7 @@ func (s *State) HandleNodeFromPreAuthKey(
 			Hostname:               hostname,
 			Hostinfo:               validHostinfo,
 			Endpoints:              nil, // Endpoints not available in RegisterRequest
-			Expiry:                 reqExpiry,
+			AskedExpiry:            reqExpiry,
 			RegisterMethod:         util.RegisterMethodAuthKey,
 			PreAuthKey:             pak,
 			Tags:                   requestedTags,
@@ -5795,7 +5821,7 @@ func (s *State) reregisterNodeWithPAK(
 				// A node that keeps its node key keeps its expiry, as on Tailscale
 				// SaaS: renewal comes with a new node key.
 			case !regReq.Expiry.IsZero():
-				node.Expiry = &regReq.Expiry
+				node.Expiry = s.loginExpiry(&regReq.Expiry, node.IsTagged())
 			case s.cfg.Node.Expiry > 0:
 				exp := now.Add(s.cfg.Node.Expiry)
 				node.Expiry = &exp
