@@ -22,6 +22,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/mapper"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -6678,4 +6679,101 @@ func TestDelayedLogoutKeepsReregisteredNode(t *testing.T) {
 			)
 		})
 	}
+}
+
+var errDB = errors.New("db")
+
+func TestRegisterResult(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		resp *tailcfg.RegisterResponse
+		err  error
+		want string
+	}{
+		{"answered", &tailcfg.RegisterResponse{}, nil, "ok"},
+		{"refused in the response", &tailcfg.RegisterResponse{Error: "rejected"}, nil, "refused"},
+		{"client error", nil, NewHTTPError(http.StatusUnauthorized, "no", nil), "refused"},
+		{"server error", nil, NewHTTPError(http.StatusServiceUnavailable, "down", nil), "error"},
+		{"HTTPError without code is a 500", nil, HTTPError{Msg: "x"}, "error"},
+		{"plain error", nil, errDB, "error"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, registerResult(tt.resp, tt.err))
+		})
+	}
+}
+
+// A key the client got wrong is no failure of headscale, however wrong it is.
+func TestRegisterRefusesBadAuthKey(t *testing.T) {
+	app := createTestApp(t)
+
+	victim := key.NewNode().Public()
+
+	refused := registerCount(t, "authkey", "refused")
+
+	register := func(authKey string, nodeKey key.NodePublic) error {
+		_, err := app.handleRegister(
+			t.Context(),
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: authKey},
+				NodeKey:  nodeKey,
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
+			},
+			key.NewMachine().Public(),
+		)
+
+		return err
+	}
+
+	user := app.state.CreateUserForTest("user")
+	pak, err := app.state.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+	require.NoError(t, err)
+	require.NoError(t, register(pak.Key, victim))
+
+	for _, tt := range []struct {
+		name    string
+		authKey string
+		nodeKey key.NodePublic
+		code    int
+	}{
+		{"malformed", "hskey-auth-short", key.NewNode().Public(), http.StatusUnauthorized},
+		{"unknown", strings.Repeat("a", 48), key.NewNode().Public(), http.StatusUnauthorized},
+		{"node key of another machine", pak.Key, victim, http.StatusConflict},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := register(tt.authKey, tt.nodeKey)
+
+			var httpErr HTTPError
+			require.ErrorAs(t, err, &httpErr)
+			assert.Equal(t, tt.code, httpErr.Code)
+		})
+	}
+
+	require.InDelta(t, refused+3, registerCount(t, "authkey", "refused"), 0)
+}
+
+// registerCount is the value of one series of [registerRequests].
+func registerCount(t *testing.T, kind, result string) float64 {
+	t.Helper()
+
+	families, err := prometheus.DefaultGatherer.Gather()
+	require.NoError(t, err)
+
+	for _, f := range families {
+		if f.GetName() != "headscale_register_requests_total" {
+			continue
+		}
+
+		for _, m := range f.GetMetric() {
+			// Gather sorts labels by name: kind, result.
+			l := m.GetLabel()
+			if l[0].GetValue() == kind && l[1].GetValue() == result {
+				return m.GetCounter().GetValue()
+			}
+		}
+	}
+
+	t.Fatalf("no series for kind %q, result %q", kind, result)
+
+	return 0
 }
