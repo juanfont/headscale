@@ -40,7 +40,7 @@ var txBounds = map[string]time.Duration{
 type pgConns struct {
 	driver.Connector
 
-	// begin starts a transaction, and is nil until [pgConns.bound]: a migration
+	// begin starts a transaction, and is nil until [boundTransactions]: a migration
 	// may hold and wait for locks as long as it needs.
 	begin atomic.Pointer[string]
 }
