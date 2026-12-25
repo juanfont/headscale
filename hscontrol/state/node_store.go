@@ -1125,8 +1125,8 @@ func bumpedLabel(base string, n int) string {
 // nodeKeyHolders is the node each node key resolves to. Two nodes never take
 // one node key now, but a database may hold such doubles from older versions,
 // which resolved them at random. The holder a running server resolves to keeps
-// the key, so the choice does not flip under it, unless a login takes the
-// key for another node, which then holds it. At a start the key goes to
+// the key, so the choice does not flip under it, unless a login gives the key
+// to another node, which then holds it. At a start the key goes to
 // the machine that held it first: no registration takes a node key another
 // machine holds, so a later machine on it can only have copied it. Of that
 // machine's nodes the one seen last holds it, then the newest, and shadows the
@@ -1188,22 +1188,15 @@ func nodeKeyHolders(
 // keyHolder is the node of nodes, which share one node key, that holds it;
 // see [nodeKeyHolders].
 func keyHolder(nodes []types.NodeView, prev *Snapshot) types.NodeView {
+	// The latest login holds the key; see [types.Node.KeyClaim].
+	claim := slices.MaxFunc(nodes, func(a, b types.NodeView) int {
+		return cmp.Compare(a.KeyClaim(), b.KeyClaim())
+	})
+	if claim.KeyClaim() > 0 {
+		return claim
+	}
+
 	if prev != nil {
-		// A login that took the key since takes it from the holder.
-		var taken types.NodeView
-
-		for _, nv := range nodes {
-			was, ok := prev.nodesByID[nv.ID()]
-			if (!ok || was.NodeKey != nv.NodeKey()) &&
-				(!taken.Valid() || nv.ID() > taken.ID()) {
-				taken = nv
-			}
-		}
-
-		if taken.Valid() {
-			return taken
-		}
-
 		if h, ok := prev.nodesByNodeKey[nodes[0].NodeKey()]; ok {
 			for _, nv := range nodes {
 				if nv.ID() == h.ID() {

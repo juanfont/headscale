@@ -1,6 +1,7 @@
 package state
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -119,7 +120,13 @@ func TestLiveNodeKeyKeepsItsNode(t *testing.T) {
 // one node key, the one seen last holds it, at every start. Peers see it
 // alone, and a later sighting of the other changes nothing while the server
 // runs.
-func TestSharedNodeKeyResolvesToOneNode(t *testing.T) {
+// oldDouble stores the double an older version made: newer under the node and
+// machine key of older, older seen last. observer peers with both.
+func oldDouble(
+	t *testing.T,
+) (*types.Config, types.NodeView, types.NodeView, types.NodeView) {
+	t.Helper()
+
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 
 	s, err := NewState(t.Context(), cfg)
@@ -149,7 +156,6 @@ func TestSharedNodeKeyResolvesToOneNode(t *testing.T) {
 	older := register(alice)
 	newer := register(bob)
 
-	// The double an older version made: the older node seen last.
 	seen := time.Now().UTC()
 	err = s.db.DB.Exec(
 		"UPDATE nodes SET node_key = ?, machine_key = ?, last_seen = ? WHERE id = ?",
@@ -167,6 +173,17 @@ func TestSharedNodeKeyResolvesToOneNode(t *testing.T) {
 	).Error
 	require.NoError(t, err)
 	require.NoError(t, s.Close())
+
+	return cfg, observer, older, newer
+}
+
+func TestSharedNodeKeyResolvesToOneNode(t *testing.T) {
+	cfg, observer, older, newer := oldDouble(t)
+
+	var (
+		s   *State
+		err error
+	)
 
 	for range 5 {
 		s, err = NewState(t.Context(), cfg)
@@ -308,92 +325,178 @@ func TestSharedNodeKeyOfTwoMachinesStaysWithTheFirst(t *testing.T) {
 	)
 }
 
-// TestLoginOnASharedNodeKeyHoldsIt: another user's browser login on a machine
-// whose node holds the node key the client sends gives that user a node of its
-// own on the key. The login holds the key from then on, also over a restart
-// before the new node ever polled; peers see the new node alone.
+// TestLoginOnASharedNodeKeyHoldsIt: a browser login under a node key that a
+// node of the same machine holds, as another user's login with no new node key
+// makes, holds the key from then on, also when its node had the key already
+// and over a restart before it ever polled; peers see that node alone. An auth
+// key's login under the live key only wakes the holder, so it takes nothing.
 func TestLoginOnASharedNodeKeyHoldsIt(t *testing.T) {
 	for _, method := range []string{util.RegisterMethodCLI, util.RegisterMethodOIDC} {
-		t.Run(method, func(t *testing.T) {
-			cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+		for _, steps := range []string{"AB", "ABA", "AB+key"} {
+			t.Run(method+"/"+steps, func(t *testing.T) {
+				loginsHoldTheKey(t, method, steps)
+			})
+		}
+	}
+}
 
-			s, err := NewState(t.Context(), cfg)
-			require.NoError(t, err)
+// loginsHoldTheKey runs steps on one machine under one node key: A or B a
+// browser login by alice or bob, "+key" a login with an auth key of alice's.
+func loginsHoldTheKey(t *testing.T, method, steps string) {
+	t.Helper()
 
-			alice := s.CreateUserForTest("alice")
-			bob := s.CreateUserForTest("bob")
-			carol := s.CreateUserForTest("carol")
-			require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 
-			_, err = s.SetPolicy(
-				[]byte(`{"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]}`),
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+
+	users := map[byte]*types.User{
+		'A': s.CreateUserForTest("alice"),
+		'B': s.CreateUserForTest("bob"),
+	}
+	carol := s.CreateUserForTest("carol")
+	require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+
+	_, err = s.SetPolicy(
+		[]byte(`{"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]}`),
+	)
+	require.NoError(t, err)
+
+	pak, err := s.CreatePreAuthKey(carol.TypedID(), true, false, nil, nil)
+	require.NoError(t, err)
+
+	observer, err := registerWithKey(s, pak.Key)
+	require.NoError(t, err)
+
+	nk, mk := key.NewNode().Public(), key.NewMachine().Public()
+	browser := func(user *types.User) types.NodeView {
+		id := types.MustAuthID()
+		require.NoError(t, s.SetAuthCacheEntry(
+			id,
+			types.NewRegisterAuthRequest(&types.RegistrationData{
+				MachineKey: mk,
+				NodeKey:    nk,
+				Hostname:   "laptop",
+				Hostinfo:   &tailcfg.Hostinfo{Hostname: "laptop"},
+			}),
+		))
+
+		nv, _, err := s.HandleNodeFromAuthPath(id, types.UserID(user.ID), nil, method)
+		require.NoError(t, err)
+
+		return nv
+	}
+
+	var holder types.NodeView
+
+	for step := range strings.SplitSeq(strings.ReplaceAll(steps, "+", " +"), " ") {
+		for i := range len(step) {
+			if step[i] != '+' {
+				holder = browser(users[step[i]])
+
+				continue
+			}
+
+			alicesKey, err := s.CreatePreAuthKey(
+				users['A'].TypedID(),
+				true,
+				false,
+				nil,
+				nil,
 			)
 			require.NoError(t, err)
 
-			pak, err := s.CreatePreAuthKey(carol.TypedID(), true, false, nil, nil)
+			woken, _, err := s.HandleNodeFromPreAuthKey(
+				tailcfg.RegisterRequest{
+					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: alicesKey.Key},
+					NodeKey:  nk,
+					Hostinfo: &tailcfg.Hostinfo{Hostname: "laptop"},
+				},
+				mk,
+			)
 			require.NoError(t, err)
+			require.Equal(t, holder.ID(), woken.ID(), "an auth key wakes the holder")
 
-			observer, err := registerWithKey(s, pak.Key)
-			require.NoError(t, err)
-
-			nk, mk := key.NewNode().Public(), key.NewMachine().Public()
-			login := func(user *types.User) types.NodeView {
-				id := types.MustAuthID()
-				require.NoError(t, s.SetAuthCacheEntry(
-					id,
-					types.NewRegisterAuthRequest(&types.RegistrationData{
-						MachineKey: mk,
-						NodeKey:    nk,
-						Hostname:   "laptop",
-						Hostinfo:   &tailcfg.Hostinfo{Hostname: "laptop"},
-					}),
-				))
-
-				nv, _, err := s.HandleNodeFromAuthPath(
-					id,
-					types.UserID(user.ID),
-					nil,
-					method,
-				)
-				require.NoError(t, err)
-
-				return nv
-			}
-
-			alices := login(alice)
-			bobs := login(bob)
-
-			holds := func(when string) {
-				holder, ok := s.GetNodeByNodeKey(nk)
-				require.True(t, ok)
-				assert.Equal(
-					t,
-					bobs.ID(),
-					holder.ID(),
-					"%s: the login holds the key",
-					when,
-				)
-
-				var peers []types.NodeID
-				for _, p := range s.ListPeers(observer.ID()).All() {
-					peers = append(peers, p.ID())
-				}
-
-				if alices.ID() != bobs.ID() {
-					assert.NotContains(t, peers, alices.ID(), when)
-				}
-
-				assert.Contains(t, peers, bobs.ID(), when)
-			}
-
-			holds("running")
-			require.NoError(t, s.Close())
-
-			s, err = NewState(t.Context(), cfg)
-			require.NoError(t, err)
-			t.Cleanup(func() { _ = s.Close() })
-
-			holds("after a restart")
-		})
+			break
+		}
 	}
+
+	holds := func(when string) {
+		got, ok := s.GetNodeByNodeKey(nk)
+		require.True(t, ok)
+		assert.Equal(t, holder.ID(), got.ID(), "%s: the last login holds the key", when)
+
+		var peers []types.NodeID
+
+		for _, p := range s.ListPeers(observer.ID()).All() {
+			if p.NodeKey() == nk {
+				peers = append(peers, p.ID())
+			}
+		}
+
+		assert.Equal(t, []types.NodeID{holder.ID()}, peers, when)
+	}
+
+	holds("running")
+	require.NoError(t, s.Close())
+
+	s, err = NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	holds("after a restart")
+}
+
+// TestHiddenNodeOfADoubleLogsIn: a browser login of the node a double hides
+// gives it the key, while running and after a restart.
+func TestHiddenNodeOfADoubleLogsIn(t *testing.T) {
+	cfg, observer, older, newer := oldDouble(t)
+
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+
+	id := types.MustAuthID()
+	require.NoError(t, s.SetAuthCacheEntry(
+		id,
+		types.NewRegisterAuthRequest(&types.RegistrationData{
+			MachineKey: older.MachineKey(),
+			NodeKey:    older.NodeKey(),
+			Hostname:   "laptop",
+			Hostinfo:   &tailcfg.Hostinfo{Hostname: "laptop"},
+		}),
+	))
+
+	nv, _, err := s.HandleNodeFromAuthPath(
+		id,
+		types.UserID(newer.User().ID()),
+		nil,
+		util.RegisterMethodCLI,
+	)
+	require.NoError(t, err)
+	require.Equal(t, newer.ID(), nv.ID(), "the login takes bob's node")
+
+	holds := func(when string) {
+		got, ok := s.GetNodeByNodeKey(older.NodeKey())
+		require.True(t, ok)
+		assert.Equal(t, newer.ID(), got.ID(), when)
+
+		var peers []types.NodeID
+
+		for _, p := range s.ListPeers(observer.ID()).All() {
+			if p.NodeKey() == older.NodeKey() {
+				peers = append(peers, p.ID())
+			}
+		}
+
+		assert.Equal(t, []types.NodeID{newer.ID()}, peers, when)
+	}
+
+	holds("running")
+	require.NoError(t, s.Close())
+
+	s, err = NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	holds("after a restart")
 }

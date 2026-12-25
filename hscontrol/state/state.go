@@ -60,6 +60,10 @@ const authCacheSSHReserve = 64
 // ErrUnsupportedPolicyMode is returned for invalid policy modes. Valid modes are "file" and "db".
 var ErrUnsupportedPolicyMode = errors.New("unsupported policy mode")
 
+// keyClaims numbers the logins that give a node its node key; see
+// [types.Node.KeyClaim].
+var keyClaims atomic.Uint64
+
 // ErrNodeNotFound is returned when a node cannot be found by its ID.
 var ErrNodeNotFound = errors.New("node not found")
 
@@ -4257,6 +4261,8 @@ func (s *State) applyAuthNodeUpdate(
 			}
 
 			node.NodeKey = regData.NodeKey
+
+			node.KeyClaim = keyClaims.Add(1)
 			if !regData.DiscoKey.IsZero() {
 				node.DiscoKey = regData.DiscoKey
 			}
@@ -4429,6 +4435,7 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		IsOnline:       new(false), // Explicitly offline until [State.Connect] is called
 		RegisterMethod: params.RegisterMethod,
 		Expiry:         params.Expiry,
+		KeyClaim:       keyClaims.Add(1),
 	}
 
 	// Assign ownership based on PreAuthKey
@@ -5734,6 +5741,7 @@ func (s *State) reregisterNodeWithPAK(
 			}
 
 			node.NodeKey = regReq.NodeKey
+			node.KeyClaim = keyClaims.Add(1)
 
 			node.RegisterMethod = util.RegisterMethodAuthKey
 
