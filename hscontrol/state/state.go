@@ -5996,6 +5996,10 @@ func (s *State) updatePolicyManagerUsers() (change.Change, error) {
 	s.policyUsersMu.Lock()
 	defer s.policyUsersMu.Unlock()
 
+	// Taken before the read: a mark set after it is for a write the read may
+	// have missed, and stays for the next refresh.
+	wasStale := s.policyUsersStale.Swap(false)
+
 	users, err := s.ListAllUsers()
 	if err != nil {
 		s.policyUsersStale.Store(true)
@@ -6016,7 +6020,7 @@ func (s *State) updatePolicyManagerUsers() (change.Change, error) {
 	}
 
 	// What an earlier failed refresh missed is not known: recompute all.
-	changed = s.policyUsersStale.Swap(false) || changed
+	changed = wasStale || changed
 
 	log.Debug().
 		Caller().
