@@ -5354,19 +5354,55 @@ func (s *State) HandleNodeFromPreAuthKey(
 	defer s.lockRegistration(machineKey)()
 
 	// A client that joined with an auth key sends it with every register until
-	// it restarts, an earlier expiry included. Under its live node key that
-	// only wakes the node, so the expiry is taken as without the key, which is
-	// neither read nor spent. A deadline that passed while the request
-	// waited for the lock still counts. A later expiry is a login as before.
-	if n, ok := s.nodeStore.GetNodeByNodeKey(regReq.NodeKey); ok &&
-		n.MachineKey() == machineKey && !n.IsExpired() &&
-		!regReq.Expiry.IsZero() {
-		nv, c, err := s.BringNodeExpiryForward(n.ID(), regReq.NodeKey, regReq.Expiry)
-		if !errors.Is(err, ErrExpiryExtension) {
-			return nv, c, err
-		}
+	// it restarts, an earlier expiry included. Under its live node key the
+	// request is the wake it always was, and an earlier expiry is taken
+	// after it, also when the key no longer logs in: such a key is neither
+	// spent nor needed. The same expiry again is the wake, which writes the
+	// stored one, unless the key no longer logs in: then it is written as
+	// alone, so a retry stores what a failed write lost. A deadline that
+	// passed while the request waited for the lock still counts.
+	n, live := s.nodeStore.GetNodeByNodeKey(regReq.NodeKey)
+	live = live && n.MachineKey() == machineKey && !n.IsExpired() &&
+		!regReq.Expiry.IsZero()
+
+	var earlier, same bool
+
+	if live {
+		asked := regReq.Expiry.Truncate(time.Microsecond)
+		stored := n.Expiry()
+		earlier = !stored.Valid() || stored.Get().IsZero() ||
+			asked.Before(stored.Get().Truncate(time.Microsecond))
+		same = !earlier && asked.Equal(stored.Get().Truncate(time.Microsecond))
 	}
 
+	nv, c, err := s.handleNodeFromPreAuthKey(regReq, machineKey)
+	if !earlier && !same {
+		return nv, c, err
+	}
+
+	keyRefused := errors.Is(err, gorm.ErrRecordNotFound) || isPAKError(err)
+	if err != nil && !keyRefused || err == nil && !earlier {
+		return nv, c, err
+	}
+
+	fwd, fc, err := s.BringNodeExpiryForward(n.ID(), regReq.NodeKey, regReq.Expiry)
+
+	return fwd, c.Merge(fc), err
+}
+
+// isPAKError says whether err is an auth key's refusal.
+func isPAKError(err error) bool {
+	_, ok := errors.AsType[types.PAKError](err)
+
+	return ok
+}
+
+// handleNodeFromPreAuthKey is [State.HandleNodeFromPreAuthKey] under the
+// machine's registration lock.
+func (s *State) handleNodeFromPreAuthKey(
+	regReq tailcfg.RegisterRequest,
+	machineKey key.MachinePublic,
+) (types.NodeView, change.Change, error) {
 	waited := s.deviceWaits(machineKey)
 
 	// The tags a node asks for are checked against the policy, and written,

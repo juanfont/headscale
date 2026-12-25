@@ -2124,3 +2124,42 @@ func TestIssue3371_EphemeralTaggedNodeLogoutDeletes(t *testing.T) {
 		)
 	}, 2*time.Second, 50*time.Millisecond, "waiting for ephemeral node deletion")
 }
+
+// TestEarlierExpiryKeepsTheWake: an earlier expiry that comes with a wake's
+// own data, under a key that still logs in, stores both.
+func TestEarlierExpiryKeepsTheWake(t *testing.T) {
+	app := createTestAppWithNodeExpiry(t, 24*time.Hour)
+	owner := app.state.CreateUserForTest("owner").TypedID()
+
+	pak, err := app.state.CreatePreAuthKey(owner, true, false, nil, nil)
+	require.NoError(t, err)
+
+	machineKey := key.NewMachine()
+	nodeKey := key.NewNode()
+	register := func(hostname string, expiry time.Time) {
+		t.Helper()
+
+		_, err := app.handleRegister(
+			context.Background(),
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+				NodeKey:  nodeKey.Public(),
+				Hostinfo: &tailcfg.Hostinfo{Hostname: hostname},
+				Expiry:   expiry,
+			},
+			machineKey.Public(),
+		)
+		require.NoError(t, err)
+	}
+
+	register("before", time.Time{})
+
+	soon := time.Now().Add(time.Hour).Truncate(time.Second)
+	register("after", soon)
+
+	node, found := app.state.GetNodeByNodeKey(nodeKey.Public())
+	require.True(t, found)
+	assert.Equal(t, "after", node.Hostname(), "the wake's data is stored")
+	require.True(t, node.Expiry().Valid())
+	assert.True(t, soon.Equal(node.Expiry().Get()), "the earlier expiry is stored")
+}
