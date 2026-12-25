@@ -31,6 +31,8 @@ jobs:
       # latest excludes prereleases, so a new minor takes over when it ships
       # and the previous one drops out, with nothing to edit here.
       - name: Dispatch the integration suite
+        # Named, so that pipefail is on: a failed lookup must not drop a branch.
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
