@@ -337,6 +337,14 @@ type State struct {
 	// nothing.
 	persistMu sync.Mutex
 
+	// persistRetry holds, under persistRetryMu, the nodes whose expiry the
+	// NodeStore has and the database did not take, with the columns to write;
+	// see [State.RetryNodePersists]. persistRetryLogged is when a retry that
+	// failed was last logged.
+	persistRetry       map[types.NodeID][]string
+	persistRetryLogged time.Time
+	persistRetryMu     sync.Mutex
+
 	// userUpdateMu keeps committed user changes and cached copies in the same order.
 	userUpdateMu sync.RWMutex
 
@@ -1363,6 +1371,18 @@ func (s *State) persistNodeWith(
 	columns []string,
 	inTx func(*gorm.DB) error,
 ) (types.NodeView, error) {
+	return s.persistNodeIf(node, columns, false, inTx)
+}
+
+// persistNodeIf is [State.persistNodeWith]; with sameKey it writes only a
+// row that holds the node key memory has, and a row with another is
+// [ErrNodeNotInNodeStore]: a login stored it and decided the rest.
+func (s *State) persistNodeIf(
+	node types.NodeView,
+	columns []string,
+	sameKey bool,
+	inTx func(*gorm.DB) error,
+) (types.NodeView, error) {
 	if !node.Valid() {
 		return types.NodeView{}, ErrInvalidNodeView
 	}
@@ -1400,7 +1420,13 @@ func (s *State) persistNodeWith(
 	// Explicitly select all node columns so GORM includes nil/zero-value
 	// fields (e.g. UserID=nil when converting a user-owned node to tagged).
 	err := s.db.Write(func(tx *gorm.DB) error {
-		res := tx.Select(columns).Updates(nodePtr)
+		q := tx.Select(columns)
+		if sameKey {
+			// The key memory published: a login under way merged its own in.
+			q = q.Where("node_key = ?", fresh.NodeKey().String())
+		}
+
+		res := q.Updates(nodePtr)
 		if res.Error != nil {
 			return res.Error
 		}
@@ -2145,6 +2171,7 @@ func (s *State) updateNodeExpiry(
 ) (types.NodeView, change.Change, error) {
 	var (
 		onlineChanged, expired, expiryChanged, nameChanged bool
+		storedExpiryChanged, disabledChanged               bool
 		wasName                                            string
 	)
 
@@ -2162,11 +2189,17 @@ func (s *State) updateNodeExpiry(
 			wasOnline := node.Online()
 			wasExpiry, _ := node.View().KeyExpiry()
 			wasName = node.GivenName
+			wasStored, wasDisabled := node.View().Expiry(), node.KeyExpiryDisabled
 
 			err := update(node)
 			if err != nil {
 				return err
 			}
+
+			nowStored := node.View().Expiry()
+			storedExpiryChanged = wasStored.Valid() != nowStored.Valid() ||
+				wasStored.Valid() && !wasStored.Get().Equal(nowStored.Get())
+			disabledChanged = wasDisabled != node.KeyExpiryDisabled
 
 			// Peers see only the expiry in force, as TailNode sends it: none and
 			// a zero time are the same to them, and a time kept while key
@@ -2212,6 +2245,27 @@ func (s *State) updateNodeExpiry(
 
 	_, err = s.persistNode(n)
 	if err != nil {
+		if !errors.Is(err, ErrNodeNotInNodeStore) {
+			// Only what this write changed: a failed rename has no expiry to
+			// put back over a later one.
+			var cols []string
+			if storedExpiryChanged {
+				cols = append(cols, "Expiry")
+			}
+
+			if disabledChanged {
+				cols = append(cols, "KeyExpiryDisabled")
+			}
+
+			if nameChanged {
+				cols = append(cols, "GivenName")
+			}
+
+			if len(cols) > 0 {
+				s.retryPersist(nodeID, cols)
+			}
+		}
+
 		c := nodeWriteFailed(nodeID, s.policyChangeSince(genBefore).Merge(recompute))
 
 		return types.NodeView{}, c, fmt.Errorf("setting node expiry in database: %w", err)
@@ -2238,6 +2292,71 @@ func (s *State) updateNodeExpiry(
 	c = c.Merge(recompute)
 
 	return n, c, nil
+}
+
+// persistRetryLogEvery is how often a retry that keeps failing is logged.
+const persistRetryLogEvery = time.Minute
+
+// retryPersist has [State.RetryNodePersists] write the columns cols of node
+// id again, beside those an earlier failure left: its expiry is in the
+// NodeStore and not in the database, so a restart would undo it. Only the
+// columns the failed write owns: the others may have a write of their own.
+func (s *State) retryPersist(id types.NodeID, cols []string) {
+	s.persistRetryMu.Lock()
+	defer s.persistRetryMu.Unlock()
+
+	if s.persistRetry == nil {
+		s.persistRetry = make(map[types.NodeID][]string)
+	}
+
+	merged := append(s.persistRetry[id], cols...)
+	slices.Sort(merged)
+	s.persistRetry[id] = slices.Compact(merged)
+}
+
+// RetryNodePersists writes again each node whose expiry write failed, as
+// the NodeStore holds it now: a later change is written, never the one
+// that failed. A node that is gone is dropped, its row never written back.
+func (s *State) RetryNodePersists() {
+	// No lock is held over a write: the set is taken first, and what fails
+	// goes back, beside any node that failed anew meanwhile.
+	s.persistRetryMu.Lock()
+	ids := s.persistRetry
+	s.persistRetry = nil
+	s.persistRetryMu.Unlock()
+
+	var failed error
+
+	for id, cols := range ids {
+		nv, ok := s.nodeStore.GetNode(id)
+		if !ok {
+			continue
+		}
+
+		_, err := s.persistNodeIf(nv, cols, true, nil)
+		if err == nil || errors.Is(err, ErrNodeNotInNodeStore) {
+			continue
+		}
+
+		failed = err
+
+		s.retryPersist(id, cols)
+	}
+
+	if failed == nil {
+		return
+	}
+
+	s.persistRetryMu.Lock()
+	defer s.persistRetryMu.Unlock()
+
+	if time.Since(s.persistRetryLogged) >= persistRetryLogEvery {
+		s.persistRetryLogged = time.Now()
+		log.Error().
+			Err(failed).
+			Int("nodes", len(s.persistRetry)).
+			Msg("storing node expiries that failed to store; a restart now would undo them")
+	}
 }
 
 // nodeWriteRefused is the error of a guarded NodeStore write that wrote

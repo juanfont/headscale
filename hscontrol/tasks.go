@@ -192,6 +192,9 @@ func (h *Headscale) scheduledTasks(ctx context.Context) {
 				}
 			}
 
+			// After the expiries are sent: a retry waits on the database.
+			h.state.RetryNodePersists()
+
 		case records, ok := <-extraRecordsUpdate:
 			if !ok {
 				continue
