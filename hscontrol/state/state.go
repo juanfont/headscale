@@ -4315,7 +4315,7 @@ func (s *State) applyAuthNodeUpdate(
 			if !isTagged || !wasTagged || node.IsExpired() {
 				node.Expiry = cmp.Or(
 					params.Expiry,
-					s.loginExpiry(regData.Expiry, isTagged),
+					s.loginExpiry(regData.Expiry),
 				)
 			}
 
@@ -4503,7 +4503,7 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 
 	nodeToRegister.Expiry = cmp.Or(
 		params.Expiry,
-		s.loginExpiry(params.AskedExpiry, nodeToRegister.IsTagged()),
+		s.loginExpiry(params.AskedExpiry),
 	)
 
 	// Apply the default node expiry when the client did not request a
@@ -4620,10 +4620,10 @@ func (s *State) validateRequestTags(node types.NodeView, requestTags []string) [
 }
 
 // loginExpiry is the expiry a login takes from the one its client asked for:
-// no later than the configured node expiry from now, as on Tailscale SaaS. A
-// tagged node keeps the time it asked for.
-func (s *State) loginExpiry(asked *time.Time, tagged bool) *time.Time {
-	if asked == nil || tagged || s.cfg.Node.Expiry <= 0 {
+// no later than the configured node expiry from now, as on Tailscale SaaS.
+// A node with expiry off is cut too, for the day it is turned on.
+func (s *State) loginExpiry(asked *time.Time) *time.Time {
+	if asked == nil || s.cfg.Node.Expiry <= 0 {
 		return asked
 	}
 
@@ -5821,7 +5821,7 @@ func (s *State) reregisterNodeWithPAK(
 				// A node that keeps its node key keeps its expiry, as on Tailscale
 				// SaaS: renewal comes with a new node key.
 			case !regReq.Expiry.IsZero():
-				node.Expiry = s.loginExpiry(&regReq.Expiry, node.IsTagged())
+				node.Expiry = s.loginExpiry(&regReq.Expiry)
 			case s.cfg.Node.Expiry > 0:
 				exp := now.Add(s.cfg.Node.Expiry)
 				node.Expiry = &exp

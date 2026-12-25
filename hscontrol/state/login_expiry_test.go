@@ -14,8 +14,8 @@ import (
 
 // TestLoginExpiryIsCutToTheSetting: a login takes the expiry its client asks
 // for, but no later than the configured node expiry from now, as on Tailscale
-// SaaS. An expiry the server gives (an OIDC token's) and a tagged node's are
-// not cut.
+// SaaS. A tagged node's is cut too, for the day its expiry is turned on. An
+// expiry the server gives (an OIDC token's) is not cut.
 func TestLoginExpiryIsCutToTheSetting(t *testing.T) {
 	const day = 24 * time.Hour
 
@@ -85,7 +85,15 @@ func TestLoginExpiryIsCutToTheSetting(t *testing.T) {
 			setting: 90 * day,
 			asked:   tenYears,
 			tagged:  true,
-			want:    tenYears,
+			want:    90 * day,
+		},
+		{
+			name:    "tagged-again",
+			login:   "key-again",
+			setting: 90 * day,
+			asked:   tenYears,
+			tagged:  true,
+			want:    90 * day,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
