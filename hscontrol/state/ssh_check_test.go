@@ -311,3 +311,34 @@ func TestSSHCheckAuthExpiresWithinBatch(t *testing.T) {
 	_, ok = s.GetLastSSHAuth(src, dst)
 	assert.False(t, ok, "expiry must forget the approval")
 }
+
+// TestSSHCheckAuthOlderNeverReplacesNewer: an approval of an older policy,
+// recorded late, leaves one of a newer policy as it is.
+func TestSSHCheckAuthOlderNeverReplacesNewer(t *testing.T) {
+	s := newTestStateForSSHCheck(t)
+
+	older := s.inForce(1, 2)
+	newer := older
+	newer.Policy++
+
+	s.RecordSSHAuth(newer, 1, 2)
+	s.RecordSSHAuth(older, 1, 2)
+
+	_, ok := s.LastSSHAuth(newer, 1, 2)
+	require.True(t, ok, "the newer approval stays")
+}
+
+// TestSSHCheckAuthTidyKeepsNewer: the tidy after an install drops approvals
+// of older policies only; one of a policy newer than it reads stays.
+func TestSSHCheckAuthTidyKeepsNewer(t *testing.T) {
+	s := newTestStateForSSHCheck(t)
+
+	newer := s.inForce(1, 2)
+	newer.Policy++
+
+	s.RecordSSHAuth(newer, 1, 2)
+	s.dropStaleSSHCheckAuth()
+
+	_, ok := s.LastSSHAuth(newer, 1, 2)
+	require.True(t, ok, "the newer approval stays")
+}

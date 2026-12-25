@@ -4101,7 +4101,13 @@ func (s *State) RecordSSHAuth(check SSHCheck, src, dst types.NodeID) {
 		return
 	}
 
-	s.sshCheckAuth[sshCheckPair{Src: src, Dst: dst}] = sshCheckAuthRecord{
+	// An approval of an older policy, recorded late, never replaces a newer one.
+	pair := sshCheckPair{Src: src, Dst: dst}
+	if old, ok := s.sshCheckAuth[pair]; ok && old.policy > check.Policy {
+		return
+	}
+
+	s.sshCheckAuth[pair] = sshCheckAuthRecord{
 		at: time.Now(), src: node, policy: check.Policy,
 	}
 }
@@ -4131,9 +4137,9 @@ func (s *State) LastSSHAuth(check SSHCheck, src, dst types.NodeID) (time.Time, b
 	return record.at, true
 }
 
-// dropStaleSSHCheckAuth drops the approvals given under a policy no longer in
-// force. One given under the policy in force stays: a check can see a new
-// policy before the install that put it there tidies up.
+// dropStaleSSHCheckAuth drops the approvals given under a policy older than
+// the one in force. One given under the policy in force, or a newer one, stays:
+// a check can see a new policy before the install that put it there tidies up.
 func (s *State) dropStaleSSHCheckAuth() {
 	policy := s.inForce(0, 0).Policy
 
@@ -4141,7 +4147,7 @@ func (s *State) dropStaleSSHCheckAuth() {
 	defer s.sshCheckMu.Unlock()
 
 	for pair, record := range s.sshCheckAuth {
-		if record.policy != policy {
+		if record.policy < policy {
 			delete(s.sshCheckAuth, pair)
 		}
 	}
