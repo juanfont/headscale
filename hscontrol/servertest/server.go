@@ -73,6 +73,7 @@ type serverConfig struct {
 	revokedRetention *time.Duration
 	policyFile       string
 	connectedSeen    func() time.Time
+	dir              string
 }
 
 func defaultServerConfig() *serverConfig {
@@ -128,6 +129,12 @@ func WithRegisterCacheExpiration(d time.Duration) ServerOption {
 // WithEphemeralTimeout sets the ephemeral node inactivity timeout.
 func WithEphemeralTimeout(d time.Duration) ServerOption {
 	return func(c *serverConfig) { c.ephemeralTimeout = d }
+}
+
+// WithDir keeps the server's keys and database in dir, so a server started on
+// it later, once this one is closed, is this one restarted.
+func WithDir(dir string) ServerOption {
+	return func(c *serverConfig) { c.dir = dir }
 }
 
 // WithNodeExpiry sets the default node key expiry duration.
@@ -198,7 +205,10 @@ func NewServer(tb testing.TB, opts ...ServerOption) *TestServer {
 		o(sc)
 	}
 
-	tmpDir := tb.TempDir()
+	tmpDir := sc.dir
+	if tmpDir == "" {
+		tmpDir = tb.TempDir()
+	}
 
 	prefixV4 := sc.prefixV4
 	prefixV6 := netip.MustParsePrefix("fd7a:115c:a1e0::/48")

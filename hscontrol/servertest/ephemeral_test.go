@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/servertest"
+	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"tailscale.com/types/netmap"
@@ -220,4 +221,162 @@ func TestEphemeralNodes(t *testing.T) {
 			"ephemeral node should still be visible after quick reconnect",
 		)
 	})
+}
+
+// TestEphemeralNodesGoAsOnTailscale holds what an ephemeral device does on
+// Tailscale, where the timeout is about an hour: one that left goes a timeout
+// after it was last there, coming back starts that time anew, and an admin's
+// tags keep it ephemeral.
+func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
+	t.Parallel()
+
+	const timeout = 10 * time.Second
+
+	srv := servertest.NewServer(t, servertest.WithEphemeralTimeout(timeout))
+	user := srv.CreateUser(t, "eph-user")
+
+	changed, err := srv.State().SetPolicy([]byte(`{
+		"tagOwners": {"tag:client": ["eph-user@"]},
+		"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]
+	}`))
+	require.NoError(t, err)
+	require.True(t, changed)
+
+	join := func(name string) (*servertest.TestClient, types.NodeID) {
+		c := servertest.NewClient(
+			t,
+			srv,
+			name,
+			servertest.WithUser(user),
+			servertest.WithEphemeral(),
+		)
+
+		return c, findNodeID(t, srv, name)
+	}
+
+	online := func(id types.NodeID) bool {
+		n, ok := srv.State().GetNodeByID(id)
+
+		return ok && n.IsOnline().Valid() && n.IsOnline().Get()
+	}
+	gone := func(id types.NodeID) bool {
+		_, ok := srv.State().GetNodeByID(id)
+
+		return !ok
+	}
+	eventually := func(what string, cond func() bool) {
+		t.Helper()
+		require.Eventually(t, cond, time.Minute, 50*time.Millisecond, what)
+	}
+
+	left, leftID := join("eph-left")
+	tagged, taggedID := join("eph-tagged")
+	back, backID := join("eph-back")
+	_, stayID := join("eph-stay")
+	_, stayTaggedID := join("eph-stay-tagged")
+	all := []types.NodeID{leftID, taggedID, backID, stayID, stayTaggedID}
+
+	for _, id := range all {
+		eventually("online", func() bool { return online(id) })
+	}
+
+	for _, id := range []types.NodeID{taggedID, stayTaggedID} {
+		_, change, err := srv.State().SetNodeTags(id, []string{"tag:client"})
+		require.NoError(t, err)
+		srv.App.Change(change)
+	}
+
+	start := time.Now()
+
+	for _, c := range []*servertest.TestClient{left, tagged, back} {
+		c.Disconnect(t)
+	}
+
+	// The time runs from when the server sees the node gone.
+	eventually("offline", func() bool { return !online(backID) })
+	//nolint:forbidigo // it must be away for a part of the timeout
+	time.Sleep(timeout / 2)
+	require.False(t, gone(backID), "gone before the timeout")
+
+	back.Reconnect(t)
+	eventually("back", func() bool { return online(backID) })
+
+	again := time.Now()
+
+	back.Disconnect(t)
+
+	for name, id := range map[string]types.NodeID{"left": leftID, "tagged": taggedID} {
+		eventually(name+" gone", func() bool { return gone(id) })
+		assert.GreaterOrEqual(
+			t,
+			time.Since(start),
+			timeout,
+			"%s: gone before the timeout",
+			name,
+		)
+	}
+
+	eventually("gone after coming back", func() bool { return gone(backID) })
+	assert.GreaterOrEqual(
+		t,
+		time.Since(again),
+		timeout,
+		"coming back starts the time anew",
+	)
+
+	for name, id := range map[string]types.NodeID{"stay": stayID, "stay-tagged": stayTaggedID} {
+		n, ok := srv.State().GetNodeByID(id)
+		if assert.True(t, ok, "%s: a node that is there must stay", name) {
+			assert.True(t, n.IsEphemeral(), "%s: stays ephemeral", name)
+		}
+	}
+}
+
+// TestEphemeralNodeGoneWhileServerRestarts: a node that is off when the
+// server starts again has no session whose end starts its timeout.
+//
+//nolint:tparallel // the subtest closes the first server before the next starts
+func TestEphemeralNodeGoneWhileServerRestarts(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	t.Run("before", func(t *testing.T) { //nolint:paralleltest // see above
+		srv := servertest.NewServer(
+			t,
+			servertest.WithDir(dir),
+			servertest.WithEphemeralTimeout(time.Hour),
+		)
+		user := srv.CreateUser(t, "eph-user")
+
+		servertest.NewClient(
+			t,
+			srv,
+			"eph-regular",
+			servertest.WithUser(user),
+		)
+		servertest.NewClient(
+			t,
+			srv,
+			"eph-off",
+			servertest.WithUser(user),
+			servertest.WithEphemeral(),
+		)
+	})
+
+	srv := servertest.NewServer(
+		t,
+		servertest.WithDir(dir),
+		servertest.WithEphemeralTimeout(5*time.Second),
+	)
+	regular, off := findNodeID(t, srv, "eph-regular"), findNodeID(t, srv, "eph-off")
+
+	require.Eventually(t, func() bool {
+		_, ok := srv.State().GetNodeByID(off)
+
+		return !ok
+	}, 30*time.Second, 50*time.Millisecond, "an ephemeral node that never comes back must go")
+
+	_, ok := srv.State().GetNodeByID(regular)
+	assert.True(t, ok, "a node that is not ephemeral stays")
 }
