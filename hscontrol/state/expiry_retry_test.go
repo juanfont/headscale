@@ -372,3 +372,52 @@ func TestFailedRenameRetriesNoExpiry(t *testing.T) {
 		)
 	})
 }
+
+// TestExpiryRetryLeavesALoginBeforeItsPublish: a retry between a login's
+// COMMIT and its publish compares the row with the node key memory
+// published, not the one the login merges in, and leaves the login's row.
+func TestExpiryRetryLeavesALoginBeforeItsPublish(t *testing.T) {
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
+
+		s, id := retryNode(t, cfg)
+		down := failNodeWrites(t, s)
+
+		down.Store(true)
+
+		_, _, err := s.ExpireNodeAt(id, time.Now().Add(-time.Hour))
+		require.ErrorIs(t, err, errNodeWriteDown)
+
+		down.Store(false)
+
+		// The login's COMMIT; its publish is still to come.
+		newKey := key.NewNode().Public()
+		later := time.Now().Add(time.Hour).UTC()
+		require.NoError(t, s.db.DB.Model(&types.Node{}).Where("id = ?", id).
+			UpdateColumns(map[string]any{"node_key": newKey.String(), "expiry": later}).
+			Error)
+
+		s.persistMu.Lock()
+		s.publishing[id] = func(n *types.Node) { n.NodeKey = newKey }
+		s.persistMu.Unlock()
+
+		t.Cleanup(func() {
+			s.persistMu.Lock()
+			delete(s.publishing, id)
+			s.persistMu.Unlock()
+		})
+
+		s.RetryNodePersists()
+
+		var row types.Node
+		require.NoError(t, s.db.DB.First(&row, id).Error)
+		require.NotNil(t, row.Expiry)
+		require.WithinDuration(
+			t,
+			later,
+			*row.Expiry,
+			time.Millisecond,
+			"the login's expiry",
+		)
+	})
+}

@@ -1422,7 +1422,8 @@ func (s *State) persistNodeIf(
 	err := s.db.Write(func(tx *gorm.DB) error {
 		q := tx.Select(columns)
 		if sameKey {
-			q = q.Where("node_key = ?", nodePtr.NodeKey.String())
+			// The key memory published: a login under way merged its own in.
+			q = q.Where("node_key = ?", fresh.NodeKey().String())
 		}
 
 		res := q.Updates(nodePtr)
