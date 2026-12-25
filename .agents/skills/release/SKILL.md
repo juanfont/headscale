@@ -47,13 +47,13 @@ The human owns the release. You prepare each step and ask before every step that
 - Changelog: the heading stays `## 0.30.0 (202x-xx-xx)`. No "Changes since" block.
 - Create the release branch at the commit.
 - Release text: the whole section.
-- Follow-up: add the empty "Changes since" block in the first commit on `main` after the tag.
+- Right after the tag push: add the empty "Changes since" block in the first commit on `main`.
 
 ## Later pre-release (beta.1, rc.1)
 
 - Changelog: check the "Changes since" block against `git log <last pre-release tag of this minor>..HEAD`.
 - Release text: the block first, then the rest of the section without the block.
-- Follow-up: empty and rename the block in the first commit on `main` after the tag.
+- Right after the tag push: empty and rename the block in the first commit on `main`.
 
 ## Final release (0.30.0)
 
