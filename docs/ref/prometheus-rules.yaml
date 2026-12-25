@@ -42,7 +42,7 @@ groups:
       description: 'At least one connected node is behind. Often its own link: it takes changes slower than they come. If it stays, look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
       summary: A node on {{ $labels.instance }} has waited {{ $value | humanizeDuration }} for a change
   - alert: HeadscaleUpdatesSlow
-    expr: round(sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le=~"5|5.0"}[5m])) / sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le="+Inf"}[5m])), 0.0001) < 0.95
+    expr: round(sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le=~"5|5.0"}[5m])) / sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le="+Inf"}[5m])), 0.000001) < 0.95
     for: 10m
     labels:
       severity: warning
@@ -50,7 +50,7 @@ groups:
       description: 'New devices, routes and policy changes reach nodes late. All nodes slow: look for a full CPU, slow writes or a slow map build. A few: clients on slow links draining their streams. Dashboard: "Update delay".'
       summary: Only {{ $value | humanizePercentage }} of updates on {{ $labels.instance }} arrive within 5s
   - alert: HeadscaleServerErrors
-    expr: (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true", status=~"5..", status!="501"}[15m])) or sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true"}[15m])) * 0) / (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true"}[15m])) > 0) > 0.05 and sum by (job, instance) (increase(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true", status=~"5..", status!="501"}[15m])) >= 5
+    expr: round((sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true", status=~"5..", status!="501"}[15m])) or sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true"}[15m])) * 0) / (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true"}[15m])) > 0), 0.000001) > 0.05 and sum by (job, instance) (increase(http_requests_total{job="headscale", endpoint!~"GET /health|GET /ready", client_aborted!="true", status=~"5..", status!="501"}[15m])) >= 5
     for: 10m
     labels:
       severity: warning
@@ -58,7 +58,7 @@ groups:
       description: 'Requests are answered 5xx. Errors by endpoint names the route; the request log, at level info, has path, status and request ID. Dashboard: "API errors".'
       summary: Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of HTTP requests
   - alert: HeadscaleLoginErrors
-    expr: (sum by (job, instance, kind) (rate(headscale_register_requests_total{job="headscale", result="error"}[15m])) or sum by (job, instance, kind) (rate(headscale_register_requests_total{job="headscale", result!="refused"}[15m])) * 0) / (sum by (job, instance, kind) (rate(headscale_register_requests_total{job="headscale", result!="refused"}[15m])) > 0) > 0.05 and sum by (job, instance, kind) (increase(headscale_register_requests_total{job="headscale", result="error"}[15m])) >= 3
+    expr: round((sum by (job, instance, kind) (rate(headscale_register_requests_total{job="headscale", result="error"}[15m])) or sum by (job, instance, kind) (rate(headscale_register_requests_total{job="headscale", result!="refused"}[15m])) * 0) / (sum by (job, instance, kind) (rate(headscale_register_requests_total{job="headscale", result!="refused"}[15m])) > 0), 0.000001) > 0.05 and sum by (job, instance, kind) (increase(headscale_register_requests_total{job="headscale", result="error"}[15m])) >= 3
     for: 10m
     labels:
       severity: warning
