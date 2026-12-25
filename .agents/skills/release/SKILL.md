@@ -85,7 +85,7 @@ The human owns the release. You prepare each step and ask before every step that
 
 - Use the skills and the tools of `main`. The release branch has old ones or none.
 - Tell the human which guards the branch's Release action and `.goreleaser.yml` run, and which they lack.
-- Work in a checkout of the release branch, and take the scripts from a checkout of `main`. In step 4, run `git fetch <remote> --tags` first, then the guard with `<main checkout>/tools/release-check.sh` in place of the script path. Do the same for `tools/changelog-check.sh`.
+- Work in a checkout of the release branch, and take the scripts from a checkout of `main`. For step 4, run `git fetch <remote> --tags && RELEASE_REMOTE=<remote> bash <main checkout>/tools/release-check.sh tag <tag>`. Take `tools/changelog-check.sh` from there too.
 - Do step 4 immediately before the tag push. The push itself moves `latest`, `stable` and the docs, before you publish. The guard refuses the tag when a newer stable version is out: stop and ask.
 - Publish with `gh release edit <tag> --draft=false --latest`. Look first at `git ls-remote --tags <remote>`: when a newer stable version came out after your tag, stop and ask.
 - Follow-up on `main`: put the section below the newer minor's section, above the previous patch of the same minor. Take what the patch shipped out of the newer minor's section, as the changelog skill says.
