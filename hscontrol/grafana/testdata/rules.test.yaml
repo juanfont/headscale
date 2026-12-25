@@ -122,7 +122,7 @@ tests:
     input_series:
       - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
         values: "0x10 120x20"
-      - series: 'headscale_node_update_delay_seconds_count{instance="hs:9090", job="headscale"}'
+      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
         values: "0+5x10 50x20"
     alert_rule_test:
       - eval_time: 12m
@@ -154,7 +154,7 @@ tests:
     input_series:
       - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
         values: "0x10 120x20"
-      - series: 'headscale_node_update_delay_seconds_count{instance="hs:9090", job="headscale"}'
+      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
         values: "0+5x40"
     alert_rule_test:
       - eval_time: 12m
@@ -179,7 +179,7 @@ tests:
     input_series:
       - series: 'headscale_node_update_oldest_waiting_seconds{instance="hs:9090", job="headscale"}'
         values: "3x40"
-      - series: 'headscale_node_update_delay_seconds_count{instance="hs:9090", job="headscale"}'
+      - series: 'headscale_node_update_delay_seconds_bucket{le="+Inf", instance="hs:9090", job="headscale"}'
         values: "50x40"
     alert_rule_test:
       - eval_time: 30m

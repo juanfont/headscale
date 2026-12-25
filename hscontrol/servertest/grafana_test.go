@@ -27,6 +27,13 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 	h.Client(1).Disconnect(t)
 	requireConnected(t, 1)
 
+	// A map stream is counted only when it ends; this request ends at once.
+	require.NoError(t, h.Client(0).Direct().SendUpdate(t.Context()))
+
+	inMemory := &http.Client{
+		Transport: &http.Transport{DialContext: h.Server.MemNet().Dial},
+	}
+
 	for _, probe := range []string{"/health", "/ready"} {
 		req, err := http.NewRequestWithContext(
 			t.Context(),
@@ -36,7 +43,7 @@ func TestGrafanaDashboardMetricsExist(t *testing.T) {
 		)
 		require.NoError(t, err)
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := inMemory.Do(req)
 		require.NoError(t, err)
 		require.NoError(t, resp.Body.Close())
 	}

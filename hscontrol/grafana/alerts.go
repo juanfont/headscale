@@ -119,7 +119,11 @@ var rules = []Rule{
 	{
 		Alert: "HeadscaleUpdatesStalled",
 		Expr: oldestWaiting + " > " + num(stalledLimit) + " and on (job, instance) " +
-			rate("job, instance", "headscale_node_update_delay_seconds_count") + " == 0",
+			rate(
+				"job, instance",
+				"headscale_node_update_delay_seconds_bucket",
+				`le="+Inf"`,
+			) + " == 0",
 		For:    "5m",
 		Labels: critical,
 		Annotations: about(
