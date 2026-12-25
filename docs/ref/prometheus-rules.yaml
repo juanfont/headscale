@@ -26,7 +26,7 @@ groups:
       description: 'Headscale cannot reach its database: logins and changes fail. Seen only when something probes /health. Dashboard: "Errors by endpoint".'
       summary: Headscale on {{ $labels.instance }} fails its health check
   - alert: HeadscaleUpdatesStalled
-    expr: headscale_node_update_oldest_waiting_seconds{job="headscale"} > 60 and on (job, instance) sum by (job, instance) (rate(headscale_node_update_delay_seconds_count{job="headscale"}[5m])) == 0
+    expr: headscale_node_update_oldest_waiting_seconds{job="headscale"} > 60 and on (job, instance) sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le="+Inf"}[5m])) == 0
     for: 5m
     labels:
       severity: critical
