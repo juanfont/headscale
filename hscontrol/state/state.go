@@ -2049,7 +2049,9 @@ func (s *State) SetNodeKeyExpiryDisabled(
 }
 
 // BringNodeExpiryForward stores the expiry a client asks for when the node
-// still holds nodeKey and has no expiry or a later one. The NodeStore writer
+// still holds nodeKey and has no expiry, the same one or a later one: the
+// same one is written again, so a retry stores what a failed write lost.
+// The NodeStore writer
 // decides, so an expiry that lands meanwhile, such as an admin's, is never
 // pushed back.
 func (s *State) BringNodeExpiryForward(
@@ -2129,8 +2131,17 @@ func canBringExpiryForward(
 	nodeKey key.NodePublic,
 	expiry time.Time,
 ) bool {
-	return node.NodeKey == nodeKey &&
-		(node.Expiry == nil || node.Expiry.IsZero() || expiry.Before(*node.Expiry))
+	if node.NodeKey != nodeKey {
+		return false
+	}
+
+	if node.Expiry == nil || node.Expiry.IsZero() {
+		return true
+	}
+
+	// PostgreSQL keeps microseconds: the time read back is the same deadline.
+	return !expiry.Truncate(time.Microsecond).
+		After(node.Expiry.Truncate(time.Microsecond))
 }
 
 // updateNodeExpiry applies update to the node as the writer holds it, when
@@ -5342,11 +5353,15 @@ func (s *State) HandleNodeFromPreAuthKey(
 	// A client that joined with an auth key sends it with every register until
 	// it restarts, an earlier expiry included. Under its live node key that
 	// only wakes the node, so the expiry is taken as without the key, which is
-	// neither read nor spent.
+	// neither read nor spent. A deadline that passed while the request
+	// waited for the lock still counts. A later expiry is a login as before.
 	if n, ok := s.nodeStore.GetNodeByNodeKey(regReq.NodeKey); ok &&
 		n.MachineKey() == machineKey && !n.IsExpired() &&
-		regReq.Expiry.After(time.Now()) {
-		return s.BringNodeExpiryForward(n.ID(), regReq.NodeKey, regReq.Expiry)
+		!regReq.Expiry.IsZero() {
+		nv, c, err := s.BringNodeExpiryForward(n.ID(), regReq.NodeKey, regReq.Expiry)
+		if !errors.Is(err, ErrExpiryExtension) {
+			return nv, c, err
+		}
 	}
 
 	waited := s.deviceWaits(machineKey)

@@ -1877,8 +1877,55 @@ func TestClientWithAuthKeyBringsExpiryForward(t *testing.T) {
 				"the earlier expiry is stored",
 			)
 
-			_, err = register(machineKey.Public(), soon.Add(time.Hour))
-			require.ErrorContains(t, err, "extending key is not allowed")
+			// The same deadline again is written again: a retry stores what a
+			// lost write left out of the database.
+			require.NoError(t, app.state.DB().DB.
+				Model(&types.Node{}).
+				Where("id = ?", node.ID()).
+				Update("expiry", soon.Add(time.Hour)).Error)
+
+			_, err = register(machineKey.Public(), soon)
+			require.NoError(t, err)
+
+			stored, err := app.state.DB().GetNodeByID(node.ID())
+			require.NoError(t, err)
+			require.NotNil(t, stored.Expiry)
+			assert.True(t, soon.Equal(*stored.Expiry), "the same expiry is written again")
+
+			// A later expiry is a login as before, which keeps the expiry of a
+			// node that keeps its node key.
+			_, _ = register(machineKey.Public(), soon.Add(time.Hour))
+
+			node, found = app.state.GetNodeByNodeKey(nodeKey.Public())
+			require.True(t, found)
+			assert.True(t, soon.Equal(node.Expiry().Get()), "a later expiry is not taken")
+
+			// A deadline that passed while the request waited for the
+			// registration lock still counts.
+			_, _, err = app.state.HandleNodeFromPreAuthKey(
+				tailcfg.RegisterRequest{
+					Auth:    &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+					NodeKey: nodeKey.Public(),
+					Expiry:  time.Now().Add(-time.Second),
+				},
+				machineKey.Public(),
+			)
+			require.NoError(t, err)
+
+			node, found = app.state.GetNodeByNodeKey(nodeKey.Public())
+			require.True(
+				t,
+				found,
+			)
+			require.True(
+				t,
+				node.Expiry().Valid(),
+			)
+			require.True(
+				t,
+				node.Expiry().Get().Before(time.Now()),
+				"a deadline passed in the wait is stored",
+			)
 
 			_, err = register(machineKey.Public(), time.Now().Add(-time.Minute))
 			require.NoError(t, err)
