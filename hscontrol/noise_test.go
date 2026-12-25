@@ -1269,14 +1269,12 @@ func TestSSHActionFollowUp_RejectsVerdictAfterCheckRemoved(t *testing.T) {
 			_, err := app.state.SetPolicy([]byte(rootAndNonroot))
 			require.NoError(t, err)
 
+			// Asked as the handler asks: under the policy in force.
 			authID := types.MustAuthID()
-			require.NoError(
-				t,
-				app.state.SetAuthCacheEntry(
-					authID,
-					types.NewSSHCheckAuthRequest(src.ID, dst.ID),
-				),
-			)
+			req := types.NewSSHCheckAuthRequest(src.ID, dst.ID)
+			check, _ := app.state.SSHCheck(src.ID, dst.ID, tc.localUser)
+			req.SSHCheckBinding().Policy = check.Policy
+			require.NoError(t, app.state.SetAuthCacheEntry(authID, req))
 
 			auth, ok := app.state.GetAuthCacheEntry(authID)
 			require.True(t, ok)
@@ -1313,9 +1311,8 @@ func TestSSHActionFollowUp_RejectsVerdictAfterCheckRemoved(t *testing.T) {
 }
 
 // TestSSHActionFollowUp_ApprovalHeldToItsPolicy changes the policy between
-// the follow-up's check of the rule and the record of the approval. The
-// approval was given under the policy before: a later login under the new
-// one is asked again.
+// the ask and the answer. The approval lets this login in, but it was asked
+// under the policy before: a later login under the new one is asked again.
 func TestSSHActionFollowUp_ApprovalHeldToItsPolicy(t *testing.T) {
 	t.Parallel()
 
@@ -1325,15 +1322,11 @@ func TestSSHActionFollowUp_ApprovalHeldToItsPolicy(t *testing.T) {
 	nodes := putSSHCheckNodes(t, app, userName, "src-node", "dst-node")
 	src, dst := nodes[0], nodes[1]
 
-	authID := types.MustAuthID()
-	require.NoError(
-		t,
-		app.state.SetAuthCacheEntry(authID, types.NewSSHCheckAuthRequest(src.ID, dst.ID)),
-	)
+	ns := &noiseServer{headscale: app, machineKey: dst.MachineKey}
 
-	auth, ok := app.state.GetAuthCacheEntry(authID)
-	require.True(t, ok)
-	auth.FinishAuth(types.AuthVerdict{})
+	rec := httptest.NewRecorder()
+	ns.SSHActionHandler(rec, newSSHActionRequest(t, src.ID, dst.ID))
+	authID := requireSSHHold(t, sshActionFromRecorder(t, rec))
 
 	// Another check rule for the pair, which nobody approved.
 	after := strings.Replace(
@@ -1344,12 +1337,12 @@ func TestSSHActionFollowUp_ApprovalHeldToItsPolicy(t *testing.T) {
 	)
 	require.NotEqual(t, sshCheckPolicy(userName), after)
 
-	app.state.SetSSHCheckRecordedHookForTesting(func() {
-		_, err := app.state.SetPolicy([]byte(after))
-		require.NoError(t, err)
-	})
+	_, err := app.state.SetPolicy([]byte(after))
+	require.NoError(t, err)
 
-	ns := &noiseServer{headscale: app, machineKey: dst.MachineKey}
+	auth, ok := app.state.GetAuthCacheEntry(authID)
+	require.True(t, ok)
+	auth.FinishAuth(types.AuthVerdict{})
 
 	action, err := ns.sshActionFollowUp(
 		t.Context(),
@@ -1363,7 +1356,7 @@ func TestSSHActionFollowUp_ApprovalHeldToItsPolicy(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, action.Accept, "the login asked under the policy before: %+v", action)
 
-	rec := httptest.NewRecorder()
+	rec = httptest.NewRecorder()
 	ns.SSHActionHandler(rec, newSSHActionRequest(t, src.ID, dst.ID))
 	requireSSHHold(t, sshActionFromRecorder(t, rec))
 }

@@ -657,10 +657,11 @@ func (ns *noiseServer) sshActionHoldAndDelegate(
 		)
 	}
 
-	err = ns.headscale.state.SetAuthCacheEntry(
-		authID,
-		types.NewSSHCheckAuthRequest(srcNodeID, dstNodeID),
-	)
+	req := types.NewSSHCheckAuthRequest(srcNodeID, dstNodeID)
+	check, _ := ns.headscale.state.SSHCheck(srcNodeID, dstNodeID, localUser)
+	req.SSHCheckBinding().Policy = check.Policy
+
+	err = ns.headscale.state.SetAuthCacheEntry(authID, req)
 	if err != nil {
 		return nil, authAdmissionError(err)
 	}
@@ -813,7 +814,14 @@ func (ns *noiseServer) sshActionFollowUp(
 
 	action.Accept = true
 
-	// Record the successful auth for future auto-approval.
+	// An approval asked under another policy lets this login in, as the rule
+	// is still there, but later ones are asked again.
+	if check.Policy != binding.Policy {
+		reqLog.Trace().Caller().Msg("SSH check accepted, asked under another policy")
+
+		return action, nil
+	}
+
 	ns.headscale.state.RecordSSHAuth(check, srcNodeID, dstNodeID)
 
 	reqLog.Trace().Caller().

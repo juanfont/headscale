@@ -212,7 +212,7 @@ type sshCheckPair struct {
 type sshCheckAuthRecord struct {
 	at  time.Time
 	src types.NodeView
-	// policy is the revision of the policy the check was approved under; the
+	// policy is the revision of the policy the check was asked under; the
 	// approval stands only while that policy is in force.
 	policy uint64
 }
@@ -221,7 +221,8 @@ type sshCheckAuthRecord struct {
 type SSHCheck struct {
 	// Period is how long an approval lets later logins in unasked.
 	Period time.Duration
-	policy uint64
+	// Policy is the revision of that policy.
+	Policy uint64
 }
 
 // State manages Headscale's core state, coordinating between database, policy management,
@@ -332,8 +333,6 @@ type State struct {
 	// Ref: https://github.com/tailscale/tailscale/issues/7125
 	sshCheckAuth map[sshCheckPair]sshCheckAuthRecord
 	sshCheckMu   sync.RWMutex
-	// sshCheckRecorded, for tests, runs as an approved check is recorded.
-	sshCheckRecorded func()
 
 	// publishing holds, under persistMu, the merge of a login whose row
 	// committed and that the NodeStore does not have yet; a persist of the
@@ -4075,14 +4074,14 @@ func (s *State) SSHCheck(
 ) (SSHCheck, bool) {
 	period, policy, ok := s.polMan.SSHCheckRule(srcNodeID, dstNodeID, localUser)
 
-	return SSHCheck{Period: period, policy: policy}, ok
+	return SSHCheck{Period: period, Policy: policy}, ok
 }
 
 // inForce is an SSH check under the policy in force, of no rule.
 func (s *State) inForce(src, dst types.NodeID) SSHCheck {
 	_, policy, _ := s.polMan.SSHCheckRule(src, dst, "")
 
-	return SSHCheck{policy: policy}
+	return SSHCheck{Policy: policy}
 }
 
 // SetLastSSHAuth records an SSH check of src for dst as approved now, under
@@ -4092,13 +4091,8 @@ func (s *State) SetLastSSHAuth(src, dst types.NodeID) {
 }
 
 // RecordSSHAuth records an SSH check of src for dst as approved now, under
-// the policy check is of: one approved as the policy changed holds for the
-// policy that asked for it, not for the one that came after.
+// the policy check is of.
 func (s *State) RecordSSHAuth(check SSHCheck, src, dst types.NodeID) {
-	if s.sshCheckRecorded != nil {
-		s.sshCheckRecorded()
-	}
-
 	s.sshCheckMu.Lock()
 	defer s.sshCheckMu.Unlock()
 
@@ -4107,22 +4101,9 @@ func (s *State) RecordSSHAuth(check SSHCheck, src, dst types.NodeID) {
 		return
 	}
 
-	pair := sshCheckPair{Src: src, Dst: dst}
-
-	// An approval of a newer policy is the one that counts.
-	if s.sshCheckAuth[pair].policy > check.policy {
-		return
+	s.sshCheckAuth[sshCheckPair{Src: src, Dst: dst}] = sshCheckAuthRecord{
+		at: time.Now(), src: node, policy: check.Policy,
 	}
-
-	s.sshCheckAuth[pair] = sshCheckAuthRecord{
-		at: time.Now(), src: node, policy: check.policy,
-	}
-}
-
-// SetSSHCheckRecordedHookForTesting runs fn as [State.RecordSSHAuth] starts;
-// nil removes it.
-func (s *State) SetSSHCheckRecordedHookForTesting(fn func()) {
-	s.sshCheckRecorded = fn
 }
 
 // GetLastSSHAuth is [State.LastSSHAuth] under the policy in force.
@@ -4138,7 +4119,7 @@ func (s *State) LastSSHAuth(check SSHCheck, src, dst types.NodeID) (time.Time, b
 	defer s.sshCheckMu.RUnlock()
 
 	record, ok := s.sshCheckAuth[sshCheckPair{Src: src, Dst: dst}]
-	if !ok || record.policy != check.policy {
+	if !ok || record.policy != check.Policy {
 		return time.Time{}, false
 	}
 
@@ -4154,7 +4135,7 @@ func (s *State) LastSSHAuth(check SSHCheck, src, dst types.NodeID) (time.Time, b
 // force. One given under the policy in force stays: a check can see a new
 // policy before the install that put it there tidies up.
 func (s *State) dropStaleSSHCheckAuth() {
-	policy := s.inForce(0, 0).policy
+	policy := s.inForce(0, 0).Policy
 
 	s.sshCheckMu.Lock()
 	defer s.sshCheckMu.Unlock()
