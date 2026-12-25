@@ -3779,6 +3779,8 @@ func TestNodeStoreCountsAppliedUpdates(t *testing.T) {
 	check := func(want int) {
 		t.Helper()
 
+		multi := applied("update_multi")
+
 		for _, tt := range []struct {
 			label  string
 			update func()
@@ -3805,6 +3807,14 @@ func TestNodeStoreCountsAppliedUpdates(t *testing.T) {
 			require.Equal(t, want, ran)
 			require.InDelta(t, want, applied(tt.label)-before, 0, tt.label)
 		}
+
+		require.InDelta(
+			t,
+			want,
+			applied("update_multi")-multi,
+			0,
+			"single updates are not multi",
+		)
 	}
 
 	store.Start()
