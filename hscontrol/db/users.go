@@ -416,16 +416,9 @@ func (hsdb *HSDatabase) GetUserByName(name string) (*types.User, error) {
 
 // ListNodesByUser gets all the nodes in a given user.
 func ListNodesByUser(tx *gorm.DB, uid types.UserID) (types.Nodes, error) {
-	nodes := types.Nodes{}
-
 	uidPtr := uint(uid)
 
-	err := preloadNode(tx).Where(&types.Node{UserID: &uidPtr}).Find(&nodes).Error
-	if err != nil {
-		return nil, err
-	}
-
-	return nodes, nil
+	return listNodes(tx.Where(&types.Node{UserID: &uidPtr}))
 }
 
 func (hsdb *HSDatabase) CreateUserForTest(name ...string) *types.User {
