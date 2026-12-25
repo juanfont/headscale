@@ -462,6 +462,7 @@ func loginsPartTheKey(t *testing.T, cfg *types.Config, method, steps string) {
 			)
 			require.NoError(t, err)
 			require.Equal(t, holder.ID(), woken.ID(), "an auth key wakes the holder")
+
 			for _, c := range c {
 				assert.Empty(t, c.EndedSessions)
 			}

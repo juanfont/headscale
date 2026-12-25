@@ -6135,6 +6135,7 @@ func TestHandleNodeFromAuthPath_ReloginWholeNode(t *testing.T) {
 			require.Len(t, cs, 1, "a relogin that parts no node is one change")
 
 			c := cs[0]
+
 			require.Equal(
 				t,
 				node.ID,

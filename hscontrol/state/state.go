@@ -6017,31 +6017,15 @@ func (s *State) reregisterNodeWithPAK(
 				node.AuthKey.Used = true
 			}
 
-			// User-owned nodes update expiry from the client request,
-			// falling back to the configured default if the client
-			// did not request a specific expiry. If neither is set,
-			// clear the expiry so the database holds NULL instead of
-			// a pointer to zero time.
-			switch {
-			case claimedWithoutExpiry:
-				// Tailscale leaves a device taken back with key expiry off no
-				// expiry time (tag-claim). A tagged node that stays tagged keeps
-				// a stored time, which an admin may have set.
-				node.Expiry = nil
-			case node.IsTagged() && !becameTagged && !wasExpired:
-				// A tagged node keeps its expiry: a future administrative one has
-				// not taken effect. A valid key renews a past one below.
-			case !node.IsTagged() && prior.NodeKey == regReq.NodeKey:
-				// A node that keeps its node key keeps its expiry, as on Tailscale
-				// SaaS: renewal comes with a new node key.
-			case !regReq.Expiry.IsZero():
-				node.Expiry = &regReq.Expiry
-			case s.cfg.Node.Expiry > 0:
-				exp := now.Add(s.cfg.Node.Expiry)
-				node.Expiry = &exp
-			default:
-				node.Expiry = nil
-			}
+			s.setReloginExpiry(
+				node,
+				prior.NodeKey,
+				regReq.Expiry,
+				now,
+				claimedWithoutExpiry,
+				becameTagged,
+				wasExpired,
+			)
 
 			// Route approvals stay on an owner change, as on Tailscale SaaS;
 			// autoApprovers only add.
@@ -6134,6 +6118,42 @@ func (s *State) reregisterNodeWithPAK(
 		Msg("Node re-authorized")
 
 	return updatedNodeView, before, nil
+}
+
+// setReloginExpiry sets the expiry of node at an auth key relogin, read
+// at now; priorKey is the node key it had before.
+func (s *State) setReloginExpiry(
+	node *types.Node,
+	priorKey key.NodePublic,
+	asked time.Time,
+	now time.Time,
+	claimedWithoutExpiry, becameTagged, wasExpired bool,
+) {
+	// User-owned nodes update expiry from the client request,
+	// falling back to the configured default if the client
+	// did not request a specific expiry. If neither is set,
+	// clear the expiry so the database holds NULL instead of
+	// a pointer to zero time.
+	switch {
+	case claimedWithoutExpiry:
+		// Tailscale leaves a device taken back with key expiry off no
+		// expiry time (tag-claim). A tagged node that stays tagged keeps
+		// a stored time, which an admin may have set.
+		node.Expiry = nil
+	case node.IsTagged() && !becameTagged && !wasExpired:
+		// A tagged node keeps its expiry: a future administrative one has
+		// not taken effect. A valid key renews a past one below.
+	case !node.IsTagged() && priorKey == node.NodeKey:
+		// A node that keeps its node key keeps its expiry, as on Tailscale
+		// SaaS: renewal comes with a new node key.
+	case !asked.IsZero():
+		node.Expiry = &asked
+	case s.cfg.Node.Expiry > 0:
+		exp := now.Add(s.cfg.Node.Expiry)
+		node.Expiry = &exp
+	default:
+		node.Expiry = nil
+	}
 }
 
 // registrationOwnershipStillMatches says whether node and written have one
