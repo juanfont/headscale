@@ -30,12 +30,12 @@ The human owns the release. You prepare each step and ask before every step that
 
 ## Every release
 
-1. Fetch the remote.
+1. Fetch the remote. Check that CI is green on the commit to release.
 2. Prepare the commit on `main` (or on the release branch for a patch):
    - Set `extra.headscale.version` in `mkdocs.yml` to the version without `v`.
    - Update `CHANGELOG.md` as the release kind below says.
-3. Check that CI is green on that commit. Fast-forward the release branch to it and push it. Ask first. A patch commit reaches the branch through its PR.
-4. Run `git fetch <remote> --tags && RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass immediately before the tag push: the push itself moves the container and docs aliases, before you publish the release.
+3. Fast-forward the release branch to that commit and push it. Ask first.
+4. Run `RELEASE_REMOTE=<remote> bash tools/release-check.sh tag <tag>`. It must pass.
 5. Create the tag on the tip of the release branch and push it. Ask first.
 6. Watch the Release action: `gh run watch` on the run for the tag. Read the log if it fails.
 7. Write the release text into the draft (see "Release text").
@@ -85,8 +85,8 @@ The human owns the release. You prepare each step and ask before every step that
 
 - Use the skills and the tools of `main`. The release branch has old ones or none.
 - Tell the human which guards the branch's Release action and `.goreleaser.yml` run, and which they lack.
-- Work in a checkout of the release branch, and take the scripts from a checkout of `main`. In step 4, put `<main checkout>/tools/release-check.sh` in place of the script path. Do the same for `tools/changelog-check.sh`.
-- The guard refuses the tag when a newer stable version is out, because `latest`, `stable` and the docs would move back. Stop and ask.
+- Work in a checkout of the release branch, and take the scripts from a checkout of `main`. In step 4, run `git fetch <remote> --tags` first, then the guard with `<main checkout>/tools/release-check.sh` in place of the script path. Do the same for `tools/changelog-check.sh`.
+- Do step 4 immediately before the tag push. The push itself moves `latest`, `stable` and the docs, before you publish. The guard refuses the tag when a newer stable version is out: stop and ask.
 - Publish with `gh release edit <tag> --draft=false --latest`. Look first at `git ls-remote --tags <remote>`: when a newer stable version came out after your tag, stop and ask.
 - Follow-up on `main`: put the section below the newer minor's section, above the previous patch of the same minor. Take what the patch shipped out of the newer minor's section, as the changelog skill says.
 
