@@ -17,6 +17,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -324,8 +325,10 @@ func start(
 	// of waiting out its retries. Its sockets must not be bound to the
 	// interface of the default route, or nothing reaches 127.0.0.1, and it
 	// must not wait for a port mapper on the gateway either.
-	netns.SetEnabled(false)
-	envknob.Setenv("TS_DISABLE_PORTMAPPER", "true")
+	clientNetOnce.Do(func() {
+		netns.SetEnabled(false)
+		envknob.Setenv("TS_DISABLE_PORTMAPPER", "true")
+	})
 
 	derpNode := startDERP(tb)
 
@@ -611,6 +614,10 @@ func (s *TestServer) createPreAuthKey(
 
 	return pak.Key
 }
+
+// clientNetOnce sets the process-wide switches of real clients once: the
+// clients of a test running in parallel read them.
+var clientNetOnce sync.Once
 
 // startDERP runs a DERP and a STUN server on loopback for the life of tb and
 // returns the node of the DERP map that points at them.
