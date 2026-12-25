@@ -27,12 +27,15 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/juanfont/headscale/hscontrol/capver"
+	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/dns"
 	"github.com/juanfont/headscale/hscontrol/dns/dnstest"
+	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/control/ts2021"
 	"tailscale.com/net/netmon"
 	"tailscale.com/net/netutil"
@@ -571,6 +574,257 @@ func TestRegistrationHandler_AdmissionRetry(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &response))
 	require.Empty(t, response.AuthURL)
 	require.NotEmpty(t, response.Error)
+}
+
+// A client shows and ends on an error that comes with HTTP 200, so a fault of
+// the server comes without, and does not say what the database said. A full
+// address range stays until an admin acts, so the user is told.
+func TestRegistrationHandler_ServerFault(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		fault func(t *testing.T, app *Headscale)
+		code  int
+		text  string
+	}{
+		{
+			name: "no-database",
+			fault: func(t *testing.T, app *Headscale) {
+				t.Helper()
+				require.NoError(t, app.state.Close())
+			},
+			code: http.StatusInternalServerError,
+			text: "internal server error",
+		},
+		{
+			// Retried by the client in silence; a 503 would end its login.
+			name: "legacy-hash-busy",
+			fault: func(t *testing.T, app *Headscale) {
+				t.Helper()
+				require.NoError(t, app.state.DB().DB.Callback().Query().After("gorm:query").
+					Register("legacy_hash_busy", func(tx *gorm.DB) {
+						if tx.Statement.Table == "credentials" {
+							_ = tx.AddError(db.ErrLegacyHashBusy)
+						}
+					}))
+			},
+			code: http.StatusInternalServerError,
+			text: "internal server error",
+		},
+		{
+			name:  "no-address-left",
+			fault: func(*testing.T, *Headscale) {},
+			code:  http.StatusOK,
+			text:  db.ErrCouldNotAllocateIP.Error(),
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			app := createTestApp(t, func(cfg *types.Config) {
+				// No address for a node.
+				cfg.Prefixes.V4 = new(netip.MustParsePrefix("100.64.0.0/31"))
+				cfg.Prefixes.V6 = nil
+			})
+			user := app.state.CreateUserForTest("user")
+			pak, err := app.state.CreatePreAuthKey(user.TypedID(), false, false, nil, nil)
+			require.NoError(t, err)
+			tt.fault(t, app)
+
+			ns := &noiseServer{headscale: app, machineKey: key.NewMachine().Public()}
+			rec := serveRegister(t, ns, tailcfg.RegisterRequest{
+				Version:  tailcfg.CurrentCapabilityVersion,
+				NodeKey:  key.NewNode().Public(),
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
+			})
+			assert.Equal(t, tt.code, rec.Code)
+			// With Retry-After a client shows a rate limit and ends a waiting login.
+			assert.Empty(t, rec.Header().Get("Retry-After"))
+
+			var resp tailcfg.RegisterResponse
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+			assert.Contains(t, resp.Error, tt.text)
+		})
+	}
+}
+
+// An error a retry cannot end, the client's or the admin's, comes with HTTP 200
+// and a text, which the client shows and ends the login on.
+func TestRegistrationHandler_ClientErrors(t *testing.T) {
+	join := func(t *testing.T, app *Headscale, secret string, mk key.MachinePublic) key.NodePublic {
+		t.Helper()
+
+		nk := key.NewNode().Public()
+		_, err := app.handleRegister(
+			t.Context(),
+			tailcfg.RegisterRequest{
+				Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
+				NodeKey:  nk,
+				Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
+			},
+			mk,
+		)
+		require.NoError(t, err)
+
+		return nk
+	}
+
+	userKey := func(t *testing.T, app *Headscale, name string) string {
+		t.Helper()
+
+		user := app.state.CreateUserForTest(name)
+		pak, err := app.state.CreatePreAuthKey(user.TypedID(), false, false, nil, nil)
+		require.NoError(t, err)
+
+		return pak.Key
+	}
+
+	byKey := func(secret string) tailcfg.RegisterRequest {
+		return tailcfg.RegisterRequest{
+			NodeKey:  key.NewNode().Public(),
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret},
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
+		}
+	}
+
+	for _, tt := range []struct {
+		name string
+		// setup returns the request the machine mk sends.
+		setup func(t *testing.T, app *Headscale, mk key.MachinePublic) tailcfg.RegisterRequest
+		text  string
+	}{
+		{
+			name: "malformed-key",
+			setup: func(*testing.T, *Headscale, key.MachinePublic) tailcfg.RegisterRequest {
+				return byKey("hskey-auth-short")
+			},
+			text: "invalid pre auth key",
+		},
+		{
+			name: "unknown-key",
+			setup: func(*testing.T, *Headscale, key.MachinePublic) tailcfg.RegisterRequest {
+				return byKey("nonsense")
+			},
+			text: "invalid pre auth key",
+		},
+		{
+			name: "used-key",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				secret := userKey(t, app, "user")
+				join(t, app, secret, key.NewMachine().Public())
+
+				return byKey(secret)
+			},
+			text: "authkey already used",
+		},
+		{
+			name: "expired-key",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				user := app.state.CreateUserForTest("user")
+				pak, err := app.state.CreatePreAuthKey(
+					user.TypedID(),
+					false,
+					false,
+					new(time.Now().Add(-time.Hour)),
+					nil,
+				)
+				require.NoError(t, err)
+
+				return byKey(pak.Key)
+			},
+			text: "authkey expired",
+		},
+		{
+			name: "undefined-tag",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				_, err := app.state.SetPolicy([]byte(`{"tagOwners": {"tag:a": []}}`))
+				require.NoError(t, err)
+
+				pak, err := app.state.CreatePreAuthKey(nil, false, false, nil, []string{"tag:a"})
+				require.NoError(t, err)
+
+				_, err = app.state.SetPolicy([]byte(`{}`))
+				require.NoError(t, err)
+
+				return byKey(pak.Key)
+			},
+			text: "key tagged with non-existent tag: tag:a",
+		},
+		{
+			name: "tags-not-permitted",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				req := byKey(userKey(t, app, "user"))
+				req.Hostinfo.RequestTags = []string{"tag:nobody"}
+
+				return req
+			},
+			text: "requested tags [tag:nobody] are invalid or not permitted",
+		},
+		{
+			name: "ambiguous-ownership",
+			setup: func(t *testing.T, app *Headscale, mk key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				join(t, app, userKey(t, app, "alice"), mk)
+				join(t, app, userKey(t, app, "bob"), mk)
+
+				pak, err := app.state.CreatePreAuthKey(nil, false, false, nil, []string{"tag:a"})
+				require.NoError(t, err)
+
+				return byKey(pak.Key)
+			},
+			text: state.ErrAmbiguousNodeOwnership.Error(),
+		},
+		{
+			name: "other-machine-key",
+			setup: func(t *testing.T, app *Headscale, _ key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				nk := join(t, app, userKey(t, app, "user"), key.NewMachine().Public())
+
+				return tailcfg.RegisterRequest{NodeKey: nk, Expiry: time.Now().Add(-time.Hour)}
+			},
+			text: "node exists with a different machine key",
+		},
+		{
+			name: "expiry-extension",
+			setup: func(t *testing.T, app *Headscale, mk key.MachinePublic) tailcfg.RegisterRequest {
+				t.Helper()
+
+				nk := join(t, app, userKey(t, app, "user"), mk)
+				soon := time.Now().Add(time.Hour)
+				_, err := app.handleRegister(
+					t.Context(),
+					tailcfg.RegisterRequest{NodeKey: nk, Expiry: soon},
+					mk,
+				)
+				require.NoError(t, err)
+
+				return tailcfg.RegisterRequest{NodeKey: nk, Expiry: soon.Add(time.Hour)}
+			},
+			text: "extending key is not allowed",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			app := createTestApp(t)
+			mk := key.NewMachine().Public()
+			req := tt.setup(t, app, mk)
+			req.Version = tailcfg.CurrentCapabilityVersion
+
+			rec := serveRegister(t, &noiseServer{headscale: app, machineKey: mk}, req)
+			assert.Equal(t, http.StatusOK, rec.Code)
+
+			var resp tailcfg.RegisterResponse
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+			assert.Equal(t, tt.text, resp.Error)
+		})
+	}
 }
 
 func TestRegistrationHandler_RegistrationPayloadLimit(t *testing.T) {
