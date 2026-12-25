@@ -145,13 +145,10 @@ type multiChannelNodeConn struct {
 	// to in flight never looks delivered to [oldestWaiting].
 	inFlightSince time.Time
 
-	// delivered counts responses a connection took, so a worker can tell a
-	// change that reached the node from one that rendered nothing for it.
-	delivered atomic.Uint64
-
-	// lastDelivery is when the bundle in flight, retries included, last
-	// reached the node: where [updateDelay] stops its clock. workMu guards it.
-	lastDelivery time.Time
+	// lastDelivery is when a connection last took a response of the bundle
+	// in flight, retries included: where [updateDelay] stops its clock. Nil
+	// while the bundle rendered nothing for the node.
+	lastDelivery atomic.Pointer[time.Time]
 
 	// pendingSize is [changesSize] of pending. A fold keeps every peer and
 	// patch it merges, so the change count alone hides the backlog.
@@ -603,7 +600,9 @@ func (mc *multiChannelNodeConn) send(data *tailcfg.MapResponse) error {
 			newestAccepted = conn == snapshot[len(snapshot)-1]
 
 			if stripped != nil {
-				mc.delivered.Add(1)
+				now := time.Now()
+				mc.lastDelivery.Store(&now)
+				mapResponseDelivered.Inc()
 			}
 
 			if data.Node != nil {

@@ -75,6 +75,16 @@ var updateDelay = promauto.NewHistogram(
 	},
 )
 
+// mapResponseDelivered moves while any session takes updates, also ones that
+// never get to the end of their bundle, which [updateDelay] does not see.
+var mapResponseDelivered = promauto.NewCounter(
+	prometheus.CounterOpts{
+		Namespace: namespace,
+		Name:      "mapresponse_delivered_total",
+		Help:      "map responses to changes that a node's session took",
+	},
+)
+
 // current is the batcher the gauges below read. A server runs one; tests
 // that start several get the last one's.
 var current atomic.Pointer[Batcher]
@@ -820,13 +830,7 @@ func (b *Batcher) worker(workerID int) {
 						break
 					}
 
-					delivered := nc.delivered.Load()
-
 					err := nc.change(ch)
-					if nc.delivered.Load() != delivered {
-						nc.lastDelivery = time.Now()
-					}
-
 					if errors.Is(err, errNoReadyConnections) ||
 						errors.Is(err, errConnectionBackpressure) {
 						// Keep the unsent suffix ahead of newer pending changes.
@@ -848,11 +852,10 @@ func (b *Batcher) worker(workerID int) {
 					// Only a bundle that reached the node is an update: one may
 					// render nothing for it. A delivery before the bundle was
 					// queued is of a retry dropped when the node disconnected.
-					if nc.lastDelivery.After(w.since) {
-						updateDelay.Observe(nc.lastDelivery.Sub(w.since).Seconds())
+					last := nc.lastDelivery.Swap(nil)
+					if last != nil && last.After(w.since) {
+						updateDelay.Observe(last.Sub(w.since).Seconds())
 					}
-
-					nc.lastDelivery = time.Time{}
 				}
 				nc.workMu.Unlock()
 

@@ -2270,7 +2270,11 @@ func TestUpdateDelayCountsDeliveredBundles(t *testing.T) {
 
 	process := func(changes ...change.Change) {
 		t.Helper()
-		nc.appendPending(changes...)
+
+		if len(changes) > 0 {
+			nc.appendPending(changes...)
+		}
+
 		b.processBatchedChanges()
 		require.Eventually(
 			t,
@@ -2292,19 +2296,37 @@ func TestUpdateDelayCountsDeliveredBundles(t *testing.T) {
 	n, _ = exported(t, updateDelayName)
 	require.Equal(t, n0+1, n, "the ping did")
 
-	// The retry of a bundle whose first attempt delivered the ping.
-	nc.workMu.Lock()
-	nc.lastDelivery = time.Now().Add(time.Hour)
-	nc.workMu.Unlock()
-	process(nothing)
+	// An older stream uses up the send budget, so what follows the ping is
+	// retried; the retry renders nothing.
+	stuck := make(chan *tailcfg.MapResponse, 1)
+	stuck <- testMapResponse()
+
+	nc.mutex.Lock()
+	nc.connections = append(
+		[]*connectionEntry{makeConnectionEntry("stuck", stuck)},
+		nc.connections...,
+	)
+	nc.mutex.Unlock()
+
+	_, sum := exported(t, updateDelayName)
+
+	process(ping, nothing)
+	require.False(t, nc.waitingSince().IsZero(), "the rest is retried")
 
 	n, _ = exported(t, updateDelayName)
-	require.Equal(t, n0+2, n, "the first attempt did")
+	require.Equal(t, n0+1, n, "no update while a part waits")
+
+	const wait = 500 * time.Millisecond
+	<-time.After(wait)
+	process()
+
+	n, after := exported(t, updateDelayName)
+	require.Equal(t, n0+2, n, "the first attempt reached the node")
+	require.Less(t, after-sum, wait.Seconds(), "and stopped the clock")
 
 	// A delivery of a bundle whose retry was dropped is not this bundle's.
-	nc.workMu.Lock()
-	nc.lastDelivery = time.Now().Add(-time.Hour)
-	nc.workMu.Unlock()
+	old := time.Now().Add(-time.Hour)
+	nc.lastDelivery.Store(&old)
 	process(nothing)
 
 	n, _ = exported(t, updateDelayName)
