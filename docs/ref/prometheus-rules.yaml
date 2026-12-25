@@ -10,15 +10,15 @@ groups:
       description: The process is down or metrics_listen_addr is unreachable. Every other Headscale alert is blind until it is back.
       summary: Prometheus cannot scrape Headscale on {{ $labels.instance }}
   - alert: HeadscaleMissing
-    expr: absent(headscale_node_update_oldest_waiting_seconds{job="headscale"}) unless on (job) up{job="headscale"} == 0
+    expr: absent(up{job="headscale"}) or up{job="headscale"} == 1 unless on (job, instance) headscale_node_update_oldest_waiting_seconds{job="headscale"}
     for: 5m
     labels:
       severity: critical
     annotations:
-      description: Every other Headscale alert is blind. The scrape job is gone or finds no target, or the rules were generated for another --job or another version of Headscale.
-      summary: Prometheus gets no Headscale metrics from the job {{ $labels.job }}
+      description: Every other Headscale alert is blind there. The scrape job is gone or finds no target, or the rules were generated for another --job or another version of Headscale.
+      summary: Prometheus gets no Headscale metrics from {{ $labels.job }} {{ $labels.instance }}
   - alert: HeadscaleUnhealthy
-    expr: (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint="GET /health", status=~"5.."}[5m])) or sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint="GET /health"}[5m])) * 0) / (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint="GET /health"}[5m])) > 0) > 0.5
+    expr: (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint="GET /health", client_aborted!="true", status=~"5.."}[5m])) or sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint="GET /health", client_aborted!="true"}[5m])) * 0) / (sum by (job, instance) (rate(http_requests_total{job="headscale", endpoint="GET /health", client_aborted!="true"}[5m])) > 0) > 0.5
     for: 5m
     labels:
       severity: critical
@@ -26,12 +26,12 @@ groups:
       description: 'Headscale cannot reach its database: logins and changes fail. Seen only when something probes /health. Dashboard: "Errors by endpoint".'
       summary: Headscale on {{ $labels.instance }} fails its health check
   - alert: HeadscaleUpdatesStalled
-    expr: headscale_node_update_oldest_waiting_seconds{job="headscale"} > 60 and on (job, instance) sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le="+Inf"}[5m])) == 0
+    expr: headscale_node_update_oldest_waiting_seconds{job="headscale"} > 60 and on (job, instance) sum by (job, instance) (rate(headscale_mapresponse_delivered_total{job="headscale"}[5m])) == 0
     for: 5m
     labels:
       severity: critical
     annotations:
-      description: 'New devices, routes and policy changes do not arrive. Update delay shows nothing then, as nothing is delivered. Look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
+      description: 'New devices, routes and policy changes do not arrive. Look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
       summary: No node on {{ $labels.instance }} gets changes; one has waited {{ $value | humanizeDuration }}
   - alert: HeadscaleNodeWaiting
     expr: headscale_node_update_oldest_waiting_seconds{job="headscale"} > 60
@@ -42,7 +42,7 @@ groups:
       description: 'At least one connected node is behind. Often its own link: it takes changes slower than they come. If it stays, look for a stuck worker in the goroutine dump at /debug/pprof/goroutine. Dashboard: "Update delay".'
       summary: A node on {{ $labels.instance }} has waited {{ $value | humanizeDuration }} for a change
   - alert: HeadscaleUpdatesSlow
-    expr: sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le=~"5|5.0"}[5m])) / sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le="+Inf"}[5m])) < 0.95
+    expr: round(sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le=~"5|5.0"}[5m])) / sum by (job, instance) (rate(headscale_node_update_delay_seconds_bucket{job="headscale", le="+Inf"}[5m])), 0.0001) < 0.95
     for: 10m
     labels:
       severity: warning
@@ -70,7 +70,7 @@ groups:
     labels:
       severity: warning
     annotations:
-      description: 'Users come back from the OIDC provider, but Headscale cannot finish their login: the provider does not answer, refuses the client ID and secret or sends a bad token, or the user or node cannot be saved. The log has the cause. Dashboard: "Logins".'
+      description: 'Headscale cannot finish logins in the browser: the provider does not answer, refuses the client ID and secret or sends a bad token, or the user or node cannot be saved. Or too many logins wait at once. The log has the cause. Dashboard: "Logins".'
       summary: OIDC logins fail on {{ $labels.instance }}
   - alert: HeadscaleWritesStuck
     expr: min_over_time(headscale_nodestore_queue_depth{job="headscale"}[5m]) > 0 and rate(headscale_nodestore_batch_size_count{job="headscale"}[5m]) == 0
@@ -86,7 +86,7 @@ groups:
     labels:
       severity: warning
     annotations:
-      description: 'Logins and node changes wait for the in-memory node store, which rebuilds its snapshot for each batch of writes. Look for a full CPU, or a slow snapshot build in Write path time. Dashboard: "Write time".'
+      description: 'Logins and node changes wait for the in-memory node store, which rebuilds its snapshot for each batch of writes. Look for a full CPU, or a slow snapshot build in Write path time. The limit assumes the default tuning.node_store_batch_timeout. Dashboard: "Write time".'
       summary: Node store writes on {{ $labels.instance }} take {{ $value | humanizeDuration }}
   - alert: HeadscaleFileDescriptors
     expr: process_open_fds{job="headscale"} / process_max_fds{job="headscale"} > 0.8
