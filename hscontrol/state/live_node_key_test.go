@@ -113,3 +113,89 @@ func TestLiveNodeKeyKeepsItsNode(t *testing.T) {
 		})
 	}
 }
+
+// TestSharedNodeKeyResolvesToOneNode: of nodes that an older version let take
+// one node key, the one seen last holds it, at every start. Peers see it
+// alone, and a later sighting of the other changes nothing while the server
+// runs.
+func TestSharedNodeKeyResolvesToOneNode(t *testing.T) {
+	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+
+	alice := s.CreateUserForTest("alice")
+	bob := s.CreateUserForTest("bob")
+	carol := s.CreateUserForTest("carol")
+	require.NoError(t, s.UpdatePolicyManagerUsersForTest())
+
+	_, err = s.SetPolicy(
+		[]byte(`{"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]}`),
+	)
+	require.NoError(t, err)
+
+	register := func(u *types.User) types.NodeView {
+		pak, err := s.CreatePreAuthKey(u.TypedID(), true, false, nil, nil)
+		require.NoError(t, err)
+
+		nv, err := registerWithKey(s, pak.Key)
+		require.NoError(t, err)
+
+		return nv
+	}
+
+	observer := register(carol)
+	older := register(alice)
+	newer := register(bob)
+
+	// The double an older version made: the older node seen last.
+	seen := time.Now().UTC()
+	err = s.db.DB.Exec(
+		"UPDATE nodes SET node_key = ?, machine_key = ?, last_seen = ? WHERE id = ?",
+		older.NodeKey().String(),
+		older.MachineKey().String(),
+		seen.Add(-time.Hour),
+		newer.ID(),
+	).Error
+	require.NoError(t, err)
+
+	err = s.db.DB.Exec(
+		"UPDATE nodes SET last_seen = ? WHERE id = ?",
+		seen,
+		older.ID(),
+	).Error
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+
+	for range 5 {
+		s, err = NewState(t.Context(), cfg)
+		require.NoError(t, err)
+
+		holder, ok := s.GetNodeByNodeKey(older.NodeKey())
+		require.True(t, ok)
+		assert.Equal(t, older.ID(), holder.ID(), "the node seen last holds the key")
+
+		var peers []types.NodeID
+		for _, p := range s.ListPeers(observer.ID()).All() {
+			peers = append(peers, p.ID())
+		}
+
+		assert.Contains(t, peers, older.ID())
+		assert.NotContains(t, peers, newer.ID(), "peers see one node per key")
+
+		require.NoError(t, s.Close())
+	}
+
+	s, err = NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	// A sighting of the other one later does not move the key.
+	s.nodeStore.UpdateNode(newer.ID(), func(n *types.Node) {
+		n.LastSeen = new(time.Now().Add(time.Hour))
+	})
+
+	holder, ok := s.GetNodeByNodeKey(older.NodeKey())
+	require.True(t, ok)
+	assert.Equal(t, older.ID(), holder.ID())
+}
