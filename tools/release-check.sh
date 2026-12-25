@@ -21,7 +21,7 @@ check_tag() {
         fail "tag $tag is not vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N"
     fi
     local minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" patch=${BASH_REMATCH[3]} pre=${BASH_REMATCH[4]}
-    local version=${tag#v} branch head tip docs heading other
+    local version=${tag#v} branch head tip docs heading other started=
     branch="$remote/release-branch/$minor"
     head=$(git rev-parse HEAD)
 
@@ -30,10 +30,16 @@ check_tag() {
     [[ $tip == "$head" ]] \
         || fail "HEAD is not the tip of $branch: bring the release branch to it, or check the branch out"
 
-    # The release branch starts on main, then takes cherry-picks only.
-    if [[ $pre == -alpha.1 ]]; then
+    # The release branch starts on main, then holds every release of its minor.
+    for other in $(git tag --list "v$minor.*"); do
+        [[ $other == "$tag" ]] && continue
+        started=1
+        git merge-base --is-ancestor "$other" "$head" \
+            || fail "HEAD does not contain $other: the release branch lost a release"
+    done
+    if [[ -z $started ]]; then
         git merge-base --is-ancestor "$head" "refs/remotes/$remote/main" \
-            || fail "HEAD is not on $remote/main: the first pre-release of $minor starts from main"
+            || fail "HEAD is not on $remote/main: the first release of $minor starts from main"
     fi
 
     docs=$(awk '/^  headscale:$/ { found = 1; next } found && /^    version:/ { print $2; exit }' mkdocs.yml)
@@ -42,12 +48,15 @@ check_tag() {
 
     heading=$(grep -m1 -F "## $minor.$patch (" CHANGELOG.md) \
         || fail "CHANGELOG.md has no section for $minor.$patch"
+    # main opens the next section on top: finding one here means main came along.
+    [[ $(grep -m1 '^## ' CHANGELOG.md) == "$heading" ]] \
+        || fail "CHANGELOG.md has a section above $minor.$patch: the release branch holds work for a newer version"
 
     [[ -n $pre ]] && return
     [[ $heading =~ \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$ ]] \
         || fail "CHANGELOG.md has no date for $minor.$patch: $heading"
     if awk -v h="$heading" '$0 == h { found = 1; next } found && /^## / { exit } found' CHANGELOG.md \
-        | grep -q '^### Changes since '; then
+        | grep '^### Changes since ' > /dev/null; then
         fail "CHANGELOG.md still has the pre-release block in $minor.$patch: delete \"Changes since\""
     fi
     # A final release moves latest and stable, in the registries and the docs.

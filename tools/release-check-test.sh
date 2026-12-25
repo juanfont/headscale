@@ -113,18 +113,28 @@ expect_failure 'release branch behind HEAD' 'is not the tip of' bash "$check" ta
 git update-ref refs/remotes/origin/release-branch/1.2 HEAD
 git update-ref refs/remotes/origin/main HEAD~1
 expect_failure 'first pre-release off main' 'is not on origin/main' bash "$check" tag v1.2.0-alpha.1
+git tag v1.2.0-alpha.1
 release_fixture 1.2.0-beta.1 '## 1.2.0 (202x-xx-xx)'
 git update-ref refs/remotes/origin/main HEAD~1
 bash "$check" tag v1.2.0-beta.1
 printf 'PASS: later pre-release on a release branch that left main\n'
+git tag v1.2.0-alpha.2 "$(git commit-tree -m 'Lost release' 'HEAD^{tree}')"
+expect_failure 'release branch without an earlier release' 'does not contain v1.2.0-alpha.2' \
+    bash "$check" tag v1.2.0-beta.1
+git tag -d v1.2.0-alpha.2 > /dev/null
+release_fixture 1.2.0-beta.1 '## 1.3.0 (202x-xx-xx)\n\n## 1.2.0 (202x-xx-xx)'
+expect_failure 'release branch that took main' 'has a section above 1.2.0' bash "$check" tag v1.2.0-beta.1
 
 release_fixture 1.2.0 '## 1.1.0 (2001-01-01)'
 expect_failure 'no changelog section' 'has no section for 1.2.0' bash "$check" tag v1.2.0
 release_fixture 1.2.0 '## 1.2.0 (202x-xx-xx)'
 expect_failure 'undated final release' 'has no date for 1.2.0' bash "$check" tag v1.2.0
-release_fixture 1.2.0 '## 1.2.0 (2001-01-01)\n\n### Changes since 1.2.0-beta.1\n\n## 1.1.0 (2000-01-01)'
+# Longer than a pipe holds, as the real section is.
+long=$(printf -- '- entry %s\\n' {1..20000})
+release_fixture 1.2.0 "## 1.2.0 (2001-01-01)\n\n### Changes since 1.2.0-beta.1\n\n$long\n## 1.1.0 (2000-01-01)"
 expect_failure 'pre-release block in a final release' 'still has the pre-release block' bash "$check" tag v1.2.0
 release_fixture 1.2.0 '## 1.2.0 (2001-01-01)\n\n## 1.1.0 (2000-01-01)\n\n### Changes since 1.1.0-beta.1'
+git update-ref refs/remotes/origin/main HEAD~1
 bash "$check" tag v1.2.0
 printf 'PASS: final tag, dated and without the pre-release block\n'
 git tag v1.2.0
@@ -138,6 +148,15 @@ release_fixture 1.2.1 '## 1.2.1 (2001-02-01)'
 git update-ref refs/remotes/origin/main HEAD~1
 bash "$check" tag v1.2.1
 printf 'PASS: patch tag on a release branch that left main\n'
+
+changelog="$root/tools/changelog-check.sh"
+next='# CHANGELOG\n\n## 1.3.0 (202x-xx-xx)\n\n### Changes\n\n- New. [#1](https://example.invalid/pull/1)\n\n## 1.2.0 (202x-xx-xx)'
+printf '%b\n' "$next\n\n- Intro.\n\n## 1.1.0 (2000-01-01)\n\n### Changes\n\n- Released." > CHANGELOG.md
+bash "$changelog"
+printf 'PASS: changelog with a next version section\n'
+printf '%b\n' "$next\n\n### Changes\n\n- No link." > CHANGELOG.md
+expect_failure 'entry without a link below the next version' 'No link.' bash "$changelog"
+git restore CHANGELOG.md
 
 # Reintroducing a mutating preparation hook must abort the actual build pipeline.
 sed -i '/    - go mod vendor/a\    - go mod tidy' .goreleaser.yml
