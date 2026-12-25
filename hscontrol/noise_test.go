@@ -620,6 +620,8 @@ func TestRegistrationHandler_ServerFault(t *testing.T) {
 				Hostinfo: &tailcfg.Hostinfo{Hostname: "node"},
 			})
 			assert.Equal(t, tt.code, rec.Code)
+			// With Retry-After a client shows a rate limit and ends a waiting login.
+			assert.Empty(t, rec.Header().Get("Retry-After"))
 
 			var resp tailcfg.RegisterResponse
 			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))

@@ -585,10 +585,6 @@ func (h *Headscale) handleRegisterWithAuthKey(
 			return nil, NewHTTPError(http.StatusUnauthorized, "invalid pre auth key", nil)
 		}
 
-		if errors.Is(err, db.ErrLegacyHashBusy) {
-			return nil, NewHTTPError(http.StatusServiceUnavailable, "retry later", err)
-		}
-
 		if perr, ok := errors.AsType[types.PAKError](err); ok {
 			return nil, NewHTTPError(http.StatusUnauthorized, perr.Error(), nil)
 		}
