@@ -89,7 +89,7 @@ func TestLoginExpiryIsCutToTheSetting(t *testing.T) {
 		},
 		{
 			name:    "tagged-again",
-			login:   "key-again",
+			login:   "key-then-tagged",
 			setting: 90 * day,
 			asked:   tenYears,
 			tagged:  true,
@@ -123,10 +123,10 @@ func TestLoginExpiryIsCutToTheSetting(t *testing.T) {
 			mk := key.NewMachine().Public()
 			asked := time.Now().Add(tc.asked)
 
-			byKey := func(expiry time.Time) types.NodeView {
+			byKeyOf := func(authKey string, expiry time.Time) types.NodeView {
 				nv, _, err := s.HandleNodeFromPreAuthKey(
 					tailcfg.RegisterRequest{
-						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+						Auth:     &tailcfg.RegisterResponseAuth{AuthKey: authKey},
 						NodeKey:  key.NewNode().Public(),
 						Hostinfo: &tailcfg.Hostinfo{Hostname: "laptop"},
 						Expiry:   expiry,
@@ -137,6 +137,7 @@ func TestLoginExpiryIsCutToTheSetting(t *testing.T) {
 
 				return nv
 			}
+			byKey := func(expiry time.Time) types.NodeView { return byKeyOf(pak.Key, expiry) }
 
 			byBrowser := func(expiry *time.Time) types.NodeView {
 				var server *time.Time
@@ -176,6 +177,16 @@ func TestLoginExpiryIsCutToTheSetting(t *testing.T) {
 				first := byKey(time.Time{})
 				nv = byKey(asked)
 				require.Equal(t, first.ID(), nv.ID())
+			case "key-then-tagged":
+				// The tagged key takes over a user's node, so the login sets
+				// the expiry.
+				userKey, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+				require.NoError(t, err)
+
+				first := byKeyOf(userKey.Key, time.Time{})
+				nv = byKey(asked)
+				require.Equal(t, first.ID(), nv.ID())
+				require.True(t, nv.IsTagged())
 			case "browser":
 				nv = byBrowser(&asked)
 			case "browser-again":
