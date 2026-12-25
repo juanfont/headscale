@@ -146,9 +146,10 @@ type multiChannelNodeConn struct {
 	inFlightSince time.Time
 
 	// lastDelivery is when a connection last took a response of the bundle
-	// in flight, retries included: where [updateDelay] stops its clock. Nil
-	// while the bundle rendered nothing for the node.
-	lastDelivery atomic.Pointer[time.Time]
+	// in flight, retries included: where [updateDelay] stops its clock. It
+	// is the time since [clockStart], or 0 while the bundle rendered nothing
+	// for the node.
+	lastDelivery atomic.Int64
 
 	// pendingSize is [changesSize] of pending. A fold keeps every peer and
 	// patch it merges, so the change count alone hides the backlog.
@@ -600,8 +601,7 @@ func (mc *multiChannelNodeConn) send(data *tailcfg.MapResponse) error {
 			newestAccepted = conn == snapshot[len(snapshot)-1]
 
 			if stripped != nil {
-				now := time.Now()
-				mc.lastDelivery.Store(&now)
+				mc.lastDelivery.Store(int64(time.Since(clockStart)))
 				mapResponseDelivered.Inc()
 			}
 

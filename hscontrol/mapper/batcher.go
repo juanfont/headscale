@@ -85,6 +85,10 @@ var mapResponseDelivered = promauto.NewCounter(
 	},
 )
 
+// clockStart makes a monotonic time fit an atomic integer: storing a
+// [time.Time] would allocate for every response sent.
+var clockStart = time.Now()
+
 // current is the batcher the gauges below read. A server runs one; tests
 // that start several get the last one's.
 var current atomic.Pointer[Batcher]
@@ -852,9 +856,9 @@ func (b *Batcher) worker(workerID int) {
 					// Only a bundle that reached the node is an update: one may
 					// render nothing for it. A delivery before the bundle was
 					// queued is of a retry dropped when the node disconnected.
-					last := nc.lastDelivery.Swap(nil)
-					if last != nil && last.After(w.since) {
-						updateDelay.Observe(last.Sub(w.since).Seconds())
+					last := time.Duration(nc.lastDelivery.Swap(0))
+					if delay := last - w.since.Sub(clockStart); last > 0 && delay > 0 {
+						updateDelay.Observe(delay.Seconds())
 					}
 				}
 				nc.workMu.Unlock()

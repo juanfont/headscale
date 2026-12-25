@@ -2309,9 +2309,13 @@ func TestUpdateDelayCountsDeliveredBundles(t *testing.T) {
 	nc.mutex.Unlock()
 
 	_, sum := exported(t, updateDelayName)
+	_, taken := exported(t, deliveredName)
 
 	process(ping, nothing)
 	require.False(t, nc.waitingSince().IsZero(), "the rest is retried")
+
+	_, progress := exported(t, deliveredName)
+	require.InDelta(t, taken+1, progress, 0, "a part that arrived is progress")
 
 	n, _ = exported(t, updateDelayName)
 	require.Equal(t, n0+1, n, "no update while a part waits")
@@ -2324,9 +2328,11 @@ func TestUpdateDelayCountsDeliveredBundles(t *testing.T) {
 	require.Equal(t, n0+2, n, "the first attempt reached the node")
 	require.Less(t, after-sum, wait.Seconds(), "and stopped the clock")
 
+	_, progress = exported(t, deliveredName)
+	require.InDelta(t, taken+1, progress, 0, "the retry rendered nothing")
+
 	// A delivery of a bundle whose retry was dropped is not this bundle's.
-	old := time.Now().Add(-time.Hour)
-	nc.lastDelivery.Store(&old)
+	nc.lastDelivery.Store(1)
 	process(nothing)
 
 	n, _ = exported(t, updateDelayName)
@@ -2334,10 +2340,13 @@ func TestUpdateDelayCountsDeliveredBundles(t *testing.T) {
 	require.Zero(t, b.workErrors.Load())
 }
 
-const updateDelayName = "headscale_node_update_delay_seconds"
+const (
+	updateDelayName = "headscale_node_update_delay_seconds"
+	deliveredName   = "headscale_mapresponse_delivered_total"
+)
 
 // exported is the sample count and sum of a histogram as a scrape sees it,
-// or 0 and the value of a gauge.
+// or 0 and the value of a gauge or counter.
 func exported(t *testing.T, name string) (uint64, float64) {
 	t.Helper()
 
@@ -2354,7 +2363,7 @@ func exported(t *testing.T, name string) (uint64, float64) {
 			return h.GetSampleCount(), h.GetSampleSum()
 		}
 
-		return 0, m.GetGauge().GetValue()
+		return 0, m.GetGauge().GetValue() + m.GetCounter().GetValue()
 	}
 
 	t.Fatalf("%s is not exported", name)
