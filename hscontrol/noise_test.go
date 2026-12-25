@@ -35,6 +35,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/control/ts2021"
 	"tailscale.com/net/netmon"
 	"tailscale.com/net/netutil"
@@ -590,6 +591,21 @@ func TestRegistrationHandler_ServerFault(t *testing.T) {
 			fault: func(t *testing.T, app *Headscale) {
 				t.Helper()
 				require.NoError(t, app.state.Close())
+			},
+			code: http.StatusInternalServerError,
+			text: "internal server error",
+		},
+		{
+			// Retried by the client in silence; a 503 would end its login.
+			name: "legacy-hash-busy",
+			fault: func(t *testing.T, app *Headscale) {
+				t.Helper()
+				require.NoError(t, app.state.DB().DB.Callback().Query().After("gorm:query").
+					Register("legacy_hash_busy", func(tx *gorm.DB) {
+						if tx.Statement.Table == "credentials" {
+							_ = tx.AddError(db.ErrLegacyHashBusy)
+						}
+					}))
 			},
 			code: http.StatusInternalServerError,
 			text: "internal server error",
