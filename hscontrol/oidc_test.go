@@ -3302,11 +3302,20 @@ func TestOIDCLoginErrorsCounted(t *testing.T) {
 
 var errOIDCProviderBroken = errors.New("provider broken")
 
-// noUserinfoUser is a user whose provider fails every userinfo request.
-type noUserinfoUser struct{ mockoidc.MockUser }
+// badUserinfoUser is a user whose provider answers every userinfo request
+// with userinfo, or fails when it is empty.
+type badUserinfoUser struct {
+	mockoidc.MockUser
 
-func (*noUserinfoUser) Userinfo([]string) ([]byte, error) {
-	return nil, errOIDCProviderBroken
+	userinfo string
+}
+
+func (u *badUserinfoUser) Userinfo([]string) ([]byte, error) {
+	if u.userinfo == "" {
+		return nil, errOIDCProviderBroken
+	}
+
+	return []byte(u.userinfo), nil
 }
 
 // nonceDropper loses the nonce on its way to the provider, which then leaves
@@ -3339,14 +3348,34 @@ func TestOIDCBrokenProviderIsNoDenial(t *testing.T) {
 	}{
 		{
 			name:          "no userinfo, group needed",
-			user:          &noUserinfoUser{alice},
+			user:          &badUserinfoUser{MockUser: alice},
+			allowedGroups: staff,
+			status:        http.StatusBadGateway,
+			counted:       1,
+		},
+		{
+			name: "userinfo of the wrong shape",
+			user: &badUserinfoUser{
+				MockUser: alice,
+				userinfo: `{"sub":"alice","groups":{"name":"staff"}}`,
+			},
+			allowedGroups: staff,
+			status:        http.StatusBadGateway,
+			counted:       1,
+		},
+		{
+			name: "userinfo of somebody else",
+			user: &badUserinfoUser{
+				MockUser: alice,
+				userinfo: `{"sub":"bob","groups":["staff"]}`,
+			},
 			allowedGroups: staff,
 			status:        http.StatusBadGateway,
 			counted:       1,
 		},
 		{
 			name:   "no userinfo, token is enough",
-			user:   &noUserinfoUser{alice},
+			user:   &badUserinfoUser{MockUser: alice},
 			status: http.StatusOK,
 		},
 		{

@@ -49,6 +49,11 @@ const (
 var errOIDCStateTooShort = errors.New("oidc state parameter is too short")
 
 var (
+	errOIDCProvider        = errors.New("the provider answered")
+	errOIDCUserinfoSubject = errors.New("userinfo is of another subject")
+)
+
+var (
 	errEmptyOIDCCallbackParams = errors.New("empty OIDC callback params")
 	errNoOIDCIDToken           = errors.New("extracting ID token")
 	errOIDCAllowedDomains      = errors.New(
@@ -378,9 +383,17 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 	}
 
 	if reason := req.URL.Query().Get("error"); reason != "" {
+		status := oidcRefusalStatus(reason)
+
+		// Only a code the switch there knows: the rest is anybody's text.
+		var cause error
+		if status == http.StatusBadGateway {
+			cause = fmt.Errorf("%w: %s", errOIDCProvider, reason)
+		}
+
 		httpUserError(
 			writer,
-			NewHTTPError(oidcRefusalStatus(reason), "OIDC authentication failed", nil),
+			NewHTTPError(status, "OIDC authentication failed", cause),
 		)
 
 		return
@@ -447,20 +460,25 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 
 	// Fetch user information (email, groups, name, etc) from the userinfo endpoint
 	// https://openid.net/specs/openid-connect-core-1_0.html#UserInfo
-	var userinfo *oidc.UserInfo
-
-	userinfo, err = a.oidcProvider.UserInfo(
+	userinfo, userinfoErr := a.oidcProvider.UserInfo(
 		req.Context(),
 		oauth2.StaticTokenSource(oauth2Token),
 	)
-	if err != nil {
-		util.LogErr(err, "could not get userinfo; only using claims from id token")
-	}
 
 	// The [oidc.UserInfo] type only decodes some fields (Subject, Profile, Email, EmailVerified).
 	// We are interested in other fields too (e.g. groups are required for allowedGroups) so we
 	// decode into our own [types.OIDCUserInfo] type using the underlying claims struct.
-	if userinfoClaims, ok := userInfoForSubject(userinfo, claims.Sub); ok {
+	var userinfoClaims types.OIDCUserInfo
+	if userinfoErr == nil {
+		userinfoClaims, userinfoErr = userInfoForSubject(userinfo, claims.Sub)
+	}
+
+	if userinfoErr != nil {
+		util.LogErr(
+			userinfoErr,
+			"could not get userinfo; only using claims from id token",
+		)
+	} else {
 		// Update the user with the userinfo claims (with id token claims as fallback).
 		// TODO(kradalby): there might be more interesting fields here that we have not found yet.
 		claims.Email, claims.EmailVerified = mergeEmailClaims(&claims, &userinfoClaims)
@@ -478,8 +496,6 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 
 	// The user claims are now updated from the userinfo endpoint so we can verify the user
 	// against allowed emails, email domains, and groups.
-	userinfoErr := err
-
 	err = doOIDCAuthorization(a.cfg, &claims)
 	if err != nil {
 		// Without the provider's answer, what the token lacks, such as its
@@ -538,13 +554,19 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 func userInfoForSubject(
 	userinfo *oidc.UserInfo,
 	subject string,
-) (types.OIDCUserInfo, bool) {
+) (types.OIDCUserInfo, error) {
 	var claims types.OIDCUserInfo
-	if userinfo == nil || userinfo.Claims(&claims) != nil {
-		return claims, false
+
+	err := userinfo.Claims(&claims)
+	if err != nil {
+		return claims, fmt.Errorf("decoding userinfo claims: %w", err)
 	}
 
-	return claims, claims.Sub == subject
+	if claims.Sub != subject {
+		return claims, errOIDCUserinfoSubject
+	}
+
+	return claims, nil
 }
 
 // mergeEmailClaims keeps each verification flag with the address it describes.
