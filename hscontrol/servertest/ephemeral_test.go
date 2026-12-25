@@ -224,9 +224,8 @@ func TestEphemeralNodes(t *testing.T) {
 }
 
 // TestEphemeralNodesGoAsOnTailscale holds what an ephemeral device does on
-// Tailscale, where the timeout is about an hour: one that left goes a timeout
-// after it was last there, coming back starts that time anew, and an admin's
-// tags keep it ephemeral.
+// Tailscale: one that left goes a timeout after it was last seen, coming back
+// starts that time anew, and an admin's tags keep it ephemeral.
 func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
 	t.Parallel()
 
@@ -259,10 +258,21 @@ func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
 
 		return ok && n.IsOnline().Valid() && n.IsOnline().Get()
 	}
-	gone := func(id types.NodeID) bool {
-		_, ok := srv.State().GetNodeByID(id)
+	// lastSeen is when each node went offline, stayed how long it was still
+	// there after that. A node gone while it read online has neither.
+	lastSeen := map[types.NodeID]time.Time{}
+	stayed := map[types.NodeID]time.Duration{}
+	watch := func(ids ...types.NodeID) {
+		for _, id := range ids {
+			n, ok := srv.State().GetNodeByID(id)
 
-		return !ok
+			switch {
+			case ok && !n.IsOnline().Get():
+				lastSeen[id] = n.LastSeen().Get()
+			case !ok && !lastSeen[id].IsZero() && stayed[id] == 0:
+				stayed[id] = time.Since(lastSeen[id])
+			}
+		}
 	}
 	eventually := func(what string, cond func() bool) {
 		t.Helper()
@@ -286,43 +296,51 @@ func TestEphemeralNodesGoAsOnTailscale(t *testing.T) {
 		srv.App.Change(change)
 	}
 
-	start := time.Now()
-
 	for _, c := range []*servertest.TestClient{left, tagged, back} {
 		c.Disconnect(t)
 	}
 
-	// The time runs from when the server sees the node gone.
-	eventually("offline", func() bool { return !online(backID) })
-	//nolint:forbidigo // it must be away for a part of the timeout
-	time.Sleep(timeout / 2)
-	require.False(t, gone(backID), "gone before the timeout")
+	eventually("away for a part of the timeout", func() bool {
+		watch(leftID, taggedID, backID)
+
+		return !lastSeen[backID].IsZero() &&
+			time.Since(lastSeen[backID]) > timeout/2
+	})
 
 	back.Reconnect(t)
-	eventually("back", func() bool { return online(backID) })
+	eventually("back", func() bool {
+		watch(leftID, taggedID)
 
-	again := time.Now()
-
+		return online(backID)
+	})
+	delete(lastSeen, backID)
 	back.Disconnect(t)
 
-	for name, id := range map[string]types.NodeID{"left": leftID, "tagged": taggedID} {
-		eventually(name+" gone", func() bool { return gone(id) })
+	leaving := map[string]types.NodeID{
+		"left": leftID, "tagged": taggedID, "came back": backID,
+	}
+
+	eventually("all gone", func() bool {
+		watch(leftID, taggedID, backID)
+
+		for _, id := range leaving {
+			if _, ok := srv.State().GetNodeByID(id); ok {
+				return false
+			}
+		}
+
+		return true
+	})
+
+	for name, id := range leaving {
 		assert.GreaterOrEqual(
 			t,
-			time.Since(start),
+			stayed[id],
 			timeout,
-			"%s: gone before the timeout",
+			"%s: gone before a timeout after it was last seen",
 			name,
 		)
 	}
-
-	eventually("gone after coming back", func() bool { return gone(backID) })
-	assert.GreaterOrEqual(
-		t,
-		time.Since(again),
-		timeout,
-		"coming back starts the time anew",
-	)
 
 	for name, id := range map[string]types.NodeID{"stay": stayID, "stay-tagged": stayTaggedID} {
 		n, ok := srv.State().GetNodeByID(id)
@@ -340,6 +358,8 @@ func TestEphemeralNodeGoneWhileServerRestarts(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
+
+	var regular, off types.NodeID
 
 	t.Run("before", func(t *testing.T) { //nolint:paralleltest // see above
 		srv := servertest.NewServer(
@@ -362,6 +382,13 @@ func TestEphemeralNodeGoneWhileServerRestarts(t *testing.T) {
 			servertest.WithUser(user),
 			servertest.WithEphemeral(),
 		)
+
+		regular = findNodeID(t, srv, "eph-regular")
+		off = findNodeID(t, srv, "eph-off")
+
+		n, ok := srv.State().GetNodeByID(off)
+		require.True(t, ok)
+		require.True(t, n.IsEphemeral())
 	})
 
 	srv := servertest.NewServer(
@@ -369,8 +396,6 @@ func TestEphemeralNodeGoneWhileServerRestarts(t *testing.T) {
 		servertest.WithDir(dir),
 		servertest.WithEphemeralTimeout(5*time.Second),
 	)
-	regular, off := findNodeID(t, srv, "eph-regular"), findNodeID(t, srv, "eph-off")
-
 	require.Eventually(t, func() bool {
 		_, ok := srv.State().GetNodeByID(off)
 
