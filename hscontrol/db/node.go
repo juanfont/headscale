@@ -723,13 +723,15 @@ var ErrNodeKeyInUse = errors.New("node key already in use by another machine")
 
 // PartNodeKey gives every node but keep that has nodeKey a new random node
 // key, and returns them with their new keys: no two nodes share a node key.
-// Unless acrossMachines, a node of a machine other than machineKey's is
+// held names the nodes memory has on nodeKey: a write that committed unseen
+// may have parted them on disk only. Unless acrossMachines, a node of a machine other than machineKey's is
 // [ErrNodeKeyInUse]: node keys are public, so a login cannot take one.
 func PartNodeKey(
 	tx *gorm.DB,
 	nodeKey key.NodePublic,
 	keep types.NodeID,
 	machineKey key.MachinePublic,
+	held []types.NodeID,
 	acrossMachines bool,
 ) (map[types.NodeID]key.NodePublic, error) {
 	// A zero node key is no device's.
@@ -740,7 +742,7 @@ func PartNodeKey(
 	var others []types.Node
 
 	err := tx.Select("id", "machine_key").
-		Where("node_key = ? AND id <> ?", nodeKey.String(), keep).
+		Where("(node_key = ? OR id IN ?) AND id <> ?", nodeKey.String(), held, keep).
 		Order("id").
 		Find(&others).Error
 	if err != nil {

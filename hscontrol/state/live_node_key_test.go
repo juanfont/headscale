@@ -709,7 +709,7 @@ func TestPersistKeepsAPartedNodeKey(t *testing.T) {
 	fresh, err := hsdb.Write(
 		s.db.DB,
 		func(tx *gorm.DB) (map[types.NodeID]key.NodePublic, error) {
-			return hsdb.PartNodeKey(tx, nk, 0, mk, false)
+			return hsdb.PartNodeKey(tx, nk, 0, mk, nil, false)
 		},
 	)
 	require.NoError(t, err)
@@ -725,4 +725,53 @@ func TestPersistKeepsAPartedNodeKey(t *testing.T) {
 	stored, err := hsdb.GetNodeByID(s.db.DB, parted.ID())
 	require.NoError(t, err)
 	assert.Equal(t, fresh[parted.ID()], stored.NodeKey)
+}
+
+// TestRetriedLoginPartsTheKeyInMemory: a login whose write committed but whose
+// answer was lost left the parted node on the key in memory only; the retry
+// finds no other row on the key and must still part that node.
+func TestRetriedLoginPartsTheKeyInMemory(t *testing.T) {
+	eachConfig(t, retriedLoginPartsTheKeyInMemory)
+}
+
+func retriedLoginPartsTheKeyInMemory(t *testing.T, cfg *types.Config) {
+	t.Helper()
+
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	alice, bob := s.CreateUserForTest("alice"), s.CreateUserForTest("bob")
+	nk, mk := key.NewNode().Public(), key.NewMachine().Public()
+
+	bobs, _ := browserLogin(t, s, mk, key.NewNode().Public(), bob, util.RegisterMethodCLI)
+	held, _ := browserLogin(t, s, mk, nk, alice, util.RegisterMethodCLI)
+
+	// The write of bob's login under nk, without its publish.
+	require.NoError(t, s.db.DB.Model(&types.Node{}).Where("id = ?", held.ID()).
+		Update("node_key", key.NewNode().Public().String()).Error)
+	require.NoError(t, s.db.DB.Model(&types.Node{}).Where("id = ?", bobs.ID()).
+		Update("node_key", nk.String()).Error)
+
+	again, _ := browserLogin(t, s, mk, nk, bob, util.RegisterMethodCLI)
+	require.Equal(t, bobs.ID(), again.ID())
+
+	requireOnKeyAlone(t, s, nk, bobs.ID())
+
+	mem, ok := s.GetNodeByID(held.ID())
+	require.True(t, ok)
+
+	stored, err := hsdb.GetNodeByID(s.db.DB, held.ID())
+	require.NoError(t, err)
+	assert.Equal(t, stored.NodeKey, mem.NodeKey(), "memory and disk agree")
+}
+
+// eachConfig runs test on SQLite and on PostgreSQL.
+func eachConfig(t *testing.T, test func(t *testing.T, cfg *types.Config)) {
+	t.Helper()
+
+	t.Run("sqlite", func(t *testing.T) {
+		test(t, persistTestConfig(t.TempDir()+"/headscale.db"))
+	})
+	t.Run("postgres", func(t *testing.T) { test(t, postgresTestConfig(t)) })
 }

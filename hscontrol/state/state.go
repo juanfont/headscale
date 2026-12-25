@@ -4369,6 +4369,7 @@ func (s *State) applyAuthNodeUpdate(
 				node.NodeKey,
 				node.ID,
 				node.MachineKey,
+				s.nodesOnKey(node.NodeKey, node.MachineKey),
 				false,
 			)
 			if err != nil || !params.Approve {
@@ -4447,6 +4448,25 @@ func setParted(dst *change.Change, c change.Change) {
 	}
 }
 
+// nodesOnKey returns the nodes of machineKey that memory has on nodeKey.
+func (s *State) nodesOnKey(
+	nodeKey key.NodePublic,
+	machineKey key.MachinePublic,
+) []types.NodeID {
+	var ids []types.NodeID
+
+	for _, n := range slices.Concat(
+		slices.Collect(maps.Values(s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey))),
+		s.nodeStore.GetTaggedNodesByMachineKey(machineKey),
+	) {
+		if n.NodeKey() == nodeKey {
+			ids = append(ids, n.ID())
+		}
+	}
+
+	return ids
+}
+
 // partDoubledNodeKeys gives every node that shares its node key with another,
 // as older versions let a login make, a new random node key, stored, but one:
 // of the machine that held the key first (no registration takes a node key
@@ -4487,7 +4507,14 @@ func partDoubledNodeKeys(db *hsdb.HSDatabase, nodes types.Nodes) error {
 		parted, err := hsdb.Write(
 			db.DB,
 			func(tx *gorm.DB) (map[types.NodeID]key.NodePublic, error) {
-				return hsdb.PartNodeKey(tx, keep.NodeKey, keep.ID, keep.MachineKey, true)
+				return hsdb.PartNodeKey(
+					tx,
+					keep.NodeKey,
+					keep.ID,
+					keep.MachineKey,
+					nil,
+					true,
+				)
 			},
 		)
 		if err != nil {
@@ -4687,6 +4714,7 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 			nodeToRegister.NodeKey,
 			nodeToRegister.ID,
 			nodeToRegister.MachineKey,
+			s.nodesOnKey(nodeToRegister.NodeKey, nodeToRegister.MachineKey),
 			false,
 		)
 		if err != nil {
@@ -6052,6 +6080,7 @@ func (s *State) reregisterNodeWithPAK(
 					node.NodeKey,
 					node.ID,
 					node.MachineKey,
+					s.nodesOnKey(node.NodeKey, node.MachineKey),
 					false,
 				)
 				if err != nil {
