@@ -37,9 +37,9 @@ const (
 const alertWin = "[5m]"
 
 // errorWin is the window of the rules that count errors, for the share and
-// the count alike. Longer than their hold, so a quiet minute between bursts
-// does not reset it.
-const errorWin = "[15m]"
+// the count alike. Long, so that a quiet server's rare failures add up. The
+// rules have no hold: it would start over whenever the count drops.
+const errorWin = "[30m]"
 
 // over is expr with win for its rate window.
 func over(win, expr string) string {
@@ -190,7 +190,6 @@ var rules = []Rule{
 				serverError,
 			)+" >= 5",
 		),
-		For:    "10m",
 		Labels: warning,
 		Annotations: about(
 			"Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of HTTP requests",
@@ -209,7 +208,6 @@ var rules = []Rule{
 			"headscale_register_requests_total",
 			`result="error"`,
 		)+" >= 3"),
-		For:    "10m",
 		Labels: warning,
 		Annotations: about(
 			"Headscale on {{ $labels.instance }} fails {{ $value | humanizePercentage }} of {{ $labels.kind }} requests",
@@ -220,7 +218,7 @@ var rules = []Rule{
 	},
 	{
 		// The node only sees its login time out, so these are missing from
-		// headscale_register_requests_total. The count is its own hold.
+		// headscale_register_requests_total.
 		Alert: "HeadscaleOIDCErrors",
 		Expr: over(errorWin, increase(
 			"job, instance",

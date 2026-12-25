@@ -161,7 +161,8 @@ func Build() (dashboard.Dashboard, error) {
 			Datasource(promDS()).
 			Enable(true).
 			IconColor("purple").
-			Expr("changes(" + metric("process_start_time_seconds") + "[2m]) > 0").
+			// Four steps, so a restart that costs a scrape still shows.
+			Expr("changes(" + metric("process_start_time_seconds") + "[4m]) > 0").
 			Step("1m").
 			TitleFormat("Headscale restarted").
 			TextFormat("{{instance}}")).
@@ -256,10 +257,10 @@ func overview(b *dashboard.DashboardBuilder) {
 			Span(6)).
 		WithPanel(tile(
 			"API p99",
-			"99th percentile time to answer an HTTP request, left out "+
-				"what waits on a human or a stream: map polls, registration "+
-				"follow-ups, SSH checks, noise upgrades and DERP; and health "+
-				"probes, which nobody waits for. Above a "+
+			"99th percentile time to answer an HTTP request. Left out are "+
+				"the routes that can wait on a human, a stream or a turn: all "+
+				"map and register requests, set-dns, SSH checks, noise upgrades "+
+				"and DERP; and health probes, which nobody waits for. Above a "+
 				"second, the web pages and the remote CLI feel slow.",
 			units.Seconds,
 			quantile("0.99", "", "http_request_duration_seconds", shortLived),
@@ -556,12 +557,14 @@ func traffic(b *dashboard.DashboardBuilder) {
 func updates(b *dashboard.DashboardBuilder) {
 	b.WithRow(dashboard.NewRowBuilder("Map updates: do nodes learn about changes?")).
 		WithPanel(stacked(
-			"Map responses generated",
-			"Changes the batcher turned into map responses, by kind. "+
-				"\"patch\" (peer online or endpoint) and \"peers\" are the "+
-				"cheap, common kinds; \"policy\" and \"full\" rebuild every "+
-				"node's view and are expensive. A steady stream of \"full\" "+
-				"outside restarts and policy edits is worth explaining.",
+			"Map build attempts",
+			"Changes the batcher started to build a map response of, by "+
+				"kind, each counted once per node it is for. Retries, a node's "+
+				"first map (\"full\") and changes the node cannot see count too: "+
+				"Update delay has what sessions took. \"patch\" (peer online or "+
+				"endpoint) and \"peers\" are cheap; \"policy\" and \"full\" build "+
+				"the node's whole view. A steady stream of \"full\" without "+
+				"restarts, reconnects or policy edits is worth explaining.",
 			units.OpsPerSecond,
 			query(
 				rate("response_type", "headscale_mapresponse_generated_total"),
@@ -596,9 +599,10 @@ func updates(b *dashboard.DashboardBuilder) {
 		WithPanel(graph(
 			"Keepalives sent",
 			"Keepalives written to idle streaming sessions. A connected node "+
-				"with no other updates gets about one a minute, so this tracks "+
-				"quiet sessions: a drop with connected nodes steady means "+
-				"sessions are stuck before writing.",
+				"with no other updates gets about one a minute, and every update "+
+				"puts it off, so this falls on a busy server. Falling without "+
+				"deliveries in Update delay to replace it, with connected nodes "+
+				"steady, means sessions are stuck before writing.",
 			units.OpsPerSecond,
 			query(
 				rate("type, status", "headscale_mapresponse_sent_total"),

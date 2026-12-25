@@ -309,7 +309,7 @@ tests:
       - series: 'http_requests_total{endpoint="GET /ready", status="200", instance="hs:9090", job="headscale"}'
         values: "0+6000x40"
     alert_rule_test:
-      - eval_time: 10m
+      - eval_time: 0m
         alertname: HeadscaleServerErrors
         exp_alerts: []
       - eval_time: 20m
@@ -388,7 +388,7 @@ tests:
       - series: 'headscale_register_requests_total{kind="authkey", result="refused", instance="hs:9090", job="headscale"}'
         values: "0+2000x40"
     alert_rule_test:
-      - eval_time: 10m
+      - eval_time: 0m
         alertname: HeadscaleLoginErrors
         exp_alerts: []
       - eval_time: 20m
@@ -412,6 +412,59 @@ tests:
         values: "0+1000x40"
     alert_rule_test:
       - eval_time: 30m
+        alertname: HeadscaleLoginErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+              kind: authkey
+            exp_annotations:
+              summary: "Headscale on hs:9090 fails 100% of authkey requests"
+              description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
+
+  - name: the only login every six minutes fails
+    interval: 1m
+    input_series:
+      - series: 'headscale_register_requests_total{kind="authkey", result="ok", instance="hs:9090", job="headscale"}'
+        values: "0x60"
+      - series: 'headscale_register_requests_total{kind="authkey", result="error", instance="hs:9090", job="headscale"}'
+        values: "0x5 1x5 2x5 3x5 4x5 5x5 6x5 7x5 8x5 9x5"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HeadscaleLoginErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+              kind: authkey
+            exp_annotations:
+              summary: "Headscale on hs:9090 fails 100% of authkey requests"
+              description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
+      - eval_time: 35m
+        alertname: HeadscaleLoginErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+              kind: authkey
+            exp_annotations:
+              summary: "Headscale on hs:9090 fails 100% of authkey requests"
+              description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
+      - eval_time: 40m
+        alertname: HeadscaleLoginErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: hs:9090
+              job: headscale
+              kind: authkey
+            exp_annotations:
+              summary: "Headscale on hs:9090 fails 100% of authkey requests"
+              description: 'Logins, auth keys or key refreshes fail inside Headscale, often the database. The client sees an error; the log has the cause. Dashboard: "API errors".'
+      - eval_time: 41m
         alertname: HeadscaleLoginErrors
         exp_alerts:
           - exp_labels:
@@ -470,7 +523,7 @@ tests:
     interval: 1m
     input_series:
       - series: 'headscale_oidc_login_errors_total{instance="hs:9090", job="headscale"}'
-        values: "0x5 3x40"
+        values: "0x5 3x70"
     alert_rule_test:
       - eval_time: 4m
         alertname: HeadscaleOIDCErrors
@@ -485,7 +538,7 @@ tests:
             exp_annotations:
               summary: "OIDC logins fail on hs:9090"
               description: 'Headscale cannot finish logins in the browser: the provider does not answer, refuses the client ID and secret or sends a bad token, or the user or node cannot be saved. Or too many logins wait at once. The log has the cause. Dashboard: "Logins".'
-      - eval_time: 30m
+      - eval_time: 45m
         alertname: HeadscaleOIDCErrors
         exp_alerts: []
 
