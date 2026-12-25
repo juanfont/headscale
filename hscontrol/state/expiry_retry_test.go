@@ -35,6 +35,24 @@ func failNodeWrites(t *testing.T, s *State) *atomic.Bool {
 	return &down
 }
 
+// retryNode opens a State on cfg with one registered node.
+func retryNode(t *testing.T, cfg *types.Config) (*State, types.NodeID) {
+	t.Helper()
+
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	user := s.CreateUserForTest("retry-user")
+	pak, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+	require.NoError(t, err)
+
+	nv, err := registerWithKey(s, pak.Key)
+	require.NoError(t, err)
+
+	return s, nv.ID()
+}
+
 func storedExpiry(t *testing.T, s *State, id types.NodeID) *time.Time {
 	t.Helper()
 
@@ -48,115 +66,199 @@ func storedExpiry(t *testing.T, s *State, id types.NodeID) *time.Time {
 // write fails cuts the node now, and the row follows once the database
 // takes writes again, so a restart then does not bring the node back.
 func TestFailedExpiryIsStoredOnceTheDatabaseIsBack(t *testing.T) {
-	dbPath, s, id := persistTestSetup(t)
-	down := failNodeWrites(t, s)
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
 
-	past := time.Now().Add(-time.Hour).UTC()
+		s, id := retryNode(t, cfg)
+		down := failNodeWrites(t, s)
 
-	down.Store(true)
+		past := time.Now().Add(-time.Hour).UTC()
 
-	_, c, err := s.ExpireNodeAt(id, past)
-	require.ErrorIs(t, err, errNodeWriteDown)
-	require.False(t, c.IsEmpty(), "the peers are told now")
+		down.Store(true)
 
-	nv, ok := s.GetNodeByID(id)
-	require.True(t, ok)
-	require.True(t, nv.IsExpired(), "the node is cut now")
+		_, c, err := s.ExpireNodeAt(id, past)
+		require.ErrorIs(t, err, errNodeWriteDown)
+		require.False(t, c.IsEmpty(), "the peers are told now")
 
-	s.RetryNodePersists()
-	require.Nil(t, storedExpiry(t, s, id), "nothing is stored while down")
+		nv, ok := s.GetNodeByID(id)
+		require.True(t, ok)
+		require.True(t, nv.IsExpired(), "the node is cut now")
 
-	down.Store(false)
-	s.RetryNodePersists()
+		s.RetryNodePersists()
+		require.Nil(t, storedExpiry(t, s, id), "nothing is stored while down")
 
-	got := storedExpiry(t, s, id)
-	require.NotNil(t, got)
-	require.WithinDuration(t, past, *got, time.Millisecond)
+		down.Store(false)
+		s.RetryNodePersists()
 
-	require.NoError(t, s.Close())
+		got := storedExpiry(t, s, id)
+		require.NotNil(t, got)
+		require.WithinDuration(t, past, *got, time.Millisecond)
 
-	s = persistTestReopen(t, dbPath)
-	nv, ok = s.GetNodeByID(id)
-	require.True(t, ok)
-	require.True(t, nv.IsExpired(), "a restart keeps the node cut")
+		require.NoError(t, s.Close())
+
+		s, err = NewState(t.Context(), cfg)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = s.Close() })
+
+		nv, ok = s.GetNodeByID(id)
+		require.True(t, ok)
+		require.True(t, nv.IsExpired(), "a restart keeps the node cut")
+	})
 }
 
 // TestExpiryRetryWritesTheLatest: a change of the expiry after the failed
 // one, such as an admin taking it back, is what the retry stores.
 func TestExpiryRetryWritesTheLatest(t *testing.T) {
-	_, s, id := persistTestSetup(t)
-	down := failNodeWrites(t, s)
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
 
-	down.Store(true)
+		s, id := retryNode(t, cfg)
+		down := failNodeWrites(t, s)
 
-	_, _, err := s.ExpireNodeAt(id, time.Now().Add(-time.Hour))
-	require.Error(t, err)
+		down.Store(true)
 
-	later := time.Now().Add(time.Hour).UTC()
-	_, _, err = s.ExpireNodeAt(id, later)
-	require.Error(t, err)
+		_, _, err := s.ExpireNodeAt(id, time.Now().Add(-time.Hour))
+		require.Error(t, err)
 
-	down.Store(false)
-	s.RetryNodePersists()
+		later := time.Now().Add(time.Hour).UTC()
+		_, _, err = s.ExpireNodeAt(id, later)
+		require.Error(t, err)
 
-	got := storedExpiry(t, s, id)
-	require.NotNil(t, got)
-	require.WithinDuration(t, later, *got, time.Millisecond)
+		down.Store(false)
+		s.RetryNodePersists()
+
+		got := storedExpiry(t, s, id)
+		require.NotNil(t, got)
+		require.WithinDuration(t, later, *got, time.Millisecond)
+	})
 }
 
 // TestExpiryRetrySkipsADeletedNode: a node deleted after its failed expire
 // is not written back.
 func TestExpiryRetrySkipsADeletedNode(t *testing.T) {
-	_, s, id := persistTestSetup(t)
-	down := failNodeWrites(t, s)
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
 
-	down.Store(true)
+		s, id := retryNode(t, cfg)
+		down := failNodeWrites(t, s)
 
-	_, _, err := s.ExpireNodeAt(id, time.Now().Add(-time.Hour))
-	require.Error(t, err)
+		down.Store(true)
 
-	down.Store(false)
+		_, _, err := s.ExpireNodeAt(id, time.Now().Add(-time.Hour))
+		require.Error(t, err)
 
-	nv, ok := s.GetNodeByID(id)
-	require.True(t, ok)
+		down.Store(false)
 
-	_, err = s.DeleteNode(nv)
-	require.NoError(t, err)
+		nv, ok := s.GetNodeByID(id)
+		require.True(t, ok)
 
-	s.RetryNodePersists()
+		_, err = s.DeleteNode(nv)
+		require.NoError(t, err)
 
-	var count int64
-	require.NoError(
-		t,
-		s.db.DB.Model(&types.Node{}).Where("id = ?", id).Count(&count).Error,
-	)
-	require.Zero(t, count, "the row stays deleted")
-	require.Empty(t, s.persistRetry, "nothing is left to retry")
+		s.RetryNodePersists()
+
+		var count int64
+		require.NoError(
+			t,
+			s.db.DB.Model(&types.Node{}).Where("id = ?", id).Count(&count).Error,
+		)
+		require.Zero(t, count, "the row stays deleted")
+		require.Empty(t, s.persistRetry, "nothing is left to retry")
+	})
 }
 
 // TestExpiryRetryLogsRarely: a database that stays down is reported once
 // in a while, not at every retry.
 func TestExpiryRetryLogsRarely(t *testing.T) {
-	_, s, id := persistTestSetup(t)
-	down := failNodeWrites(t, s)
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
 
-	var buf bytes.Buffer
+		s, id := retryNode(t, cfg)
+		down := failNodeWrites(t, s)
 
-	logger := log.Logger
-	log.Logger = zerolog.New(&buf)
+		var buf bytes.Buffer
 
-	t.Cleanup(func() { log.Logger = logger })
+		logger := log.Logger
+		log.Logger = zerolog.New(&buf)
 
-	down.Store(true)
+		t.Cleanup(func() { log.Logger = logger })
 
-	_, _, err := s.ExpireNodeAt(id, time.Now().Add(-time.Hour))
-	require.Error(t, err)
+		down.Store(true)
 
-	buf.Reset()
+		_, _, err := s.ExpireNodeAt(id, time.Now().Add(-time.Hour))
+		require.Error(t, err)
 
-	for range 3 {
-		s.RetryNodePersists()
-	}
+		buf.Reset()
 
-	require.Equal(t, 1, strings.Count(buf.String(), "\n"), buf.String())
+		for range 3 {
+			s.RetryNodePersists()
+		}
+
+		require.Equal(t, 1, strings.Count(buf.String(), "\n"), buf.String())
+	})
+}
+
+// TestExpiryRetryHoldsNoLockOverAWrite: while a retry's write hangs, a node
+// whose write fails meanwhile is put in the set at once, and stays there.
+func TestExpiryRetryHoldsNoLockOverAWrite(t *testing.T) {
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
+
+		s, id := retryNode(t, cfg)
+		down := failNodeWrites(t, s)
+
+		down.Store(true)
+
+		_, _, err := s.ExpireNodeAt(id, time.Now().Add(-time.Hour))
+		require.Error(t, err)
+
+		down.Store(false)
+
+		hung, release := make(chan struct{}), make(chan struct{})
+
+		var once atomic.Bool
+
+		require.NoError(t, s.db.DB.Callback().Update().Before("gorm:update").
+			Register("hang_node_write", func(tx *gorm.DB) {
+				if _, ok := tx.Statement.Model.(*types.Node); ok &&
+					once.CompareAndSwap(false, true) {
+					close(hung)
+					<-release
+				}
+			}))
+		t.Cleanup(func() { _ = s.db.DB.Callback().Update().Remove("hang_node_write") })
+
+		done := make(chan struct{})
+
+		go func() {
+			s.RetryNodePersists()
+			close(done)
+		}()
+
+		<-hung
+
+		const other = types.NodeID(1 << 20)
+
+		added := make(chan struct{})
+
+		go func() {
+			s.retryPersist(other)
+			close(added)
+		}()
+
+		select {
+		case <-added:
+		case <-time.After(5 * time.Second):
+			t.Fatal("a failed write waits for the retry's write")
+		}
+
+		close(release)
+		<-done
+
+		s.persistRetryMu.Lock()
+		defer s.persistRetryMu.Unlock()
+
+		require.Contains(t, s.persistRetry, other, "the node that failed meanwhile stays")
+		require.NotContains(t, s.persistRetry, id, "the retried node is stored")
+	})
 }

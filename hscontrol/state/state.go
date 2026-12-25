@@ -2273,30 +2273,39 @@ func (s *State) retryPersist(id types.NodeID) {
 // the NodeStore holds it now: a later change is written, never the one
 // that failed. A node that is gone is dropped, its row never written back.
 func (s *State) RetryNodePersists() {
+	// No lock is held over a write: the set is taken first, and what fails
+	// goes back, beside any node that failed anew meanwhile.
 	s.persistRetryMu.Lock()
-	defer s.persistRetryMu.Unlock()
+	ids := s.persistRetry
+	s.persistRetry = nil
+	s.persistRetryMu.Unlock()
 
 	var failed error
 
-	for id := range s.persistRetry {
+	for id := range ids {
 		nv, ok := s.nodeStore.GetNode(id)
 		if !ok {
-			delete(s.persistRetry, id)
-
 			continue
 		}
 
 		_, err := s.persistNode(nv)
 		if err == nil || errors.Is(err, ErrNodeNotInNodeStore) {
-			delete(s.persistRetry, id)
-
 			continue
 		}
 
 		failed = err
+
+		s.retryPersist(id)
 	}
 
-	if failed != nil && time.Since(s.persistRetryLogged) >= persistRetryLogEvery {
+	if failed == nil {
+		return
+	}
+
+	s.persistRetryMu.Lock()
+	defer s.persistRetryMu.Unlock()
+
+	if time.Since(s.persistRetryLogged) >= persistRetryLogEvery {
 		s.persistRetryLogged = time.Now()
 		log.Error().
 			Err(failed).
