@@ -2839,8 +2839,9 @@ func (s *State) backfillNodeIPsLocked() ([]string, []types.NodeID, error) {
 
 // backfillFailed settles a backfill whose write returned err, which may
 // have rolled back or committed without an answer: the stored rows decide.
-// The NodeStore takes their addresses, or a later persist writes the old
-// ones back, and what the backfill took and no row holds is freed. Rows
+// The NodeStore takes their addresses, those added and those removed, or a
+// later persist writes the old ones back, and what the backfill took and no
+// row holds is freed. Rows
 // that cannot be read free nothing: an address in use twice is worse than
 // one lost until a restart. It returns the nodes readdressed. The caller
 // holds persistMu.
@@ -2848,10 +2849,6 @@ func (s *State) backfillFailed(
 	taken []netip.Addr,
 	err error,
 ) ([]types.NodeID, error) {
-	if len(taken) == 0 {
-		return nil, err
-	}
-
 	nodes, lerr := s.db.ListNodes()
 	if lerr != nil {
 		return nil, errors.Join(

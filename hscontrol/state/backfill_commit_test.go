@@ -12,28 +12,38 @@ import (
 	"gorm.io/gorm"
 )
 
-// backfillState is a State whose node misses its IPv4 address.
-func backfillState(t *testing.T) (*State, types.NodeID) {
+// backfillState is a State on cfg whose one node needs a backfill: it misses
+// its IPv4 address, or, with drop6, cfg has no IPv6 range and it holds an
+// IPv6 address.
+func backfillState(t *testing.T, cfg *types.Config, drop6 bool) (*State, types.NodeID) {
 	t.Helper()
-
-	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 
 	database, err := db.NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("bf-user")
 	nodes := database.CreateRegisteredNodesForTest(user, 1, "bf-node")
+
+	fields := map[string]any{"host_info": "{}"}
+	if !drop6 {
+		fields["ipv4"] = nil
+	}
+
 	require.NoError(
 		t,
 		database.DB.Model(&types.Node{}).
 			Where("id = ?", nodes[0].ID).
-			Updates(map[string]any{"ipv4": nil, "host_info": "{}"}).
+			Updates(fields).
 			Error,
 	)
 	require.NoError(
 		t,
 		database.Close(),
 	)
+
+	if drop6 {
+		cfg.Prefixes.V6 = nil
+	}
 
 	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
@@ -47,43 +57,73 @@ var errBackfillWrite = errors.New("backfill write refused")
 // TestBackfillRolledBackFreesItsAddresses: a backfill whose transaction
 // rolls back leaves no address it took in use.
 func TestBackfillRolledBackFreesItsAddresses(t *testing.T) {
-	s, _ := backfillState(t)
+	policyStores(t, func(t *testing.T, cfg *types.Config) {
+		t.Helper()
 
-	var taken netip.Addr
+		s, _ := backfillState(t, cfg, false)
 
-	require.NoError(t, s.db.DB.Callback().Update().Before("gorm:update").
-		Register("fail_backfill", func(tx *gorm.DB) {
-			if n, ok := tx.Statement.Model.(*types.Node); ok && n.IPv4 != nil {
-				taken = *n.IPv4
-				_ = tx.AddError(errBackfillWrite)
-			}
-		}))
-	t.Cleanup(func() { _ = s.db.DB.Callback().Update().Remove("fail_backfill") })
+		var taken netip.Addr
 
-	_, _, err := s.BackfillNodeIPs()
-	require.ErrorIs(t, err, errBackfillWrite)
-	require.True(t, taken.IsValid(), "the backfill took an address")
-	require.False(t, s.ipAlloc.InUseForTesting(taken), "the address is free again")
+		require.NoError(t, s.db.DB.Callback().Update().Before("gorm:update").
+			Register("fail_backfill", func(tx *gorm.DB) {
+				if n, ok := tx.Statement.Model.(*types.Node); ok && n.IPv4 != nil {
+					taken = *n.IPv4
+					_ = tx.AddError(errBackfillWrite)
+				}
+			}))
+		t.Cleanup(func() { _ = s.db.DB.Callback().Update().Remove("fail_backfill") })
+
+		_, _, err := s.BackfillNodeIPs()
+		require.ErrorIs(t, err, errBackfillWrite)
+		require.True(t, taken.IsValid(), "the backfill took an address")
+		require.False(t, s.ipAlloc.InUseForTesting(taken), "the address is free again")
+	})
 }
 
-// TestBackfillWhoseCommitLostItsAnswer: the addresses landed; the NodeStore
-// has them too, so a later persist does not write the old ones back, and the
-// allocator keeps them.
+// TestBackfillWhoseCommitLostItsAnswer: the addresses landed, added or
+// removed; the NodeStore has what is stored too, so a later persist does not
+// write the old ones back, the node is told, and the allocator keeps what is
+// stored.
 func TestBackfillWhoseCommitLostItsAnswer(t *testing.T) {
-	s, id := backfillState(t)
+	for _, drop6 := range []bool{false, true} {
+		name := "add"
+		if drop6 {
+			name = "remove"
+		}
 
-	loseNextCommit(t, s, nil)
+		t.Run(name, func(t *testing.T) {
+			policyStores(t, func(t *testing.T, cfg *types.Config) {
+				t.Helper()
 
-	_, cs, err := s.BackfillNodeIPs()
-	require.Error(t, err)
-	require.Contains(t, cs, change.NodeAdded(id), "the node learns its address")
+				s, id := backfillState(t, cfg, drop6)
 
-	var row types.Node
-	require.NoError(t, s.db.DB.First(&row, id).Error)
-	require.NotNil(t, row.IPv4, "the address is stored")
+				loseNextCommit(t, s, nil)
 
-	nv, ok := s.GetNodeByID(id)
-	require.True(t, ok)
-	require.Equal(t, row.IPs(), nv.IPs(), "the NodeStore has what is stored")
-	require.True(t, s.ipAlloc.InUseForTesting(*row.IPv4))
+				_, cs, err := s.BackfillNodeIPs()
+				require.Error(t, err)
+				require.Contains(
+					t,
+					cs,
+					change.NodeAdded(id),
+					"the node learns its addresses",
+				)
+
+				var row types.Node
+				require.NoError(t, s.db.DB.First(&row, id).Error)
+				require.NotNil(t, row.IPv4)
+				require.Equal(t, drop6, row.IPv6 == nil, "the backfill is stored")
+
+				nv, ok := s.GetNodeByID(id)
+				require.True(t, ok)
+				require.Equal(t, row.IPs(), nv.IPs(), "the NodeStore has what is stored")
+				require.True(t, s.ipAlloc.InUseForTesting(*row.IPv4))
+
+				// A later persist writes the NodeStore's addresses.
+				_, err = s.persistNode(nv)
+				require.NoError(t, err)
+				require.NoError(t, s.db.DB.First(&row, id).Error)
+				require.Equal(t, drop6, row.IPv6 == nil, "a persist keeps the backfill")
+			})
+		})
+	}
 }
