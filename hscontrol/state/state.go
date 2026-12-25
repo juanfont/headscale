@@ -1213,13 +1213,15 @@ func forgetUser(n *types.Node, uid uint, gone set.Set[uint64]) {
 		return
 	}
 
+	// As the database has it: the key was made by nobody now.
 	key := *n.AuthKey
 	if key.UserID != nil && *key.UserID == uid {
 		key.UserID, key.User = nil, nil
+		key.CreatedByUserID = new(types.MakerGone)
 	}
 
 	if key.CreatedByUserID != nil && *key.CreatedByUserID == uid {
-		key.CreatedByUserID = nil
+		key.CreatedByUserID = new(types.MakerGone)
 	}
 
 	n.AuthKey = &key
@@ -4381,10 +4383,10 @@ func (s *State) applyAuthNodeUpdate(
 // keyUser is a copy of the user a key speaks for, whom a node it registers
 // records as its creator: the owner of a user's key, the maker of a tagged
 // one, which the legacy APIs record as the owner and v0 apart; none for a
-// key a token made.
+// key a token made or whose maker is gone.
 func keyUser(k *types.PreAuthKey) *uint {
 	uid := cmp.Or(k.UserID, k.CreatedByUserID)
-	if uid == nil {
+	if uid == nil || *uid == types.MakerGone {
 		return nil
 	}
 
@@ -5134,7 +5136,9 @@ func (s *State) findExistingNodeForPAK(
 			return tagged, true, nil
 		}
 
-		if pak.CreatedByToken {
+		// A key of nobody, a token's or one whose maker is gone, adds a node.
+		maker := pak.CreatedByUserID
+		if pak.CreatedByToken || maker != nil && *maker == types.MakerGone {
 			return types.NodeView{}, false, nil
 		}
 

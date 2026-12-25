@@ -24,6 +24,8 @@ func TestTaggedKeyTakesOnlyItsMakersNode(t *testing.T) {
 		// restart sends the node key alice's node holds: that node restarting,
 		// which the key only wakes.
 		restart bool
+		// deleteMaker deletes bob after a node joined with the key.
+		deleteMaker bool
 	}{
 		{
 			name: "owner",
@@ -72,6 +74,28 @@ func TestTaggedKeyTakesOnlyItsMakersNode(t *testing.T) {
 			restart: true,
 		},
 		{
+			name: "maker deleted",
+			key: func(_, bob *types.User) hsdb.NewPreAuthKey {
+				return hsdb.NewPreAuthKey{
+					User:     bob.TypedID(),
+					Reusable: true,
+					Tags:     []string{"tag:srv"},
+				}
+			},
+			deleteMaker: true,
+		},
+		{
+			name: "maker deleted over v0",
+			key: func(_, bob *types.User) hsdb.NewPreAuthKey {
+				return hsdb.NewPreAuthKey{
+					CreatedBy: bob.TypedID(),
+					Reusable:  true,
+					Tags:      []string{"tag:srv"},
+				}
+			},
+			deleteMaker: true,
+		},
+		{
 			name: "no maker",
 			key: func(_, _ *types.User) hsdb.NewPreAuthKey {
 				return hsdb.NewPreAuthKey{Tags: []string{"tag:srv"}}
@@ -118,6 +142,39 @@ func TestTaggedKeyTakesOnlyItsMakersNode(t *testing.T) {
 					func(TagPolicy) error { return nil },
 				)
 				require.NoError(t, err)
+
+				if tc.deleteMaker {
+					joined, _, err := s.HandleNodeFromPreAuthKey(
+						tailcfg.RegisterRequest{
+							Auth:     &tailcfg.RegisterResponseAuth{AuthKey: secret.Key},
+							NodeKey:  key.NewNode().Public(),
+							Hostinfo: &tailcfg.Hostinfo{Hostname: "elsewhere"},
+						},
+						key.NewMachine().Public(),
+					)
+					require.NoError(t, err)
+
+					_, err = s.DeleteUser(types.UserID(bob.ID))
+					require.NoError(t, err)
+
+					// The copy of the key on the node is the stored one.
+					stored, err := s.GetPreAuthKey(secret.Key)
+					require.NoError(t, err)
+
+					mem, ok := s.GetNodeByID(joined.ID())
+					require.True(t, ok)
+					require.True(t, mem.AuthKey().CreatedByUserID().Valid())
+					require.Equal(
+						t,
+						types.MakerGone,
+						mem.AuthKey().CreatedByUserID().Get(),
+					)
+					require.Equal(
+						t,
+						stored.CreatedByUserID,
+						mem.AuthKey().AsStruct().CreatedByUserID,
+					)
+				}
 
 				nodeKey := key.NewNode().Public()
 				if tc.restart {
