@@ -1,6 +1,8 @@
 package state
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -840,4 +842,136 @@ func requireApproval(tb testing.TB, s *State, want bool, ids ...types.NodeID) {
 		require.NoError(tb, err)
 		require.Equal(tb, want, row.Approved, "node %d in the database", id)
 	}
+}
+
+// refusedCommits is a connection pool whose transactions roll back at COMMIT.
+type refusedCommits struct {
+	gorm.ConnPool
+
+	// before runs ahead of the refusal.
+	before func()
+}
+
+type refusedCommit struct {
+	*sql.Tx
+
+	before func()
+}
+
+func (p refusedCommits) BeginTx(
+	ctx context.Context,
+	opts *sql.TxOptions,
+) (gorm.ConnPool, error) {
+	beginner, ok := p.ConnPool.(gorm.TxBeginner)
+	if !ok {
+		return nil, gorm.ErrInvalidTransaction
+	}
+
+	tx, err := beginner.BeginTx(ctx, opts)
+
+	return &refusedCommit{tx, p.before}, err
+}
+
+func (t *refusedCommit) Commit() error {
+	t.before()
+
+	return errors.Join(errInjectedNodeUpdate, t.Rollback())
+}
+
+// TestApprovalAndRenameWithOneRevision: of a decision on a device and a rename
+// that both name the revision they read, only one holds, and none if the
+// decision that came first is not stored.
+func TestApprovalAndRenameWithOneRevision(t *testing.T) {
+	for _, first := range []string{"rename", "decision"} {
+		t.Run(first, func(t *testing.T) {
+			_, s, id := persistTestSetup(t)
+
+			node, ok := s.GetNodeByID(id)
+			require.True(t, ok)
+
+			var (
+				renameErr error
+				once      sync.Once
+			)
+
+			rename := func() {
+				once.Do(func() {
+					_, renameErr = s.nodeStore.UpdateNodeIf(
+						id,
+						node.Revision(),
+						false,
+						func(n *types.Node) error {
+							n.GivenName = "other"
+
+							return nil
+						},
+					)
+				})
+			}
+
+			pool := s.db.DB.ConnPool
+
+			if first == "rename" {
+				// As the decision is stored.
+				require.NoError(t, s.db.DB.Callback().Update().After("gorm:update").
+					Register("rename", func(*gorm.DB) { rename() }))
+			} else {
+				refused := refusedCommits{ConnPool: pool, before: rename}
+				s.db.DB.ConnPool, s.db.DB.Statement.ConnPool = refused, refused
+			}
+
+			_, _, err := s.SetNodeApproval(id, node.Revision(), false)
+			s.db.DB.ConnPool, s.db.DB.Statement.ConnPool = pool, pool
+
+			require.Error(t, err)
+
+			after, ok := s.GetNodeByID(id)
+			require.True(t, ok)
+			assert.True(t, after.Approved())
+
+			if first == "rename" {
+				require.ErrorIs(t, err, ErrNodeRevisionChanged)
+				require.NoError(t, renameErr)
+				assert.Equal(t, "other", after.GivenName())
+			} else {
+				require.ErrorIs(t, renameErr, ErrNodeRevisionChanged)
+				assert.Equal(t, node.GivenName(), after.GivenName())
+			}
+
+			row, err := s.db.GetNodeByID(id)
+			require.NoError(t, err)
+			assert.True(t, row.Approved)
+		})
+	}
+}
+
+// TestRefusedDecisionTellsThePeers: the NodeStore holds a decision until its
+// COMMIT, so a map may carry it. Refused at COMMIT, it is taken back, and
+// the change tells every node again.
+func TestRefusedDecisionTellsThePeers(t *testing.T) {
+	_, s, id := persistTestSetup(t)
+
+	node, ok := s.GetNodeByID(id)
+	require.True(t, ok)
+	require.True(t, node.Approved())
+
+	var heldInCommit bool
+
+	pool := s.db.DB.ConnPool
+	refused := refusedCommits{ConnPool: pool, before: func() {
+		held, _ := s.GetNodeByID(id)
+		heldInCommit = !held.Approved()
+	}}
+	s.db.DB.ConnPool, s.db.DB.Statement.ConnPool = refused, refused
+
+	_, c, err := s.SetNodeApproval(id, node.Revision(), false)
+	s.db.DB.ConnPool, s.db.DB.Statement.ConnPool = pool, pool
+
+	require.Error(t, err)
+	require.True(t, heldInCommit, "the NodeStore held the decision at COMMIT")
+
+	after, ok := s.GetNodeByID(id)
+	require.True(t, ok)
+	assert.True(t, after.Approved(), "the decision is taken back")
+	assert.True(t, c.IsFull(), "every node is told again")
 }

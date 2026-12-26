@@ -2,6 +2,7 @@ package state
 
 import (
 	"errors"
+	"slices"
 
 	hsdb "github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -25,7 +26,9 @@ func (s *State) SetDeviceApprovalForTesting(on bool) {
 
 // SetNodeApproval approves or unapproves the device node id runs on. Every
 // profile of the device takes the decision: the row commits first, then the
-// NodeStore.
+// NodeStore. Only the named node is changed before the commit, as its revision
+// is checked by the write that changes it: another write with that revision,
+// such as a rename, is then refused, or has this one refused.
 func (s *State) SetNodeApproval(
 	id types.NodeID,
 	revision string,
@@ -49,11 +52,45 @@ func (s *State) SetNodeApproval(
 		return types.NodeView{}, change.Change{}, ErrNodeRevisionChanged
 	}
 
+	decide := func(revision string, approved bool) error {
+		_, err := s.nodeStore.UpdateNodeIf(
+			id,
+			revision,
+			false,
+			func(n *types.Node) error {
+				n.Approved = approved
+
+				return nil
+			},
+		)
+
+		return err
+	}
+
+	decided := false
+
 	changed, err := hsdb.Write(s.db.DB, func(tx *gorm.DB) ([]types.NodeID, error) {
-		return hsdb.SetDeviceApproved(tx, node.MachineKey(), id, approved)
+		changed, err := hsdb.SetDeviceApproved(tx, node.MachineKey(), id, approved)
+		if err != nil || revision == "" || !slices.Contains(changed, id) {
+			return changed, err
+		}
+
+		err = decide(revision, approved)
+		decided = err == nil
+
+		return changed, err
 	})
 	if err != nil {
-		return types.NodeView{}, change.Change{}, err
+		var c change.Change
+
+		if decided {
+			_ = decide("", !approved)
+
+			// A map may have carried the decision before it was taken back.
+			c = change.FullUpdate()
+		}
+
+		return types.NodeView{}, c, nodeWriteRefused(id, err)
 	}
 
 	if len(changed) == 0 {
