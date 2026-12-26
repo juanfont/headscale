@@ -1696,6 +1696,26 @@ func (s *State) DeleteIdleNode(node types.NodeView) ([]change.Change, error) {
 	})
 }
 
+// RearmEphemeral gives an ephemeral node a new timer, as a login does, for a
+// client that starts again with its node key. It decides under the lock that
+// [State.DeleteIdleNode] decides under, and reports false if the node is
+// gone by then.
+func (s *State) RearmEphemeral(id types.NodeID) bool {
+	s.persistMu.Lock()
+	defer s.persistMu.Unlock()
+
+	node, ok := s.nodeStore.GetNode(id)
+	if !ok {
+		return false
+	}
+
+	if timers := s.ephemeralTimers.Load(); timers != nil && node.IsEphemeral() {
+		timers.Arm(id)
+	}
+
+	return true
+}
+
 // deleteNode is [State.DeleteNode] unless refuse has a reason against it, asked
 // of the node as it is when its row goes.
 func (s *State) deleteNode(

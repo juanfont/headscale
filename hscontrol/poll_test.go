@@ -1699,3 +1699,44 @@ func TestEphemeralGCSparesAWokenNode(t *testing.T) {
 	}, 300*time.Millisecond, 10*time.Millisecond)
 	assert.True(t, app.ephemeralGC.IsScheduled(node.ID()))
 }
+
+// TestEphemeralGCSparesARestartedNode: a client that starts again sends its
+// node key without an auth key and is told that it is in. The timer that runs
+// out next does not take its node before it opens a session.
+func TestEphemeralGCSparesARestartedNode(t *testing.T) {
+	app := createTestApp(t)
+	app.cfg.Node.Ephemeral.InactivityTimeout = time.Hour
+	app.StartEphemeralGCForTest(t)
+
+	user := app.state.CreateUserForTest("eph-restart-user")
+	require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+	pak, err := app.state.CreatePreAuthKey(user.TypedID(), true, true, nil, nil)
+	require.NoError(t, err)
+
+	machine := key.NewMachine().Public()
+	req := tailcfg.RegisterRequest{
+		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+		NodeKey:  key.NewNode().Public(),
+		Hostinfo: &tailcfg.Hostinfo{Hostname: "eph-restart"},
+	}
+	_, err = app.handleRegister(t.Context(), req, machine)
+	require.NoError(t, err)
+
+	node, ok := app.state.GetNodeByNodeKey(req.NodeKey)
+	require.True(t, ok)
+
+	// The timer is about to run out as the client starts again.
+	app.ephemeralGC.Schedule(node.ID(), 200*time.Millisecond)
+
+	req.Auth = nil
+	resp, err := app.handleRegister(t.Context(), req, machine)
+	require.NoError(t, err)
+	require.True(t, resp.MachineAuthorized)
+
+	assert.Never(t, func() bool {
+		_, ok := app.state.GetNodeByID(node.ID())
+
+		return !ok
+	}, 600*time.Millisecond, 10*time.Millisecond)
+	assert.True(t, app.ephemeralGC.IsScheduled(node.ID()))
+}
