@@ -72,7 +72,19 @@ func httpUserError(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
 	userMsg := ""
 
-	if herr, ok := errors.AsType[HTTPError](err); ok {
+	herr, isHTTP := errors.AsType[HTTPError](err)
+	// A refusal stays one when a caller wrapped it as a server fault.
+	refused, refusal := loginRefusal(err)
+	if refusal != "" && isHTTP && herr.Code != 0 && herr.Code != code {
+		refusal = ""
+	}
+
+	switch {
+	case refusal != "":
+		code, userMsg = refused, refusal
+
+		log.Info().Err(errForLog(err)).Int(zf.Code, code).Msg("login refused")
+	case isHTTP:
 		if herr.Code != 0 {
 			code = herr.Code
 		}
@@ -81,11 +93,7 @@ func httpUserError(w http.ResponseWriter, err error) {
 
 		log.Error().Err(errForLog(herr.Err)).Int(zf.Code, code).
 			Msgf("user msg: %s", herr.Msg)
-	} else if refused, msg := loginRefusal(err); msg != "" {
-		code, userMsg = refused, msg
-
-		log.Info().Err(errForLog(err)).Int(zf.Code, code).Msg("login refused")
-	} else {
+	default:
 		log.Error().Err(errForLog(err)).Int(zf.Code, code).
 			Msg("http internal server error")
 	}
@@ -119,8 +127,8 @@ func loginRefusal(err error) (int, string) {
 				"Log out on this device and log in again: it then makes a new key."
 	case errors.Is(err, db.ErrUserNotFound):
 		return http.StatusGone,
-			"Your user was removed during the login. " +
-				"Start the login again on your device."
+			"Your user was removed while this page was open. " +
+				"Start again on your device."
 	default:
 		return 0, ""
 	}

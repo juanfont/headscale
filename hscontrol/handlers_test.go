@@ -377,7 +377,17 @@ func TestHttpUserError(t *testing.T) {
 				db.ErrUserNotFound,
 			),
 			wantCode:     http.StatusGone,
-			wantContains: "Start the login again on your device.",
+			wantContains: "Start again on your device.",
+		},
+		{
+			name: "user_deleted_in_callback_renders_410",
+			err: NewHTTPError(
+				http.StatusInternalServerError,
+				"could not create or update user",
+				fmt.Errorf("updating user: %w", db.ErrUserNotFound),
+			),
+			wantCode:     http.StatusGone,
+			wantContains: "Start again on your device.",
 		},
 		{
 			name:         "html_structure_present",
