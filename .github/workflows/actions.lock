@@ -8,23 +8,23 @@ workflows:
         - 'actions/github-script@v9.0.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/check-generated.yml':
         - 'actions/checkout@v7.0.1'
         - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/check-tests.yaml':
         - 'actions/checkout@v7.0.1'
         - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/container-main.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'docker/login-action@v4.8.0'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/docs-deploy.yml':
         - 'actions/checkout@v7.0.1'
@@ -35,7 +35,7 @@ workflows:
         - 'actions/setup-python@v7.1.0'
     '.github/workflows/gc.yml':
         - 'actions/checkout@v7.0.1'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/integration-android-template.yml':
         - 'actions/checkout@v7.0.1'
@@ -57,35 +57,35 @@ workflows:
         - 'hustcer/setup-nu@v3.30'
     '.github/workflows/nix-checks.yml':
         - 'actions/checkout@v7.0.1'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/nix-module-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/release-check.yml':
         - 'actions/checkout@v7.0.1'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'docker/login-action@v4.8.0'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/rewind.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/servertest.yml':
         - 'actions/checkout@v7.0.1'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/soak.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/stale.yml':
         - 'actions/stale@v11.0.0'
@@ -93,7 +93,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
     '.github/workflows/tailscale-action-integration.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
         - 'tailscale/github-action@v4.4.0'
     '.github/workflows/test-integration-android.yaml':
@@ -101,19 +101,19 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/test-integration.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'docker/login-action@v4.8.0'
         - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/version-bump.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/create-github-app-token@v3.5.0'
-        - 'mic92/hestia@v3.1.0'
+        - 'mic92/hestia@v3.2.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/vouch-check-pr.yml':
         - 'actions/checkout@v7.0.1'
@@ -187,9 +187,9 @@ dependencies:
         commit: 'sha1-1b8faed9a8ff673c8ce0beae243e0b72d0787241'
         owner_id: 1161607
         repo_id: 486109928
-    'mic92/hestia@v3.1.0':
-        ref: 'v3.1.0'
-        commit: 'sha1-dfed9ced335d28978ba74e513939a10db1f71025'
+    'mic92/hestia@v3.2.0':
+        ref: 'v3.2.0'
+        commit: 'sha1-3810628b712e04690a9b526954d6036ed3240410'
         owner_id: 96200
         repo_id: 1255744972
     'mitchellh/vouch@v1.5.0':

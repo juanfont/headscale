@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
 
       - name: Find the fuzz targets
         id: list
@@ -73,7 +73,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
 
       # A cold Nix cache or a slow build must not eat the test budget: the
       # dev shell and the test binaries are made here, on their own clock.
@@ -202,7 +202,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
 
       # A cold Nix cache or a slow build must not eat the fuzz budget: the
       # dev shell and the instrumented binary are made here, on their own
