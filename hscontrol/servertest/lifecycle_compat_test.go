@@ -512,6 +512,9 @@ type saasDevice struct {
 	Expires           string   `json:"expires"`
 	KeyExpiryDisabled bool     `json:"keyExpiryDisabled"`
 	IsEphemeral       bool     `json:"isEphemeral"`
+	AdvertisedRoutes  []string `json:"advertisedRoutes"`
+	EnabledRoutes     []string `json:"enabledRoutes"`
+	Authorized        bool     `json:"authorized"`
 
 	ConnectedToControl bool    `json:"connectedToControl"`
 	LastSeen           *string `json:"lastSeen"`
@@ -869,8 +872,10 @@ func runEphemeralLifecycleCompat(t *testing.T, id, observer string) {
 	c := readStepCapture(t, id)
 
 	// Short, so the killed devices can be collected while the last read is
-	// checked; collection timing is not compared.
-	r := newStepReplay(t, c, servertest.WithEphemeralTimeout(2*time.Second))
+	// checked; collection timing is not compared. Not shorter than a client's
+	// login and its wait for a first map may take together: the timeout runs
+	// from registration.
+	r := newStepReplay(t, c, servertest.WithEphemeralTimeout(20*time.Second))
 	r.readAPI = true
 
 	lastRead := -1
@@ -959,7 +964,7 @@ func runEphemeralLifecycleCompat(t *testing.T, id, observer string) {
 				})...)
 		}
 
-		run := func(name string, checks []stepCheck) {
+		run := func(name string, checks []stepCheck, await func(*testing.T)) {
 			prefix := id + "/" + name + "/"
 			for _, ch := range checks {
 				evaluated[prefix+ch.name] = true
@@ -967,19 +972,28 @@ func runEphemeralLifecycleCompat(t *testing.T, id, observer string) {
 
 			if len(checks) > 0 {
 				t.Run(name, func(t *testing.T) {
+					if await != nil {
+						await(t)
+					}
+
 					holdChecks(t, lifecycleSkipReasons, prefix, checks, evaluated)
 				})
 			}
 		}
 
-		run(step.Name, checks)
+		run(step.Name, checks, nil)
 
 		// Keyed apart from the step, so the poll that first finds a device
 		// gone does not name the check.
 		if i == lastRead {
+			left := r.leftChecks(c, step)
 			run(
 				"collection",
-				append(r.leftChecks(c, step), r.collectionChecks(killed, observer)...),
+				slices.Concat(left, r.collectionChecks(killed, observer)),
+				func(t *testing.T) {
+					t.Helper()
+					awaitCollection(t, id+"/collection/", left)
+				},
 			)
 		}
 
@@ -1006,6 +1020,21 @@ func runEphemeralLifecycleCompat(t *testing.T, id, observer string) {
 			t.Errorf("skip entry %q names no check", k)
 		}
 	}
+}
+
+// awaitCollection waits until each machine holds the devices it is left with:
+// a killed one goes only after the reconnect grace and the ephemeral timeout,
+// which is longer than checks are given to settle.
+func awaitCollection(t *testing.T, prefix string, left []stepCheck) {
+	t.Helper()
+
+	assert.Eventually(t, func() bool {
+		return !slices.ContainsFunc(left, func(c stepCheck) bool {
+			_, listed := lifecycleSkipReasons[prefix+c.name]
+
+			return (c.got() == c.want) == listed
+		})
+	}, time.Minute, 100*time.Millisecond, "machines hold other devices than on SaaS")
 }
 
 // killedNode is what a killed node's collection is judged against: both

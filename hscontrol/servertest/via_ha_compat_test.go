@@ -13,6 +13,7 @@ package servertest_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -727,12 +728,15 @@ type stepReplay struct {
 	// expired it; see [stepReplay.expireDueKeys].
 	keyExpires map[string]time.Time
 
-	// lastIDs holds each machine's last single node, so a deleted device can
-	// still be addressed.
-	lastIDs map[string]string
+	// made holds the ID of every node each machine made, first made first, so
+	// a label keeps its device and a deleted one can still be addressed.
+	made map[string][]string
 
 	// memState lists the nodes whose tailscaled ran with --state=mem:.
 	memState map[string]bool
+
+	// awaitsLogin are the nodes whose restart ended at an auth URL.
+	awaitsLogin map[string]bool
 
 	// paths, when set, gives each joining client a home DERP and an
 	// endpoint, as a running tailscaled reports them.
@@ -785,8 +789,10 @@ func newStepReplay(
 		profiles: map[string]persist.Persist{},
 
 		keyExpires: map[string]time.Time{},
-		lastIDs:    map[string]string{},
+		made:       map[string][]string{},
 		memState:   memStateNodes[c.TestID],
+
+		awaitsLogin: map[string]bool{},
 	}
 }
 
@@ -821,6 +827,11 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 
 	for i, a := range step.Actions {
 		switch a.Kind {
+		case "join", "relogin", "login", "switch_profile":
+			r.awaitsLogin[a.Node] = false
+		}
+
+		switch a.Kind {
 		case "policy":
 			require.Equal(
 				t,
@@ -854,7 +865,7 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 
 		case "relogin", "restart":
 			if a.Kind == "restart" && a.Key == "" {
-				r.daemon(ctx, t, step.Name, a)
+				r.restart(ctx, t, step, i)
 
 				continue
 			}
@@ -893,6 +904,7 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 			// starts empty.
 			hi := r.hostinfo[a.Node].Clone()
 			hi.Hostname = a.Hostname
+			hi.RequestTags = requestTags(a, nil)
 
 			cl := r.clients[a.Node]
 
@@ -927,6 +939,8 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 			if err != nil {
 				refused[a.Node] = err
 			}
+
+			r.remember(a.Node)
 
 		case "start", "kill", "shutdown", "logout", "advertise", "set_hostname",
 			"break_tcp_conns", "rotate_disco_key", "cli", "disconnect_control", "down", "up":
@@ -1080,6 +1094,65 @@ func (r *stepReplay) relogin(
 	return cl.Relogin(ctx, r.keys[a.Key], a.Force, hi.Clone())
 }
 
+// restart replays the step's action i, a daemon's restart without a key.
+func (r *stepReplay) restart(
+	ctx context.Context,
+	t *testing.T,
+	step testcapture.Step,
+	i int,
+) {
+	t.Helper()
+
+	a := step.Actions[i]
+	again := slices.ContainsFunc(
+		step.Actions[i+1:],
+		func(b testcapture.Action) bool { return b.Node == a.Node },
+	)
+
+	// The state is the step's last, so of a login after this one too.
+	if !again && step.Captures[a.Node].BackendState == "NeedsLogin" {
+		r.restartLoggedOut(ctx, t, step.Name, a.Node)
+
+		return
+	}
+
+	r.daemon(ctx, t, step.Name, a)
+
+	// Tailscale had answered the restart before the step's next login; a
+	// login at once would cancel its stream.
+	if again {
+		cl := r.clients[a.Node]
+
+		require.Eventually(
+			t,
+			func() bool { return cl.Netmap() != nil },
+			10*time.Second,
+			10*time.Millisecond,
+			"%s: no map after the restart",
+			step.Name,
+		)
+	}
+}
+
+// unexpectedAuthURL starts the error of a [servertest.TestClient] login that
+// ended at an auth URL nobody opens.
+const unexpectedAuthURL = "unexpected auth URL"
+
+// restartLoggedOut restarts an expired or deleted node: its daemon comes back
+// to an auth URL and reports nothing until someone logs it in.
+func (r *stepReplay) restartLoggedOut(
+	ctx context.Context,
+	t *testing.T,
+	stepName, alias string,
+) {
+	t.Helper()
+
+	err := r.clients[alias].Restart(ctx, r.hostinfo[alias].Clone())
+	require.ErrorContains(t, err, unexpectedAuthURL, stepName)
+
+	r.awaitsLogin[alias] = true
+}
+
 // daemon replays what a node's tailscaled or its CLI did.
 func (r *stepReplay) daemon(
 	ctx context.Context,
@@ -1180,28 +1253,35 @@ func (r *stepReplay) expireDueKeys(t *testing.T, at time.Time) {
 	}
 }
 
-// remember records alias's node while its machine holds exactly one.
+// remember records the nodes alias's machine made since the last call.
 func (r *stepReplay) remember(alias string) {
-	if nodes := r.machineNodes(alias); len(nodes) == 1 {
-		r.lastIDs[alias] = nodes[0].StringID()
+	for _, nv := range r.machineNodes(alias) {
+		if !slices.Contains(r.made[alias], nv.StringID()) {
+			r.made[alias] = append(r.made[alias], nv.StringID())
+		}
 	}
 }
 
 // v2Path maps a SaaS API path onto headscale's v2 API, and its device and
-// key labels onto the replay's IDs. A device is its machine's one node, or
-// the last one it held. It reports false for a label the replay never
-// created and for a machine holding several nodes.
+// key labels onto the replay's IDs. {device:x} is the first device x's
+// machine made and {device:x#2} the second, deleted or not. It reports false
+// for a label the replay never created.
 func (r *stepReplay) v2Path(path string) (string, bool) {
 	if rest, ok := strings.CutPrefix(path, "/device/{device:"); ok {
-		alias, tail, _ := strings.Cut(rest, "}")
-		if len(r.machineNodes(alias)) > 1 {
+		label, tail, closed := strings.Cut(rest, "}")
+		alias, nth, numbered := strings.Cut(label, "#")
+		r.remember(alias)
+
+		n := 1
+		if numbered {
+			n, _ = strconv.Atoi(nth)
+		}
+
+		if !closed || n < 1 || n > len(r.made[alias]) {
 			return "", false
 		}
 
-		r.remember(alias)
-		id, ok := r.lastIDs[alias]
-
-		return "/api/v2/device/" + id + tail, ok
+		return "/api/v2/device/" + r.made[alias][n-1] + tail, true
 	}
 
 	if rest, ok := strings.CutPrefix(path, "/tailnet/-/keys/{key:"); ok {
@@ -1243,6 +1323,9 @@ func (r *stepReplay) approver(
 
 func (r *stepReplay) setPolicy(t *testing.T, stepName, policy string) {
 	t.Helper()
+
+	// Headscale has no user roles, so no autogroup:admin.
+	policy = adminPolicy(r.c.Tailnet, policy)
 
 	changed, err := r.srv.State().SetPolicy(convertPolicyEmails(t, r.c.TestID, policy))
 	require.NoError(t, err, "%s: policy", stepName)
@@ -1302,9 +1385,10 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 			Capabilities struct {
 				Devices struct {
 					Create struct {
-						Reusable  bool     `json:"reusable"`
-						Ephemeral bool     `json:"ephemeral"`
-						Tags      []string `json:"tags"`
+						Reusable      bool     `json:"reusable"`
+						Ephemeral     bool     `json:"ephemeral"`
+						Preauthorized bool     `json:"preauthorized"`
+						Tags          []string `json:"tags"`
 					} `json:"create"`
 				} `json:"devices"`
 			} `json:"capabilities"`
@@ -1345,8 +1429,14 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 			}
 
 			uid := types.UserID(user.ID)
-			pak, err = r.srv.State().
-				CreatePreAuthKey(&uid, create.Reusable, create.Ephemeral, &expiry, create.Tags)
+			_, pak, err = r.srv.State().CreateAuthKeyIf(hsdb.NewPreAuthKey{
+				User:        &uid,
+				Tags:        create.Tags,
+				Reusable:    create.Reusable,
+				Ephemeral:   create.Ephemeral,
+				Preapproved: create.Preauthorized,
+				Expiration:  &expiry,
+			}, func(state.TagPolicy) error { return nil })
 			r.keyUsers[a.Key] = user
 		}
 
@@ -1368,6 +1458,21 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 		require.True(t, ok, "%s: delete of unknown key %q", stepName, a.Path)
 
 		r.exchange(t, stepName, i, a, path)
+
+	case a.Method == http.MethodPatch && a.Path == "/tailnet/-/settings":
+		// Headscale takes device approval from its config, not from the API.
+		var body struct {
+			DevicesApprovalOn *bool `json:"devicesApprovalOn"`
+		}
+		require.NoError(t, json.Unmarshal(a.Body, &body))
+		require.NotNil(
+			t,
+			body.DevicesApprovalOn,
+			"%s: no replay for %s",
+			stepName,
+			a.Body,
+		)
+		r.srv.State().SetDeviceApprovalForTesting(*body.DevicesApprovalOn)
 
 	case a.Method == http.MethodPost && strings.HasSuffix(a.Path, "/role"):
 		// Headscale has no user roles; a role decides only what the user's
@@ -1430,16 +1535,30 @@ func (r *stepReplay) call(t *testing.T, method, path string, body []byte) (int, 
 	return resp.StatusCode, out
 }
 
-// machineNodes lists the nodes alias's machine holds now.
+// machineNodes lists the nodes alias's machine holds now, first made first.
 func (r *stepReplay) machineNodes(alias string) []types.NodeView {
 	cl, ok := r.clients[alias]
 	if !ok {
 		return nil
 	}
 
-	nodes := r.srv.State().GetNodesByMachineKeyAllUsers(cl.MachineKey())
+	// Not by the store's machine index, which has one node for each owner.
+	var nodes []types.NodeView
 
-	return slices.Collect(maps.Values(nodes))
+	for _, nv := range r.srv.State().ListNodes().All() {
+		if nv.MachineKey() == cl.MachineKey() {
+			nodes = append(nodes, nv)
+		}
+	}
+
+	slices.SortFunc(nodes, func(a, b types.NodeView) int {
+		return cmp.Or(
+			a.CreatedAt().Compare(b.CreatedAt()),
+			cmp.Compare(a.ID(), b.ID()),
+		)
+	})
+
+	return nodes
 }
 
 // node is the one node alias's machine holds now.
@@ -1505,8 +1624,8 @@ func (r *stepReplay) hsAlias(id tailcfg.NodeID) (string, bool) {
 		}
 	}
 
-	for alias, last := range r.lastIDs {
-		if last == strconv.FormatInt(int64(id), 10) {
+	for alias, made := range r.made {
+		if slices.Contains(made, strconv.FormatInt(int64(id), 10)) {
 			return alias, true
 		}
 	}
@@ -1548,6 +1667,10 @@ func (r *stepReplay) announce(
 
 func (r *stepReplay) sendHostinfo(ctx context.Context, t *testing.T, alias string) {
 	t.Helper()
+
+	if r.awaitsLogin[alias] {
+		return
+	}
 
 	cl := r.clients[alias]
 	cl.Direct().SetHostinfo(r.hostinfo[alias].Clone())

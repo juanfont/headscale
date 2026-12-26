@@ -4322,8 +4322,7 @@ func (s *State) applyAuthNodeUpdate(
 				node.Expiry = &exp
 			}
 
-			// Route approvals stay on an owner change, as on Tailscale SaaS;
-			// autoApprovers only add.
+			// Route approvals stay on an owner change; autoApprovers only add.
 			return nil
 		},
 		func(node *types.Node) []string {
@@ -5803,8 +5802,7 @@ func (s *State) reregisterNodeWithPAK(
 				node.Expiry = nil
 			}
 
-			// Route approvals stay on an owner change, as on Tailscale SaaS;
-			// autoApprovers only add.
+			// Route approvals stay on an owner change; autoApprovers only add.
 			return nil
 		},
 		func(*types.Node) []string {
