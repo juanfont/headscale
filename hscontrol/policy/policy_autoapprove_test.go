@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
 
 	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
@@ -486,5 +487,92 @@ func BenchmarkApproveRoutesWithPolicyLargeRouteSet(b *testing.B) {
 				b.Fatal("unexpected approval result")
 			}
 		})
+	}
+}
+
+// countingApprover counts how often the approvers are resolved.
+type countingApprover struct{ resolves int }
+
+func (c *countingApprover) RouteApprover(types.NodeView) func(netip.Prefix) bool {
+	c.resolves++
+
+	return func(netip.Prefix) bool { return true }
+}
+
+// A client chooses how many routes it announces: the policy is resolved once
+// for all of them, not once per route.
+func TestApproveRoutesWithPolicyResolvesOnce(t *testing.T) {
+	routes := make([]netip.Prefix, 256)
+	for i := range routes {
+		routes[i] = netip.PrefixFrom(netip.AddrFrom4([4]byte{10, 0, byte(i), 0}), 24)
+	}
+
+	n := &types.Node{ID: 1, IPv4: new(netip.MustParseAddr("100.64.0.1"))}
+
+	var c countingApprover
+
+	approved, changed := ApproveRoutesWithPolicy(&c, n.View(), nil, views.SliceOf(routes))
+	require.True(t, changed)
+	require.Len(t, approved, len(routes))
+	require.Equal(t, 1, c.resolves)
+
+	_, changed = ApproveRoutesWithPolicy(&c, n.View(), approved, views.SliceOf(routes))
+	require.False(t, changed)
+	require.Equal(t, 1, c.resolves, "nothing to approve, nothing to resolve")
+}
+
+// BenchmarkApproveRoutesForNewOwner approves many routes for a node whose
+// owner the compile does not know yet, as a login or a retag does, with a
+// large group in the autoApprovers.
+func BenchmarkApproveRoutesForNewOwner(b *testing.B) {
+	users := make([]types.User, 200)
+	members := make([]string, len(users))
+
+	for i := range users {
+		users[i] = types.User{ID: uint(i + 1), Name: fmt.Sprintf("u%d", i)}
+		members[i] = fmt.Sprintf("%q", users[i].Name+"@")
+	}
+
+	approvers := make([]string, 0, 40)
+	for i := range 20 {
+		approvers = append(
+			approvers,
+			fmt.Sprintf(`"172.%d.0.0/16": ["group:net"]`, 16+i),
+			fmt.Sprintf(`"192.168.%d.0/24": ["group:net"]`, i),
+		)
+	}
+
+	pm, err := policyv2.NewPolicyManager(
+		fmt.Appendf(
+			nil,
+			`{"groups": {"group:net": [%s]}, "acls": [],
+			"autoApprovers": {"routes": {%s}}}`,
+			strings.Join(members, ","),
+			strings.Join(approvers, ","),
+		),
+		users,
+		views.Slice[types.NodeView]{},
+	)
+	require.NoError(b, err)
+
+	routes := make([]netip.Prefix, 1024)
+	for i := range routes {
+		routes[i] = netip.PrefixFrom(
+			netip.AddrFrom4([4]byte{10, byte(i >> 8), byte(i), 0}),
+			24,
+		)
+	}
+
+	n := &types.Node{
+		ID:     1,
+		IPv4:   new(netip.MustParseAddr("100.64.0.1")),
+		UserID: new(users[0].ID),
+		User:   new(users[0]),
+	}
+
+	b.ReportAllocs()
+
+	for b.Loop() {
+		ApproveRoutesWithPolicy(pm, n.View(), nil, views.SliceOf(routes))
 	}
 }

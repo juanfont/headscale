@@ -21,9 +21,14 @@ func ReduceRoutes(
 	return node.CanAccessRoutes(matchers, routes)
 }
 
+// RouteApprover is the part of [PolicyManager] that approves routes.
+type RouteApprover interface {
+	RouteApprover(node types.NodeView) func(route netip.Prefix) bool
+}
+
 // ApproveRoutesWithPolicy checks if the node can approve the announced routes
 // and returns the new list of approved routes. The [PolicyManager] is consulted
-// via [PolicyManager.NodeCanApproveRoute].
+// via [PolicyManager.RouteApprover], once for all routes.
 // The approved routes will include:
 // 1. ALL previously approved routes (regardless of whether they're still advertised)
 // 2. New routes from announcedRoutes that can be auto-approved by policy
@@ -32,7 +37,7 @@ func ReduceRoutes(
 // - New routes can be auto-approved according to policy
 // - Routes can only be removed by explicit admin action (not by auto-approval).
 func ApproveRoutesWithPolicy(
-	pm PolicyManager,
+	pm RouteApprover,
 	nv types.NodeView,
 	currentApproved []netip.Prefix,
 	announcedRoutes views.Slice[netip.Prefix],
@@ -45,6 +50,8 @@ func ApproveRoutesWithPolicy(
 	newApproved := slices.Clone(currentApproved)
 	approvedSet := set.SetOf(currentApproved)
 
+	var canApprove func(netip.Prefix) bool
+
 	// Then, check for new routes that can be auto-approved
 	for _, route := range announcedRoutes.All() {
 		// Skip if already approved
@@ -53,8 +60,11 @@ func ApproveRoutesWithPolicy(
 		}
 
 		// Check if this new route can be auto-approved by policy
-		canApprove := pm.NodeCanApproveRoute(nv, route)
-		if canApprove {
+		if canApprove == nil {
+			canApprove = pm.RouteApprover(nv)
+		}
+
+		if canApprove(route) {
 			newApproved = append(newApproved, route)
 			approvedSet.Add(route)
 		}

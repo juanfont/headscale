@@ -79,6 +79,10 @@ type PolicyManager interface {
 	// NodeCanApproveRoute reports whether the given node can approve the given route.
 	NodeCanApproveRoute(node types.NodeView, route netip.Prefix) bool
 
+	// RouteApprover returns a check of the routes that node may approve,
+	// resolving the policy once for all of them.
+	RouteApprover(node types.NodeView) func(route netip.Prefix) bool
+
 	// NodeNeedsPeerRecompute reports whether peers must recompute their
 	// netmap when the node's online state changes. True for subnet
 	// routers, relay targets (tailscale.com/cap/relay), and via targets;
