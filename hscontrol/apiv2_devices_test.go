@@ -497,6 +497,8 @@ func TestAPIv2Device_SetRoutes(t *testing.T) {
 		assert.Equal(t, want, approvedRouteStrings(e.srvNode(t)), body)
 	}
 
+	setRoutes([]string{})
+
 	// Malformed prefix is rejected; routes unchanged.
 	bad := e.api.Post(
 		"/api/v2/device/"+e.deviceID+"/routes",
