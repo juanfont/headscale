@@ -2049,9 +2049,10 @@ func (s *State) SetNodeKeyExpiryDisabled(
 }
 
 // BringNodeExpiryForward stores the expiry a client asks for when the node
-// still holds nodeKey and has no expiry or a later one. The NodeStore writer
-// decides, so an expiry that lands meanwhile, such as an admin's, is never
-// pushed back.
+// still holds nodeKey and has no expiry, has key expiry off, or holds the same
+// expiry or a later one: the same one is written again, so a retry stores what
+// a failed write lost. The NodeStore writer decides, so an expiry that lands
+// meanwhile, such as an admin's, is never pushed back.
 func (s *State) BringNodeExpiryForward(
 	nodeID types.NodeID,
 	nodeKey key.NodePublic,
@@ -2061,6 +2062,10 @@ func (s *State) BringNodeExpiryForward(
 	if err != nil {
 		return types.NodeView{}, change.Change{}, err
 	}
+
+	// At the precision PostgreSQL keeps, so the time compared is the time
+	// stored and read back.
+	expiry = expiry.Truncate(time.Microsecond)
 
 	return s.updateNodeExpiry(nodeID, "", false, func(node *types.Node) error {
 		if !canBringExpiryForward(node, nodeKey, expiry) {
@@ -2129,8 +2134,18 @@ func canBringExpiryForward(
 	nodeKey key.NodePublic,
 	expiry time.Time,
 ) bool {
-	return node.NodeKey == nodeKey &&
-		(node.Expiry == nil || node.Expiry.IsZero() || expiry.Before(*node.Expiry))
+	if node.NodeKey != nodeKey {
+		return false
+	}
+
+	// With key expiry off the stored time does not count yet, so a later one
+	// is taken too, as on Tailscale SaaS.
+	if node.KeyExpiryDisabled || node.Expiry == nil || node.Expiry.IsZero() {
+		return true
+	}
+
+	// A stored time from elsewhere may carry nanoseconds PostgreSQL drops.
+	return !expiry.After(node.Expiry.Truncate(time.Microsecond))
 }
 
 // updateNodeExpiry applies update to the node as the writer holds it, when
@@ -5339,6 +5354,66 @@ func (s *State) HandleNodeFromPreAuthKey(
 	// to a single node rather than racing the find-then-create section.
 	defer s.lockRegistration(machineKey)()
 
+	// A client that joined with an auth key sends it with every register until
+	// it restarts, an earlier expiry included. Under its live node key the
+	// request is the wake it always was, and an earlier expiry is taken
+	// after it, also when the key no longer logs in: such a key is neither
+	// spent nor needed. The same expiry again is the wake, which writes the
+	// stored one, unless the key no longer logs in: then it is written as
+	// alone, so a retry stores what a failed write lost. A deadline that
+	// passed while the request waited for the lock still counts.
+	n, live := s.nodeStore.GetNodeByNodeKey(regReq.NodeKey)
+	live = live && n.MachineKey() == machineKey && !n.IsExpired() &&
+		!regReq.Expiry.IsZero()
+
+	var earlier, same bool
+
+	if live {
+		asked := regReq.Expiry.Truncate(time.Microsecond)
+		stored := n.Expiry()
+		earlier = !stored.Valid() || stored.Get().IsZero() ||
+			asked.Before(stored.Get().Truncate(time.Microsecond))
+		same = !earlier && asked.Equal(stored.Get().Truncate(time.Microsecond))
+	}
+
+	nv, c, err := s.handleNodeFromPreAuthKey(regReq, machineKey)
+	if !earlier && !same {
+		return nv, c, err
+	}
+
+	// A key of another owner logged in another node: the expiry is not
+	// this node's to take.
+	if err == nil && nv.ID() != n.ID() {
+		return nv, c, nil
+	}
+
+	keyRefused := errors.Is(err, gorm.ErrRecordNotFound) || isPAKError(err)
+	if err != nil && !keyRefused || err == nil && !earlier {
+		return nv, c, err
+	}
+
+	fwd, fc, fwdErr := s.BringNodeExpiryForward(n.ID(), regReq.NodeKey, regReq.Expiry)
+	// An earlier end set meanwhile, an admin's, stands; the first answer goes.
+	if errors.Is(fwdErr, ErrExpiryExtension) {
+		return nv, c, err
+	}
+
+	return fwd, c.Merge(fc), fwdErr
+}
+
+// isPAKError says whether err is an auth key's refusal.
+func isPAKError(err error) bool {
+	_, ok := errors.AsType[types.PAKError](err)
+
+	return ok
+}
+
+// handleNodeFromPreAuthKey is [State.HandleNodeFromPreAuthKey] under the
+// machine's registration lock.
+func (s *State) handleNodeFromPreAuthKey(
+	regReq tailcfg.RegisterRequest,
+	machineKey key.MachinePublic,
+) (types.NodeView, change.Change, error) {
 	waited := s.deviceWaits(machineKey)
 
 	// The tags a node asks for are checked against the policy, and written,
