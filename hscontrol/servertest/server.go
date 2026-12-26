@@ -40,8 +40,8 @@ import (
 // TestServer is an in-process Headscale control server suitable for
 // use with Tailscale's [controlclient.Direct].
 //
-// Networking uses tailscale.com/net/memnet so that all TCP
-// connections stay in-process — no real sockets are opened.
+// Control traffic uses tailscale.com/net/memnet and stays in-process. The
+// DERP and STUN servers that real clients need listen on loopback.
 type TestServer struct {
 	App *hscontrol.Headscale
 	URL string
