@@ -1,6 +1,7 @@
 package state
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/db"
+	"github.com/juanfont/headscale/hscontrol/policy"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/assert"
@@ -2574,6 +2576,7 @@ func (c pakReregCase) reregister(
 		c.machineKey,
 		hi.Hostname,
 		hi,
+		nil,
 	)
 
 	return node, err
@@ -4648,5 +4651,90 @@ func TestPAKRestartWakesTaggedNodeBesideKeyUsersNode(t *testing.T) {
 
 			assert.Equal(t, before, s.ListNodes().Len())
 		})
+	}
+}
+
+// deletesAsTagIsAsked deletes a node when a login asks whether it may have a
+// tag, which is before it looks for its node.
+type deletesAsTagIsAsked struct {
+	policy.PolicyManager
+
+	remove func()
+}
+
+func (pm deletesAsTagIsAsked) TagOwnedByTags(tag string, ownerTags []string) bool {
+	pm.remove()
+
+	return pm.PolicyManager.TagOwnedByTags(tag, ownerTags)
+}
+
+// TestRestartLosesItsNodeWithoutAKey: a node restarts with an auth key that is
+// not there, and is deleted or gets another node key meanwhile. The client is
+// told what it is told of such a key when it has no node.
+func TestRestartLosesItsNodeWithoutAKey(t *testing.T) {
+	for _, deleted := range []bool{true, false} {
+		for _, sent := range []string{"", "hskey-auth-cut-short"} {
+			t.Run(fmt.Sprintf("deleted %t sent %q", deleted, sent), func(t *testing.T) {
+				_, s, _ := persistTestSetup(t)
+				user := s.CreateUserForTest("restarts")
+				pak, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+				require.NoError(t, err)
+
+				c := registerForPAKRereg(t, s, pak)
+				require.NoError(t, s.DeletePreAuthKey(pak.ID))
+
+				c.regReq.Auth.AuthKey = cmp.Or(sent, pak.Key)
+				restart := func(machine key.MachinePublic) error {
+					_, _, err := s.HandleNodeFromPreAuthKey(c.regReq, machine)
+
+					return err
+				}
+				require.NoError(t, restart(c.machineKey), "a restart needs no key")
+
+				var got error
+
+				if deleted {
+					c.regReq.Hostinfo.RequestTags = []string{"tag:none"}
+
+					s.WrapPolicyManagerForTest(
+						func(pm policy.PolicyManager) policy.PolicyManager {
+							return deletesAsTagIsAsked{
+								pm,
+								func() { s.nodeStore.DeleteNode(c.node.ID()) },
+							}
+						},
+					)
+
+					got = restart(c.machineKey)
+				} else {
+					unlock := sync.OnceFunc(s.persistMu.Unlock)
+
+					s.persistMu.Lock()
+					defer unlock()
+
+					restarted := make(chan error, 1)
+
+					go func() { restarted <- restart(c.machineKey) }()
+
+					require.Eventually(t, func() bool {
+						return parkedIn(
+							"(*State).reregisterNodeWithPAK",
+							"sync.Mutex.Lock",
+						)
+					}, 5*time.Second, time.Millisecond)
+
+					s.nodeStore.UpdateNode(c.node.ID(), func(n *types.Node) {
+						n.NodeKey = key.NewNode().Public()
+					})
+					unlock()
+
+					got = <-restarted
+				}
+
+				want := restart(key.NewMachine().Public())
+				require.Error(t, want)
+				assert.Equal(t, want, got)
+			})
+		}
 	}
 }

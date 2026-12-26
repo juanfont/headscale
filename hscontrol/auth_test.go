@@ -25,6 +25,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 )
@@ -2380,11 +2381,11 @@ func TestAuthenticationFlows(t *testing.T) {
 				assert.Equal(t, "future-expiry-node", node.Hostname())
 			},
 		},
-		// TEST: Re-authentication with different user's auth key
-		// WHAT: Tests node transfer when re-authenticating with a different user's auth key
-		// INPUT: Node registered with user1's auth key, re-authenticates with user2's auth key
-		// EXPECTED: Node is transferred to user2 (updates UserID and related fields)
-		// WHY: Validates device reassignment scenarios where a machine moves between users
+		// TEST: Re-authentication with different user's auth key under the live node key
+		// WHAT: Tests that another user's auth key under a live node key only wakes the node
+		// INPUT: Node registered with user1's auth key, logs in again with user2's auth key, same node key
+		// EXPECTED: The node stays user1's; no second node takes the node key
+		// WHY: As on Tailscale, a device stays what it is while its node key lives
 		{
 			name: "reauth_existing_node_different_user_auth_key",
 			//nolint:thelper
@@ -2460,36 +2461,13 @@ func TestAuthenticationFlows(t *testing.T) {
 				assert.True(t, resp.MachineAuthorized)
 				assert.False(t, resp.NodeKeyExpired)
 
-				// Verify NEW node was created for user2
-				node2, found := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(2)]
-				require.True(t, found, "new node should exist for user2")
-				assert.Equal(
-					t,
-					uint(2),
-					node2.UserID().Get(),
-					"new node should belong to user2",
-				)
+				// The live node key keeps user1's node; user2's key only wakes it.
+				nodes := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())
+				require.Len(t, nodes, 1, "no second node on the same node key")
 
-				user := node2.User()
-				assert.Equal(
-					t,
-					"user2-context",
-					user.Name(),
-					"new node should show user2 username",
-				)
-
-				// Verify original node still exists for user1
-				node1, found := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(1)]
-				require.True(t, found, "original node should still exist for user1")
-				assert.Equal(
-					t,
-					uint(1),
-					node1.UserID().Get(),
-					"original node should still belong to user1",
-				)
-
-				// Verify they are different nodes (different IDs)
-				assert.NotEqual(t, node1.ID(), node2.ID(), "should be different node IDs")
+				node1, found := nodes[types.UserID(1)]
+				require.True(t, found, "the node still belongs to user1")
+				assert.Equal(t, "user1-context", node1.User().Name())
 			},
 		},
 		// TEST: Re-authentication with different user via interactive flow creates new node
@@ -2580,12 +2558,8 @@ func TestAuthenticationFlows(t *testing.T) {
 					node1.UserID().Get(),
 					"user1's node should still belong to user1",
 				)
-				assert.Equal(
-					t,
-					nodeKey1.Public(),
-					node1.NodeKey(),
-					"user1's node should have original node key",
-				)
+				// The login took the node key: user1's node has a new one.
+				assert.NotEqual(t, nodeKey1.Public(), node1.NodeKey())
 
 				// User2 should have a NEW node created
 				node2, found2 := app.state.GetNodesByMachineKeyAllUsers(machineKey1.Public())[types.UserID(2)]
@@ -2617,6 +2591,11 @@ func TestAuthenticationFlows(t *testing.T) {
 					machineKey1.Public(),
 					node2.MachineKey(),
 					"user2's node should have same machine key",
+				)
+				assert.Equal(
+					t,
+					nodeKey1.Public(),
+					node2.NodeKey(),
 				)
 			},
 		},
@@ -3978,7 +3957,8 @@ func TestPreAuthKeyLogoutAndReloginDifferentUser(t *testing.T) {
 			Auth: &tailcfg.RegisterResponseAuth{
 				AuthKey: newPak1.Key,
 			},
-			NodeKey: node.nodeKey.Public(),
+			// A client logged out logs in again under a new node key.
+			NodeKey: key.NewNode().Public(),
 			Hostinfo: &tailcfg.Hostinfo{
 				Hostname: node.hostname,
 			},
@@ -4623,6 +4603,95 @@ func TestFollowupAcrossApprovalIsRegistered(t *testing.T) {
 
 	_, found = app.state.GetNodesByMachineKeyAllUsers(machineKey)[types.UserID(other.ID)]
 	assert.False(t, found)
+}
+
+// TestRestartWithAKeyThatIsGone: a container sends its auth key on every start,
+// and its node outlives the user whose key it joined with. It starts again under
+// its own node key; the key lets in nothing else.
+func TestRestartWithAKeyThatIsGone(t *testing.T) {
+	app := createTestApp(t)
+	user := app.state.CreateUserForTest("leaver")
+	require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+
+	_, err := app.state.SetPolicy([]byte(`{"tagOwners": {"tag:server": ["leaver@"]}}`))
+	require.NoError(t, err)
+
+	pak, err := app.state.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+	require.NoError(t, err)
+
+	machineKey := key.NewMachine().Public()
+	req := tailcfg.RegisterRequest{
+		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+		NodeKey:  key.NewNode().Public(),
+		Hostinfo: &tailcfg.Hostinfo{Hostname: "server"},
+	}
+	_, err = app.handleRegister(t.Context(), req, machineKey)
+	require.NoError(t, err)
+
+	node, ok := app.state.GetNodeByNodeKey(req.NodeKey)
+	require.True(t, ok)
+
+	_, _, err = app.state.SetNodeTags(node.ID(), []string{"tag:server"})
+	require.NoError(t, err)
+	_, err = app.state.DeleteUser(types.UserID(user.ID))
+	require.NoError(t, err)
+
+	refused := func(req tailcfg.RegisterRequest, machineKey key.MachinePublic) {
+		t.Helper()
+
+		_, err := app.handleRegister(t.Context(), req, machineKey)
+
+		httpErr, ok := errors.AsType[HTTPError](err)
+		require.True(t, ok, "%v", err)
+		assert.Equal(t, http.StatusUnauthorized, httpErr.Code)
+		assert.Equal(t, 1, app.state.ListNodes().Len())
+	}
+
+	rotated := req
+	rotated.NodeKey = key.NewNode().Public()
+
+	for _, sent := range []string{pak.Key, "hskey-auth-cut-short"} {
+		req.Auth = &tailcfg.RegisterResponseAuth{AuthKey: sent}
+
+		resp, err := app.handleRegister(t.Context(), req, machineKey)
+		require.NoError(t, err)
+		assert.True(t, resp.MachineAuthorized)
+		assert.False(t, resp.NodeKeyExpired)
+	}
+
+	after, ok := app.state.GetNodeByID(node.ID())
+	require.True(t, ok)
+	assert.Equal(t, []string{"tag:server"}, after.Tags().AsSlice())
+	assert.Equal(t, req.NodeKey, after.NodeKey())
+
+	req.Auth = rotated.Auth
+
+	// A fault of the database says nothing of the key, so the client tries again.
+	queries := app.state.DB().DB.Callback().Query()
+	require.NoError(t, queries.Before("gorm:query").Register(
+		"test:fail-credentials",
+		func(tx *gorm.DB) {
+			if tx.Statement.Table == "credentials" {
+				_ = tx.AddError(gorm.ErrInvalidDB)
+			}
+		},
+	))
+
+	_, err = app.handleRegister(t.Context(), req, machineKey)
+	require.ErrorIs(t, err, gorm.ErrInvalidDB)
+	require.NoError(t, queries.Remove("test:fail-credentials"))
+
+	refused(req, key.NewMachine().Public())
+	refused(rotated, machineKey)
+
+	// An expired node must log in, which the key cannot do.
+	_, _, err = app.state.SetNodeExpiry(node.ID(), new(time.Now().Add(-time.Minute)))
+	require.NoError(t, err)
+
+	resp, err := app.handleRegister(t.Context(), req, machineKey)
+	require.NoError(t, err)
+	assert.True(t, resp.NodeKeyExpired)
+	refused(rotated, machineKey)
 }
 
 // TestLateFollowupOfAGoneNodeStartsOver: a follow-up that comes after its
@@ -6056,13 +6125,17 @@ func TestHandleNodeFromAuthPath_ReloginWholeNode(t *testing.T) {
 				),
 			)
 
-			relogged, c, err := app.state.HandleNodeFromAuthPath(
+			relogged, cs, err := app.state.HandleNodeFromAuthPath(
 				authID,
 				types.UserID(user.ID),
 				nil,
 				"oidc",
 			)
 			require.NoError(t, err)
+			require.Len(t, cs, 1, "a relogin that parts no node is one change")
+
+			c := cs[0]
+
 			require.Equal(
 				t,
 				node.ID,

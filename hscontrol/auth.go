@@ -567,7 +567,7 @@ func (h *Headscale) handleRegisterWithAuthKey(
 	}
 
 	if err != nil {
-		h.Change(changed)
+		h.Change(changed...)
 
 		if errors.Is(err, state.ErrNodeKeyExpired) {
 			existing, ok := h.state.GetNodeByNodeKey(req.NodeKey)
@@ -597,12 +597,12 @@ func (h *Headscale) handleRegisterWithAuthKey(
 
 	// If node is not valid, it means an ephemeral node was deleted during logout
 	if !node.Valid() {
-		h.Change(changed)
+		h.Change(changed...)
 		//nolint:nilnil // intentional: no node to return when ephemeral deleted
 		return nil, nil
 	}
 
-	h.Change(changed)
+	h.Change(changed...)
 
 	resp := &tailcfg.RegisterResponse{
 		MachineAuthorized: node.Approved(),

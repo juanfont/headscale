@@ -717,3 +717,58 @@ func (hsdb *HSDatabase) allocateTestIPs(
 
 	return &ipv4, &ipv6, nil
 }
+
+// ErrNodeKeyInUse is a node key that a node of another machine holds.
+var ErrNodeKeyInUse = errors.New("node key already in use by another machine")
+
+// PartNodeKey gives every node but keep that has nodeKey a new random node
+// key, and returns them with their new keys: no two nodes share a node key.
+// held names the nodes memory has on nodeKey: a write that committed unseen
+// may have parted them on disk only. Unless acrossMachines, a node of a
+// machine other than machineKey's is [ErrNodeKeyInUse]: node keys are
+// public, so a login cannot take one.
+func PartNodeKey(
+	tx *gorm.DB,
+	nodeKey key.NodePublic,
+	keep types.NodeID,
+	machineKey key.MachinePublic,
+	held []types.NodeID,
+	acrossMachines bool,
+) (map[types.NodeID]key.NodePublic, error) {
+	// A zero node key is no device's.
+	if nodeKey.IsZero() {
+		return map[types.NodeID]key.NodePublic{}, nil
+	}
+
+	var others []types.Node
+
+	err := tx.Select("id", "machine_key").
+		Where("(node_key = ? OR id IN ?) AND id <> ?", nodeKey.String(), held, keep).
+		Order("id").
+		Find(&others).Error
+	if err != nil {
+		return nil, fmt.Errorf("finding nodes on the node key: %w", err)
+	}
+
+	parted := make(map[types.NodeID]key.NodePublic, len(others))
+
+	for _, other := range others {
+		if !acrossMachines && other.MachineKey != machineKey {
+			return nil, ErrNodeKeyInUse
+		}
+
+		id := other.ID
+		fresh := key.NewNode().Public()
+
+		err := tx.Model(&types.Node{}).
+			Where("id = ?", id).
+			Update("node_key", fresh.String()).Error
+		if err != nil {
+			return nil, fmt.Errorf("parting the node key of node %d: %w", id, err)
+		}
+
+		parted[id] = fresh
+	}
+
+	return parted, nil
+}

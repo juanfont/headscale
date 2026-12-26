@@ -1350,7 +1350,7 @@ func (a *AuthProviderOIDC) handleRegistration(
 		expiry,
 		util.RegisterMethodOIDC,
 	)
-	a.h.Change(nodeChange)
+	a.h.Change(nodeChange...)
 
 	if err != nil {
 		if errors.Is(err, types.ErrHostinfoTooLarge) {
