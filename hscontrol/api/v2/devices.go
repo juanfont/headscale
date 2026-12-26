@@ -151,7 +151,8 @@ type (
 	setSubnetRoutesRequest struct {
 		_ struct{} `additionalProperties:"true"`
 
-		Routes []string `json:"routes" nullable:"false"`
+		// Routes left out or null clears them, as Tailscale answers.
+		Routes []string `json:"routes" required:"false"`
 	}
 )
 
