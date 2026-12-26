@@ -2545,6 +2545,15 @@ func (s *State) setNodeTags(
 
 	genBefore := s.polMan.NodesGeneration()
 
+	// The approvers are resolved here, not on the NodeStore's one writer:
+	// with a large policy that takes long enough to hold up every other
+	// node's write. policyMu keeps the policy as it is until the write.
+	tagged := existingNode.AsStruct()
+	tagged.Tags = validatedTags
+	tagged.UserID = nil
+	tagged.User = nil
+	canApprove := approverFunc(s.polMan.RouteApprover(tagged.View()))
+
 	// Update [NodeStore] before database to ensure consistency. The [NodeStore] update
 	// is blocking and will be the source of truth for the batcher. The database update
 	// must make the exact same change.
@@ -2559,7 +2568,12 @@ func (s *State) setNodeTags(
 			node.User = nil
 
 			// The new tags may approve announced routes, as on Tailscale SaaS.
-			s.approveAnnouncedRoutes(node)
+			// The check holds for the addresses it was resolved for.
+			if slices.Equal(node.IPs(), tagged.IPs()) {
+				approveAnnouncedRoutesBy(canApprove, node)
+			} else {
+				s.approveAnnouncedRoutes(node)
+			}
 
 			return nil
 		},
@@ -2968,8 +2982,19 @@ func (s *State) SetPolicy(pol []byte) (bool, error) {
 // approveAnnouncedRoutes approves the announced routes the policy lets n
 // approve, and records the ones it adds as auto-approved.
 func (s *State) approveAnnouncedRoutes(n *types.Node) bool {
+	return approveAnnouncedRoutesBy(s.polMan, n)
+}
+
+// approverFunc is a route check resolved ahead of the write that uses it.
+type approverFunc func(netip.Prefix) bool
+
+func (f approverFunc) RouteApprover(types.NodeView) func(netip.Prefix) bool {
+	return f
+}
+
+func approveAnnouncedRoutesBy(pm policy.RouteApprover, n *types.Node) bool {
 	approved, changed := policy.ApproveRoutesWithPolicy(
-		s.polMan,
+		pm,
 		n.View(),
 		n.ApprovedRoutes,
 		views.SliceOf(n.AnnouncedRoutes()),
