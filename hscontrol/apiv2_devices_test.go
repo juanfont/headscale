@@ -475,6 +475,30 @@ func TestAPIv2Device_SetRoutes(t *testing.T) {
 	assert.Empty(t, dr.Enabled)
 	assert.Empty(t, approvedRouteStrings(e.srvNode(t)))
 
+	// As Tailscale answers: a missing, null or misspelt list, an empty body
+	// or a bare null clears the routes, and unknown fields are ignored.
+	for body, want := range map[string][]string{
+		`{"routes":null}`:                       {},
+		`{}`:                                    {},
+		`{"route":["10.24.2.0/24"]}`:            {},
+		``:                                      {},
+		`null`:                                  {},
+		`{"routes":null,"extra":1}`:             {},
+		`{"routes":["10.24.2.0/24"],"extra":1}`: {"10.24.2.0/24"},
+	} {
+		setRoutes([]string{"10.0.0.0/24"})
+
+		resp := e.api.Post(
+			"/api/v2/device/"+e.deviceID+"/routes",
+			"Content-Type: application/json",
+			strings.NewReader(body),
+		)
+		require.Equalf(t, http.StatusOK, resp.Code, "%q: %s", body, resp.Body)
+		assert.Equal(t, want, approvedRouteStrings(e.srvNode(t)), body)
+	}
+
+	setRoutes([]string{})
+
 	// Malformed prefix is rejected; routes unchanged.
 	bad := e.api.Post(
 		"/api/v2/device/"+e.deviceID+"/routes",

@@ -274,7 +274,7 @@ type SetNameRequest struct {
 
 // SetSubnetRoutesRequest defines model for SetSubnetRoutesRequest.
 type SetSubnetRoutesRequest struct {
-	Routes []string `json:"routes"`
+	Routes *[]string `json:"routes"`
 }
 
 // SetTagsRequest defines model for SetTagsRequest.
