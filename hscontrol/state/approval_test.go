@@ -841,3 +841,70 @@ func requireApproval(tb testing.TB, s *State, want bool, ids ...types.NodeID) {
 		require.Equal(tb, want, row.Approved, "node %d in the database", id)
 	}
 }
+
+// TestDeviceApprovalAnswersBesideAUserDelete: a decision holds for every
+// profile of a device, so it is answered as made, though the user of the node
+// it named is deleted before the answer.
+func TestDeviceApprovalAnswersBesideAUserDelete(t *testing.T) {
+	s, _, id := registerTwoUsersOnOneMachine(t)
+
+	named, ok := s.GetNodeByID(id)
+	require.True(t, ok)
+
+	var other types.NodeID
+
+	for _, n := range s.ListNodes().All() {
+		if n.ID() != id {
+			other = n.ID()
+		}
+	}
+
+	// Hold the NodeStore, so that it takes both writes, in this order, before
+	// the decision is answered.
+	entered, release := make(chan struct{}), make(chan struct{})
+
+	go s.nodeStore.UpdateNode(other, func(*types.Node) {
+		close(entered)
+		<-release
+	})
+
+	<-entered
+
+	type answer struct {
+		node types.NodeView
+		err  error
+	}
+
+	answered, deleted := make(chan answer, 1), make(chan error, 1)
+
+	go func() {
+		node, _, err := s.SetNodeApproval(id, "", false)
+		answered <- answer{node, err}
+	}()
+
+	waitParked(t, "(*NodeStore).updateNodes(", "SetNodeApproval")
+
+	go func() {
+		_, _, err := s.DeleteUserIf(types.UserID(named.UserID().Get()), true, false, "")
+		deleted <- err
+	}()
+
+	waitParked(t, "(*NodeStore).DeleteNodes(", "DeleteUserIf")
+	close(release)
+
+	got := <-answered
+
+	require.NoError(t, <-deleted)
+	require.NoError(t, got.err)
+
+	_, ok = s.GetNodeByID(id)
+	require.False(t, ok, "the node went with its user")
+
+	left, ok := s.GetNodeByID(other)
+	require.True(t, ok)
+	require.False(t, left.Approved(), "the decision holds for the other profile")
+
+	require.True(t, got.node.Valid())
+	assert.Equal(t, id, got.node.ID())
+	assert.False(t, got.node.Approved())
+}
