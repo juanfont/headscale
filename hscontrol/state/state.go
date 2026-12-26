@@ -39,6 +39,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"gorm.io/gorm"
+	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 	"tailscale.com/types/views"
@@ -1147,6 +1148,7 @@ func (s *State) SetApprovedRoutes(nodeID types.NodeID, routes []netip.Prefix) (t
 	prevRoutes := s.nodeStore.PrimaryRoutes()
 
 	n, ok := s.nodeStore.UpdateNode(nodeID, func(node *types.Node) {
+		clearRevokedExitRoutes(node, node.ApprovedRoutes, routes)
 		node.ApprovedRoutes = routes
 		// A node with no approved routes is no longer an HA
 		// candidate; drop any stale Unhealthy bit (mirrors the
@@ -1174,6 +1176,55 @@ func (s *State) SetApprovedRoutes(nodeID types.NodeID, routes []netip.Prefix) (t
 	}
 
 	return nodeView, c, nil
+}
+
+// clearRevokedExitRoutes removes stale exit-route advertisements from a
+// node's stored Hostinfo when an administrator revokes their approval.
+//
+// A client that stops advertising an exit node can send endpoint-only map
+// updates carrying no Hostinfo. Headscale intentionally preserves the last
+// reported Hostinfo for those requests, so RoutableIPs may remain populated
+// even after the client turned off "run as exit node" and the administrator
+// revoked approval. Removing the revoked exit prefixes keeps the server's
+// advertised-route view (used by the API and admin UI) consistent with the
+// administrator's decision. If the client really is still advertising the
+// route, its next full Hostinfo report re-advertises it as usual.
+func clearRevokedExitRoutes(
+	node *types.Node,
+	oldApproved, newApproved []netip.Prefix,
+) {
+	if node.Hostinfo == nil || len(oldApproved) == 0 {
+		return
+	}
+
+	revoked := make(map[netip.Prefix]bool)
+	for _, route := range oldApproved {
+		if slices.Contains(newApproved, route) {
+			continue
+		}
+
+		if route == tsaddr.AllIPv4() || route == tsaddr.AllIPv6() {
+			revoked[route] = true
+		}
+	}
+
+	if len(revoked) == 0 {
+		return
+	}
+
+	if !slices.ContainsFunc(
+		node.Hostinfo.RoutableIPs,
+		func(p netip.Prefix) bool { return revoked[p] },
+	) {
+		return
+	}
+
+	hi := node.Hostinfo.Clone()
+	hi.RoutableIPs = slices.DeleteFunc(
+		slices.Clone(hi.RoutableIPs),
+		func(p netip.Prefix) bool { return revoked[p] },
+	)
+	node.Hostinfo = hi
 }
 
 // RenameNode changes the display name of a node. The admin supplies
