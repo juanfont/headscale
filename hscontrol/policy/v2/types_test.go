@@ -3793,6 +3793,56 @@ func TestNodeCanApproveRoute(t *testing.T) {
 	}
 }
 
+// TestNodeCanApproveRouteAsStaged: a node that a write is about to give another
+// owner is judged for that owner, not for the one the compile knows, also when
+// the compile does not know the new owner yet.
+func TestNodeCanApproveRouteAsStaged(t *testing.T) {
+	alice, bob := types.User{ID: 1, Name: "alice"}, types.User{ID: 2, Name: "bob"}
+	// Alice by a name that the policy lets approve, as a login read it.
+	was := types.User{ID: 1, Name: "bob"}
+	route := mp("10.0.1.0/24")
+	node := types.Node{ID: 1, IPv4: ap("100.64.0.1"), Approved: true}
+
+	as := func(id types.NodeID, user *types.User, tags ...string) *types.Node {
+		n := node
+		n.ID, n.User, n.Tags = id, user, tags
+
+		if user != nil {
+			n.UserID = &user.ID
+		}
+
+		return &n
+	}
+
+	for _, tt := range []struct {
+		name       string
+		held, node *types.Node
+		want       bool
+	}{
+		{"as compiled", as(1, &alice), as(1, &alice), false},
+		{"new owner, unknown yet", as(1, &alice), as(1, &bob), true},
+		{"owner gone", as(1, &alice), as(1, nil, "tag:other"), false},
+		{"new tag", as(1, &alice), as(1, nil, "tag:router"), true},
+		{"tag gone", as(1, nil, "tag:router"), as(1, &alice), false},
+		{"new node", as(1, &alice), as(0, &bob), true},
+		{"new node of a user renamed since", as(1, &alice), as(0, &was), false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			pm, err := NewPolicyManager(
+				[]byte(`{
+				"tagOwners": {"tag:router": [], "tag:other": []},
+				"autoApprovers": {"routes": {"10.0.0.0/8": ["bob@", "tag:router"]}}
+			}`),
+				types.Users{alice},
+				types.Nodes{tt.held}.ViewSlice(),
+			)
+			require.NoError(t, err)
+
+			require.Equal(t, tt.want, pm.NodeCanApproveRoute(tt.node.View(), route))
+		})
+	}
+}
+
 func TestResolveTagOwners(t *testing.T) {
 	users := types.Users{
 		{ID: 1, Name: "user1"},
