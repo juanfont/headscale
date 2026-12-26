@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1629,4 +1630,113 @@ func TestSessionsCloseDoesNotRaceWait(t *testing.T) {
 	assert.False(t, s.add(), "add after close")
 
 	started.Wait()
+}
+
+// TestEphemeralGCSparesAWokenNode: a delete whose timer ran out as the client
+// logged in again does not take the node, though the client has opened no
+// session yet.
+func TestEphemeralGCSparesAWokenNode(t *testing.T) {
+	app := createTestApp(t)
+	app.cfg.Node.Ephemeral.InactivityTimeout = time.Hour
+	app.StartEphemeralGCForTest(t)
+
+	user := app.state.CreateUserForTest("eph-wake-user")
+	require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+	pak, err := app.state.CreatePreAuthKey(user.TypedID(), true, true, nil, nil)
+	require.NoError(t, err)
+
+	machine := key.NewMachine().Public()
+	req := tailcfg.RegisterRequest{
+		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+		NodeKey:  key.NewNode().Public(),
+		Hostinfo: &tailcfg.Hostinfo{Hostname: "eph-wake"},
+	}
+	_, err = app.handleRegister(t.Context(), req, machine)
+	require.NoError(t, err)
+
+	node, ok := app.state.GetNodeByNodeKey(req.NodeKey)
+	require.True(t, ok)
+
+	// deleting reports whether the collector waits to delete a node.
+	deleting := func() bool {
+		buf := make([]byte, 1<<22)
+		for g := range strings.SplitSeq(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
+			if strings.Contains(g, "[sync.Mutex.Lock") &&
+				strings.Contains(g, "(*EphemeralGarbageCollector).Start") {
+				return true
+			}
+		}
+
+		return false
+	}
+
+	// The timer runs out while the login stores the node.
+	var once sync.Once
+
+	require.NoError(t, app.state.DB().DB.Callback().Update().
+		Before("gorm:update").
+		Register("collect", func(*gorm.DB) {
+			once.Do(func() {
+				app.ephemeralGC.Schedule(node.ID(), 0)
+				assert.Eventually(t, deleting, 5*time.Second, time.Millisecond)
+			})
+		}))
+
+	req.NodeKey = key.NewNode().Public()
+	_, err = app.handleRegister(t.Context(), req, machine)
+	require.NoError(t, err)
+	require.Eventually(
+		t,
+		func() bool { return !deleting() },
+		5*time.Second,
+		time.Millisecond,
+	)
+
+	assert.Never(t, func() bool {
+		_, ok := app.state.GetNodeByID(node.ID())
+
+		return !ok
+	}, 300*time.Millisecond, 10*time.Millisecond)
+	assert.True(t, app.ephemeralGC.IsScheduled(node.ID()))
+}
+
+// TestEphemeralGCSparesARestartedNode: a client that starts again sends its
+// node key without an auth key and is told that it is in. The timer that runs
+// out next does not take its node before it opens a session.
+func TestEphemeralGCSparesARestartedNode(t *testing.T) {
+	app := createTestApp(t)
+	app.cfg.Node.Ephemeral.InactivityTimeout = time.Hour
+	app.StartEphemeralGCForTest(t)
+
+	user := app.state.CreateUserForTest("eph-restart-user")
+	require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+	pak, err := app.state.CreatePreAuthKey(user.TypedID(), true, true, nil, nil)
+	require.NoError(t, err)
+
+	machine := key.NewMachine().Public()
+	req := tailcfg.RegisterRequest{
+		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+		NodeKey:  key.NewNode().Public(),
+		Hostinfo: &tailcfg.Hostinfo{Hostname: "eph-restart"},
+	}
+	_, err = app.handleRegister(t.Context(), req, machine)
+	require.NoError(t, err)
+
+	node, ok := app.state.GetNodeByNodeKey(req.NodeKey)
+	require.True(t, ok)
+
+	// The timer is about to run out as the client starts again.
+	app.ephemeralGC.Schedule(node.ID(), 200*time.Millisecond)
+
+	req.Auth = nil
+	resp, err := app.handleRegister(t.Context(), req, machine)
+	require.NoError(t, err)
+	require.True(t, resp.MachineAuthorized)
+
+	assert.Never(t, func() bool {
+		_, ok := app.state.GetNodeByID(node.ID())
+
+		return !ok
+	}, 600*time.Millisecond, 10*time.Millisecond)
+	assert.True(t, app.ephemeralGC.IsScheduled(node.ID()))
 }

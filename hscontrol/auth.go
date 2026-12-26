@@ -138,6 +138,12 @@ func (h *Headscale) handleRegister(
 			// When tailscaled restarts, it sends [tailcfg.RegisterRequest] with Auth=nil and Expiry=zero.
 			// Return the current node state without modification.
 			if req.Expiry.IsZero() && !node.IsExpired() {
+				// The answer says the node is in, so the timer of an
+				// ephemeral node starts again, as with a login.
+				if !h.state.RearmEphemeral(node.ID()) {
+					return &tailcfg.RegisterResponse{NodeKeyExpired: true}, nil
+				}
+
 				return nodeToRegisterResponse(node), nil
 			}
 
