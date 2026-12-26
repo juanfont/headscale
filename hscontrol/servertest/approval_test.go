@@ -280,3 +280,78 @@ func TestDeviceApprovalLogout(t *testing.T) {
 		})
 	}
 }
+
+// TestDeviceApprovalFilterSources holds the observer's packet filter to the
+// approved devices: a device that waits is no source in it until approved.
+func TestDeviceApprovalFilterSources(t *testing.T) {
+	srv := servertest.NewServer(t)
+	user := srv.CreateUser(t, "approval")
+	c := v0Client(t, srv)
+
+	_, err := srv.State().SetPolicy([]byte(`{
+		"acls": [{"action": "accept", "src": ["autogroup:member"], "dst": ["*:*"]}]
+	}`))
+	require.NoError(t, err)
+
+	srv.State().SetDeviceApprovalForTesting(true)
+
+	created, err := c.CreateAuthKeyWithResponse(
+		t.Context(),
+		clientv0.CreateAuthKeyBody{
+			UserId:      new(user.StringID()),
+			Expiry:      new(time.Now().Add(time.Hour)),
+			Preapproved: new(true),
+		},
+	)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, created.StatusCode(), "%s", created.Body)
+
+	observer := servertest.NewClient(
+		t,
+		srv,
+		"observer",
+		servertest.WithUser(user),
+		servertest.WithAuthKey(created.JSON201.Key),
+	)
+	subject := servertest.NewClient(
+		t,
+		srv,
+		"subject",
+		servertest.WithUser(user),
+		servertest.WithAuthKey(srv.CreatePreAuthKey(t, types.UserID(user.ID))),
+	)
+	addr := subject.Netmap().SelfNode.Addresses().At(0).Addr()
+	id := strconv.FormatInt(int64(subject.Netmap().SelfNode.ID()), 10)
+
+	requireSource := func(t *testing.T, want bool) {
+		t.Helper()
+
+		observer.WaitForCondition(t, "the observer's filter sources", 10*time.Second,
+			func(nm *netmap.NetworkMap) bool {
+				source := false
+
+				for _, m := range nm.PacketFilter {
+					for _, p := range m.Srcs {
+						source = source || p.Contains(addr)
+					}
+				}
+
+				return nm.SelfNode.MachineAuthorized() && source == want
+			})
+	}
+
+	requireSource(t, false)
+
+	for _, approved := range []bool{true, false} {
+		resp, err := c.SetNodeApprovalWithResponse(
+			t.Context(),
+			id,
+			nil,
+			clientv0.SetNodeApprovalBody{Approved: approved},
+		)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, resp.StatusCode(), "%s", resp.Body)
+
+		requireSource(t, approved)
+	}
+}

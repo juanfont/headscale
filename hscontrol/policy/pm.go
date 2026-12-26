@@ -96,6 +96,10 @@ type PolicyManager interface {
 	// both fields are empty and the caller falls back to existing behavior.
 	ViaRoutesForPeer(viewer, peer types.NodeView) types.ViaRouteResult
 
+	// RequireApproval leaves the devices that wait for approval out of
+	// every grant, SSH rule and via route.
+	RequireApproval() error
+
 	// SetRouterSession sets the via election's runtime check: when a
 	// router's control session began and whether it may win.
 	// The callback runs under the policy lock and must remain lock-free.

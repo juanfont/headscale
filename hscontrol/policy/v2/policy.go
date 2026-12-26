@@ -100,8 +100,15 @@ type PolicyManager struct {
 	// nodesByID indexes nodes; see [PolicyManager.cacheableLocked].
 	nodesByID map[types.NodeID]types.NodeView
 
+	// members is nodes without the devices that wait for approval once
+	// [PolicyManager.RequireApproval] is called: those are no part of the
+	// tailnet, so no grant, SSH rule or via route names them, as on
+	// Tailscale.
+	members       views.Slice[types.NodeView]
+	approvalGated bool
+
 	// resolvedPol is pol with its tags indexed and its groups resolved
-	// against users and nodes, see [Policy.withNodesByTag] and
+	// against users and members, see [Policy.withNodesByTag] and
 	// [Policy.withResolvedGroups]. Readers that resolve aliases on demand
 	// go through it; pol itself is what is hashed.
 	resolvedPol *Policy
@@ -380,9 +387,18 @@ func (pm *PolicyManager) updateLocked() (bool, error) {
 	// every rule naming them.
 	pol := pm.pol.withNodesByTag(pm.nodes).withResolvedGroups(pm.users, pm.nodes)
 
+	members, memberPol := pm.nodes, pol
+	if pm.approvalGated {
+		members = approvedNodes(pm.nodes)
+	}
+
+	if members.Len() != pm.nodes.Len() {
+		memberPol = pm.pol.withNodesByTag(members).withResolvedGroups(pm.users, members)
+	}
+
 	// Compile all grants once. Both global and per-node filter
 	// rules are derived from these compiled grants.
-	grants := pol.compileGrants(pm.users, pm.nodes)
+	grants := memberPol.compileGrants(pm.users, members)
 
 	relayTargetIPs, err := collectRelayTargetIPs(grants)
 	if err != nil {
@@ -419,9 +435,10 @@ func (pm *PolicyManager) updateLocked() (bool, error) {
 		}
 	}
 
-	pm.resolvedPol = pol
+	pm.members = members
+	pm.resolvedPol = memberPol
 	pm.compiledGrants = grants
-	pm.userNodeIdx = buildUserNodeIndex(pm.nodes)
+	pm.userNodeIdx = buildUserNodeIndex(members)
 	pm.ownerIdx = buildOwnerIndex(pm.userNodeIdx)
 	precomputeSelfRules(pm.compiledGrants, pm.userNodeIdx)
 	pm.needsPerNodeFilter = hasPerNodeGrants(pm.compiledGrants)
@@ -430,14 +447,14 @@ func (pm *PolicyManager) updateLocked() (bool, error) {
 
 	// Writes past the limit are refused; this is the tailnet outgrowing a
 	// policy already in force, which keeps applying.
-	if n := compiledDstPorts(pm.compiledGrants, pm.nodes); n > maxResolvedDstPorts {
+	if n := compiledDstPorts(pm.compiledGrants, members); n > maxResolvedDstPorts {
 		log.Warn().Int64("entries", n).Int64("limit", maxResolvedDstPorts).
 			Msg("policy destinations resolve past the limit a policy write may set")
 	}
 
 	var filter []tailcfg.FilterRule
 	if pm.pol == nil || (pm.pol.ACLs == nil && pm.pol.Grants == nil) {
-		filter = noRulesFilter(pm.users, pm.nodes)
+		filter = noRulesFilter(pm.users, members)
 	} else {
 		filter = globalFilterRules(pm.compiledGrants)
 	}
@@ -653,7 +670,7 @@ func (pm *PolicyManager) sshRulesLocked(baseURL string) ([]compiledSSHRule, erro
 	defer pm.sshRulesMu.Unlock()
 
 	if pm.sshRules == nil {
-		rules, err := pm.resolvedPol.compileSSHRules(baseURL, pm.users, pm.nodes)
+		rules, err := pm.resolvedPol.compileSSHRules(baseURL, pm.users, pm.members)
 		if err != nil {
 			return nil, err
 		}
@@ -713,7 +730,7 @@ func (pm *PolicyManager) SSHCheckParams(
 		}
 
 		// Resolve sources and check if src node matches.
-		srcIPs, err := rule.Sources.Resolve(pm.resolvedPol, pm.users, pm.nodes)
+		srcIPs, err := rule.Sources.Resolve(pm.resolvedPol, pm.users, pm.members)
 		if err != nil || srcIPs == nil {
 			continue
 		}
@@ -740,7 +757,7 @@ func (pm *PolicyManager) SSHCheckParams(
 
 			hasOtherDests = true
 
-			dstIPs, err := dst.Resolve(pm.resolvedPol, pm.users, pm.nodes)
+			dstIPs, err := dst.Resolve(pm.resolvedPol, pm.users, pm.members)
 			if err != nil || dstIPs == nil {
 				continue
 			}
@@ -2005,6 +2022,23 @@ func (pm *PolicyManager) NodeCanApproveRoute(
 	return false
 }
 
+// RequireApproval leaves the devices that wait for approval out of every
+// grant, SSH rule and via route. Until it is called, every node counts as a
+// member, whatever its approval says.
+func (pm *PolicyManager) RequireApproval() error {
+	if pm == nil {
+		return nil
+	}
+
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+
+	pm.approvalGated = true
+	_, err := pm.updateLocked()
+
+	return err
+}
+
 // SetRouterSession installs the session check used by the via election: when
 // a router's control session began and whether it may win. Runtime status
 // changes bypass SetNodes; nil treats every router as available, with one
@@ -2105,7 +2139,7 @@ func (pm *PolicyManager) ViaRoutesForPeer(
 		resolved[i] = true
 
 		for _, src := range grants[i].Sources {
-			ips, err := src.Resolve(pm.resolvedPol, pm.users, pm.nodes)
+			ips, err := src.Resolve(pm.resolvedPol, pm.users, pm.members)
 			if err != nil {
 				continue
 			}
@@ -2130,7 +2164,7 @@ func (pm *PolicyManager) ViaRoutesForPeer(
 			resolvedDstPrefixes[i], autogroupInternet[i] = resolveViaDestinations(
 				pm.resolvedPol,
 				pm.users,
-				pm.nodes,
+				pm.members,
 				grants[i].Destinations,
 			)
 		}
@@ -2842,4 +2876,19 @@ func (pm *PolicyManager) NodesWithChangedCapMap() []types.NodeID {
 	pm.nodeAttrsPending.Store(false)
 
 	return out
+}
+
+// approvedNodes is nodes without those that wait for approval, or nodes
+// itself when none waits.
+func approvedNodes(nodes views.Slice[types.NodeView]) views.Slice[types.NodeView] {
+	for _, n := range nodes.All() {
+		if !n.Approved() {
+			return views.SliceOf(slices.DeleteFunc(
+				nodes.AsSlice(),
+				func(n types.NodeView) bool { return !n.Approved() },
+			))
+		}
+	}
+
+	return nodes
 }
