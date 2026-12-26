@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("oidc:\n client_id: '0\n\n\n'")
