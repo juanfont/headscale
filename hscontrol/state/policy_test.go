@@ -334,10 +334,10 @@ func (p heldPM) UserCanHaveTag(user types.UserView, tag string) bool {
 	return p.PolicyManager.UserCanHaveTag(user, tag)
 }
 
-func (p heldPM) TagOwnedByTags(tag string, owners []string) bool {
+func (p heldPM) TagsRefused(held, asked []string) []string {
 	p.check()
 
-	return p.PolicyManager.TagOwnedByTags(tag, owners)
+	return p.PolicyManager.TagsRefused(held, asked)
 }
 
 // TestPolicyWriteHoldsTheLockBriefly: the peer maps are rebuilt after the

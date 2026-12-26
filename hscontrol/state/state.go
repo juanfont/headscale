@@ -3749,7 +3749,8 @@ func (s *State) AuthenticateAccessToken(token string) (*types.OAuthAccessToken, 
 // TagPolicy is what a check reads of the policy. A State …If call hands it to
 // its check under the lock of every policy write, and the write follows
 // under the same lock, so the check and the write see one policy. State has
-// no other way to read it but [State.TagsOwnedByTags], which is for answers.
+// no other way to read it but [State.TagsRefused] and [State.TagsOwnedByTags],
+// which are for answers.
 //
 // It is a struct, not the policy manager, so a check cannot reach more of
 // the policy than these reads.
@@ -3760,21 +3761,21 @@ type TagPolicy struct {
 // TagExists reports whether tag is in the policy's tagOwners.
 func (p TagPolicy) TagExists(tag string) bool { return p.pm.TagExists(tag) }
 
-// TagOwnedByTags reports whether a credential holding ownerTags may apply
-// tag, per the policy's tag-to-tag ownership.
-func (p TagPolicy) TagOwnedByTags(tag string, ownerTags []string) bool {
-	return p.pm.TagOwnedByTags(tag, ownerTags)
+// TagsRefused returns which of asked a holder of held may not give, nil when it may give
+// them all.
+func (p TagPolicy) TagsRefused(held, asked []string) []string {
+	return p.pm.TagsRefused(held, asked)
 }
 
-// TagsOwnedByTags is every tag a credential holding ownerTags may apply,
-// sorted.
-func (p TagPolicy) TagsOwnedByTags(ownerTags []string) []string {
-	return p.pm.TagsOwnedByTags(ownerTags)
+// TagsRefused returns which of asked a holder of held may not give, nil when it may give
+// them all, for an answer that stores nothing. A check before a write reads it from the
+// [TagPolicy] its …If call hands it.
+func (s *State) TagsRefused(held, asked []string) []string {
+	return s.polMan.TagsRefused(held, asked)
 }
 
-// TagsOwnedByTags returns every tag a credential holding ownerTags may apply,
-// sorted, for an answer that shows them. A check before a write reads them
-// from the [TagPolicy] its …If call hands it.
+// TagsOwnedByTags returns ownerTags and every tag they directly own, sorted, for
+// an answer that shows them.
 func (s *State) TagsOwnedByTags(ownerTags []string) []string {
 	return s.polMan.TagsOwnedByTags(ownerTags)
 }
@@ -5277,27 +5278,29 @@ func pakReregister(
 	return true, nil
 }
 
-// requestedTagsForPreAuthKey returns an authorised replacement set, or nil
-// when the key's tags should be kept.
-// Advertising a subset of the key's tags is redundant, not an escalation,
-// and the tailscale client's OAuth authkey flow always does it. Other
-// requested tags replace the key's when a tagged key's tags own each one,
-// or a user's key's user owns it directly, as on Tailscale SaaS; otherwise
-// they are refused, ahead of the key's own error, so new nodes and
-// re-registrations are held to the same rule.
+// requestedTagsForPreAuthKey returns the tags that a client asks for beside pak, nil if
+// none, or the error for those it may not have. As on Tailscale SaaS, a tagged key gives
+// all its tags, or tags that each are owned by one of them ([policy.PolicyManager.TagsRefused]):
+// a part of its tags is refused. A user's key gives tags its user owns directly. A refusal
+// comes ahead of the key's own error, so new nodes and re-registrations are held to the
+// same rule.
 func (s *State) requestedTagsForPreAuthKey(
 	hostinfo *tailcfg.Hostinfo,
 	pak *types.PreAuthKey,
 ) ([]string, error) {
-	if !requestsTagsOutsideKey(hostinfo, pak.Tags) {
+	if hostinfo == nil || len(hostinfo.RequestTags) == 0 {
 		return nil, nil
 	}
 
 	var refused []string
 
-	for _, tag := range hostinfo.RequestTags {
-		if !s.preAuthKeyCanOwnTag(pak, tag) {
-			refused = append(refused, tag)
+	if pak.IsTagged() {
+		refused = s.polMan.TagsRefused(pak.Tags, hostinfo.RequestTags)
+	} else {
+		for _, tag := range hostinfo.RequestTags {
+			if pak.User == nil || !s.polMan.UserCanHaveTag(pak.User.View(), tag) {
+				refused = append(refused, tag)
+			}
 		}
 	}
 
@@ -5311,18 +5314,6 @@ func (s *State) requestedTagsForPreAuthKey(
 
 	// Sort a copy: RequestTags is the node's reported Hostinfo.
 	return slices.Compact(slices.Sorted(slices.Values(hostinfo.RequestTags))), nil
-}
-
-func requestsTagsOutsideKey(hostinfo *tailcfg.Hostinfo, keyTags []string) bool {
-	return hostinfo != nil &&
-		slices.ContainsFunc(hostinfo.RequestTags, func(tag string) bool {
-			return !slices.Contains(keyTags, tag)
-		})
-}
-
-func (s *State) preAuthKeyCanOwnTag(pak *types.PreAuthKey, tag string) bool {
-	return s.polMan.TagOwnedByTags(tag, pak.Tags) ||
-		(!pak.IsTagged() && pak.User != nil && s.polMan.UserCanHaveTag(pak.User.View(), tag))
 }
 
 func requestedTagsErrorTakesPrecedence(tagsErr, keyErr error, reauth bool) bool {

@@ -221,7 +221,7 @@ components:
             type: string
           type: array
         tags:
-          description: "The tags the caller may give, with those they own in the policy. null: tags do not limit the caller."
+          description: "The tags the caller holds, with those they own in the policy. It gives all it holds, or only owned ones. null: tags do not limit the caller."
           items:
             type: string
           type:

@@ -305,13 +305,13 @@ func TestCreateAuthKeyTokenRules(t *testing.T) {
 	token := keysToken(t, b, []string{"tag:ci"}, "auth_keys")
 	userID := strconv.FormatUint(uint64(alice.ID), 10)
 
-	t.Run("a tag it holds and one its tag owns", func(t *testing.T) {
+	t.Run("a tag its tag owns", func(t *testing.T) {
 		k := decodeCreated(
 			t,
 			postKey(
 				api,
 				token,
-				`{"tags": ["tag:ci", "tag:web"], "expiry": "`+inAnHour()+`"}`,
+				`{"tags": ["tag:web"], "expiry": "`+inAnHour()+`"}`,
 			),
 		)
 		require.Nil(t, k.CreatedBy, "a token stands for a client, never a person")
@@ -324,6 +324,7 @@ func TestCreateAuthKeyTokenRules(t *testing.T) {
 	for name, body := range map[string]string{
 		"a tag it does not own":        `{"tags": ["tag:build"], "expiry": "` + inAnHour() + `"}`,
 		"one tag of two it cannot own": `{"tags": ["tag:ci", "tag:prod"], "expiry": "` + inAnHour() + `"}`,
+		"its tag and one it owns":      `{"tags": ["tag:ci", "tag:web"], "expiry": "` + inAnHour() + `"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := decodeProblem(t, postKey(api, token, body), CodeForbidden)
@@ -389,8 +390,8 @@ func TestCreateAuthKeyTokenRules(t *testing.T) {
 }
 
 // TestAuthKeyTagsAgreeWithMe: authorization.tags of GET /me is what a web UI
-// offers. For a token, every tag in it makes an auth key, and a tag outside
-// it is refused by the token rule. Both read [State.TagsOwnedByTags].
+// offers. For a token, all tags it holds make an auth key, each other tag of the list
+// does alone, and a tag outside it is refused by the token rule.
 func TestAuthKeyTagsAgreeWithMe(t *testing.T) {
 	b, api, _, _, _ := authKeysAPI(t) //nolint:dogsled // only tokens call here
 
@@ -406,10 +407,18 @@ func TestAuthKeyTagsAgreeWithMe(t *testing.T) {
 			require.NotNil(t, me.Authorization.Tags)
 
 			for _, tag := range []string{"tag:ci", "tag:build", "tag:web", "tag:prod"} {
+				asked := []string{tag}
+				if slices.Contains(held, tag) {
+					asked = held
+				}
+
 				rec := postKey(
 					api,
 					token,
-					`{"tags": ["`+tag+`"], "expiry": "`+inAnHour()+`"}`,
+					`{"tags": ["`+strings.Join(
+						asked,
+						`", "`,
+					)+`"], "expiry": "`+inAnHour()+`"}`,
 				)
 				if slices.Contains(me.Authorization.Tags, tag) {
 					require.Equal(

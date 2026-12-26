@@ -66,14 +66,12 @@ type PolicyManager interface {
 	// tagged keys.
 	UndefinedTag(tags []string) (string, bool)
 
-	// TagOwnedByTags reports whether a credential holding ownerTags may apply
-	// tag: a held tag, or one owned by a held tag or autogroup:tagged
-	// (one hop). Authorises the tags an OAuth access token may set on the
-	// auth keys it mints.
-	TagOwnedByTags(tag string, ownerTags []string) bool
+	// TagsRefused returns which of asked a holder of held may not give, nil when it
+	// may give them all: exactly what it holds, or tags each directly owned by one of
+	// held. An OAuth access token or client and a tagged auth key are such holders.
+	TagsRefused(held, asked []string) []string
 
-	// TagsOwnedByTags returns every tag TagOwnedByTags allows for ownerTags,
-	// sorted.
+	// TagsOwnedByTags returns ownerTags and every tag they directly own, sorted.
 	TagsOwnedByTags(ownerTags []string) []string
 
 	// NodeCanApproveRoute reports whether the given node can approve the given route.

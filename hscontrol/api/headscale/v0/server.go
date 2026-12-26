@@ -78,9 +78,9 @@ type OAuthClientReference struct {
 }
 
 type Authorization struct {
-	Scopes    []string  `doc:"The scopes the request has. An API key and the unix socket have all."                                         json:"scopes"  nullable:"false"`
-	Tags      []string  `doc:"The tags the caller may give, with those they own in the policy. null: tags do not limit the caller."         json:"tags"    nullable:"true"`
-	Resources Resources `doc:"The resources the scopes apply to. own is reserved; a client that does not know a value must act as limited." enum:"all,own" json:"resources"`
+	Scopes    []string  `doc:"The scopes the request has. An API key and the unix socket have all."                                                                         json:"scopes"  nullable:"false"`
+	Tags      []string  `doc:"The tags the caller holds, with those they own in the policy. It gives all it holds, or only owned ones. null: tags do not limit the caller." json:"tags"    nullable:"true"`
+	Resources Resources `doc:"The resources the scopes apply to. own is reserved; a client that does not know a value must act as limited."                                 enum:"all,own" json:"resources"`
 }
 
 // Health answers GET /health when the server is healthy.
