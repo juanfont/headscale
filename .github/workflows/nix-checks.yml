@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
       - name: build
         run: nix build -L .#checks.x86_64-linux.build
 
@@ -37,7 +37,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
       - name: gotest
         run: nix build -L .#checks.x86_64-linux.gotest
 
@@ -49,7 +49,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
       - name: gorace
         run: nix build -L .#checks.x86_64-linux.gorace
 
@@ -60,7 +60,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
       - name: golangci-lint
         run: nix build -L .#checks.x86_64-linux.golangci-lint
 
@@ -71,7 +71,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
       - name: formatting
         run: nix build -L .#checks.x86_64-linux.formatting
 
@@ -82,7 +82,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
       - name: nixos-options
         run: nix build -L .#checks.x86_64-linux.nixos-options
 
@@ -93,7 +93,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
       - name: nixos-module
         run: nix build -L .#checks.x86_64-linux.nixos-module
 
@@ -104,6 +104,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
       - name: zizmor
         run: nix build -L .#checks.x86_64-linux.zizmor
