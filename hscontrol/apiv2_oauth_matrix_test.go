@@ -409,8 +409,8 @@ func TestAPIv2OAuthMatrix_CreateKeyScopeBeforeBody(t *testing.T) {
 }
 
 // TestAPIv2OAuthMatrix_TagNarrowing proves P1 for tags at mint time: a client may
-// only mint a token for tags within its grant (closing the /oauth/token tags-param
-// path). Only an untagged client with the "all" scope may request any tag.
+// only mint a token for all its tags, or for tags they own (closing the /oauth/token
+// tags-param path). Only an untagged client with the "all" scope may request any tag.
 func TestAPIv2OAuthMatrix_TagNarrowing(t *testing.T) {
 	_, baseURL, admin := newOAuthTestServer(t)
 
@@ -422,13 +422,16 @@ func TestAPIv2OAuthMatrix_TagNarrowing(t *testing.T) {
 		[]string{"tag:a", "tag:b"},
 	)
 
-	// In-grant tags mint; an out-of-grant tag is rejected.
+	// All tags mint; a part of them and an out-of-grant tag are rejected.
 	status, m := mintToken(t, baseURL, "", secret, "", false)
 	require.Equalf(t, http.StatusOK, status, "%v", m)
 
+	st, whole := mintTokenWithTags(t, baseURL, secret, "tag:b tag:a")
+	assert.Equalf(t, http.StatusOK, st, "all tags: %v", whole)
+
 	for _, tag := range []string{"tag:a", "tag:b"} {
 		st, mm := mintTokenWithTags(t, baseURL, secret, tag)
-		assert.Equalf(t, http.StatusOK, st, "in-grant tag %q: %v", tag, mm)
+		assert.Equalf(t, http.StatusBadRequest, st, "part %q: %v", tag, mm)
 	}
 
 	st, mm := mintTokenWithTags(t, baseURL, secret, "tag:c")

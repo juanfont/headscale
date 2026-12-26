@@ -231,7 +231,7 @@ func runReauthCompat(t *testing.T, id string, viaLogin bool) {
 	for _, step := range c.Steps {
 		// The replay mints an OAuth client's keys through State and has no
 		// client to delete; ../policy/v2 checks a client's mints against
-		// TagOwnedByTags, which headscale's mint asks.
+		// TagsRefused, which headscale's mint asks.
 		if slices.ContainsFunc(step.Actions, oauthBeyondReplay) {
 			break
 		}

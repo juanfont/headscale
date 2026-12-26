@@ -1,14 +1,16 @@
 // Compatibility tests for tags owned by tags and autogroups: which tags a user, a tagged
 // auth key and an OAuth client may apply under tagOwners, as
-// Tailscale SaaS answered joins, relogins and key mints.
+// Tailscale SaaS answered joins, relogins, key and client mints, tokens and device tags.
 //
-// Test data source: ../../servertest/testdata/steps/{tag-owner-chain,tag-member,tag-tagged}.hujson,
+// Test data source: ../../servertest/testdata/steps/{tag-owner-chain,tag-member,tag-tagged,
+// tag-part,tag-part-again,tag-current}.hujson,
 // loaded by name; the servertest step captures live there.
 // Source format:    github.com/juanfont/headscale/hscontrol/types/testcapture
 
 package v2
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -25,11 +27,7 @@ import (
 // tagOwnerSkipReasons lists checks where headscale differs from SaaS, keyed
 // <test_id>/<step>/<function>. A listed check that matches fails, so a fix
 // must delete its entry.
-var tagOwnerSkipReasons = map[string]string{
-	"tag-owner-chain/C-two-mint-subset/TagOwnedByTags": clientTagSubset,
-}
-
-const clientTagSubset = "CLIENT_TAG_SUBSET: headscale lets an OAuth client mint a key with a subset of its tags; SaaS needs that subset owned by the client's tags"
+var tagOwnerSkipReasons = map[string]string{}
 
 // TestTagOwnerChainCompat compares each SaaS verdict on a tag request with
 // the policy function headscale asks for that request:
@@ -37,7 +35,10 @@ const clientTagSubset = "CLIENT_TAG_SUBSET: headscale lets an OAuth client mint 
 //     and NodeCanHaveTag for a node the policy does not know yet;
 //   - a relogin of the user's existing node with requested tags:
 //     NodeCanHaveTag for that node;
-//   - an OAuth client's key mint: TagOwnedByTags with the client's tags.
+//   - a join with a tagged key and requested tags, and an OAuth token's mint of a key
+//     or a client, or a token with fewer or other tags: TagsRefused with the tags held;
+//   - a token's tags for a device: SetDeviceTags, the same set as now, or TagsRefused
+//     with nothing refused of the tags now and of those asked.
 //
 // A forced login with a key checks the presented credential even when
 // the device already has tags. TestReauthCompat also checks the resulting
@@ -45,7 +46,14 @@ const clientTagSubset = "CLIENT_TAG_SUBSET: headscale lets an OAuth client mint 
 func TestTagOwnerChainCompat(t *testing.T) {
 	t.Parallel()
 
-	for _, id := range []string{"tag-owner-chain", "tag-member", "tag-tagged"} {
+	for _, id := range []string{
+		"tag-owner-chain",
+		"tag-member",
+		"tag-tagged",
+		"tag-part",
+		"tag-part-again",
+		"tag-current",
+	} {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
 			runTagOwnerCompat(t, id)
@@ -53,6 +61,7 @@ func TestTagOwnerChainCompat(t *testing.T) {
 	}
 }
 
+//nolint:gocyclo // one case per kind of action, read in order
 func runTagOwnerCompat(t *testing.T, id string) {
 	t.Helper()
 
@@ -80,6 +89,15 @@ func runTagOwnerCompat(t *testing.T, id string) {
 	credentialTags := map[string][]string{}
 	keyUsers := map[string]*types.User{}
 
+	// tokenTags holds the tags of each client's token, and deviceTags the tags of each
+	// device, by label.
+	tokenTags := map[string][]string{}
+	deviceTags := map[string][]string{}
+
+	gives := func(pm *PolicyManager, held, asked []string) func() bool {
+		return func() bool { return len(pm.TagsRefused(held, asked)) == 0 }
+	}
+
 	// One verdict per step and function, read in order: a mint's tags are
 	// known only once its step has been read.
 	type row struct {
@@ -105,6 +123,26 @@ func runTagOwnerCompat(t *testing.T, id string) {
 
 		for _, a := range step.Actions {
 			switch {
+			case a.Kind == "token":
+				held := credentialTags[a.Client]
+				if a.RequestTags != nil {
+					asked := strings.Fields(strings.Join(*a.RequestTags, " "))
+					rows = append(
+						rows,
+						row{
+							step.Name,
+							"TagsRefused",
+							a.Status == http.StatusOK,
+							gives(pm, held, asked),
+						},
+					)
+					held = asked
+				}
+
+				if a.Status == http.StatusOK {
+					tokenTags[a.Client] = held
+				}
+
 			case a.Kind == "api" && a.Method == http.MethodPost && a.Path == "/tailnet/-/keys":
 				var body struct {
 					Tags         []string `json:"tags"`
@@ -124,25 +162,34 @@ func runTagOwnerCompat(t *testing.T, id string) {
 				)
 
 				tags := body.Capabilities.Devices.Create.Tags
+				if a.Client != "" {
+					tags = body.Tags
+				}
+
 				client, byToken := strings.CutPrefix(a.Principal, "token:")
 
 				switch {
-				case a.Client != "":
-					credentialTags[a.Client] = body.Tags
 				case byToken:
-					owners := credentialTags[client]
+					owners, ok := tokenTags[client]
+					if !ok {
+						owners = credentialTags[client]
+					}
 
 					rows = append(
 						rows,
 						row{
 							step.Name,
-							"TagOwnedByTags",
+							"TagsRefused",
 							a.Status == http.StatusOK,
-							func() bool {
-								return ownedByTags(pm, tags, owners)
-							},
+							gives(pm, owners, tags),
 						},
 					)
+
+					if a.Status == http.StatusOK {
+						credentialTags[cmp.Or(a.Client, a.Key)] = tags
+					}
+				case a.Client != "":
+					credentialTags[a.Client] = tags
 				case len(tags) > 0:
 					credentialTags[a.Key] = tags
 				default:
@@ -154,16 +201,61 @@ func runTagOwnerCompat(t *testing.T, id string) {
 					keyUsers[a.Key] = owner
 				}
 
+			case a.Kind == "api" && a.Method == http.MethodPost &&
+				strings.HasPrefix(a.Path, "/device/{device:") && strings.HasSuffix(a.Path, "}/tags"):
+				var body struct {
+					Tags []string `json:"tags"`
+				}
+				require.NoError(
+					t,
+					json.Unmarshal(a.Body, &body),
+					"%s: tags body",
+					step.Name,
+				)
+
+				device := strings.TrimSuffix(
+					strings.TrimPrefix(a.Path, "/device/{device:"),
+					"}/tags",
+				)
+
+				if client, byToken := strings.CutPrefix(a.Principal, "token:"); byToken {
+					now, held := deviceTags[device], tokenTags[client]
+
+					rows = append(
+						rows,
+						row{
+							step.Name,
+							"SetDeviceTags",
+							a.Status == http.StatusOK,
+							func() bool {
+								return sameTags(now, body.Tags) ||
+									gives(pm, held, now)() && gives(pm, held, body.Tags)()
+							},
+						},
+					)
+				}
+
+				if a.Status == http.StatusOK {
+					deviceTags[device] = body.Tags
+				}
+
+			case a.Kind == "join" && a.RequestTags == nil:
+				if held, tagged := credentialTags[a.Key]; tagged {
+					deviceTags[a.Node] = held
+				}
+
 			case (a.Kind == "join" || a.Kind == "relogin") && a.RequestTags != nil:
 				tags := *a.RequestTags
 				want := tagsGranted(t, step, a.Node, tags)
 
+				if want {
+					deviceTags[a.Node] = tags
+				}
+
 				if held, tagged := credentialTags[a.Key]; tagged {
 					rows = append(
 						rows,
-						row{step.Name, "TagOwnedByTags", want, func() bool {
-							return ownedByTags(pm, tags, held)
-						}},
+						row{step.Name, "TagsRefused", want, gives(pm, held, tags)},
 					)
 
 					continue
@@ -297,11 +389,8 @@ func tagsGranted(t *testing.T, step testcapture.Step, node string, tags []string
 	return false
 }
 
-func ownedByTags(pm *PolicyManager, tags, ownerTags []string) bool {
-	return allTags(
-		tags,
-		func(tag string) bool { return pm.TagOwnedByTags(tag, ownerTags) },
-	)
+func sameTags(a, b []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
 
 func allTags(tags []string, ok func(string) bool) bool {

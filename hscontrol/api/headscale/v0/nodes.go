@@ -185,11 +185,10 @@ func (b *SetNodeRoutesBody) fieldErrors() []FieldError {
 // tokenMustOwnTags keeps a token from putting a tag on a node, or taking
 // one off, or making an auth key or an OAuth client for one, that its grant
 // does not reach.
-// The tags of a node are its owner and decide what it may reach. Its check
-// is the function GET /me shows as authorization.tags.
+// The tags of a node are its owner and decide what it may reach.
 var tokenMustOwnTags = tokenRule{
 	name: "token_must_own_tags",
-	why:  "An OAuth access token must hold, or own in the policy's tagOwners, every tag it gives: to a node, where it must also own every tag the node has now, and to an auth key or an OAuth client. GET /me lists these tags as authorization.tags. An API key may give any tag of the policy.",
+	why:  "An OAuth access token gives a node, an auth key or an OAuth client all the tags it holds, or tags that each are owned by one of these in the policy's tagOwners: not a part of its own tags, and none of them beside a tag it owns. To set the tags of a node it must also be one that may give the node the tags it has now. An API key may give any tag of the policy.",
 }
 
 type (
@@ -697,25 +696,16 @@ func isToken(ctx context.Context) bool {
 	return c != nil && c.credential != nil && c.credential.kind == CredentialOAuthToken
 }
 
-// tokenMayGive is the rule token_must_own_tags for tags, which a token may
-// give only when it holds each, or owns it in the policy: the tags GET /me
-// lists as authorization.tags. Nil for an API key and the socket. A check
-// before a write that the policy must still allow runs under the policy's
-// lock, in the check of a State …If call.
+// tokenMayGive is the rule token_must_own_tags for tags that a token gives, or that a
+// node it gives others has now. Nil for an API key and the socket. A check before a
+// write that the policy must still allow runs under the policy's lock, in the check of a
+// State …If call.
 func (b Backend) tokenMayGive(
 	ctx context.Context,
 	pol state.TagPolicy,
 	tags []string,
 ) *Problem {
-	if !isToken(ctx) {
-		return nil
-	}
-
-	owned := pol.TagsOwnedByTags(callerFrom(ctx).tags)
-	if slices.ContainsFunc(
-		tags,
-		func(t string) bool { return !slices.Contains(owned, t) },
-	) {
+	if isToken(ctx) && len(pol.TagsRefused(callerFrom(ctx).tags, tags)) > 0 {
 		return ruleForbidden(&tokenMustOwnTags)
 	}
 

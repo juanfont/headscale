@@ -439,13 +439,13 @@ func registerDevices(api huma.API, b Backend) {
 			return &emptyOutput{}, nil
 		}
 
-		// An OAuth token may only assign tags within its grant (held directly or
-		// owned by a held tag per policy); an admin API key is unrestricted. The
-		// devices:core scope alone must not let a token stamp an arbitrary policy
-		// tag (e.g. tag:prod) onto any node. SetNodeTags still enforces that each
-		// tag exists in policy. SetNodeTags replaces the set, so the token must
-		// also own every tag the device holds; as on Tailscale SaaS, the refusal
-		// then names them all.
+		// An OAuth token may only assign its own tags, all of them, or tags that
+		// each are owned by one of them per policy; an admin API key is
+		// unrestricted. The devices:core scope alone must not let a token stamp an
+		// arbitrary policy tag (e.g. tag:prod) onto any node. SetNodeTags still
+		// enforces that each tag exists in policy. It replaces the set, so, as on
+		// Tailscale SaaS, the token must also be one that may give the device the
+		// tags it has, even where the device keeps them.
 		// The checks read the policy; they run under the lock of every policy
 		// write, so the tags are written under the policy that allowed them. A
 		// token's checks read the device, so its write is guarded by the
@@ -473,10 +473,25 @@ func registerDevices(api huma.API, b Backend) {
 						return "", nil
 					}
 
-					current := now.Tags().AsSlice()
-					if len(unownedTags(pol, current, tokenTags)) > 0 {
+					// A request that changes nothing passes, whoever's the tags are.
+					asked := slices.Compact(slices.Sorted(slices.Values(in.Body.Tags)))
+					if slices.Equal(asked, now.Tags().AsSlice()) {
+						return now.Revision(), nil
+					}
+
+					if current := pol.TagsRefused(
+						tokenTags,
+						now.Tags().AsSlice(),
+					); len(
+						current,
+					) > 0 {
 						refused = tagsRefused("cannot remove current tags: ", current)
-					} else if unowned := unownedTags(pol, in.Body.Tags, tokenTags); len(unowned) > 0 {
+					} else if unowned := pol.TagsRefused(
+						tokenTags,
+						in.Body.Tags,
+					); len(
+						unowned,
+					) > 0 {
 						refused = tagsRefused("", unowned)
 					}
 

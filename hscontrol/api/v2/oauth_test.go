@@ -14,18 +14,10 @@ import (
 func TestNarrowTagsRejectsMalformed(t *testing.T) {
 	all := &types.OAuthClient{Scopes: []string{"all"}}
 
-	_, bad, ok := narrowTags(all, []string{"not-a-tag"})
-	assert.False(t, ok, "malformed tag must be rejected even with all scope")
-	assert.Equal(t, "not-a-tag", bad)
+	_, refused := narrowTags(nil, all, []string{"not-a-tag", "tag:anything"})
+	assert.Equal(t, []string{"not-a-tag"}, refused)
 
-	got, _, ok := narrowTags(all, []string{"tag:anything"})
-	assert.True(t, ok, "all scope may assign any well-formed tag")
+	got, refused := narrowTags(nil, all, []string{"tag:anything"})
+	assert.Empty(t, refused, "all scope may assign any well-formed tag")
 	assert.Equal(t, []string{"tag:anything"}, got)
-
-	// A scoped client may only assign its own well-formed tags.
-	scoped := &types.OAuthClient{Scopes: []string{"auth_keys"}, Tags: []string{"tag:ci"}}
-
-	_, bad, ok = narrowTags(scoped, []string{"tag:other"})
-	assert.False(t, ok)
-	assert.Equal(t, "tag:other", bad)
 }

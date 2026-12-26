@@ -190,7 +190,7 @@ func TestCreateOAuthClientTokenRules(t *testing.T) {
 			postClient(
 				api,
 				ci,
-				`{"scopes": ["auth_keys", "oauth_keys:read"], "tags": ["tag:web", "tag:ci"]}`,
+				`{"scopes": ["auth_keys", "oauth_keys:read"], "tags": ["tag:web"]}`,
 			),
 		)
 		require.Nil(t, c.CreatedBy, "a token stands for no user")
@@ -222,18 +222,19 @@ func TestCreateOAuthClientTokenRules(t *testing.T) {
 		})
 	}
 
-	t.Run("a tag it does not own", func(t *testing.T) {
-		p := decodeProblem(
-			t,
-			postClient(
-				api,
-				ci,
-				`{"scopes": ["auth_keys"], "tags": ["tag:ci", "tag:prod"]}`,
-			),
-			CodeForbidden,
-		)
-		require.Equal(t, "token_must_own_tags", p.Details["rule"])
-	})
+	for name, tags := range map[string]string{
+		"a tag it does not own":   `["tag:ci", "tag:prod"]`,
+		"its tag and one it owns": `["tag:ci", "tag:web"]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := decodeProblem(
+				t,
+				postClient(api, ci, `{"scopes": ["auth_keys"], "tags": `+tags+`}`),
+				CodeForbidden,
+			)
+			require.Equal(t, "token_must_own_tags", p.Details["rule"])
+		})
+	}
 
 	t.Run("the request alone is answered before the policy", func(t *testing.T) {
 		decodeProblem(
