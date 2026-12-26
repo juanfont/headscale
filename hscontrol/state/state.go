@@ -6327,6 +6327,11 @@ func (s *State) UpdateNodeFromMapRequest(
 		delta.capVerChanged = currentNode.CapVer != req.Version
 		currentNode.CapVer = req.Version
 
+		// Apart from hostinfoChanged: older versions stored a hostname they
+		// had rewritten beside the Hostinfo as reported, so an equal report
+		// can still rename the node.
+		delta.renamed = hasReportedHostnameChange(currentNode.Hostname, newHostinfo)
+
 		// A change carrying only an updated LastSeen is not worth a
 		// full-row database UPDATE plus the O(n) policy rescan
 		// persistNodeAndRefreshPolicy triggers: LastSeen is best-effort and rides
@@ -6334,7 +6339,8 @@ func (s *State) UpdateNodeFromMapRequest(
 		// peerChangePersistWorthy cannot see a clear-to-zero.
 		delta.persistWorthy = peerChangePersistWorthy(delta.peerChange) ||
 			delta.hostinfoChanged ||
-			delta.derpChanged
+			delta.derpChanged ||
+			delta.renamed
 
 		hostinfoToStore := delta.hostinfoChanged || delta.derpChanged
 
@@ -6349,7 +6355,7 @@ func (s *State) UpdateNodeFromMapRequest(
 
 		// Only a real hostname change may re-derive GivenName: it is peer
 		// visible, so the whole node is resent and peers learn the name.
-		if hasReportedHostnameChange(currentNode.Hostname, newHostinfo) {
+		if delta.renamed {
 			setHostname(currentNode, newHostinfo.Hostname)
 		}
 
@@ -6563,7 +6569,7 @@ func buildMapRequestChangeResponse(
 	node types.NodeView,
 	delta mapRequestDelta,
 ) change.Change {
-	if delta.peerHostinfoChanged || delta.capVerChanged {
+	if delta.peerHostinfoChanged || delta.capVerChanged || delta.renamed {
 		return change.NodeAdded(id)
 	}
 

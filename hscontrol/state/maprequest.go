@@ -37,6 +37,11 @@ type mapRequestDelta struct {
 	// changed (see [peerHostinfoEqual]). Only that forces a whole-node resend.
 	peerHostinfoChanged bool
 
+	// renamed reports whether the report gives the node another hostname,
+	// and with it maybe another name. Peers read both, so it forces a
+	// whole-node resend.
+	renamed bool
+
 	// capVerChanged reports whether the client's capability version
 	// changed. Peers read it as [tailcfg.Node.Cap], so it forces a
 	// whole-node resend.
