@@ -16,6 +16,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/juanfont/headscale/hscontrol/capver"
+	"github.com/juanfont/headscale/hscontrol/db"
+	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
@@ -358,6 +360,34 @@ func TestHttpUserError(t *testing.T) {
 			err:          errTestUnexpected,
 			wantCode:     http.StatusInternalServerError,
 			wantContains: "Something went wrong. Please try again later.",
+		},
+		{
+			name: "node_key_in_use_renders_409",
+			err: fmt.Errorf(
+				"registering node: %w",
+				state.ErrNodeKeyInUse,
+			),
+			wantCode:     http.StatusConflict,
+			wantContains: "Log out on this device and log in again",
+		},
+		{
+			name: "user_deleted_meanwhile_renders_410",
+			err: fmt.Errorf(
+				"looking up user: %w",
+				db.ErrUserNotFound,
+			),
+			wantCode:     http.StatusGone,
+			wantContains: "Start again on your device.",
+		},
+		{
+			name: "user_deleted_in_callback_renders_410",
+			err: NewHTTPError(
+				http.StatusInternalServerError,
+				"could not create or update user",
+				fmt.Errorf("updating user: %w", db.ErrUserNotFound),
+			),
+			wantCode:     http.StatusGone,
+			wantContains: "Start again on your device.",
 		},
 		{
 			name:         "html_structure_present",
