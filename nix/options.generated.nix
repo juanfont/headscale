@@ -220,7 +220,7 @@ in
       type = t.duration;
       default = "0s";
       description = ''
-        The key expiry given to a node that registers without one, whatever the method (auth key, CLI, web, OIDC). An expiry the client asks for, `oidc.use_expiry_from_token` and an admin's `headscale nodes expire` still apply. A tagged node registers with key expiry turned off and keeps this time for when it is turned on. Zero or negative disables the default.
+        The key expiry a login gives a node, whatever the method (auth key, CLI, web, OIDC). A client may ask for an earlier one, not a later one. `oidc.use_expiry_from_token` and an admin's `headscale nodes expire` still apply. A tagged node registers with key expiry turned off and keeps this time for when it is turned on. Zero or negative disables the default, and a login takes the expiry the client asks for.
       '';
       example = "2160h";
     };
@@ -916,7 +916,7 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Expires an OIDC-registered node with its token, instead of `node.expiry`. Tokens are often short-lived, forcing frequent logins.
+        Expires an OIDC-registered node with its token, instead of `node.expiry`; a client may ask for an earlier expiry. Tokens are often short-lived, forcing frequent logins.
       '';
       example = true;
     };

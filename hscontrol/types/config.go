@@ -141,12 +141,12 @@ type NodeConfig struct {
 	// with a pre-approved auth key are approved at once.
 	DeviceApproval bool `koanf:"device_approval"`
 
-	// Expiry is the key expiry given to a node that registers without one,
-	// whatever the method (auth key, CLI, web, OIDC). An expiry the client
-	// asks for, `oidc.use_expiry_from_token` and an admin's `headscale nodes
+	// Expiry is the key expiry a login gives a node, whatever the method
+	// (auth key, CLI, web, OIDC). A client may ask for an earlier one, not a
+	// later one. `oidc.use_expiry_from_token` and an admin's `headscale nodes
 	// expire` still apply. A tagged node registers with key expiry turned
 	// off and keeps this time for when it is turned on. Zero or negative
-	// disables the default.
+	// disables the default, and a login takes the expiry the client asks for.
 	Expiry time.Duration `example:"\"2160h\"" koanf:"expiry"`
 
 	// Ephemeral covers ephemeral nodes, which register with an ephemeral
@@ -783,8 +783,8 @@ type OIDCConfig struct {
 	RequireVerifiedEmail bool `koanf:"require_verified_email"`
 
 	// UseExpiryFromToken expires an OIDC-registered node with its token,
-	// instead of `node.expiry`. Tokens are often short-lived, forcing
-	// frequent logins.
+	// instead of `node.expiry`; a client may ask for an earlier expiry.
+	// Tokens are often short-lived, forcing frequent logins.
 	UseExpiryFromToken bool `koanf:"use_expiry_from_token"`
 
 	// PKCE is Proof Key for Code Exchange (RFC 7636), which protects the
