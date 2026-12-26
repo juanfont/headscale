@@ -2049,11 +2049,10 @@ func (s *State) SetNodeKeyExpiryDisabled(
 }
 
 // BringNodeExpiryForward stores the expiry a client asks for when the node
-// still holds nodeKey and has no expiry, the same one or a later one: the
-// same one is written again, so a retry stores what a failed write lost.
-// The NodeStore writer
-// decides, so an expiry that lands meanwhile, such as an admin's, is never
-// pushed back.
+// still holds nodeKey and has no expiry, has key expiry off, or holds the same
+// expiry or a later one: the same one is written again, so a retry stores what
+// a failed write lost. The NodeStore writer decides, so an expiry that lands
+// meanwhile, such as an admin's, is never pushed back.
 func (s *State) BringNodeExpiryForward(
 	nodeID types.NodeID,
 	nodeKey key.NodePublic,
@@ -2139,7 +2138,9 @@ func canBringExpiryForward(
 		return false
 	}
 
-	if node.Expiry == nil || node.Expiry.IsZero() {
+	// With key expiry off the stored time does not count yet, so a later one
+	// is taken too, as on Tailscale SaaS.
+	if node.KeyExpiryDisabled || node.Expiry == nil || node.Expiry.IsZero() {
 		return true
 	}
 

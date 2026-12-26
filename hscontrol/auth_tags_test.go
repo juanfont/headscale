@@ -1757,7 +1757,10 @@ func TestTaggedNodeLogoutExpiresIt(t *testing.T) {
 func TestClientBringsExpiryForward(t *testing.T) {
 	app := createTestApp(t)
 
-	pak, err := app.state.CreatePreAuthKey(nil, true, false, nil, []string{"tag:tag1"})
+	// A user's node: a tagged one has key expiry off, which takes a later
+	// expiry too.
+	owner := app.state.CreateUserForTest("set-expire-owner")
+	pak, err := app.state.CreatePreAuthKey(owner.TypedID(), true, false, nil, nil)
 	require.NoError(t, err)
 
 	machineKey := key.NewMachine()
@@ -1800,6 +1803,74 @@ func TestClientBringsExpiryForward(t *testing.T) {
 		machineKey.Public(),
 	)
 	require.ErrorContains(t, err, "extending key is not allowed")
+}
+
+// TestClientExpiryWithKeyExpiryOff: with key expiry off for the device, a
+// client may ask for a later expiry too. It is stored, and counts once an
+// admin turns key expiry on again.
+func TestClientExpiryWithKeyExpiryOff(t *testing.T) {
+	for name, tags := range map[string][]string{"user": nil, "tagged": {"tag:tag1"}} {
+		t.Run(name, func(t *testing.T) {
+			app := createTestAppWithNodeExpiry(t, 24*time.Hour)
+
+			var owner *types.UserID
+			if tags == nil {
+				owner = app.state.CreateUserForTest("owner").TypedID()
+			}
+
+			pak, err := app.state.CreatePreAuthKey(owner, true, false, nil, tags)
+			require.NoError(t, err)
+
+			machineKey := key.NewMachine().Public()
+			nodeKey := key.NewNode().Public()
+
+			_, err = app.handleRegister(
+				context.Background(),
+				tailcfg.RegisterRequest{
+					Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+					NodeKey:  nodeKey,
+					Hostinfo: &tailcfg.Hostinfo{Hostname: "set-expire"},
+				},
+				machineKey,
+			)
+			require.NoError(t, err)
+
+			node, found := app.state.GetNodeByNodeKey(nodeKey)
+			require.True(t, found)
+
+			soon := time.Now().Add(time.Hour).Truncate(time.Second)
+			_, _, err = app.state.SetNodeExpiry(node.ID(), &soon)
+			require.NoError(t, err)
+
+			_, _, err = app.state.SetNodeKeyExpiryDisabled(node.ID(), true)
+			require.NoError(t, err)
+
+			later := soon.Add(48 * time.Hour)
+			resp, err := app.handleRegister(
+				context.Background(),
+				tailcfg.RegisterRequest{NodeKey: nodeKey, Expiry: later},
+				machineKey,
+			)
+			require.NoError(t, err)
+			assert.False(t, resp.NodeKeyExpired)
+
+			_, _, err = app.state.SetNodeKeyExpiryDisabled(node.ID(), false)
+			require.NoError(t, err)
+
+			node, found = app.state.GetNodeByID(node.ID())
+			require.True(t, found)
+			require.True(t, node.Expiry().Valid())
+			assert.True(t, later.Equal(node.Expiry().Get()), "the later expiry is stored")
+
+			// With key expiry on again, a later one is refused.
+			_, err = app.handleRegister(
+				context.Background(),
+				tailcfg.RegisterRequest{NodeKey: nodeKey, Expiry: later.Add(time.Hour)},
+				machineKey,
+			)
+			require.ErrorContains(t, err, "extending key is not allowed")
+		})
+	}
 }
 
 // TestClientWithAuthKeyBringsExpiryForward: a client that joined with an auth
