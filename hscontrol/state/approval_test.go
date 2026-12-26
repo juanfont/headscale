@@ -944,3 +944,34 @@ func TestApprovalAndRenameWithOneRevision(t *testing.T) {
 		})
 	}
 }
+
+// TestRefusedDecisionTellsThePeers: the NodeStore holds a decision until its
+// COMMIT, so a map may carry it. Refused at COMMIT, it is taken back, and
+// the change tells every node again.
+func TestRefusedDecisionTellsThePeers(t *testing.T) {
+	_, s, id := persistTestSetup(t)
+
+	node, ok := s.GetNodeByID(id)
+	require.True(t, ok)
+	require.True(t, node.Approved())
+
+	var heldInCommit bool
+
+	pool := s.db.DB.ConnPool
+	refused := refusedCommits{ConnPool: pool, before: func() {
+		held, _ := s.GetNodeByID(id)
+		heldInCommit = !held.Approved()
+	}}
+	s.db.DB.ConnPool, s.db.DB.Statement.ConnPool = refused, refused
+
+	_, c, err := s.SetNodeApproval(id, node.Revision(), false)
+	s.db.DB.ConnPool, s.db.DB.Statement.ConnPool = pool, pool
+
+	require.Error(t, err)
+	require.True(t, heldInCommit, "the NodeStore held the decision at COMMIT")
+
+	after, ok := s.GetNodeByID(id)
+	require.True(t, ok)
+	assert.True(t, after.Approved(), "the decision is taken back")
+	assert.True(t, c.IsFull(), "every node is told again")
+}

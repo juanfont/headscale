@@ -81,11 +81,16 @@ func (s *State) SetNodeApproval(
 		return changed, err
 	})
 	if err != nil {
+		var c change.Change
+
 		if decided {
 			_ = decide("", !approved)
+
+			// A map may have carried the decision before it was taken back.
+			c = change.FullUpdate()
 		}
 
-		return types.NodeView{}, change.Change{}, nodeWriteRefused(id, err)
+		return types.NodeView{}, c, nodeWriteRefused(id, err)
 	}
 
 	if len(changed) == 0 {
