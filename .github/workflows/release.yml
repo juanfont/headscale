@@ -20,6 +20,9 @@ jobs:
       contents: write
       # ko pushes to ghcr.io.
       packages: write
+      # Sign and store the build attestations.
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -47,3 +50,15 @@ jobs:
         run: goreleaser release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Prove which commit and workflow built the release:
+      # gh attestation verify <file or oci://image> --repo juanfont/headscale
+      - name: Attest the release files
+        uses: actions/attest@v4.2.2
+        with:
+          subject-checksums: ./dist/checksums.txt
+
+      - name: Attest the container images
+        uses: actions/attest@v4.2.2
+        with:
+          subject-checksums: ./dist/digests.txt

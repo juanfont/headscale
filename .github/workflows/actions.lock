@@ -69,6 +69,7 @@ workflows:
         - 'mic92/hestia@v3.1.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/release.yml':
+        - 'actions/attest@v4.2.2'
         - 'actions/checkout@v7.0.1'
         - 'docker/login-action@v4.8.0'
         - 'mic92/hestia@v3.1.0'
@@ -127,6 +128,11 @@ workflows:
         - 'actions/create-github-app-token@v3.5.0'
         - 'mitchellh/vouch@v1.5.0'
 dependencies:
+    'actions/attest@v4.2.2':
+        ref: 'v4.2.2'
+        commit: 'sha1-1e69f48acb82d1966a394da916b4c1698aa569d6'
+        owner_id: 44036562
+        repo_id: 760701061
     'actions/cache@v6.1.0':
         ref: 'v6.1.0'
         commit: 'sha1-55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
