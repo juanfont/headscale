@@ -1809,6 +1809,9 @@ Replaces `dns_config` ([removed](#dns_config)).
       nameservers:
         global: []
         split: {}
+        use_with_exit_node:
+          global: []
+          split: {}
       search_domains: []
       extra_records: []
       extra_records_path: ""
@@ -1921,6 +1924,9 @@ The upstream DNS servers sent to clients. An entry that is neither an IP address
       nameservers:
         global: []
         split: {}
+        use_with_exit_node:
+          global: []
+          split: {}
     ```
 
 #### `dns.nameservers.global` { #dns.nameservers.global data-toc-label="global" }
@@ -2005,6 +2011,92 @@ Maps a domain to the nameservers that answer for it (split DNS). Domains are low
 
 Replaces `dns_config.restricted_nameservers` ([removed](#dns_config.restricted_nameservers)).
 Replaces `dns.split` ([removed](#dns.split)).
+
+#### `dns.nameservers.use_with_exit_node` { #dns.nameservers.use_with_exit_node data-toc-label="use_with_exit_node" }
+
+Selects the nameservers clients keep using while they use an exit node; without it, DNS queries go to the exit node. It requires Tailscale v1.88 or newer, older clients ignore it. See [Nameservers and exit nodes](dns.md#nameservers-and-exit-nodes).
+
+??? example "All `dns.nameservers.use_with_exit_node` keys and defaults"
+
+    ```yaml
+    dns:
+      nameservers:
+        use_with_exit_node:
+          global: []
+          split: {}
+    ```
+
+##### `dns.nameservers.use_with_exit_node.global` { #dns.nameservers.use_with_exit_node.global data-toc-label="global" }
+
+- **Type:** [list of strings](#type-list)
+- **Default:** `[]`
+- **Env:** `HEADSCALE_DNS_NAMESERVERS_USE_WITH_EXIT_NODE_GLOBAL` ([space-separated or JSON array](#env))
+
+The entries of [`dns.nameservers.global`](#dns.nameservers.global) to keep, written as they are there. It requires [`dns.override_local_dns`](#dns.override_local_dns).
+
+=== "YAML"
+
+    ```yaml
+    dns:
+      nameservers:
+        use_with_exit_node:
+          global:
+            - 9.9.9.9
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_DNS_NAMESERVERS_USE_WITH_EXIT_NODE_GLOBAL='["9.9.9.9"]'
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.dns.nameservers.use_with_exit_node.global = [
+      "9.9.9.9"
+    ];
+    ```
+
+##### `dns.nameservers.use_with_exit_node.split` { #dns.nameservers.use_with_exit_node.split data-toc-label="split" }
+
+- **Type:** [map of `<domain>` → list of strings](#type-map)
+- **Default:** `{}`
+- **Env:** `HEADSCALE_DNS_NAMESERVERS_USE_WITH_EXIT_NODE_SPLIT` ([JSON object](#env))
+
+Maps a domain to the entries of its [`dns.nameservers.split`](#dns.nameservers.split) list to keep, written as they are there. Domains are lowercased on load; two that differ only in case are an error.
+
+=== "YAML"
+
+    ```yaml
+    dns:
+      nameservers:
+        use_with_exit_node:
+          split:
+            corp.example.com:
+              - 192.0.2.53
+            lab.example.net:
+              - 2001:db8::53
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_DNS_NAMESERVERS_USE_WITH_EXIT_NODE_SPLIT='{"corp.example.com":["192.0.2.53"],"lab.example.net":["2001:db8::53"]}'
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.dns.nameservers.use_with_exit_node.split = {
+      "corp.example.com" = [
+        "192.0.2.53"
+      ];
+      "lab.example.net" = [
+        "2001:db8::53"
+      ];
+    };
+    ```
 
 ### `dns.search_domains` { #dns.search_domains data-toc-label="search_domains" }
 

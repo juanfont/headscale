@@ -393,6 +393,10 @@ func redactConfig(provider map[string]any) types.Config {
 	cfg.DNSConfig.Nameservers.Split = map[string][]string{
 		"corp.example.com": {"https://marker-split-user@dns.example.com/q"},
 	}
+	cfg.DNSConfig.Nameservers.UseWithExitNode = types.UseWithExitNodeConfig{
+		Global: slices.Clone(cfg.DNSConfig.Nameservers.Global[1:]),
+		Split:  maps.Clone(cfg.DNSConfig.Nameservers.Split),
+	}
 	cfg.OIDC.ClientSecret = "marker-oidc-secret"
 	cfg.OIDC.Issuer = "https://marker-issuer-user:marker-issuer-pass@idp.example.com"
 	cfg.Database.Postgres.Pass = "marker-pg-pass"

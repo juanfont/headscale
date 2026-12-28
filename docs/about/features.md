@@ -11,6 +11,7 @@ provides on overview of Headscale's feature and compatibility with the Tailscale
 - [x] [DNS](../ref/dns.md)
     - [x] [MagicDNS](https://tailscale.com/docs/features/magicdns)
     - [x] [Global and restricted nameservers (split DNS)](https://tailscale.com/docs/reference/dns-in-tailscale#nameservers)
+    - [x] [Nameservers used with an exit node](../ref/dns.md#nameservers-and-exit-nodes)
     - [x] [search domains](https://tailscale.com/docs/reference/dns-in-tailscale#search-domains)
     - [x] [Extra DNS records (Headscale only)](../ref/dns.md#setting-extra-dns-records)
 - [x] File sharing

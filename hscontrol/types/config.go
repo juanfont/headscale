@@ -518,6 +518,25 @@ type Nameservers struct {
 	// DNS). Domains are lowercased on load; two that differ only in case
 	// are an error.
 	Split map[string][]string `example:"{\"corp.example.com\":[\"192.0.2.53\"],\"lab.example.net\":[\"198.51.100.53\",\"2001:db8::53\"]}" koanf:"split" mapkey:"domain"`
+
+	// UseWithExitNode selects the nameservers clients keep using while they
+	// use an exit node; without it, DNS queries go to the exit node. It
+	// requires Tailscale v1.88 or newer, older clients ignore it. See
+	// [Nameservers and exit nodes](https://headscale.net/stable/ref/dns/#nameservers-and-exit-nodes).
+	UseWithExitNode UseWithExitNodeConfig `koanf:"use_with_exit_node"`
+}
+
+// UseWithExitNodeConfig selects the nameservers clients keep using while they
+// use an exit node, sent as [dnstype.Resolver.UseWithExitNode].
+type UseWithExitNodeConfig struct {
+	// Global are the entries of `dns.nameservers.global` to keep, written as
+	// they are there. It requires `dns.override_local_dns`.
+	Global []string `example:"[\"9.9.9.9\"]" koanf:"global"`
+
+	// Split maps a domain to the entries of its `dns.nameservers.split` list
+	// to keep, written as they are there. Domains are lowercased on load; two
+	// that differ only in case are an error.
+	Split map[string][]string `example:"{\"corp.example.com\":[\"192.0.2.53\"],\"lab.example.net\":[\"2001:db8::53\"]}" koanf:"split" mapkey:"domain"`
 }
 
 // SqliteConfig configures the SQLite database.
@@ -1063,6 +1082,8 @@ func (c *Config) AbsPath(p string) string {
 // values.
 var URLKeys = []string{
 	"server_url", "cli.address", "dns.nameservers.global", "dns.nameservers.split",
+	"dns.nameservers.use_with_exit_node.global",
+	"dns.nameservers.use_with_exit_node.split",
 	"tls.acme.url", "oidc.issuer", "derp.urls", "api.cors.allowed_origins",
 }
 
@@ -1155,13 +1176,17 @@ func (c *Config) ServesRoute(p netip.Prefix) bool {
 
 // parseResolvers converts nameserver strings into DNS resolvers: an IP is a
 // plain resolver, a URL a DoH one. Anything else is skipped;
-// [DNSConfig.NameserverWarnings] lists it for config.Warnings.
-func parseResolvers(nameservers []string) []*dnstype.Resolver {
+// [DNSConfig.NameserverWarnings] lists it for config.Warnings. Those also in
+// useWithExitNode are marked for clients to keep while using an exit node.
+func parseResolvers(nameservers, useWithExitNode []string) []*dnstype.Resolver {
 	var resolvers []*dnstype.Resolver
 
 	for _, ns := range nameservers {
 		if validNameserver(ns) {
-			resolvers = append(resolvers, &dnstype.Resolver{Addr: ns})
+			resolvers = append(resolvers, &dnstype.Resolver{
+				Addr:            ns,
+				UseWithExitNode: slices.Contains(useWithExitNode, ns),
+			})
 		}
 	}
 
@@ -1207,7 +1232,7 @@ func (d DNSConfig) NameserverWarnings() []string {
 // globalResolvers returns the global DNS resolvers
 // defined in the config file.
 func (d DNSConfig) globalResolvers() []*dnstype.Resolver {
-	return parseResolvers(d.Nameservers.Global)
+	return parseResolvers(d.Nameservers.Global, d.Nameservers.UseWithExitNode.Global)
 }
 
 // splitResolvers returns a map of domain to DNS resolvers.
@@ -1215,7 +1240,10 @@ func (d DNSConfig) splitResolvers() map[string][]*dnstype.Resolver {
 	routes := make(map[string][]*dnstype.Resolver)
 
 	for domain, nameservers := range d.Nameservers.Split {
-		routes[domain] = parseResolvers(nameservers)
+		routes[domain] = parseResolvers(
+			nameservers,
+			d.Nameservers.UseWithExitNode.Split[domain],
+		)
 	}
 
 	return routes

@@ -66,6 +66,10 @@ func Default() types.Config {
 			Nameservers: types.Nameservers{
 				Global: []string{},
 				Split:  map[string][]string{},
+				UseWithExitNode: types.UseWithExitNodeConfig{
+					Global: []string{},
+					Split:  map[string][]string{},
+				},
 			},
 			SearchDomains: []string{},
 			Challenge: types.DNSChallengeConfig{

@@ -281,6 +281,7 @@ func Validate(c *types.Config) error {
 	validateLog(c, v)
 	validateMagicDNS(c, v)
 	validateBaseDomain(c, v)
+	validateUseWithExitNode(c, v)
 	validateCertificates(c, v)
 	validatePrefixes(c, v)
 	validateDNSProvider(c, v)
@@ -902,6 +903,55 @@ func validateBaseDomain(c *types.Config, v *configValidator) {
 		Hint:    `use letters, digits, "-" and "."; write "" to clear it`,
 		See:     dnsDocsURL,
 	})
+}
+
+// validateUseWithExitNode records ConfigErrors for a
+// dns.nameservers.use_with_exit_node entry that has no effect. Entries are
+// named by position, as a nameserver URL may hold a credential.
+func validateUseWithExitNode(c *types.Config, v *configValidator) {
+	ns := c.DNSConfig.Nameservers
+
+	// Clients read the mark on override resolvers only, not on fallback ones.
+	if len(ns.UseWithExitNode.Global) > 0 && !c.DNSConfig.OverrideLocalDNS {
+		v.Add(&types.ConfigError{
+			Reason: "dns.nameservers.use_with_exit_node.global requires dns.override_local_dns",
+			Current: []types.KV{
+				{Key: "dns.override_local_dns", Value: false},
+			},
+			Hint: "set dns.override_local_dns: true, or remove the global entries",
+			See:  dnsDocsURL,
+		})
+	}
+
+	check := func(key, listKey string, selected, configured []string) {
+		for i, s := range selected {
+			if slices.Contains(configured, s) {
+				continue
+			}
+
+			v.Add(&types.ConfigError{
+				Reason: fmt.Sprintf("%s[%d] is not in %s", key, i, listKey),
+				Hint:   "write the nameserver in both lists, spelled the same",
+				See:    dnsDocsURL,
+			})
+		}
+	}
+
+	check(
+		"dns.nameservers.use_with_exit_node.global",
+		"dns.nameservers.global",
+		ns.UseWithExitNode.Global,
+		ns.Global,
+	)
+
+	for _, domain := range slices.Sorted(maps.Keys(ns.UseWithExitNode.Split)) {
+		check(
+			"dns.nameservers.use_with_exit_node.split."+domain,
+			"dns.nameservers.split."+domain,
+			ns.UseWithExitNode.Split[domain],
+			ns.Split[domain],
+		)
+	}
 }
 
 // validateCertificates records ConfigErrors when node certificates are
