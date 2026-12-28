@@ -43,10 +43,10 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/testcapture"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/oschwald/netipz"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tailscale/hujson"
-	"go4.org/netipx"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/netmap"
@@ -496,7 +496,7 @@ func derivePeerPairsFromCaptures(
 		rules := capture.PacketFilterRules
 
 		// Build an IPSet of all SrcIPs from the capture's filter rules.
-		var srcBuilder netipx.IPSetBuilder
+		var srcBuilder netipz.IPSetBuilder
 
 		for _, rule := range rules {
 			for _, srcIP := range rule.SrcIPs {
@@ -538,7 +538,7 @@ func orderedPair(a, b string) [2]string {
 // IPSetBuilder.
 func addSrcIPToBuilder(
 	t *testing.T,
-	builder *netipx.IPSetBuilder,
+	builder *netipz.IPSetBuilder,
 	srcIP, testID, nodeName string,
 ) {
 	t.Helper()
@@ -582,7 +582,7 @@ func addSrcIPToBuilder(
 			srcIP,
 		)
 
-		r := netipx.IPRangeFrom(ip1, ip2)
+		r := netipz.IPRangeFrom(ip1, ip2)
 		for _, pfx := range r.Prefixes() {
 			builder.AddPrefix(pfx)
 		}
@@ -620,7 +620,7 @@ func deriveAllPeerPairsFromCaptures(
 		rules := capture.PacketFilterRules
 
 		// Build an IPSet of all SrcIPs.
-		var srcBuilder netipx.IPSetBuilder
+		var srcBuilder netipz.IPSetBuilder
 
 		for _, rule := range rules {
 			for _, srcIP := range rule.SrcIPs {
@@ -1093,7 +1093,7 @@ func TestRoutesCompatReduceRoutes(t *testing.T) {
 					}
 
 					// Build SrcIPs set from THIS rule only.
-					var srcBuilder netipx.IPSetBuilder
+					var srcBuilder netipz.IPSetBuilder
 
 					for _, srcIP := range rule.SrcIPs {
 						if srcIP == "*" {
@@ -1103,7 +1103,7 @@ func TestRoutesCompatReduceRoutes(t *testing.T) {
 						// SrcIPs can be CIDR prefixes, bare IPs, or
 						// dash-separated IP ranges (e.g. "100.115.94.0-100.127.255.255").
 						if strings.Contains(srcIP, "-") {
-							ipRange, rangeErr := netipx.ParseIPRange(srcIP)
+							ipRange, rangeErr := netipz.ParseIPRange(srcIP)
 							require.NoErrorf(
 								t,
 								rangeErr,
@@ -1398,7 +1398,7 @@ func TestRoutesCompatNoPeersBeyondCaptures(t *testing.T) {
 
 				rules := capture.PacketFilterRules
 
-				var dstBuilder netipx.IPSetBuilder
+				var dstBuilder netipz.IPSetBuilder
 
 				for _, rule := range rules {
 					for _, dp := range rule.DstPorts {

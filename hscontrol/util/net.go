@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"sync"
 
-	"go4.org/netipx"
+	"github.com/oschwald/netipz"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/types/views"
 )
@@ -41,10 +41,10 @@ func MustStringsToPrefixes(strings []string) []netip.Prefix {
 	return prefixes
 }
 
-// TheInternet returns the [netipx.IPSet] for the Internet.
+// TheInternet returns the [netipz.IPSet] for the Internet.
 // https://www.youtube.com/watch?v=iDbyYGrswtg
-var TheInternet = sync.OnceValue(func() *netipx.IPSet {
-	var internetBuilder netipx.IPSetBuilder
+var TheInternet = sync.OnceValue(func() *netipz.IPSet {
+	var internetBuilder netipz.IPSetBuilder
 	internetBuilder.AddPrefix(netip.MustParsePrefix("2000::/3"))
 	internetBuilder.AddPrefix(tsaddr.AllIPv4())
 
@@ -70,13 +70,13 @@ var TheInternet = sync.OnceValue(func() *netipx.IPSet {
 
 // HasInternetDestination reports whether set contains any address in [TheInternet].
 // Exit routes provide a path; packet filters still restrict the permitted traffic.
-func HasInternetDestination(set *netipx.IPSet) bool {
+func HasInternetDestination(set *netipz.IPSet) bool {
 	return set.Overlaps(TheInternet())
 }
 
 // IPSetSubsetOf reports whether every prefix of candidate is contained in
 // container. A nil candidate or container returns false.
-func IPSetSubsetOf(candidate, container *netipx.IPSet) bool {
+func IPSetSubsetOf(candidate, container *netipz.IPSet) bool {
 	if candidate == nil || container == nil {
 		return false
 	}

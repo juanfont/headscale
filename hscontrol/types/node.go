@@ -18,8 +18,8 @@ import (
 	"github.com/juanfont/headscale/hscontrol/policy/matcher"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/juanfont/headscale/hscontrol/util/zlog/zf"
+	"github.com/oschwald/netipz"
 	"github.com/rs/zerolog"
-	"go4.org/netipx"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/tailcfg/nodecap"
@@ -444,15 +444,15 @@ func (node *Node) IPsAsString() []string {
 	return ret
 }
 
-func (node *Node) InIPSet(set *netipx.IPSet) bool {
+func (node *Node) InIPSet(set *netipz.IPSet) bool {
 	return slices.ContainsFunc(node.IPs(), set.Contains)
 }
 
 // AppendToIPSet adds all IP addresses of the node to the given
-// [netipx.IPSetBuilder]. For identity-based aliases (tags, users,
+// [netipz.IPSetBuilder]. For identity-based aliases (tags, users,
 // groups, autogroups), both IPv4 and IPv6 must be included to
 // match Tailscale's behavior in the [tailcfg.FilterRule] wire format.
-func (node *Node) AppendToIPSet(build *netipx.IPSetBuilder) {
+func (node *Node) AppendToIPSet(build *netipz.IPSetBuilder) {
 	if node.IPv4 != nil {
 		build.Add(*node.IPv4)
 	}
@@ -463,12 +463,12 @@ func (node *Node) AppendToIPSet(build *netipx.IPSetBuilder) {
 }
 
 // RouteRanges returns sorted, disjoint ranges covering valid route prefixes.
-func RouteRanges(prefixes []netip.Prefix) []netipx.IPRange {
+func RouteRanges(prefixes []netip.Prefix) []netipz.IPRange {
 	if len(prefixes) == 0 {
 		return nil
 	}
 
-	var builder netipx.IPSetBuilder
+	var builder netipz.IPSetBuilder
 
 	for _, prefix := range prefixes {
 		if prefix.IsValid() {
@@ -507,7 +507,7 @@ func (node *Node) CanAccess(matchers []matcher.Match, node2 *Node) bool {
 func (node *Node) canAccess(
 	matchers []matcher.Match,
 	node2 *Node,
-	srcRoutes, dstRoutes []netipx.IPRange,
+	srcRoutes, dstRoutes []netipz.IPRange,
 	dstIsExit bool,
 ) bool {
 	src := node.IPs()
@@ -1071,7 +1071,7 @@ func (nv NodeView) IPs() []netip.Addr {
 	return nv.ж.IPs()
 }
 
-func (nv NodeView) InIPSet(set *netipx.IPSet) bool {
+func (nv NodeView) InIPSet(set *netipz.IPSet) bool {
 	if !nv.Valid() {
 		return false
 	}
@@ -1093,7 +1093,7 @@ func (nv NodeView) CanAccess(matchers []matcher.Match, node2 NodeView) bool {
 func (nv NodeView) CanAccessWithRoutes(
 	matchers []matcher.Match,
 	node2 NodeView,
-	srcRoutes, dstRoutes []netipx.IPRange,
+	srcRoutes, dstRoutes []netipz.IPRange,
 	dstIsExit bool,
 ) bool {
 	if !nv.Valid() || !node2.Valid() {
@@ -1157,7 +1157,7 @@ func (nv NodeView) AllApprovedRoutes() []netip.Prefix {
 	return nv.ж.AllApprovedRoutes()
 }
 
-func (nv NodeView) AppendToIPSet(build *netipx.IPSetBuilder) {
+func (nv NodeView) AppendToIPSet(build *netipz.IPSetBuilder) {
 	if !nv.Valid() {
 		return
 	}

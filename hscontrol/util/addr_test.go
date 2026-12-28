@@ -5,12 +5,12 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	"go4.org/netipx"
+	"github.com/oschwald/netipz"
 )
 
 func Test_parseIPSet(t *testing.T) {
-	set := func(ips []string, prefixes []string) *netipx.IPSet {
-		var builder netipx.IPSetBuilder
+	set := func(ips []string, prefixes []string) *netipz.IPSet {
+		var builder netipz.IPSetBuilder
 
 		for _, ip := range ips {
 			builder.Add(netip.MustParseAddr(ip))
@@ -33,7 +33,7 @@ func Test_parseIPSet(t *testing.T) {
 	tests := []struct {
 		name    string
 		args    args
-		want    *netipx.IPSet
+		want    *netipz.IPSet
 		wantErr bool
 	}{
 		{
@@ -166,8 +166,8 @@ func TestParseIPRangeMatchesParseIPSet(t *testing.T) {
 
 		if diff := cmp.Diff(
 			set.Ranges(),
-			[]netipx.IPRange{r},
-			cmp.Comparer(func(a, b netipx.IPRange) bool { return a == b }),
+			[]netipz.IPRange{r},
+			cmp.Comparer(func(a, b netipz.IPRange) bool { return a == b }),
 		); diff != "" {
 			t.Errorf("%q: (-ParseIPSet +ParseIPRange):\n%s", arg, diff)
 		}

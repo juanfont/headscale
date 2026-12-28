@@ -8,8 +8,8 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/policy/matcher"
 	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/oschwald/netipz"
 	"github.com/stretchr/testify/require"
-	"go4.org/netipx"
 	"pgregory.net/rapid"
 	"tailscale.com/tailcfg"
 )
@@ -24,12 +24,12 @@ func TestRouteRanges(t *testing.T) {
 		netip.MustParsePrefix("10.0.0.1/32"),
 	}
 	before := slices.Clone(prefixes)
-	want := []netipx.IPRange{
-		netipx.IPRangeFrom(
+	want := []netipz.IPRange{
+		netipz.IPRangeFrom(
 			netip.MustParseAddr("10.0.0.0"),
 			netip.MustParseAddr("10.0.0.1"),
 		),
-		netipx.IPRangeFrom(
+		netipz.IPRangeFrom(
 			netip.MustParseAddr("2001:db8::1"),
 			netip.MustParseAddr("2001:db8::2"),
 		),

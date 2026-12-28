@@ -6,16 +6,16 @@ import (
 	"strings"
 
 	"github.com/juanfont/headscale/hscontrol/util"
-	"go4.org/netipx"
+	"github.com/oschwald/netipz"
 	"tailscale.com/tailcfg"
 )
 
 type Match struct {
-	srcs  *netipx.IPSet
-	dests *netipx.IPSet
+	srcs  *netipz.IPSet
+	dests *netipz.IPSet
 
-	srcRanges  []netipx.IPRange
-	destRanges []netipx.IPRange
+	srcRanges  []netipz.IPRange
+	destRanges []netipz.IPRange
 
 	// Kept apart because only port destinations carry traffic to an exit
 	// node; a capability to the internet changes who the exit node lists.
@@ -24,8 +24,8 @@ type Match struct {
 }
 
 // newMatch unions the port and capability destinations into one set.
-func newMatch(srcs, ports, caps *netipx.IPSet) Match {
-	var b netipx.IPSetBuilder
+func newMatch(srcs, ports, caps *netipz.IPSet) Match {
+	var b netipz.IPSetBuilder
 	b.AddSet(ports)
 	b.AddSet(caps)
 
@@ -83,8 +83,8 @@ func MatchFromFilterRule(rule tailcfg.FilterRule) Match {
 // MatchFromFilterRuleSrcs is [MatchFromFilterRule] for a rule whose SrcIPs
 // are already parsed as srcs, see [ParseSrcs]: rules sharing one source
 // list, such as a via grant's on every router, parse it once.
-func MatchFromFilterRuleSrcs(rule tailcfg.FilterRule, srcs *netipx.IPSet) Match {
-	var ports, caps netipx.IPSetBuilder
+func MatchFromFilterRuleSrcs(rule tailcfg.FilterRule, srcs *netipz.IPSet) Match {
+	var ports, caps netipz.IPSetBuilder
 
 	for _, dp := range rule.DstPorts {
 		set, _ := util.ParseIPSet(dp.IP, nil)
@@ -104,16 +104,16 @@ func MatchFromFilterRuleSrcs(rule tailcfg.FilterRule, srcs *netipx.IPSet) Match 
 }
 
 // ParseSrcs parses SrcIPs as [MatchFromFilterRule] does.
-func ParseSrcs(srcIPs []string) *netipx.IPSet {
+func ParseSrcs(srcIPs []string) *netipz.IPSet {
 	return buildIPSet(srcIPs)
 }
 
 // buildIPSet parses each string via [util.ParseIPSet] and unions the
-// results into a single [netipx.IPSet]. Unparseable entries are silently
+// results into a single [netipz.IPSet]. Unparseable entries are silently
 // dropped (fail-open): the result is narrower than the input described,
 // but never wider.
-func buildIPSet(addrs []string) *netipx.IPSet {
-	builder := new(netipx.IPSetBuilder)
+func buildIPSet(addrs []string) *netipz.IPSet {
+	builder := new(netipz.IPSetBuilder)
 
 	for _, addr := range addrs {
 		set, _ := util.ParseIPSet(addr, nil)
@@ -135,43 +135,43 @@ func (m *Match) DestsContainsIP(ips ...netip.Addr) bool {
 
 func (m *Match) SrcsOverlapsPrefixes(prefixes ...netip.Prefix) bool {
 	return slices.ContainsFunc(prefixes, func(prefix netip.Prefix) bool {
-		return overlaps(m.srcRanges, netipx.RangeOfPrefix(prefix))
+		return overlaps(m.srcRanges, netipz.RangeOfPrefix(prefix))
 	})
 }
 
 func (m *Match) DestsOverlapsPrefixes(prefixes ...netip.Prefix) bool {
 	return slices.ContainsFunc(prefixes, func(prefix netip.Prefix) bool {
-		return overlaps(m.destRanges, netipx.RangeOfPrefix(prefix))
+		return overlaps(m.destRanges, netipz.RangeOfPrefix(prefix))
 	})
 }
 
 // SrcsOverlapsRanges reports whether the sources overlap sorted, disjoint ranges.
-func (m *Match) SrcsOverlapsRanges(ranges []netipx.IPRange) bool {
+func (m *Match) SrcsOverlapsRanges(ranges []netipz.IPRange) bool {
 	return rangesOverlap(m.srcRanges, ranges)
 }
 
 // DestsOverlapsRanges reports whether the destinations overlap sorted, disjoint ranges.
-func (m *Match) DestsOverlapsRanges(ranges []netipx.IPRange) bool {
+func (m *Match) DestsOverlapsRanges(ranges []netipz.IPRange) bool {
 	return rangesOverlap(m.destRanges, ranges)
 }
 
-func rangesOverlap(a, b []netipx.IPRange) bool {
+func rangesOverlap(a, b []netipz.IPRange) bool {
 	if len(a) > len(b) {
 		a, b = b, a
 	}
 
-	return slices.ContainsFunc(a, func(r netipx.IPRange) bool {
+	return slices.ContainsFunc(a, func(r netipz.IPRange) bool {
 		return overlaps(b, r)
 	})
 }
 
-func overlaps(ranges []netipx.IPRange, r netipx.IPRange) bool {
+func overlaps(ranges []netipz.IPRange, r netipz.IPRange) bool {
 	if !r.IsValid() {
 		return false
 	}
 
 	i, _ := slices.BinarySearchFunc(ranges, r.From(),
-		func(x netipx.IPRange, a netip.Addr) int {
+		func(x netipz.IPRange, a netip.Addr) int {
 			return x.To().Compare(a)
 		})
 

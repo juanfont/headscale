@@ -11,7 +11,7 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
-	"go4.org/netipx"
+	"github.com/oschwald/netipz"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/views"
 )
@@ -638,7 +638,7 @@ func nodeTargets(
 ) [][]netip.Prefix {
 	var (
 		out  [][]netip.Prefix
-		rest netipx.IPSetBuilder
+		rest netipz.IPSetBuilder
 	)
 
 	for _, p := range dst.Prefixes() {
@@ -702,17 +702,17 @@ type testRuleDst struct {
 	ports tailcfg.PortRange
 }
 
-// testAddrs is the sorted, non-overlapping [netipx.IPSet.Ranges] of a set.
-type testAddrs []netipx.IPRange
+// testAddrs is the sorted, non-overlapping [netipz.IPSet.Ranges] of a set.
+type testAddrs []netipz.IPRange
 
-// overlapsPrefix is [netipx.IPSet.OverlapsPrefix] without walking the set.
+// overlapsPrefix is [netipz.IPSet.OverlapsPrefix] without walking the set.
 func (a testAddrs) overlapsPrefix(p netip.Prefix) bool {
-	r := netipx.RangeOfPrefix(p)
+	r := netipz.RangeOfPrefix(p)
 
 	// The first range that does not end before r is the only candidate:
 	// the ones after it start later still.
 	i, _ := slices.BinarySearchFunc(
-		a, r.From(), func(x netipx.IPRange, from netip.Addr) int {
+		a, r.From(), func(x netipz.IPRange, from netip.Addr) int {
 			return x.To().Compare(from)
 		},
 	)
@@ -729,7 +729,7 @@ func parseTestRules(filter []tailcfg.FilterRule) []testRule {
 	rules := make([]testRule, 0, len(filter))
 
 	for _, rule := range filter {
-		var srcs netipx.IPSetBuilder
+		var srcs netipz.IPSetBuilder
 
 		for _, raw := range rule.SrcIPs {
 			set, err := util.ParseIPSet(raw, nil)
@@ -740,7 +740,7 @@ func parseTestRules(filter []tailcfg.FilterRule) []testRule {
 			srcs.AddSet(set)
 		}
 
-		dsts := make(map[tailcfg.PortRange]*netipx.IPSetBuilder)
+		dsts := make(map[tailcfg.PortRange]*netipz.IPSetBuilder)
 
 		for _, dp := range rule.DstPorts {
 			set, err := util.ParseIPSet(dp.IP, nil)
@@ -749,7 +749,7 @@ func parseTestRules(filter []tailcfg.FilterRule) []testRule {
 			}
 
 			if dsts[dp.Ports] == nil {
-				dsts[dp.Ports] = new(netipx.IPSetBuilder)
+				dsts[dp.Ports] = new(netipz.IPSetBuilder)
 			}
 
 			dsts[dp.Ports].AddSet(set)
@@ -776,7 +776,7 @@ func parseTestRules(filter []tailcfg.FilterRule) []testRule {
 
 // buildTestAddrs returns the addresses added to b. The builder only fails on
 // invalid input, which [util.ParseIPSet] has already refused.
-func buildTestAddrs(b *netipx.IPSetBuilder) testAddrs {
+func buildTestAddrs(b *netipz.IPSetBuilder) testAddrs {
 	set, err := b.IPSet()
 	if err != nil {
 		return nil
@@ -932,7 +932,7 @@ func ValidatePolicy(
 func standIns(pol *Policy) (types.Users, types.Nodes) {
 	names := make(map[string]bool)
 
-	var free4, free6 netipx.IPSetBuilder
+	var free4, free6 netipz.IPSetBuilder
 
 	free4.AddPrefix(standInPrefix4)
 	free4.Remove(standInPrefix4.Addr())
@@ -1006,7 +1006,7 @@ func standIns(pol *Policy) (types.Users, types.Nodes) {
 
 // standInAddrs returns a function yielding the addresses of set in order,
 // then nil once they run out.
-func standInAddrs(set *netipx.IPSet) func() *netip.Addr {
+func standInAddrs(set *netipz.IPSet) func() *netip.Addr {
 	ranges := set.Ranges()
 
 	var next netip.Addr

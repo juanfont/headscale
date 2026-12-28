@@ -10,8 +10,8 @@ import (
 	"github.com/juanfont/headscale/hscontrol/policy/matcher"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/oschwald/netipz"
 	"github.com/rs/zerolog/log"
-	"go4.org/netipx"
 	"tailscale.com/tailcfg"
 	"tailscale.com/tailcfg/nodecap"
 	"tailscale.com/tailcfg/peercap"
@@ -106,7 +106,7 @@ type viaGrantData struct {
 	srcIPStrings         []string
 	// srcSet is srcIPStrings parsed once for the matchers of the grant's
 	// rules, which every router of the grant shares.
-	srcSet *netipx.IPSet
+	srcSet *netipz.IPSet
 	// keyPrefix and keys, by IPProto, build the merge keys of the grant's
 	// rules once, see [viaRuleKey].
 	keyPrefix string
@@ -813,8 +813,8 @@ func hasPerNodeGrants(grants []compiledGrant) bool {
 // resolved relay destinations (see [Policy.compileOtherDests]); the reversed
 // companion rule carries [tailcfg.PeerCapabilityRelayTarget] instead and is
 // intentionally skipped.
-func collectRelayTargetIPs(grants []compiledGrant) (*netipx.IPSet, error) {
-	var b netipx.IPSetBuilder
+func collectRelayTargetIPs(grants []compiledGrant) (*netipz.IPSet, error) {
+	var b netipz.IPSetBuilder
 
 	for i := range grants {
 		for _, rule := range grants[i].rules {
@@ -1153,11 +1153,11 @@ func sameUserSources(
 ) ([]ResolvedAddresses, ResolvedAddresses) {
 	var (
 		perSrc []ResolvedAddresses
-		all    netipx.IPSetBuilder
+		all    netipz.IPSetBuilder
 	)
 
 	for _, ips := range resolvedSrcs {
-		var named netipx.IPSetBuilder
+		var named netipz.IPSetBuilder
 
 		for _, n := range sameUserNodes {
 			if slices.ContainsFunc(n.IPs(), ips.Contains) {
