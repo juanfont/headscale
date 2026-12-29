@@ -461,6 +461,11 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 	}
 
 	user, userChange, err := a.createOrUpdateUserFromClaim(&claims)
+
+	// Sent before the error: a user stored before a later step failed is not
+	// sent again by a login that changes nothing.
+	a.h.Change(userChange)
+
 	if err != nil {
 		httpUserError(writer, NewHTTPError(
 			http.StatusInternalServerError,
@@ -470,8 +475,6 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 
 		return
 	}
-
-	a.h.Change(userChange)
 
 	a.beginConfirmation(
 		writer,
@@ -794,7 +797,7 @@ func (a *AuthProviderOIDC) createOrUpdateUserFromClaim(
 	if newUser {
 		user, c, err = a.h.state.CreateUser(*user)
 		if err != nil {
-			return nil, change.Change{}, fmt.Errorf("creating user: %w", err)
+			return nil, c, fmt.Errorf("creating user: %w", err)
 		}
 	} else {
 		_, c, err = a.h.state.UpdateUser(
@@ -804,8 +807,9 @@ func (a *AuthProviderOIDC) createOrUpdateUserFromClaim(
 				return nil
 			},
 		)
+		// An error after the commit comes with the change for the stored user.
 		if err != nil {
-			return nil, change.Change{}, fmt.Errorf("updating user: %w", err)
+			return nil, c, fmt.Errorf("updating user: %w", err)
 		}
 	}
 

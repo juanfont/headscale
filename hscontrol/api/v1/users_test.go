@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -36,7 +37,8 @@ func (f *failSetUsers) SetUsers(users []types.User) (bool, bool, error) {
 
 // TestRenameUserRefreshFails: /api/v1 answers a rename whose refresh of the
 // policy failed after the commit with 500, as it always has, while /api/v0
-// answers what was stored.
+// answers what was stored. The peers still get the new name: a second rename
+// to it changes nothing, so would not send it.
 func TestRenameUserRefreshFails(t *testing.T) {
 	cfg := config.Default()
 	cfg.Database.Type = types.DatabaseSqlite
@@ -51,10 +53,20 @@ func TestRenameUserRefreshFails(t *testing.T) {
 	key, _, err := st.CreateAPIKey(nil)
 	require.NoError(t, err)
 
+	var sent []change.Change
+
 	router := chi.NewMux()
-	NewAPI(router, Backend{State: st, Change: func(...change.Change) {}, Cfg: &cfg})
+	NewAPI(router, Backend{
+		State:  st,
+		Change: func(cs ...change.Change) { sent = append(sent, cs...) },
+		Cfg:    &cfg,
+	})
 
 	alice := st.CreateUserForTest("alice")
+
+	node := st.CreateNodeForTest(alice)
+	node.User = alice
+	st.PutNodeInStoreForTest(*node)
 
 	f := &failSetUsers{}
 	f.fail.Store(1)
@@ -79,4 +91,12 @@ func TestRenameUserRefreshFails(t *testing.T) {
 	stored, err := st.GetUserByID(types.UserID(alice.ID))
 	require.NoError(t, err)
 	require.Equal(t, "alicia", stored.Name, "the rename committed")
+
+	require.True(
+		t,
+		slices.ContainsFunc(sent, func(c change.Change) bool {
+			return !c.IsEmpty()
+		}),
+		"the peers were not sent the new name",
+	)
 }

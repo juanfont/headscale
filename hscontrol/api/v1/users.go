@@ -89,11 +89,11 @@ func registerUsers(api huma.API, b Backend) {
 			Email:         in.Body.Email,
 			ProfilePicURL: in.Body.PictureURL,
 		})
+		b.Change(policyChanged)
+
 		if err != nil {
 			return nil, mapError("creating user", err)
 		}
-
-		b.Change(policyChanged)
 
 		out := &userOutput{}
 		out.Body.User = userFromView(user.View())
@@ -121,11 +121,13 @@ func registerUsers(api huma.API, b Backend) {
 		}
 
 		newUser, c, err := b.State.RenameUser(types.UserID(oldUser.ID), in.NewName)
+
+		// A rename stored before the policy refresh failed still reaches peers.
+		b.Change(c)
+
 		if err != nil {
 			return nil, mapError("renaming user", err)
 		}
-
-		b.Change(c)
 
 		out := &userOutput{}
 		out.Body.User = userFromView(newUser.View())

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,6 +23,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/hashicorp/golang-lru/v2/expirable"
 	apiv0 "github.com/juanfont/headscale/hscontrol/api/headscale/v0"
+	"github.com/juanfont/headscale/hscontrol/policy"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oauth2-proxy/mockoidc"
@@ -3136,4 +3138,60 @@ func TestOIDCConfirmWhoseBrowserLeft(t *testing.T) {
 			require.True(t, ok, "the request still waits")
 		})
 	}
+}
+
+// failSetUsersOnce fails the next SetUsers after fail is set.
+type failSetUsersOnce struct {
+	policy.PolicyManager
+
+	fail atomic.Bool
+}
+
+func (f *failSetUsersOnce) SetUsers(users []types.User) (bool, bool, error) {
+	if f.fail.CompareAndSwap(true, false) {
+		return false, false, errSetUsersFails
+	}
+
+	return f.PolicyManager.SetUsers(users)
+}
+
+var errSetUsersFails = errors.New("the policy fails to take the users")
+
+// TestOIDCLoginUserUpdateRefreshFails: a login that stores a new display name
+// sends it to the peers although the policy refresh after the commit failed;
+// the next login with the same claims changes nothing, so would not send it.
+func TestOIDCLoginUserUpdateRefreshFails(t *testing.T) {
+	app := createTestApp(t)
+	provider := &AuthProviderOIDC{h: app, cfg: &types.OIDCConfig{}}
+	claims := &types.OIDCClaims{
+		Iss: "https://idp.example.com", Sub: "alice", Username: "alice",
+		Name: "Alice",
+	}
+
+	user, _, err := provider.createOrUpdateUserFromClaim(claims)
+	require.NoError(t, err)
+
+	node := app.state.CreateNodeForTest(user)
+	node.User = user
+	app.state.PutNodeInStoreForTest(*node)
+
+	f := &failSetUsersOnce{}
+
+	app.state.WrapPolicyManagerForTest(
+		func(pm policy.PolicyManager) policy.PolicyManager {
+			f.PolicyManager = pm
+
+			return f
+		},
+	)
+	f.fail.Store(true)
+
+	claims.Name = "Alice Liddell"
+	_, c, err := provider.createOrUpdateUserFromClaim(claims)
+	require.Error(t, err)
+	assert.False(t, c.IsEmpty(), "the peers were not sent the new name")
+
+	stored, err := app.state.GetUserByID(types.UserID(user.ID))
+	require.NoError(t, err)
+	require.Equal(t, "Alice Liddell", stored.DisplayName, "the update committed")
 }
