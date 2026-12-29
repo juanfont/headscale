@@ -170,8 +170,8 @@ previous DERP map. A skipped file also skips what it removes: a region it sets t
     The same in a `.json` or `.hujson` file is `{"HomeParams": {"RegionScore": {"999": 0.5, "1": 2}}}`.
 
     A score biases the choice, it does not pin it: a client keeps its home region unless another one is clearly faster
-    after scaling. Connected clients keep a score that is removed from the file until they reconnect; set it to `1`
-    instead to reset it.
+    after scaling. A score removed from the file is sent as `1` until Headscale restarts, so connected clients drop it
+    as well.
 
 Independent of the custom DERP map, you may choose to [enable the embedded DERP server and have it automatically added
 to the custom DERP map](#enable-embedded-derp).

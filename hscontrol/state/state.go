@@ -790,8 +790,52 @@ func (s *State) SetDERPMap(dm *tailcfg.DERPMap) {
 	s.derpMu.Lock()
 	defer s.derpMu.Unlock()
 
-	s.configDERPMap = dm
-	s.derpMap.Store(derp.ApplyPolicy(dm, s.polMan.DERPMap()))
+	s.configDERPMap = neutralRemovedScores(s.configDERPMap, dm)
+	s.derpMap.Store(derp.ApplyPolicy(s.configDERPMap, s.polMan.DERPMap()))
+}
+
+// neutralRemovedScores returns next with the neutral score, 1.0, for each region that
+// prev scores and next does not. A client takes a DERP map without a score as no change
+// to it, so a removed score would stay with every streaming client until it
+// reconnects. The neutral score stays in later maps, for a client that missed one.
+func neutralRemovedScores(prev, next *tailcfg.DERPMap) *tailcfg.DERPMap {
+	if prev == nil || prev.HomeParams == nil || next == nil {
+		return next
+	}
+
+	var scores map[tailcfg.DERPRegionID]float64
+	if next.HomeParams != nil {
+		scores = maps.Clone(next.HomeParams.RegionScore)
+	}
+
+	added := false
+
+	for id := range prev.HomeParams.RegionScore {
+		if _, ok := scores[id]; !ok {
+			if scores == nil {
+				scores = map[tailcfg.DERPRegionID]float64{}
+			}
+
+			scores[id] = 1
+			added = true
+		}
+	}
+
+	if !added {
+		return next
+	}
+
+	var hp tailcfg.DERPHomeParams
+	if next.HomeParams != nil {
+		hp = *next.HomeParams
+	}
+
+	hp.RegionScore = scores
+
+	out := *next
+	out.HomeParams = &hp
+
+	return &out
 }
 
 // applyPolicyDERPMap applies the current policy's derpMap to the configured
