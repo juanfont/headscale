@@ -1,11 +1,9 @@
 package db
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"net/netip"
-	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -39,6 +37,64 @@ func preloadNode(tx *gorm.DB) *gorm.DB {
 		Preload("User")
 }
 
+// listNodes returns the nodes tx selects as [preloadNode] loads them, in ID
+// order. A preload binds an ID for each node, and a database refuses a
+// statement that binds too many; here the keys come by a subquery, and all users.
+func listNodes(tx *gorm.DB) (types.Nodes, error) {
+	fresh := tx.Session(&gorm.Session{NewDB: true})
+	tx = tx.Model(&types.Node{}).Session(&gorm.Session{})
+
+	var (
+		nodes = types.Nodes{}
+		keys  []*types.Credential
+		users []*types.User
+	)
+
+	err := tx.Order("id").Find(&nodes).Error
+	if err != nil {
+		return nil, err
+	}
+
+	err = fresh.
+		Where("kind = ?", types.CredentialPreAuthKey).
+		Where("id IN (?)", tx.Select("auth_key_id")).
+		Find(&keys).Error
+	if err != nil {
+		return nil, err
+	}
+
+	err = fresh.Find(&users).Error
+	if err != nil {
+		return nil, err
+	}
+
+	userByID := make(map[uint]*types.User, len(users))
+	for _, u := range users {
+		userByID[u.ID] = u
+	}
+
+	keyByID := make(map[uint64]*types.Credential, len(keys))
+	for _, k := range keys {
+		if k.UserID != nil {
+			k.User = userByID[*k.UserID]
+		}
+
+		keyByID[k.ID] = k
+	}
+
+	for _, n := range nodes {
+		if n.UserID != nil {
+			n.User = userByID[*n.UserID]
+		}
+
+		if n.AuthKeyID != nil {
+			n.AuthKey = keyByID[*n.AuthKeyID]
+		}
+	}
+
+	return nodes, nil
+}
+
 var (
 	ErrNodeNotFound                  = errors.New("node not found")
 	ErrNodeRouteIsNotAvailable       = errors.New("route is not available on node")
@@ -66,18 +122,7 @@ func ListPeers(
 	nodeID types.NodeID,
 	peerIDs ...types.NodeID,
 ) (types.Nodes, error) {
-	nodes := types.Nodes{}
-
-	err := preloadNode(tx).
-		Where("id <> ?", nodeID).
-		Where(peerIDs).Find(&nodes).Error
-	if err != nil {
-		return types.Nodes{}, err
-	}
-
-	slices.SortFunc(nodes, func(a, b *types.Node) int { return cmp.Compare(a.ID, b.ID) })
-
-	return nodes, nil
+	return listNodes(tx.Where("id <> ?", nodeID).Where(peerIDs))
 }
 
 // ListNodes queries the database for either all nodes if no parameters are given
@@ -89,15 +134,7 @@ func (hsdb *HSDatabase) ListNodes(nodeIDs ...types.NodeID) (types.Nodes, error) 
 // ListNodes queries the database for either all nodes if no parameters are given
 // or for the given nodes if at least one node ID is given as parameter.
 func ListNodes(tx *gorm.DB, nodeIDs ...types.NodeID) (types.Nodes, error) {
-	nodes := types.Nodes{}
-
-	err := preloadNode(tx).
-		Where(nodeIDs).Find(&nodes).Error
-	if err != nil {
-		return nil, err
-	}
-
-	return nodes, nil
+	return listNodes(tx.Where(nodeIDs))
 }
 
 func (hsdb *HSDatabase) ListEphemeralNodes() (types.Nodes, error) {

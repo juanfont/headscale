@@ -218,8 +218,10 @@ func (hsdb *HSDatabase) ListPreAuthKeys() ([]types.PreAuthKey, error) {
 func ListPreAuthKeys(tx *gorm.DB) ([]types.PreAuthKey, error) {
 	var creds []types.Credential
 
-	err := tx.Preload("User").
+	// A preload binds an ID for each user; see [listNodes].
+	err := tx.Joins("User").
 		Where("kind = ?", types.CredentialPreAuthKey).
+		Order("credentials.id").
 		Find(&creds).Error
 	if err != nil {
 		return nil, err
