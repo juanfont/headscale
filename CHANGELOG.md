@@ -30,6 +30,7 @@ It also has many breaking changes: the command line is new, the configuration is
 **Fixed since 0.30.0-alpha.1**
 
 - `/admin` now returns `404` when `node.device_approval` is disabled. [#3899](https://github.com/juanfont/headscale/pull/3899)
+- OIDC `allowed_domains` matches email domains in any case. [#3919](https://github.com/juanfont/headscale/pull/3919)
 
 ### Upgrade checklist
 
