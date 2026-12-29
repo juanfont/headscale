@@ -1952,57 +1952,108 @@ func (pm *PolicyManager) UndefinedTag(tags []string) (string, bool) {
 	return "", false
 }
 
+// compiledForLocked reports whether the compile knows node with its owner and
+// addresses.
+func (pm *PolicyManager) compiledForLocked(node types.NodeView) bool {
+	held, ok := pm.nodesByID[node.ID()]
+
+	return ok && held.TypedUserID() == node.TypedUserID() &&
+		views.SliceEqual(held.Tags(), node.Tags()) &&
+		slices.Equal(held.IPs(), node.IPs())
+}
+
+// usersWithLocked is the users of the compile, with user if it knows none of
+// that ID: a login may just have created it. Of one it knows, a login holds the
+// copy that it read as it began.
+func (pm *PolicyManager) usersWithLocked(user types.UserView) []types.User {
+	if !user.Valid() || slices.ContainsFunc(
+		pm.users,
+		func(u types.User) bool { return u.ID == user.ID() },
+	) {
+		return pm.users
+	}
+
+	return append(slices.Clone(pm.users), *user.AsStruct())
+}
+
 func (pm *PolicyManager) NodeCanApproveRoute(
 	node types.NodeView,
 	route netip.Prefix,
 ) bool {
+	return pm.RouteApprover(node)(route)
+}
+
+// RouteApprover returns a check of the routes that node may approve. It
+// resolves the autoApprovers at most once for the node, so a node that
+// announces many routes costs one resolve, not one per route.
+func (pm *PolicyManager) RouteApprover(node types.NodeView) func(netip.Prefix) bool {
 	if pm == nil {
-		return false
+		return func(netip.Prefix) bool { return false }
 	}
 
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
 
-	// If the route to-be-approved is an exit route, then we need to check
-	// if the node is in allowed to approve it. This is treated differently
-	// than the auto-approvers, as the auto-approvers are not allowed to
-	// approve the whole /0 range.
-	// However, an auto approver might be /0, meaning that they can approve
-	// all routes available, just not exit nodes.
-	if tsaddr.IsExitRoute(route) {
-		if pm.exitSet == nil {
-			return false
-		}
+	// A compile replaces these maps, never changes them, so the check may
+	// read them after the lock is gone.
+	autoMap, exitSet := pm.autoApproveMap, pm.exitSet
 
-		return slices.ContainsFunc(node.IPs(), pm.exitSet.Contains)
-	}
+	// A node as a write is about to make it has an owner that the compile
+	// does not know yet: it is judged by itself.
+	if !pm.compiledForLocked(node) {
+		var err error
 
-	// The fast path is that a node requests to approve a prefix
-	// where there is an exact entry, e.g. 10.0.0.0/8, then
-	// check and return quickly
-	if approvers, ok := pm.autoApproveMap[route]; ok {
-		canApprove := slices.ContainsFunc(node.IPs(), approvers.Contains)
-		if canApprove {
-			return true
+		autoMap, exitSet, err = resolveAutoApprovers(
+			pm.pol,
+			pm.usersWithLocked(node.User()),
+			views.SliceOf([]types.NodeView{node}),
+		)
+		if err != nil {
+			return func(netip.Prefix) bool { return false }
 		}
 	}
 
-	// The slow path is that the node tries to approve
-	// 10.0.10.0/24, which is a part of 10.0.0.0/8, then we
-	// cannot just lookup in the prefix map and have to check
-	// if there is a "parent" prefix available.
-	for prefix, approveAddrs := range pm.autoApproveMap {
-		// Check if prefix is larger (so containing) and then overlaps
-		// the route to see if the node can approve a subset of an autoapprover
-		if prefix.Bits() <= route.Bits() && prefix.Overlaps(route) {
-			canApprove := slices.ContainsFunc(node.IPs(), approveAddrs.Contains)
-			if canApprove {
+	ips := node.IPs()
+
+	return func(route netip.Prefix) bool {
+		// If the route to-be-approved is an exit route, then we need to check
+		// if the node is in allowed to approve it. This is treated differently
+		// than the auto-approvers, as the auto-approvers are not allowed to
+		// approve the whole /0 range.
+		// However, an auto approver might be /0, meaning that they can approve
+		// all routes available, just not exit nodes.
+		if tsaddr.IsExitRoute(route) {
+			if exitSet == nil {
+				return false
+			}
+
+			return slices.ContainsFunc(ips, exitSet.Contains)
+		}
+
+		// The fast path is that a node requests to approve a prefix
+		// where there is an exact entry, e.g. 10.0.0.0/8, then
+		// check and return quickly
+		if approvers, ok := autoMap[route]; ok {
+			if slices.ContainsFunc(ips, approvers.Contains) {
 				return true
 			}
 		}
-	}
 
-	return false
+		// The slow path is that the node tries to approve
+		// 10.0.10.0/24, which is a part of 10.0.0.0/8, then we
+		// cannot just lookup in the prefix map and have to check
+		// if there is a "parent" prefix available.
+		for prefix, approveAddrs := range autoMap {
+			// Check if prefix is larger (so containing) and then overlaps
+			// the route to see if the node can approve a subset of an autoapprover
+			if prefix.Bits() <= route.Bits() && prefix.Overlaps(route) &&
+				slices.ContainsFunc(ips, approveAddrs.Contains) {
+				return true
+			}
+		}
+
+		return false
+	}
 }
 
 // SetRouterSession installs the session check used by the via election: when
