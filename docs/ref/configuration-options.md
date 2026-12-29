@@ -603,7 +603,7 @@ Makes each new device wait for an administrator's approval before it joins the t
 - **Default:** `0s`
 - **Env:** `HEADSCALE_NODE_EXPIRY`
 
-The key expiry given to a node that registers without one, whatever the method (auth key, CLI, web, OIDC). An expiry the client asks for, [`oidc.use_expiry_from_token`](#oidc.use_expiry_from_token) and an admin's `headscale nodes expire` still apply. A tagged node registers with key expiry turned off and keeps this time for when it is turned on. Zero or negative disables the default.
+The key expiry given to a node that registers without one, whatever the method (auth key, CLI, web, OIDC), and the latest expiry a client can ask for at login: a later one is cut to it. [`oidc.use_expiry_from_token`](#oidc.use_expiry_from_token) and an admin's `headscale nodes expire` still apply. A tagged node registers with key expiry turned off and keeps this time for when it is turned on. Zero or negative disables the default and the cut.
 
 === "YAML"
 
