@@ -315,6 +315,12 @@ func (v NodeView) ActiveSessions() int { return v.ж.ActiveSessions }
 // and Disconnect logs it. Runtime-only.
 func (v NodeView) SessionEpoch() uint64 { return v.ж.SessionEpoch }
 
+// ReportsAs is the node key under which the client last sent an update of
+// its own, apart from its map stream. While it is the current one, what
+// the client's streams report is not stored; see
+// [State.UpdateNodeFromMapRequest]. Runtime-only.
+func (v NodeView) ReportsAs() key.NodePublic { return v.ж.ReportsAs }
+
 // SessionStart is when the node's current run of control sessions
 // began: [State.Connect] sets it as the first of them opens, and an
 // overlapping reconnect keeps it. Primary election prefers the
@@ -364,6 +370,7 @@ var _NodeViewNeedsRegeneration = Node(struct {
 	Unhealthy          bool
 	ActiveSessions     int
 	SessionEpoch       uint64
+	ReportsAs          key.NodePublic
 	SessionStart       time.Time
 	CapVer             tailcfg.CapabilityVersion
 }{})

@@ -148,8 +148,12 @@ func (m *mapSession) serve() {
 	// current configuration.
 	//
 	// Process the [tailcfg.MapRequest] to update node state (endpoints, hostinfo, etc.)
-	c, err := m.h.state.UpdateNodeFromMapRequest(m.node.ID(), m.req)
+	c, err := m.h.state.UpdateNodeFromMapRequest(m.ctx, m.node.ID(), m.req)
 	m.h.Change(c)
+
+	if errors.Is(err, context.Canceled) {
+		return // nobody is there to answer
+	}
 
 	if err != nil {
 		httpError(m.w, err)
@@ -287,9 +291,13 @@ func (m *mapSession) serveLongPoll() {
 	// [types.NodeView.SubnetRoutes] calculates the intersection of announced and approved routes. If we
 	// call [state.State.Connect] first, [types.NodeView.SubnetRoutes] returns empty (no announced routes yet), causing
 	// the node to be incorrectly removed from AvailableRoutes.
-	mapReqChange, err := m.h.state.UpdateNodeFromMapRequest(m.node.ID(), m.req)
+	mapReqChange, err := m.h.state.UpdateNodeFromMapRequest(m.ctx, m.node.ID(), m.req)
 	if err != nil {
 		m.h.Change(mapReqChange)
+
+		if errors.Is(err, context.Canceled) {
+			return // nobody is there to answer
+		}
 
 		m.log.Error().
 			Caller().

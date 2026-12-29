@@ -1038,6 +1038,7 @@ func TestPeerCarriesOwnCapabilityVersion(t *testing.T) {
 		n := nodes[name]
 
 		ch, err := s.UpdateNodeFromMapRequest(
+			t.Context(),
 			n.ID,
 			tailcfg.MapRequest{Version: own[name], NodeKey: n.NodeKey},
 		)

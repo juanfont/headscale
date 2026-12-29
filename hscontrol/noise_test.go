@@ -2408,7 +2408,7 @@ func TestPollNetMapHandler_AcceptsClientReport(t *testing.T) {
 		"accepted Hostinfo must remain unchanged, including lists longer than 256 entries",
 	)
 
-	c, err := app.state.UpdateNodeFromMapRequest(node.ID, report)
+	c, err := app.state.UpdateNodeFromMapRequest(t.Context(), node.ID, report)
 	require.NoError(t, err)
 	assert.True(
 		t,

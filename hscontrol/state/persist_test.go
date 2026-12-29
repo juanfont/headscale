@@ -452,7 +452,7 @@ func TestSetLastControlAddressPersists(t *testing.T) {
 			require.True(t, ok)
 			assert.Equal(t, want, nv.LastControlAddress().Get())
 
-			_, err := s.UpdateNodeFromMapRequest(nodeID, tailcfg.MapRequest{
+			_, err := s.UpdateNodeFromMapRequest(t.Context(), nodeID, tailcfg.MapRequest{
 				NodeKey:  nv.NodeKey(),
 				Hostinfo: &tailcfg.Hostinfo{Hostname: "updated-after-control-address"},
 			})
@@ -1701,7 +1701,7 @@ func TestFailedPersistPolicyChangeSurvivesDroppedChange(t *testing.T) {
 	require.True(t, ok)
 
 	// The map request's change is dropped, as when its initial map fails.
-	_, err = s.UpdateNodeFromMapRequest(nodeID, tailcfg.MapRequest{
+	_, err = s.UpdateNodeFromMapRequest(t.Context(), nodeID, tailcfg.MapRequest{
 		NodeKey:  nv.NodeKey(),
 		DiscoKey: nv.DiscoKey(),
 		Hostinfo: &tailcfg.Hostinfo{Hostname: nv.Hostname()},
@@ -2325,11 +2325,15 @@ func TestNodeNameReplayCompat(t *testing.T) {
 					n.hostinfo.Hostname = a.Hostname
 				}
 
-				_, err := s.UpdateNodeFromMapRequest(n.id, tailcfg.MapRequest{
-					NodeKey:  n.nodeKey,
-					DiscoKey: key.NewDisco().Public(),
-					Hostinfo: n.hostinfo.Clone(),
-				})
+				_, err := s.UpdateNodeFromMapRequest(
+					t.Context(),
+					n.id,
+					tailcfg.MapRequest{
+						NodeKey:  n.nodeKey,
+						DiscoKey: key.NewDisco().Public(),
+						Hostinfo: n.hostinfo.Clone(),
+					},
+				)
 				require.NoError(t, err, "%s: %s %s", step.Name, a.Kind, a.Node)
 
 			case a.Kind == "retire", a.Kind == "api" && a.Method == http.MethodDelete:
@@ -3124,7 +3128,7 @@ func TestNewStateBoundsStoredClientReport(t *testing.T) {
 			assert.Equal(t, tt.wantEndpoints, nv.Endpoints().AsSlice())
 			assert.Equal(t, tt.wantRoutes, nv.Hostinfo().RoutableIPs().AsSlice())
 
-			c, err := s.UpdateNodeFromMapRequest(node.ID, tailcfg.MapRequest{
+			c, err := s.UpdateNodeFromMapRequest(t.Context(), node.ID, tailcfg.MapRequest{
 				NodeKey: nv.NodeKey(), DiscoKey: key.NewDisco().Public(),
 			})
 			require.NoError(t, err)
@@ -3280,7 +3284,7 @@ func TestBootKeepsHostinfoTheMapPathStored(t *testing.T) {
 		}
 		require.NoError(t, types.ValidateHostinfo(req.Hostinfo))
 
-		_, err := s.UpdateNodeFromMapRequest(nodeID, req)
+		_, err := s.UpdateNodeFromMapRequest(t.Context(), nodeID, req)
 		require.NoError(t, err)
 	}
 
@@ -3377,7 +3381,7 @@ func TestReauthRejectsOversizedMergedHostinfo(t *testing.T) {
 
 	hi.OSVersion = strings.Repeat("v", types.MaxHostinfoSize-len(encoded)+1)
 	require.NoError(t, types.ValidateHostinfo(hi))
-	_, err = s.UpdateNodeFromMapRequest(nodeID, tailcfg.MapRequest{
+	_, err = s.UpdateNodeFromMapRequest(t.Context(), nodeID, tailcfg.MapRequest{
 		NodeKey: node.NodeKey(), DiscoKey: node.DiscoKey(), Hostinfo: hi,
 	})
 	require.NoError(t, err)
@@ -5271,6 +5275,7 @@ func TestLoginKeepsItsOwnerOverAProfileRefresh(t *testing.T) {
 
 					go func() {
 						_, err := s.UpdateNodeFromMapRequest(
+							t.Context(),
 							c.node.ID(),
 							tailcfg.MapRequest{
 								NodeKey:  old.NodeKey(),
