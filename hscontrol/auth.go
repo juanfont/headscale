@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/rs/zerolog/log"
@@ -579,7 +580,8 @@ func (h *Headscale) handleRegisterWithAuthKey(
 			}, nil
 		}
 
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, gorm.ErrRecordNotFound) ||
+			errors.Is(err, db.ErrPreAuthKeyFailedToParse) {
 			return nil, NewHTTPError(http.StatusUnauthorized, "invalid pre auth key", nil)
 		}
 
@@ -587,8 +589,10 @@ func (h *Headscale) handleRegisterWithAuthKey(
 			return nil, NewHTTPError(http.StatusUnauthorized, perr.Error(), nil)
 		}
 
-		// The client shows this text to the user as it is.
-		if errors.Is(err, state.ErrRequestedTagsInvalidOrNotPermitted) {
+		// The client shows this text to the user as it is. An admin ends an
+		// ambiguous ownership by removing a node.
+		if errors.Is(err, state.ErrRequestedTagsInvalidOrNotPermitted) ||
+			errors.Is(err, state.ErrAmbiguousNodeOwnership) {
 			return nil, NewHTTPError(http.StatusBadRequest, err.Error(), nil)
 		}
 

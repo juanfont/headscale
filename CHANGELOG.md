@@ -1056,6 +1056,7 @@ A policy must list the tag: add `"tag:tailsql": []` to `tagOwners`. Without it, 
 - Registrations and renames avoid extra DNS record names. Collision names fit 63 bytes. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Startup refuses a node that has no address, or whose address another node also holds. Peers got an ambiguous address. Give each node an unused address from the configured prefixes in the nodes table. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - Peers see a disconnected node as offline after 15 seconds, not 10. HA failover starts 5 seconds later. [#3649](https://github.com/juanfont/headscale/pull/3649)
+- A login that fails because of an error in Headscale, for example when the database is down, no longer shows the internal error text to the user. The Tailscale client tries again by itself, and the log of Headscale has the full error. [#3957](https://github.com/juanfont/headscale/pull/3957)
 
 #### Users and OIDC
 
