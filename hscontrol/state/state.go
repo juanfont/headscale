@@ -821,7 +821,7 @@ func (s *State) DERPMap() tailcfg.DERPMapView {
 // [State.CreateLocalUser], which checks its texts.
 func (s *State) CreateUser(user types.User) (*types.User, change.Change, error) {
 	s.userUpdateMu.Lock()
-	err := s.db.DB.Save(&user).Error
+	err := s.db.Write(func(tx *gorm.DB) error { return tx.Save(&user).Error })
 	s.userUpdateMu.Unlock()
 
 	if err != nil {
@@ -4563,8 +4563,12 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 		return siblings, nil
 	})
 	if err != nil {
-		// The row rolled back and the NodeStore never had the node.
-		s.ipAlloc.FreeIPs(nodeToRegister.IPs())
+		// The NodeStore never had the node, and its row is rolled back. If it
+		// may be there it holds its addresses, and a server does not start with
+		// two nodes of one address.
+		if !errors.Is(err, hsdb.ErrCommitUnknown) {
+			s.ipAlloc.FreeIPs(nodeToRegister.IPs())
+		}
 
 		return types.NodeView{}, err
 	}

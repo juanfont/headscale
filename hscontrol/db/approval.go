@@ -67,15 +67,17 @@ func DeviceApproved(tx *gorm.DB, machine key.MachinePublic) (bool, bool, error) 
 }
 
 // SetDeviceApproved writes the decision to every profile of the device
-// node id runs on, and returns the profiles it changed. The nodes of one
-// machine key are one device, whoever owns them.
+// node id runs on, and returns them all, none for a device that is gone. The
+// nodes of one machine key are one device, whoever owns them. A caller that
+// missed the outcome of an earlier write learns so of a profile that has the
+// decision already.
 func SetDeviceApproved(
 	tx *gorm.DB,
 	machine key.MachinePublic,
 	id types.NodeID,
 	approved bool,
 ) ([]types.NodeID, error) {
-	q := tx.Model(&types.Node{}).Where("approved <> ?", approved)
+	q := tx.Model(&types.Node{})
 
 	// An empty legacy key identifies no device.
 	if machine.IsZero() {
@@ -84,14 +86,14 @@ func SetDeviceApproved(
 		q = q.Where("machine_key = ?", machine.String())
 	}
 
-	var changed []types.NodeID
+	var profiles []types.NodeID
 
-	err := q.Session(&gorm.Session{}).Pluck("id", &changed).Error
-	if err != nil || len(changed) == 0 {
+	err := q.Session(&gorm.Session{}).Pluck("id", &profiles).Error
+	if err != nil || len(profiles) == 0 {
 		return nil, err
 	}
 
-	return changed, tx.Model(&types.Node{}).
-		Where("id IN ?", changed).
+	return profiles, tx.Model(&types.Node{}).
+		Where("id IN ? AND approved <> ?", profiles, approved).
 		Update("approved", approved).Error
 }

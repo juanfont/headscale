@@ -44,7 +44,9 @@ func (hsdb *HSDatabase) CreateAPIKey(
 		Expiration: expiration,
 	}
 
-	if err := hsdb.DB.Save(&cred).Error; err != nil { //nolint:noinlineerr
+	// Through Write, so a COMMIT without an answer is looked up.
+	err := hsdb.Write(func(tx *gorm.DB) error { return tx.Save(&cred).Error })
+	if err != nil {
 		return "", nil, fmt.Errorf("saving API key to database: %w", err)
 	}
 
