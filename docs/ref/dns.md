@@ -282,3 +282,26 @@ its own registration:
     ```
 
 The keys are valid for every domain in the account that has API access turned on.
+
+### TransIP
+
+1. Create a key pair in the TransIP [API settings](https://www.transip.nl/cp/account/api). Do not limit it to
+   whitelisted IP addresses. Note the private key.
+
+1. Add your TransIP username and the private key to the provider. If `dns.base_domain` is below the domain you have at
+   TransIP, set `dns.certificates.zone` to that domain:
+
+    ```yaml title="config.yaml"
+    dns:
+      base_domain: ts.example.com
+      certificates:
+        enabled: true
+        zone: example.com
+      challenge:
+        provider:
+          name: transip
+          login: "<username>"
+          private_key: "file:${CREDENTIALS_DIRECTORY}/transip-private-key"
+    ```
+
+The key gives access to the whole TransIP account. TransIP cannot limit it to a domain.

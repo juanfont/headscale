@@ -40,6 +40,7 @@ require (
 	github.com/libdns/porkbun v1.1.0
 	github.com/libdns/powerdns v0.1.4
 	github.com/libdns/rfc2136 v1.0.1
+	github.com/libdns/transip v1.3.3
 	github.com/mholt/acmez/v3 v3.1.7
 	github.com/miekg/dns v1.1.74
 	github.com/oapi-codegen/nullable v1.2.0
@@ -226,6 +227,8 @@ require (
 	github.com/opencontainers/runc v1.3.2 // indirect
 	github.com/ovh/go-ovh v1.10.0 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
+	github.com/pbergman/http-client-utils v0.3.0 // indirect
+	github.com/pbergman/libdns-provider v0.1.2 // indirect
 	github.com/peterbourgon/ff/v3 v3.4.0 // indirect
 	github.com/petermattis/goid v0.0.0-20260330135022-df67b199bc81 // indirect
 	github.com/pires/go-proxyproto v0.15.0 // indirect

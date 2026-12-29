@@ -3838,6 +3838,15 @@ dns:
 			wantErr: "digitalocean: missing auth_token",
 		},
 		{
+			name: "transip without private_key",
+			yaml: base + `  challenge:
+    provider:
+      name: transip
+      login: user
+`,
+			wantErr: "transip: missing private_key",
+		},
+		{
 			name: "gigahost without api_key",
 			yaml: base + `  challenge:
     provider:
