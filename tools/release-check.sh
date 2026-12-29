@@ -28,12 +28,25 @@ check_tag() {
     tip=$(git rev-parse --verify --quiet "refs/remotes/$branch") \
         || fail "$branch does not exist: push the release branch before the tag"
     [[ $tip == "$head" ]] \
-        || fail "HEAD is not the tip of $branch: fast-forward the release branch to it, or check the branch out"
+        || fail "HEAD is not the tip of $branch: bring the release branch to it, or check the branch out"
 
-    # Until X.Y.0 the release branch only follows main.
-    if [[ -n $pre || $patch == 0 ]]; then
-        git merge-base --is-ancestor "$head" "refs/remotes/$remote/main" \
-            || fail "HEAD is not on $remote/main: until $minor.0 the release branch only fast-forwards to main"
+    # The release branch starts on main, leaves it at a release and from then on
+    # holds every release of its minor.
+    local fork started='' left=''
+    fork=$(git merge-base "$head" "refs/remotes/$remote/main") \
+        || fail "HEAD shares no history with $remote/main"
+    for other in $(git tag --list "v$minor.*"); do
+        [[ $other == "$tag" ]] && continue
+        started=1
+        git merge-base --is-ancestor "$other" "$head" \
+            || fail "HEAD does not contain $other: the release branch lost a release"
+        git merge-base --is-ancestor "$fork" "$other" && left=1
+    done
+    if [[ -z $started ]]; then
+        [[ $fork == "$head" ]] \
+            || fail "HEAD is not on $remote/main: the first release of $minor starts from main"
+    elif [[ -z $left ]]; then
+        fail "HEAD holds commits of $remote/main newer than the last release: pick them, do not merge or fast-forward"
     fi
 
     docs=$(awk '/^  headscale:$/ { found = 1; next } found && /^    version:/ { print $2; exit }' mkdocs.yml)

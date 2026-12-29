@@ -1,5 +1,7 @@
 # CHANGELOG
 
+## 0.31.0 (202x-xx-xx)
+
 ## 0.30.0 (202x-xx-xx)
 
 **Minimum supported Tailscale client version: v1.86.0**
