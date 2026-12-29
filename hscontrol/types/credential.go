@@ -125,6 +125,11 @@ func secretAt(s string) (int, string) {
 // secretFronts is [SecretFronts], read once: every request is logged.
 var secretFronts = SecretFronts()
 
+// MakerGone is the CreatedByUserID of a pre-auth key whose maker was deleted: no
+// user has it. Such a key acts for nobody, where one that no user made acts for
+// the operator.
+const MakerGone uint = 0
+
 // Credential is the unified storage model for every authenticatable secret:
 // API keys, pre-auth keys, OAuth clients, and OAuth access tokens. Each row is
 // discriminated by [Credential.Kind]. Only a hash of the secret is stored:
@@ -169,8 +174,9 @@ type Credential struct {
 	CreatedByToken bool `gorm:"default:false"`
 
 	// CreatedByUserID is the user who made the credential, apart from UserID,
-	// which is the owner of a user's key. Nil when unknown: the credential is
-	// older than the column, or that user was deleted.
+	// which is the owner of a user's key. Nil when no user is known to have made
+	// it: it is older than the column, or was made over the socket. [MakerGone]
+	// for a pre-auth key whose maker was deleted.
 	CreatedByUserID *uint `gorm:"column:created_by_user_id"`
 
 	// FirstUsed is when a node first joined with a pre-auth key. Nil for a

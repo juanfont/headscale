@@ -1829,117 +1829,140 @@ func TestNodeRevision(t *testing.T) {
 	assert.Empty(t, NodeView{}.Revision())
 }
 
-func TestNodeClaimableBy(t *testing.T) {
-	const alice, bob = UserID(1), UserID(2)
+func TestNodeLoginUser(t *testing.T) {
+	const nobody, alice, bob = uint(0), uint(1), uint(2)
 
-	uid := func(id UserID) *uint { u := uint(id); return &u }
+	tags := []string{"tag:a"}
 
 	tests := []struct {
-		name   string
-		node   Node
-		claims []UserID
+		name string
+		node Node
+		want uint
 	}{
 		{
-			name: "legacy key names its owner",
-			node: Node{
-				Tags:           []string{"tag:a"},
-				RegisterMethod: util.RegisterMethodAuthKey,
-				AuthKey:        &Credential{UserID: uid(alice)},
+			"user-owned: its owner, whatever its key says",
+			Node{
+				UserID:          new(alice),
+				CreatedByUserID: new(bob),
+				AuthKey:         &Credential{UserID: new(bob)},
 			},
-			claims: []UserID{alice},
+			alice,
 		},
 		{
-			name: "v0 key for tags records its maker",
-			node: Node{
-				Tags:           []string{"tag:a"},
+			"user-owned without a user",
+			Node{CreatedByUserID: new(bob)},
+			nobody,
+		},
+		{
+			"tagged: who last logged it in, not whose key it holds",
+			Node{
+				Tags:            tags,
+				CreatedByUserID: new(alice),
+				RegisterMethod:  util.RegisterMethodAuthKey,
+				AuthKey:         &Credential{UserID: new(bob)},
+			},
+			alice,
+		},
+		{
+			"tagged, joined by login",
+			Node{
+				Tags:            tags,
+				CreatedByUserID: new(alice),
+				RegisterMethod:  util.RegisterMethodOIDC,
+			},
+			alice,
+		},
+		{
+			"older row: the owner of its key",
+			Node{
+				Tags:           tags,
 				RegisterMethod: util.RegisterMethodAuthKey,
 				AuthKey: &Credential{
-					Tags:            []string{"tag:a"},
-					CreatedByUserID: uid(alice),
+					UserID:          new(alice),
+					CreatedByUserID: new(bob),
 				},
 			},
-			claims: []UserID{alice},
+			alice,
 		},
 		{
-			name: "user's key another user made, node tagged later: the owner only",
-			node: Node{
-				Tags:           []string{"tag:a"},
+			"older row: a tagged key that names a user",
+			Node{
+				Tags:           tags,
 				RegisterMethod: util.RegisterMethodAuthKey,
 				AuthKey: &Credential{
-					UserID:          uid(alice),
-					CreatedByUserID: uid(bob),
+					UserID:          new(alice),
+					Tags:            tags,
+					CreatedByUserID: new(bob),
 				},
 			},
-			claims: []UserID{alice},
+			alice,
 		},
 		{
-			name: "legacy tagged key that names a user: that user, not the maker",
-			node: Node{
-				Tags:           []string{"tag:a"},
+			"older row: the maker of a key for tags",
+			Node{
+				Tags:           tags,
 				RegisterMethod: util.RegisterMethodAuthKey,
-				AuthKey: &Credential{
-					UserID:          uid(alice),
-					Tags:            []string{"tag:a"},
-					CreatedByUserID: uid(bob),
-				},
+				AuthKey:        &Credential{Tags: tags, CreatedByUserID: new(alice)},
 			},
-			claims: []UserID{alice},
+			alice,
 		},
 		{
-			name: "user's key whose owner was deleted, made by another user",
-			node: Node{
-				Tags:           []string{"tag:a"},
+			"older row: a user's key whose owner was deleted is not its maker's",
+			Node{
+				Tags:           tags,
 				RegisterMethod: util.RegisterMethodAuthKey,
-				AuthKey:        &Credential{CreatedByUserID: uid(bob)},
+				AuthKey:        &Credential{CreatedByUserID: new(bob)},
 			},
+			nobody,
 		},
 		{
-			name: "key for tags over the socket or by a token: no maker",
-			node: Node{
-				Tags:           []string{"tag:a"},
-				RegisterMethod: util.RegisterMethodAuthKey,
-				AuthKey:        &Credential{Tags: []string{"tag:a"}},
-			},
-		},
-		{
-			name: "key with no user",
-			node: Node{
-				Tags:           []string{"tag:a"},
-				RegisterMethod: util.RegisterMethodAuthKey,
-				AuthKey:        &Credential{},
-			},
-		},
-		{
-			name: "joined by login",
-			node: Node{
-				Tags:           []string{"tag:a"},
+			"older row: joined by login, the key left on it says nothing",
+			Node{
+				Tags:           tags,
 				RegisterMethod: util.RegisterMethodOIDC,
-				AuthKey:        &Credential{CreatedByUserID: uid(alice)},
+				AuthKey:        &Credential{UserID: new(alice), Tags: tags},
 			},
+			nobody,
 		},
 		{
-			name: "not tagged",
-			node: Node{
-				UserID:         uid(alice),
+			"an OAuth client's key is nobody's",
+			Node{
+				Tags:           tags,
 				RegisterMethod: util.RegisterMethodAuthKey,
-				AuthKey:        &Credential{CreatedByUserID: uid(alice)},
+				AuthKey: &Credential{
+					Tags:            tags,
+					CreatedByToken:  true,
+					CreatedByUserID: new(alice),
+				},
 			},
+			nobody,
+		},
+		{
+			"the operator's key is no user's",
+			Node{
+				Tags:           tags,
+				RegisterMethod: util.RegisterMethodAuthKey,
+				AuthKey:        &Credential{Tags: tags},
+			},
+			nobody,
+		},
+		{
+			"its key was deleted",
+			Node{Tags: tags, RegisterMethod: util.RegisterMethodAuthKey},
+			nobody,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, u := range []UserID{alice, bob} {
-				assert.Equal(
-					t,
-					slices.Contains(tt.claims, u),
-					tt.node.View().ClaimableBy(u),
-					"user %d",
-					u,
-				)
-			}
+			got, ok := tt.node.View().LoginUser()
+			assert.Equal(t, tt.want != nobody, ok)
+			assert.Equal(t, UserID(tt.want), got)
 		})
 	}
+
+	_, ok := NodeView{}.LoginUser()
+	assert.False(t, ok, "invalid view")
 }
 
 // The view shares Hostinfo with the NodeStore snapshot, so what callers get

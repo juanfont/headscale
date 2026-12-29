@@ -237,11 +237,7 @@ type Snapshot struct {
 
 	// calculated from nodesByID
 	nodesByNodeKey    map[key.NodePublic]types.NodeView
-	nodesByMachineKey map[key.MachinePublic]map[types.UserID]types.NodeView
-	// taggedByMachineKey holds every tagged node, by ID, of a machine that
-	// carries several, which nodesByMachineKey's single tagged slot cannot
-	// tell apart.
-	taggedByMachineKey map[key.MachinePublic][]types.NodeView
+	nodesByMachineKey map[key.MachinePublic][]types.NodeView // by ID
 	// peersByNode stores immutable adjacency as IDs; ListPeers resolves the
 	// corresponding views through nodeViewsByID.
 	peersByNode map[types.NodeID][]types.NodeID
@@ -1169,7 +1165,7 @@ func snapshotFromNodes(
 		nodeViewsByID:     nodeViewsByID,
 		allNodes:          allNodes,
 		nodesByNodeKey:    make(map[key.NodePublic]types.NodeView),
-		nodesByMachineKey: make(map[key.MachinePublic]map[types.UserID]types.NodeView),
+		nodesByMachineKey: make(map[key.MachinePublic][]types.NodeView),
 		peersByNode:       peerIDsByNode,
 		nodesByUser:       make(map[types.UserID][]types.NodeView),
 		routes:            routes,
@@ -1186,44 +1182,19 @@ func snapshotFromNodes(
 			newSnap.nodesByUser[userID] = append(newSnap.nodesByUser[userID], nodeView)
 		}
 
-		newSnap.nodesByNodeKey[n.NodeKey] = nodeView
-
-		if newSnap.nodesByMachineKey[n.MachineKey] == nil {
-			newSnap.nodesByMachineKey[n.MachineKey] = make(
-				map[types.UserID]types.NodeView,
-			)
+		// An older release could leave two nodes of a machine with one node
+		// key; the client speaks for the newer one.
+		if prev, ok := newSnap.nodesByNodeKey[n.NodeKey]; !ok || prev.ID() < n.ID {
+			newSnap.nodesByNodeKey[n.NodeKey] = nodeView
 		}
 
-		// A second tagged node on a machine starts its list; most machines
-		// hold one at most and allocate nothing here.
-		if prev, ok := newSnap.nodesByMachineKey[n.MachineKey][userID]; ok &&
-			n.IsTagged() &&
-			prev.IsTagged() {
-			if newSnap.taggedByMachineKey == nil {
-				newSnap.taggedByMachineKey = make(map[key.MachinePublic][]types.NodeView)
-			}
-
-			if newSnap.taggedByMachineKey[n.MachineKey] == nil {
-				newSnap.taggedByMachineKey[n.MachineKey] = []types.NodeView{prev}
-			}
-
-			newSnap.taggedByMachineKey[n.MachineKey] = append(
-				newSnap.taggedByMachineKey[n.MachineKey],
-				nodeView,
-			)
-		}
-
-		newSnap.nodesByMachineKey[n.MachineKey][userID] = nodeView
-	}
-
-	// The tagged slot holds the lowest ID, not whichever node the map
-	// iteration met last.
-	for mk, tagged := range newSnap.taggedByMachineKey {
-		slices.SortFunc(
-			tagged,
-			func(a, b types.NodeView) int { return cmp.Compare(a.ID(), b.ID()) },
+		onMachine := newSnap.nodesByMachineKey[n.MachineKey]
+		i, _ := slices.BinarySearchFunc(
+			onMachine,
+			n.ID,
+			func(v types.NodeView, id types.NodeID) int { return cmp.Compare(v.ID(), id) },
 		)
-		newSnap.nodesByMachineKey[mk][0] = tagged[0]
+		newSnap.nodesByMachineKey[n.MachineKey] = slices.Insert(onMachine, i, nodeView)
 	}
 
 	return newSnap
@@ -1363,47 +1334,17 @@ func (s *NodeStore) GetNodeByNodeKey(nodeKey key.NodePublic) (types.NodeView, bo
 	return nodeView, exists
 }
 
-// GetTaggedNodesByMachineKey returns every tagged node of machineKey, by ID.
-func (s *NodeStore) GetTaggedNodesByMachineKey(
-	machineKey key.MachinePublic,
-) []types.NodeView {
-	snap := s.data.Load()
-	if tagged, ok := snap.taggedByMachineKey[machineKey]; ok {
-		return slices.Clone(tagged)
-	}
-
-	if n, ok := snap.nodesByMachineKey[machineKey][0]; ok && n.IsTagged() {
-		return []types.NodeView{n}
-	}
-
-	return nil
-}
-
-// GetNodesByMachineKeyAllUsers returns every node sharing machineKey, keyed by
-// owning UserID. Tagged nodes are indexed under UserID(0) (the tagged sentinel);
-// user-owned nodes under their owning UserID. Returns an empty map if none.
-//
-// One machine key can map to several nodes (the same device registered by
-// different users via the "create new, do not transfer" path). Exposing the
-// whole set lets callers decide with full context — index [userID] for an exact
-// match, [0] for a tagged node, or reject when the set is ambiguous — rather
-// than guessing from a single arbitrary pick.
-func (s *NodeStore) GetNodesByMachineKeyAllUsers(
-	machineKey key.MachinePublic,
-) map[types.UserID]types.NodeView {
+// GetNodesByMachineKey returns every node sharing machineKey, by ID. One
+// device can hold several: a user's own, other users' and tagged ones.
+func (s *NodeStore) GetNodesByMachineKey(machineKey key.MachinePublic) []types.NodeView {
 	timer := prometheus.NewTimer(
-		nodeStoreOperationDuration.WithLabelValues("get_nodes_by_machine_key_all_users"),
+		nodeStoreOperationDuration.WithLabelValues("get_nodes_by_machine_key"),
 	)
 	defer timer.ObserveDuration()
 
-	nodeStoreOperations.WithLabelValues("get_nodes_by_machine_key_all_users").Inc()
+	nodeStoreOperations.WithLabelValues("get_nodes_by_machine_key").Inc()
 
-	userMap := s.data.Load().nodesByMachineKey[machineKey]
-
-	out := make(map[types.UserID]types.NodeView, len(userMap))
-	maps.Copy(out, userMap)
-
-	return out
+	return slices.Clone(s.data.Load().nodesByMachineKey[machineKey])
 }
 
 // DebugString returns debug information about the [NodeStore].

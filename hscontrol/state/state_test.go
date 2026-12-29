@@ -981,3 +981,30 @@ func TestPersistLockSurvivesAPanic(t *testing.T) {
 		}
 	}
 }
+
+// TestMergeWriteKeepsLaterExpiry: an admin's expiry that lands while a login
+// turns key expiry off holds, as if it came after the login.
+func TestMergeWriteKeepsLaterExpiry(t *testing.T) {
+	ahead, past := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
+
+	prior := &types.Node{Expiry: &ahead}
+	candidate := &types.Node{Expiry: new(ahead.Add(time.Hour)), KeyExpiryDisabled: true}
+
+	n := prior.Clone()
+	mergeWrite(n, prior, candidate)
+	require.Equal(t, candidate, n, "nothing landed")
+
+	n = prior.Clone()
+	n.Expiry = &past
+	mergeWrite(n, prior, candidate)
+	require.True(t, n.IsExpired())
+
+	// The switch alone: the login's time, the admin's switch.
+	prior.KeyExpiryDisabled = true
+	candidate.KeyExpiryDisabled = true
+	n = prior.Clone()
+	n.KeyExpiryDisabled = false
+	mergeWrite(n, prior, candidate)
+	require.False(t, n.KeyExpiryDisabled)
+	require.Equal(t, candidate.Expiry, n.Expiry)
+}

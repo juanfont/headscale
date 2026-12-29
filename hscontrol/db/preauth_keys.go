@@ -139,8 +139,8 @@ func CreatePreAuthKeyFrom(
 		return nil, nil, err
 	}
 
-	// A maker deleted while the request ran leaves createdBy null, as its
-	// delete does to every key it made.
+	// A maker deleted while the request ran is recorded as gone, as its delete
+	// does to every key it made. No maker at all would be the operator.
 	var (
 		createdBy *uint
 		maker     *types.User
@@ -152,6 +152,7 @@ func CreatePreAuthKeyFrom(
 			return nil, nil, err
 		}
 
+		createdBy = new(types.MakerGone)
 		if maker != nil {
 			createdBy = &maker.ID
 		}

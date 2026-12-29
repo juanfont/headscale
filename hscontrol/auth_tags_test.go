@@ -983,11 +983,9 @@ func TestExpiryDuringPersonalToTaggedConversion(t *testing.T) {
 	)
 }
 
-// TestExpiryDuringTaggedToPersonalConversion tests that when a tagged node
-// is converted to personal via reauth with empty RequestTags, expiry is set
-// from the client request.
-// Previously expiry was NOT set because expiry handling ran
-// BEFORE [state.State.processReauthTags] (node was still tagged at check time).
+// TestExpiryDuringTaggedToPersonalConversion: a tagged node a user takes back in
+// a browser keeps key expiry off and gets no expiry, whatever the client asks
+// for, as on Tailscale SaaS.
 func TestExpiryDuringTaggedToPersonalConversion(t *testing.T) {
 	app := createTestApp(t)
 	user := app.state.CreateUserForTest("expiry-test-user2")
@@ -1056,15 +1054,8 @@ func TestExpiryDuringTaggedToPersonalConversion(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, nodeAfter.IsTagged(), "Node should be user-owned after conversion")
 
-	// CRITICAL ASSERTION: User-owned nodes should have expiry from client
-	assert.True(t, nodeAfter.Expiry().Valid(), "User-owned node should have expiry set")
-	assert.WithinDuration(
-		t,
-		clientExpiry,
-		nodeAfter.Expiry().Get(),
-		5*time.Second,
-		"Expiry should match client request",
-	)
+	assert.True(t, nodeAfter.KeyExpiryDisabled(), "key expiry stays off")
+	assert.False(t, nodeAfter.Expiry().Valid(), "no expiry while key expiry is off")
 }
 
 // TestReAuthWithDifferentMachineKey tests the edge case where a node attempts
@@ -1857,17 +1848,10 @@ func TestIssue3371_UserOwnedNodeLogoutStillExpires(t *testing.T) {
 	)
 }
 
-// TestIssue3371_TaggedNodeFutureExpirySurvivesRelogin is the discriminator
-// guard rail for the fix. A tagged node may carry a DELIBERATE future expiry
-// set by an admin (`headscale nodes expire`); TestTaggedNodeCanHaveKeyExpiry
-// establishes that is legal. The #3371 fix clears only a STALE PAST expiry (the
-// logout stamp) on re-registration — it must NOT wipe a future expiry. This
-// test locks that boundary: without care, a "tagged => clear expiry" fix would
-// silently destroy the admin's setting.
-//
-// Passes before the fix (re-registration currently never touches a tagged
-// node's expiry) and must keep passing after.
-func TestIssue3371_TaggedNodeFutureExpirySurvivesRelogin(t *testing.T) {
+// TestIssue3371_TaggedNodeFutureExpiryEndsAtRelogin: an expiry an admin set on a
+// tagged node is gone after a login, as on Tailscale SaaS: key
+// expiry is off, and no earlier time comes back when it is turned on.
+func TestIssue3371_TaggedNodeFutureExpiryEndsAtRelogin(t *testing.T) {
 	app := createTestApp(t)
 
 	user := app.state.CreateUserForTest("tag-future-expiry")
@@ -1901,7 +1885,7 @@ func TestIssue3371_TaggedNodeFutureExpirySurvivesRelogin(t *testing.T) {
 	require.True(t, withFuture.Expiry().Valid(), "precondition: future expiry set")
 	require.False(t, withFuture.IsExpired(), "precondition: future expiry is not expired")
 
-	// Node re-registers (rotating its node key). The future expiry must survive.
+	// The node logs in again, with a new node key.
 	nodeKey2 := key.NewNode()
 	reregReq := tailcfg.RegisterRequest{
 		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
@@ -1914,18 +1898,8 @@ func TestIssue3371_TaggedNodeFutureExpirySurvivesRelogin(t *testing.T) {
 	after, found := app.state.GetNodeByNodeKey(nodeKey2.Public())
 	require.True(t, found)
 	require.True(t, after.IsTagged(), "node stays tagged")
-	assert.True(
-		t,
-		after.Expiry().Valid(),
-		"deliberate future expiry must survive re-registration (not cleared by #3371 fix)",
-	)
-	assert.WithinDuration(
-		t,
-		future,
-		after.Expiry().Get(),
-		5*time.Second,
-		"the surviving expiry must be the admin-set future value, unchanged",
-	)
+	assert.False(t, after.Expiry().Valid(), "a login ends the admin's expiry")
+	assert.True(t, after.KeyExpiryDisabled())
 }
 
 // TestIssue3371_EphemeralTaggedNodeLogoutDeletes is a regression guard for the

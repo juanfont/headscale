@@ -246,14 +246,6 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 			return
 		}
 
-		// A user claiming a tagged node can clear its ephemeral flag after
-		// the timer is armed.
-		if !node.IsEphemeral() {
-			glog.Debug().Msg("node is no longer ephemeral, skipping")
-
-			return
-		}
-
 		changes, err := app.state.DeleteNode(node)
 		app.Change(changes...)
 

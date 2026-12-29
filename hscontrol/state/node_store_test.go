@@ -1546,64 +1546,63 @@ func TestRebuildPeerMapsWithChangedPeersFunc(t *testing.T) {
 	assert.Equal(t, 1, peers2.Len(), "ListPeers for node2 should return 1")
 }
 
-// TestGetNodesByMachineKeyAllUsers ensures the lookup returns every node sharing
-// a machine key keyed by owning UserID (tagged nodes under UserID(0)), so callers
-// see the full set instead of a single arbitrary pick.
-func TestGetNodesByMachineKeyAllUsers(t *testing.T) {
+// TestGetNodesByMachineKey: a machine's nodes come by ID, all of them, also
+// several of one user and several tagged ones, whatever order they came in.
+func TestGetNodesByMachineKey(t *testing.T) {
 	mk := key.NewMachine().Public()
 
-	t.Run("empty when absent", func(t *testing.T) {
-		store := NewNodeStore(nil, allowAllPeersFunc, TestBatchSize, TestBatchTimeout)
+	store := NewNodeStore(nil, allowAllPeersFunc, TestBatchSize, TestBatchTimeout)
+	store.Start()
 
-		store.Start()
-		defer store.Stop()
+	defer store.Stop()
 
-		require.Empty(t, store.GetNodesByMachineKeyAllUsers(mk))
-	})
+	require.Empty(t, store.GetNodesByMachineKey(mk))
 
-	t.Run("returns all user-owned nodes keyed by user", func(t *testing.T) {
-		store := NewNodeStore(nil, allowAllPeersFunc, TestBatchSize, TestBatchTimeout)
+	for _, id := range []types.NodeID{12, 3, 20, 1, 9} {
+		n := createTestNode(id, 1, "user1", fmt.Sprintf("node%d", id))
+		n.MachineKey = mk
 
-		store.Start()
-		defer store.Stop()
+		if id > 9 {
+			n.UserID, n.User, n.Tags = nil, nil, []string{"tag:foo"}
+		}
 
-		n1 := createTestNode(1, 1, "user1", "node1")
-		n1.MachineKey = mk
-		n2 := createTestNode(2, 2, "user2", "node2")
-		n2.MachineKey = mk
+		store.PutNode(n)
+	}
 
-		store.PutNode(n1)
-		store.PutNode(n2)
+	store.PutNode(createTestNode(2, 1, "user1", "elsewhere"))
 
-		all := store.GetNodesByMachineKeyAllUsers(mk)
-		require.Len(t, all, 2)
-		require.Equal(t, types.NodeID(1), all[types.UserID(1)].ID())
-		require.Equal(t, types.NodeID(2), all[types.UserID(2)].ID())
-	})
+	ids := make([]types.NodeID, 0, 5)
+	for _, n := range store.GetNodesByMachineKey(mk) {
+		ids = append(ids, n.ID())
+	}
 
-	t.Run("tagged node indexed under UserID(0)", func(t *testing.T) {
-		store := NewNodeStore(nil, allowAllPeersFunc, TestBatchSize, TestBatchTimeout)
+	require.Equal(t, []types.NodeID{1, 3, 9, 12, 20}, ids)
+}
 
-		store.Start()
-		defer store.Stop()
+// TestSharedNodeKeyResolvesToNewestNode: rows of an older release can hold one
+// node key twice on a machine; the lookup must not depend on map order.
+func TestSharedNodeKeyResolvesToNewestNode(t *testing.T) {
+	mk, nk := key.NewMachine().Public(), key.NewNode().Public()
 
-		owned := createTestNode(1, 1, "user1", "node1")
-		owned.MachineKey = mk
-		tagged := createTestNode(3, 3, "user3", "node3")
-		tagged.MachineKey = mk
-		tagged.UserID = nil
-		tagged.User = nil
-		tagged.Tags = []string{"tag:foo"}
+	store := NewNodeStore(nil, allowAllPeersFunc, TestBatchSize, TestBatchTimeout)
+	store.Start()
 
-		store.PutNode(owned)
-		store.PutNode(tagged)
+	defer store.Stop()
 
-		all := store.GetNodesByMachineKeyAllUsers(mk)
-		require.Len(t, all, 2)
-		require.Equal(t, types.NodeID(1), all[types.UserID(1)].ID())
-		require.True(t, all[types.UserID(0)].IsTagged())
-		require.Equal(t, types.NodeID(3), all[types.UserID(0)].ID())
-	})
+	for id := types.NodeID(1); id <= 8; id++ {
+		n := createTestNode(
+			id,
+			uint(id),
+			fmt.Sprintf("user%d", id),
+			fmt.Sprintf("node%d", id),
+		)
+		n.MachineKey, n.NodeKey = mk, nk
+		store.PutNode(n)
+
+		got, ok := store.GetNodeByNodeKey(nk)
+		require.True(t, ok)
+		require.Equal(t, id, got.ID())
+	}
 }
 
 // TestPeerIrrelevantWriteReusesPeerMap ensures writes that cannot alter peer
