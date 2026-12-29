@@ -5325,9 +5325,10 @@ func (s *State) preAuthKeyCanOwnTag(pak *types.PreAuthKey, tag string) bool {
 		(!pak.IsTagged() && pak.User != nil && s.polMan.UserCanHaveTag(pak.User.View(), tag))
 }
 
+// requestedTagsErrorTakesPrecedence: as on Tailscale, a bad key is named
+// before a tag the login may not have; a wake-up uses no key and writes no tags.
 func requestedTagsErrorTakesPrecedence(tagsErr, keyErr error, reauth bool) bool {
-	return tagsErr != nil && !errors.Is(keyErr, ErrNodeKeyExpired) &&
-		(reauth || keyErr != nil)
+	return tagsErr != nil && keyErr == nil && reauth
 }
 
 //nolint:gocyclo // sequential validation/update/create paths with security-sensitive ordering
