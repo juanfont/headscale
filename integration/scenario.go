@@ -405,11 +405,11 @@ func (s *Scenario) ShutdownAssertNoPanics(t *testing.T) {
 		if t != nil {
 			stdout, err := os.ReadFile(stdoutPath)
 			require.NoError(t, err)
-			assert.NotContains(t, string(stdout), "panic")
+			assert.Empty(t, integrationutil.CrashIn(string(stdout)), stdoutPath)
 
 			stderr, err := os.ReadFile(stderrPath)
 			require.NoError(t, err)
-			assert.NotContains(t, string(stderr), "panic")
+			assert.Empty(t, integrationutil.CrashIn(string(stderr)), stderrPath)
 		}
 
 		return true
@@ -429,11 +429,11 @@ func (s *Scenario) ShutdownAssertNoPanics(t *testing.T) {
 			if t != nil {
 				stdout, err := os.ReadFile(stdoutPath)
 				require.NoError(t, err)
-				assert.NotContains(t, string(stdout), "panic")
+				assert.Empty(t, integrationutil.CrashIn(string(stdout)), stdoutPath)
 
 				stderr, err := os.ReadFile(stderrPath)
 				require.NoError(t, err)
-				assert.NotContains(t, string(stderr), "panic")
+				assert.Empty(t, integrationutil.CrashIn(string(stderr)), stderrPath)
 			}
 		}
 	}
