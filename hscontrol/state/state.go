@@ -5017,6 +5017,8 @@ func (s *State) registerAuthRequest(
 		committed = err
 	}
 
+	finalNode = s.refreshNodeUser(finalNode, userID)
+
 	// The entry stays cached so a follow-up that looks it up after this
 	// still reads the verdict.
 	regEntry.Deliver(types.AuthVerdict{Node: finalNode})
@@ -5540,6 +5542,10 @@ func (s *State) HandleNodeFromPreAuthKey(
 		}
 	}
 
+	if pak.User != nil {
+		finalNode = s.refreshNodeUser(finalNode, types.UserID(pak.User.ID))
+	}
+
 	// Update policy managers
 	usersChange, err := s.updatePolicyManagerUsers()
 	if err != nil {
@@ -5569,6 +5575,50 @@ func (s *State) HandleNodeFromPreAuthKey(
 	}
 
 	return s.approveRoutesAfterRegistration(before, finalNode, c)
+}
+
+// refreshNodeUser gives node, which a login just published, the user id as the
+// database holds it now. The login brought the copy it read as it began, and a
+// change of the user since then went to the nodes that had the user by then.
+// It returns the node as it then is.
+func (s *State) refreshNodeUser(node types.NodeView, id types.UserID) types.NodeView {
+	user, err := s.db.GetUserByID(id)
+	if err != nil {
+		log.Warn().
+			Err(err).
+			EmbedObject(node).
+			Msg("reading the user of a node that logged in")
+
+		return node
+	}
+
+	stale := func(u types.UserView) bool {
+		return u.Valid() && u.ID() == user.ID &&
+			u.AsStruct().UpdatedAt.Before(user.UpdatedAt)
+	}
+	staleKey := func(k types.CredentialView) bool {
+		return k.Valid() && stale(k.User())
+	}
+
+	if !stale(node.User()) && !staleKey(node.AuthKey()) {
+		return node
+	}
+
+	fresh, ok := s.nodeStore.UpdateNode(node.ID(), func(n *types.Node) {
+		if stale(n.User.View()) {
+			n.User = user.Clone()
+		}
+
+		if staleKey(n.AuthKey.View()) {
+			n.AuthKey = n.AuthKey.Clone()
+			n.AuthKey.User = user.Clone()
+		}
+	})
+	if !ok {
+		return node
+	}
+
+	return fresh
 }
 
 // approveRoutesAfterRegistration runs route auto-approval after a
