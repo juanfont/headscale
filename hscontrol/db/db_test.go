@@ -1851,7 +1851,13 @@ func TestCreatedByUserMigration(t *testing.T) {
 
 			var cred types.Credential
 			require.NoError(t, hsdb.DB.First(&cred, key.ID).Error)
-			assert.Nil(t, cred.CreatedByUserID, "the user is forgotten")
+			require.NotNil(t, cred.CreatedByUserID)
+			assert.Equal(
+				t,
+				types.MakerGone,
+				*cred.CreatedByUserID,
+				"an auth key keeps that its maker is gone",
+			)
 		})
 	}
 }

@@ -1055,3 +1055,28 @@ func TestClaimPreAuthKeyWaitsForAnEnd(t *testing.T) {
 	})
 	t.Run("postgres", func(t *testing.T) { test(t, newPostgresTestDB(t)) })
 }
+
+// TestPreAuthKeyMakerGone: a key whose maker was deleted while the request
+// ran is stored as made by nobody, as the maker's delete leaves the keys it
+// made.
+func TestPreAuthKeyMakerGone(t *testing.T) {
+	db, err := newSQLiteTestDB(t)
+	require.NoError(t, err)
+
+	gone := types.UserID(999)
+
+	stored, err := Write(db.DB, func(tx *gorm.DB) (*types.PreAuthKey, error) {
+		k, _, err := CreatePreAuthKeyFrom(
+			tx,
+			NewPreAuthKey{Tags: []string{"tag:ci"}, CreatedBy: &gone},
+		)
+
+		return k, err
+	})
+	require.NoError(t, err)
+
+	var cred types.Credential
+	require.NoError(t, db.DB.First(&cred, stored.ID).Error)
+	require.NotNil(t, cred.CreatedByUserID)
+	assert.Equal(t, types.MakerGone, *cred.CreatedByUserID)
+}

@@ -448,7 +448,7 @@ func (b Backend) authKeysWith(
 // a tagged key in the owner's column, or the user a request named, so that
 // column says nothing of who made it.
 func keyCreator(k *types.PreAuthKey) (types.UserID, bool) {
-	if k.CreatedByUserID == nil {
+	if k.CreatedByUserID == nil || *k.CreatedByUserID == types.MakerGone {
 		return 0, false
 	}
 

@@ -1222,6 +1222,7 @@ func (nv NodeView) ClaimableBy(userID UserID) bool {
 	// records its maker apart. A user's key whose owner was deleted has no
 	// tags, and nobody claims its node.
 	return k.Tags().Len() > 0 && k.CreatedByUserID().Valid() &&
+		k.CreatedByUserID().Get() != MakerGone &&
 		UserID(k.CreatedByUserID().Get()) == userID
 }
 
