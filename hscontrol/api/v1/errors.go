@@ -251,6 +251,7 @@ func mapError(msg string, err error) error {
 		errors.Is(err, state.ErrNodeMarkedTaggedButHasNoTags),
 		errors.Is(err, state.ErrNodeHasNeitherUserNorTags),
 		errors.Is(err, state.ErrRequestedTagsInvalidOrNotPermitted),
+		errors.Is(err, types.ErrCannotRemoveAllTags),
 		errors.Is(err, types.ErrExpiryOutOfRange),
 		errors.Is(err, types.ErrHostinfoTooLarge),
 		errors.Is(err, db.ErrUserStillHasNodes),

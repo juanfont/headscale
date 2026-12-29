@@ -3,11 +3,13 @@
 package hscontrol
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
 
+	"github.com/juanfont/headscale/hscontrol/db/sqliteconfig"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/testcapture"
 	"github.com/stretchr/testify/assert"
@@ -830,6 +832,40 @@ func TestAPIV1NodeSetTags(t *testing.T) {
 			[]byte(`{"tags":["tag:foo"]}`),
 		)
 		assertStatus(t, res, http.StatusBadRequest)
+	})
+
+	// A write the database refuses is the server's fault, not the caller's.
+	t.Run("database fault", func(t *testing.T) {
+		h := newAPIV1Harness(t)
+		seedNodes(newNodeSeed("alice", "node-a"))(t, h.app)
+
+		_, err := h.app.state.SetPolicy([]byte(`{
+			"tagOwners": {"tag:server": ["alice@"]},
+			"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]
+		}`))
+		require.NoError(t, err)
+
+		url, err := sqliteconfig.Default(h.app.cfg.Database.Sqlite.Path).ToURL()
+		require.NoError(t, err)
+
+		conn, err := sql.Open("sqlite", url)
+		require.NoError(t, err)
+
+		defer conn.Close()
+
+		_, err = conn.ExecContext(
+			t.Context(),
+			`CREATE TRIGGER refuse BEFORE UPDATE ON nodes
+			BEGIN SELECT RAISE(ABORT, 'the database refuses the write'); END`,
+		)
+		require.NoError(t, err)
+
+		res := h.callHuma(
+			http.MethodPost,
+			"/api/v1/node/1/tags",
+			[]byte(`{"tags":["tag:server"]}`),
+		)
+		assert.Equal(t, http.StatusInternalServerError, res.status, "%s", res.body)
 	})
 }
 
