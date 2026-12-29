@@ -4311,7 +4311,7 @@ func (s *State) applyAuthNodeUpdate(
 			// A tagged node that has not expired keeps its expiry; every other
 			// node takes it from this authentication.
 			if !isTagged || !wasTagged || node.IsExpired() {
-				node.Expiry = cmp.Or(params.Expiry, regData.Expiry)
+				node.Expiry = s.loginExpiry(params.Expiry, regData.Expiry)
 			}
 
 			// Apply the default node expiry when the resolved expiry is still
@@ -4608,6 +4608,27 @@ func (s *State) validateRequestTags(node types.NodeView, requestTags []string) [
 	}
 
 	return rejectedTags
+}
+
+// loginExpiry is the expiry a login gives a node, given what the login has
+// by itself (an OIDC token's expiry, or nil) and what the client asks for. As
+// on Tailscale SaaS, an asked time is taken up to the limit: given, else
+// `node.expiry` from now. Without a limit the asked time is taken as it is.
+func (s *State) loginExpiry(given, asked *time.Time) *time.Time {
+	if asked == nil || asked.IsZero() {
+		return given
+	}
+
+	limit := given
+	if (limit == nil || limit.IsZero()) && s.cfg.Node.Expiry > 0 {
+		limit = new(time.Now().Add(s.cfg.Node.Expiry))
+	}
+
+	if limit == nil || limit.IsZero() || asked.Before(*limit) {
+		return new(*asked)
+	}
+
+	return limit
 }
 
 func (s *State) needsDefaultNodeExpiry(node *types.Node) bool {
@@ -5093,7 +5114,7 @@ func (s *State) createNewNodeFromAuth(
 		Hostname:               hostname,
 		Hostinfo:               validHostinfo,
 		Endpoints:              regData.Endpoints,
-		Expiry:                 cmp.Or(expiry, regData.Expiry),
+		Expiry:                 s.loginExpiry(expiry, regData.Expiry),
 		RegisterMethod:         registrationMethod,
 		ExistingNodeForNetinfo: existingNodeForNetinfo,
 	})
@@ -5511,7 +5532,7 @@ func (s *State) HandleNodeFromPreAuthKey(
 		// "no expiry" from "expires at year 1".
 		var reqExpiry *time.Time
 		if !regReq.Expiry.IsZero() {
-			reqExpiry = &regReq.Expiry
+			reqExpiry = s.loginExpiry(nil, &regReq.Expiry)
 		}
 
 		var err error
@@ -5795,7 +5816,7 @@ func (s *State) reregisterNodeWithPAK(
 				// A node that keeps its node key keeps its expiry, as on Tailscale
 				// SaaS: renewal comes with a new node key.
 			case !regReq.Expiry.IsZero():
-				node.Expiry = &regReq.Expiry
+				node.Expiry = s.loginExpiry(nil, &regReq.Expiry)
 			case s.cfg.Node.Expiry > 0:
 				exp := now.Add(s.cfg.Node.Expiry)
 				node.Expiry = &exp
