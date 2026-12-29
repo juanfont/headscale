@@ -141,6 +141,17 @@ func (h *Headscale) handleRegister(
 				return nodeToRegisterResponse(node), nil
 			}
 
+			// A client that follows a login up keeps its node key until it is
+			// given a new URL: told only that the key expired, it would ask the
+			// same again for ever.
+			if req.Followup != "" && node.IsExpired() {
+				return h.waitForFollowup(
+					ctx,
+					req.Followup,
+					registrationDataFromRequest(req, machineKey),
+				)
+			}
+
 			resp, err := h.handleLogout(node, req, machineKey)
 			if err != nil {
 				return nil, fmt.Errorf("handling existing node: %w", err)

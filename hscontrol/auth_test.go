@@ -4625,6 +4625,59 @@ func TestFollowupAcrossApprovalIsRegistered(t *testing.T) {
 	assert.False(t, found)
 }
 
+// TestLateFollowupOfAnExpiredNodeStartsOver sends the follow-up as a client does.
+// Told only that its key expired, a client repeats the same follow-up for ever.
+func TestLateFollowupOfAnExpiredNodeStartsOver(t *testing.T) {
+	app := createTestApp(t)
+	user := app.state.CreateUserForTest("late-followup")
+	machineKey := key.NewMachine().Public()
+	req := tailcfg.RegisterRequest{
+		NodeKey:  key.NewNode().Public(),
+		Hostinfo: &tailcfg.Hostinfo{Hostname: "late-followup"},
+	}
+
+	login := func(resp *tailcfg.RegisterResponse) types.NodeView {
+		authID, err := extractRegistrationIDFromAuthURL(resp.AuthURL)
+		require.NoError(t, err)
+
+		node, _, err := app.state.HandleNodeFromAuthPath(
+			authID,
+			types.UserID(user.ID),
+			nil,
+			"test",
+		)
+		require.NoError(t, err)
+
+		return node
+	}
+
+	first, err := app.handleRegister(t.Context(), req, machineKey)
+	require.NoError(t, err)
+
+	node := login(first)
+	_, _, err = app.state.SetNodeExpiry(node.ID(), new(time.Now().Add(-time.Minute)))
+	require.NoError(t, err)
+
+	req.Followup = first.AuthURL
+
+	_, err = app.handleRegister(t.Context(), req, key.NewMachine().Public())
+	require.Error(t, err, "another machine follows the login up")
+
+	again, err := app.handleRegister(t.Context(), req, machineKey)
+	require.NoError(t, err)
+	assert.False(t, again.NodeKeyExpired)
+	require.NotEmpty(t, again.AuthURL)
+	assert.NotEqual(t, first.AuthURL, again.AuthURL)
+
+	assert.Equal(t, node.ID(), login(again).ID())
+
+	req.Followup = again.AuthURL
+	in, err := app.handleRegister(t.Context(), req, machineKey)
+	require.NoError(t, err)
+	assert.True(t, in.MachineAuthorized)
+	assert.False(t, in.NodeKeyExpired)
+}
+
 // TestLateFollowupOfAGoneNodeStartsOver: a follow-up that comes after its
 // node was deleted or expired starts a new login rather than being told it
 // is in, which its first map request would refute.
