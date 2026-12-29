@@ -1,6 +1,7 @@
 package db
 
 import (
+	"database/sql"
 	"strconv"
 	"strings"
 	"testing"
@@ -63,6 +64,40 @@ func TestDatabaseRefusesASecondServer(t *testing.T) {
 			Policy: types.PolicyConfig{Mode: types.PolicyModeDB},
 		})
 	})
+}
+
+// TestPostgresLockGivenUpBeforeItsConnection: the lock is free once it is
+// closed, though its connection still ends, as here in the open pool.
+func TestPostgresLockGivenUpBeforeItsConnection(t *testing.T) {
+	dsn := newPostgresDBForTest(t).String()
+	open := func() *sql.DB {
+		pool, err := sql.Open("pgx", dsn)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = pool.Close() })
+
+		return pool
+	}
+
+	first, second := open(), open()
+
+	lock, err := lockPostgres(t.Context(), first)
+	require.NoError(t, err)
+
+	_, err = lockPostgres(t.Context(), second)
+	require.ErrorIs(t, err, ErrDatabaseInUse)
+
+	require.NoError(t, lock.Close())
+
+	lock, err = lockPostgres(t.Context(), second)
+	require.NoError(t, err)
+
+	// A server closes its pool first.
+	require.NoError(t, second.Close())
+	require.NoError(t, lock.Close())
+
+	lock, err = lockPostgres(t.Context(), first)
+	require.NoError(t, err)
+	require.NoError(t, lock.Close())
 }
 
 func TestPrivateSQLiteDatabasesOpenTogether(t *testing.T) {

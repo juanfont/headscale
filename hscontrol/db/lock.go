@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 )
 
 // ErrDatabaseInUse is a database another headscale server holds. Two servers
@@ -41,5 +42,20 @@ func lockPostgres(ctx context.Context, sqlDB *sql.DB) (io.Closer, error) {
 		return nil, ErrDatabaseInUse
 	}
 
-	return conn, nil
+	return postgresLock{conn}, nil
+}
+
+// postgresLock is the connection that holds the lock.
+type postgresLock struct{ *sql.Conn }
+
+// Close gives the lock up before the connection goes: PostgreSQL frees what a
+// closed connection held only some time later, and refuses a server that starts
+// in between.
+func (l postgresLock) Close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	_, err := l.ExecContext(ctx, "SELECT pg_advisory_unlock($1)", postgresLockKey)
+
+	return errors.Join(err, l.Conn.Close())
 }

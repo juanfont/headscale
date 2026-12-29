@@ -1235,6 +1235,7 @@ Every option below is under `services.headscale`.
 
 #### Database
 
+- A server started right after another one stopped no longer fails with "database is in use" on PostgreSQL. [#3947](https://github.com/juanfont/headscale/pull/3947)
 - A PostgreSQL password, host, user or database name with spaces, quotes or other reserved characters no longer breaks the database connection. [#3477](https://github.com/juanfont/headscale/pull/3477)
 
 #### Policy
