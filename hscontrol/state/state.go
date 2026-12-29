@@ -5163,7 +5163,24 @@ func (s *State) findExistingNodeForPAK(
 		return node, ok, nil
 	}
 
-	return types.NodeView{}, false, nil
+	// The key is gone, so only a restart can have a node.
+	node, ok := s.restartingNode(machineKey, nodeKey)
+
+	return node, ok, nil
+}
+
+// restartingNode is the node of machineKey that nodeKey is the current key of.
+// The two keys prove which node the client is, whatever auth key it sends.
+func (s *State) restartingNode(
+	machineKey key.MachinePublic,
+	nodeKey key.NodePublic,
+) (types.NodeView, bool) {
+	node, ok := s.nodeStore.GetNodeByNodeKey(nodeKey)
+	if !ok || node.MachineKey() != machineKey {
+		return types.NodeView{}, false
+	}
+
+	return node, true
 }
 
 // LoginNode returns the node that a login by userID on machineKey
@@ -5354,20 +5371,43 @@ func (s *State) HandleNodeFromPreAuthKey(
 	genBefore := s.polMan.NodesGeneration()
 
 	pak, err := s.GetPreAuthKey(regReq.Auth.AuthKey)
-	if err != nil {
-		return types.NodeView{}, s.policyChangeSince(genBefore), err
-	}
-
-	if shouldConsumePreAuthKey(pak) {
+	if err == nil && shouldConsumePreAuthKey(pak) {
 		mu := &s.singleUseKeyLocks[pak.ID%uint64(len(s.singleUseKeyLocks))]
 		mu.Lock()
 		defer mu.Unlock()
 
 		// A different machine may have consumed the key while we waited.
 		pak, err = s.GetPreAuthKeyByID(pak.ID)
-		if err != nil {
+	}
+
+	// Only of a key that is not there: another error says nothing of the key.
+	gone := errors.Is(err, hsdb.ErrPreAuthKeyFailedToParse) ||
+		errors.Is(err, gorm.ErrRecordNotFound)
+	if err != nil && !gone {
+		return types.NodeView{}, s.policyChangeSince(genBefore), err
+	}
+
+	if gone {
+		_, restarts := s.restartingNode(machineKey, regReq.NodeKey)
+		if !restarts {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
 		}
+
+		// A node that restarts needs no key, so one deleted since, as with
+		// its user, does not stop it. This one is nobody's and logs nothing in.
+		pak = &types.PreAuthKey{Reusable: true, Revoked: &time.Time{}}
+	}
+
+	// The node can go away or change its node key meanwhile, so that this is a
+	// login. The key above is refused then, and the client is told of its own.
+	keyErr := err
+	told := func(err error) error {
+		_, refused := errors.AsType[types.PAKError](err)
+		if gone && (refused || errors.Is(err, ErrRequestedTagsInvalidOrNotPermitted)) {
+			return keyErr
+		}
+
+		return err
 	}
 
 	requestedTags, tagsErr := s.requestedTagsForPreAuthKey(regReq.Hostinfo, pak)
@@ -5404,11 +5444,11 @@ func (s *State) HandleNodeFromPreAuthKey(
 
 	// A wake-up writes no tags, so the tags it asks for are not refused.
 	if requestedTagsErrorTakesPrecedence(tagsErr, err, reauth) {
-		return types.NodeView{}, s.policyChangeSince(genBefore), tagsErr
+		return types.NodeView{}, s.policyChangeSince(genBefore), told(tagsErr)
 	}
 
 	if err != nil {
-		return types.NodeView{}, s.policyChangeSince(genBefore), err
+		return types.NodeView{}, s.policyChangeSince(genBefore), told(err)
 	}
 
 	// Preserve the raw hostname as reported by the client. Sanitisation
@@ -5450,7 +5490,7 @@ func (s *State) HandleNodeFromPreAuthKey(
 			validHostinfo,
 		)
 		if err != nil {
-			return types.NodeView{}, s.policyChangeSince(genBefore), err
+			return types.NodeView{}, s.policyChangeSince(genBefore), told(err)
 		}
 
 		changed = reloginChanged(before, finalNode, time.Now())

@@ -25,6 +25,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 )
@@ -4623,6 +4624,95 @@ func TestFollowupAcrossApprovalIsRegistered(t *testing.T) {
 
 	_, found = app.state.GetNodesByMachineKeyAllUsers(machineKey)[types.UserID(other.ID)]
 	assert.False(t, found)
+}
+
+// TestRestartWithAKeyThatIsGone: a container sends its auth key on every start,
+// and its node outlives the user whose key it joined with. It starts again under
+// its own node key; the key lets in nothing else.
+func TestRestartWithAKeyThatIsGone(t *testing.T) {
+	app := createTestApp(t)
+	user := app.state.CreateUserForTest("leaver")
+	require.NoError(t, app.state.UpdatePolicyManagerUsersForTest())
+
+	_, err := app.state.SetPolicy([]byte(`{"tagOwners": {"tag:server": ["leaver@"]}}`))
+	require.NoError(t, err)
+
+	pak, err := app.state.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+	require.NoError(t, err)
+
+	machineKey := key.NewMachine().Public()
+	req := tailcfg.RegisterRequest{
+		Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+		NodeKey:  key.NewNode().Public(),
+		Hostinfo: &tailcfg.Hostinfo{Hostname: "server"},
+	}
+	_, err = app.handleRegister(t.Context(), req, machineKey)
+	require.NoError(t, err)
+
+	node, ok := app.state.GetNodeByNodeKey(req.NodeKey)
+	require.True(t, ok)
+
+	_, _, err = app.state.SetNodeTags(node.ID(), []string{"tag:server"})
+	require.NoError(t, err)
+	_, err = app.state.DeleteUser(types.UserID(user.ID))
+	require.NoError(t, err)
+
+	refused := func(req tailcfg.RegisterRequest, machineKey key.MachinePublic) {
+		t.Helper()
+
+		_, err := app.handleRegister(t.Context(), req, machineKey)
+
+		httpErr, ok := errors.AsType[HTTPError](err)
+		require.True(t, ok, "%v", err)
+		assert.Equal(t, http.StatusUnauthorized, httpErr.Code)
+		assert.Equal(t, 1, app.state.ListNodes().Len())
+	}
+
+	rotated := req
+	rotated.NodeKey = key.NewNode().Public()
+
+	for _, sent := range []string{pak.Key, "hskey-auth-cut-short"} {
+		req.Auth = &tailcfg.RegisterResponseAuth{AuthKey: sent}
+
+		resp, err := app.handleRegister(t.Context(), req, machineKey)
+		require.NoError(t, err)
+		assert.True(t, resp.MachineAuthorized)
+		assert.False(t, resp.NodeKeyExpired)
+	}
+
+	after, ok := app.state.GetNodeByID(node.ID())
+	require.True(t, ok)
+	assert.Equal(t, []string{"tag:server"}, after.Tags().AsSlice())
+	assert.Equal(t, req.NodeKey, after.NodeKey())
+
+	req.Auth = rotated.Auth
+
+	// A fault of the database says nothing of the key, so the client tries again.
+	queries := app.state.DB().DB.Callback().Query()
+	require.NoError(t, queries.Before("gorm:query").Register(
+		"test:fail-credentials",
+		func(tx *gorm.DB) {
+			if tx.Statement.Table == "credentials" {
+				_ = tx.AddError(gorm.ErrInvalidDB)
+			}
+		},
+	))
+
+	_, err = app.handleRegister(t.Context(), req, machineKey)
+	require.ErrorIs(t, err, gorm.ErrInvalidDB)
+	require.NoError(t, queries.Remove("test:fail-credentials"))
+
+	refused(req, key.NewMachine().Public())
+	refused(rotated, machineKey)
+
+	// An expired node must log in, which the key cannot do.
+	_, _, err = app.state.SetNodeExpiry(node.ID(), new(time.Now().Add(-time.Minute)))
+	require.NoError(t, err)
+
+	resp, err := app.handleRegister(t.Context(), req, machineKey)
+	require.NoError(t, err)
+	assert.True(t, resp.NodeKeyExpired)
+	refused(rotated, machineKey)
 }
 
 // TestLateFollowupOfAGoneNodeStartsOver: a follow-up that comes after its
