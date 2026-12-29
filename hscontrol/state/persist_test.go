@@ -5530,3 +5530,52 @@ func TestOrdinarySaveKeepsDeletedCreatorCleared(t *testing.T) {
 		"an ordinary save wrote the deleted creator back",
 	)
 }
+
+// TestReportStoresTheNameItGives: older versions stored a hostname they had
+// rewritten beside the Hostinfo as reported, so a report equal to the stored
+// Hostinfo renames the node. The row takes the new name, a restart keeps it,
+// and equal reports after that write nothing.
+func TestReportStoresTheNameItGives(t *testing.T) {
+	dbPath, s, id := persistTestSetup(t)
+	require.NoError(t, s.db.DB.Exec(
+		`UPDATE nodes SET hostname = 'invalid-abc', given_name = 'invalid-abc',
+			host_info = '{"Hostname":"Joe''s PC"}'`,
+	).Error)
+	require.NoError(t, s.Close())
+
+	s = persistTestReopen(t, dbPath)
+	nv, ok := s.GetNodeByID(id)
+	require.True(t, ok)
+	require.Equal(t, "invalid-abc", nv.GivenName())
+
+	report := func(s *State) {
+		t.Helper()
+
+		_, err := s.UpdateNodeFromMapRequest(id, tailcfg.MapRequest{
+			NodeKey:  nv.NodeKey(),
+			DiscoKey: nv.DiscoKey(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "Joe's PC"},
+		})
+		require.NoError(t, err)
+	}
+
+	report(s)
+	require.NoError(t, s.Close())
+
+	s = persistTestReopen(t, dbPath)
+	nv, ok = s.GetNodeByID(id)
+	require.True(t, ok)
+	assert.Equal(t, "Joe's PC", nv.Hostname())
+	assert.Equal(t, "joes-pc", nv.GivenName())
+
+	// A marker only a write would replace.
+	require.NoError(t, s.db.DB.Exec(`UPDATE nodes SET hostname = 'marker'`).Error)
+
+	for range 2 {
+		report(s)
+	}
+
+	row, err := s.db.GetNodeByID(id)
+	require.NoError(t, err)
+	assert.Equal(t, "marker", row.Hostname, "an equal report wrote the row")
+}
