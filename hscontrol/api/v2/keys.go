@@ -482,7 +482,9 @@ func createAuthKey(
 		userID = &uid
 	}
 
-	expiration := time.Now().Add(expiryDuration(body.ExpirySeconds))
+	// One clock reading for both: Terraform fails on a lifetime it did not ask for.
+	created := time.Now().UTC()
+	expiration := created.Add(expiryDuration(body.ExpirySeconds))
 
 	k := db.NewPreAuthKey{
 		User:        userID,
@@ -493,6 +495,7 @@ func createAuthKey(
 		Expiration:  &expiration,
 		Description: body.Description,
 		ByToken:     isOAuth,
+		Created:     created,
 	}
 
 	// The maker, for /api/headscale/v0's createdBy; no answer here shows it.
