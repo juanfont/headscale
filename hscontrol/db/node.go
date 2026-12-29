@@ -717,3 +717,30 @@ func (hsdb *HSDatabase) allocateTestIPs(
 
 	return &ipv4, &ipv6, nil
 }
+
+// StoredNodeIDs is the set of ids whose node rows exist, looked up in pieces
+// a statement can bind.
+func (hsdb *HSDatabase) StoredNodeIDs(ids []types.NodeID) (map[types.NodeID]bool, error) {
+	stored := make(map[types.NodeID]bool, len(ids))
+
+	err := hsdb.Read(func(rx *gorm.DB) error {
+		return inPieces(ids, func(piece []types.NodeID) error {
+			var found []types.NodeID
+
+			err := rx.Model(&types.Node{}).
+				Where("id IN ?", piece).
+				Pluck("id", &found).
+				Error
+			for _, id := range found {
+				stored[id] = true
+			}
+
+			return err
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return stored, nil
+}

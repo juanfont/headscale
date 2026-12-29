@@ -156,9 +156,10 @@ type UserContents struct {
 // [holdUser], waits for tx and then finds the user gone. Its keys' rows are
 // locked too, so the hourly removal of revoked credentials, which skips a
 // held row, leaves them to this delete: what it reports is what it removed.
-// SQLite has one writer. Nodes
-// come and go only through State, which orders them against the delete
-// itself.
+// So are the rows of the nodes it changes: State orders the writes of nodes
+// against the delete, but the COMMIT of one can come late, after State gave up
+// on its answer. Rows are taken as a login and a key delete take them: the
+// user, then nodes, then keys, each in ID order. SQLite has one writer.
 func LockUserContents(tx *gorm.DB, uid types.UserID) (*UserContents, error) {
 	return userContents(tx, uid, true)
 }
@@ -169,7 +170,7 @@ func ReadUserContents(rx *gorm.DB, uid types.UserID) (*UserContents, error) {
 }
 
 // userContents reads the user and what its delete removes; with lock, the
-// rows of the user and its keys are locked for update.
+// rows it changes are locked for update.
 func userContents(tx *gorm.DB, uid types.UserID, lock bool) (*UserContents, error) {
 	q := func() *gorm.DB {
 		if lock {
@@ -184,12 +185,27 @@ func userContents(tx *gorm.DB, uid types.UserID, lock bool) (*UserContents, erro
 		return nil, err
 	}
 
-	nodes, err := ListNodesByUser(tx, uid)
+	if lock {
+		err := q().Model(&types.Node{}).
+			Select("id").
+			Where(
+				"user_id = ? OR created_by_user_id = ? OR auth_key_id IN (?)",
+				uid,
+				uid,
+				tx.Model(&types.Credential{}).Select("id").Where("user_id = ?", uid),
+			).
+			Order("id").
+			Find(&[]types.Node{}).
+			Error
+		if err != nil {
+			return nil, fmt.Errorf("locking the nodes of the user: %w", err)
+		}
+	}
+
+	nodes, err := ListNodesByUser(tx.Order("id"), uid)
 	if err != nil {
 		return nil, err
 	}
-
-	slices.SortFunc(nodes, func(a, b *types.Node) int { return cmp.Compare(a.ID, b.ID) })
 
 	var keys []types.Credential
 
