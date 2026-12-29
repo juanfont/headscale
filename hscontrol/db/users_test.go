@@ -1086,3 +1086,49 @@ func TestUserContentsTokenInAnyZone(t *testing.T) {
 		}
 	})
 }
+
+// TestUserDeleteTakesWhatIsTheUsersAtItsEnd: a write of a node that commits while
+// the delete of its user is under way takes the node from the user. The delete
+// leaves it.
+func TestUserDeleteTakesWhatIsTheUsersAtItsEnd(t *testing.T) {
+	test := func(t *testing.T, db *HSDatabase) {
+		t.Helper()
+
+		user := db.CreateUserForTest("victim")
+		tagged := db.CreateRegisteredNodeForTest(user, "tagged")
+		stays := db.CreateRegisteredNodeForTest(user, "stays")
+
+		var taken types.Nodes
+
+		require.NoError(t, whileHeld(t, db, func(tx *gorm.DB) error {
+			return tx.Model(&types.Node{}).Where("id = ?", tagged.ID).
+				Updates(map[string]any{"user_id": nil, "tags": `["tag:a"]`}).Error
+		}, func() error {
+			return db.Write(func(tx *gorm.DB) error {
+				c, err := LockUserContents(tx, types.UserID(user.ID))
+				if err != nil {
+					return err
+				}
+
+				taken = c.Nodes
+
+				return DestroyUserContents(tx, c)
+			})
+		}))
+
+		require.Len(t, taken, 1)
+		assert.Equal(t, stays.ID, taken[0].ID)
+
+		left, err := db.ListNodes()
+		require.NoError(t, err)
+		require.Len(t, left, 1)
+		assert.Equal(t, tagged.ID, left[0].ID)
+	}
+
+	t.Run("sqlite", func(t *testing.T) {
+		db, err := newSQLiteTestDB(t)
+		require.NoError(t, err)
+		test(t, db)
+	})
+	t.Run("postgres", func(t *testing.T) { test(t, newPostgresTestDB(t)) })
+}
