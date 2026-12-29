@@ -11,8 +11,8 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/oschwald/netipz"
 	"github.com/rs/zerolog/log"
-	"go4.org/netipx"
 	"gorm.io/gorm"
 	"tailscale.com/net/tsaddr"
 )
@@ -46,7 +46,7 @@ type IPAllocator struct {
 	// but it is more conservative. If saves to the
 	// database fails, the IP will be allocated here
 	// until the next restart of Headscale.
-	usedIPs netipx.IPSetBuilder
+	usedIPs netipz.IPSetBuilder
 }
 
 // NewIPAllocator returns a new [IPAllocator] singleton which
@@ -87,7 +87,7 @@ func NewIPAllocator(
 		}
 	}
 
-	var ips netipx.IPSetBuilder
+	var ips netipz.IPSetBuilder
 
 	// Add network and broadcast addrs to used pool so they
 	// are not handed out to nodes.
@@ -272,14 +272,14 @@ func (i *IPAllocator) next(prev netip.Addr, prefix *netip.Prefix) (*netip.Addr, 
 // on its start still holds.
 func pastVia(ip netip.Addr) netip.Addr {
 	if r := tsaddr.TailscaleViaRange(); r.Contains(ip) {
-		return netipx.RangeOfPrefix(r).To().Next()
+		return netipz.RangeOfPrefix(r).To().Next()
 	}
 
 	return ip
 }
 
 func randomNext(pfx netip.Prefix) (netip.Addr, error) {
-	rang := netipx.RangeOfPrefix(pfx)
+	rang := netipz.RangeOfPrefix(pfx)
 	fromIP, toIP := rang.From(), rang.To()
 
 	var from, to big.Int

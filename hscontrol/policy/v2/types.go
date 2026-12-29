@@ -19,8 +19,8 @@ import (
 	"github.com/juanfont/headscale/hscontrol/derp"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/oschwald/netipz"
 	"github.com/tailscale/hujson"
-	"go4.org/netipx"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/tailcfg/nodecap"
@@ -295,14 +295,14 @@ var (
 )
 
 type resolved struct {
-	ips netipx.IPSet
+	ips netipz.IPSet
 
 	// wire is the alias as Tailscale writes it in a filter rule; nil
 	// writes ips as ranges and prefixes.
 	wire []string
 }
 
-func newResolvedAddresses(ips *netipx.IPSet, err error) (ResolvedAddresses, error) {
+func newResolvedAddresses(ips *netipz.IPSet, err error) (ResolvedAddresses, error) {
 	if ips == nil {
 		return nil, err
 	}
@@ -313,7 +313,7 @@ func newResolvedAddresses(ips *netipx.IPSet, err error) (ResolvedAddresses, erro
 // newNodeAddresses wraps the addresses of the nodes an alias names.
 // Tailscale writes each node address on its own, never merged into a
 // range with its neighbours.
-func newNodeAddresses(ips *netipx.IPSet, err error) (ResolvedAddresses, error) {
+func newNodeAddresses(ips *netipz.IPSet, err error) (ResolvedAddresses, error) {
 	if ips == nil {
 		return nil, err
 	}
@@ -339,7 +339,7 @@ var internetStrings = sync.OnceValue(func() []string {
 	return out
 })
 
-func ipSetToStrings(ips *netipx.IPSet) []string {
+func ipSetToStrings(ips *netipz.IPSet) []string {
 	var result []string
 
 	for _, r := range ips.Ranges() {
@@ -455,8 +455,8 @@ func (a Asterix) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-var asterixResolved = sync.OnceValue(func() *netipx.IPSet {
-	var ipb netipx.IPSetBuilder
+var asterixResolved = sync.OnceValue(func() *netipz.IPSet {
+	var ipb netipz.IPSetBuilder
 	ipb.AddPrefix(tsaddr.TailscaleULARange())
 	ipb.AddPrefix(tsaddr.CGNATRange())
 	ipb.RemovePrefix(tsaddr.ChromeOSVMRange())
@@ -481,7 +481,7 @@ func (a Asterix) resolve(
 	_ *Policy,
 	_ types.Users,
 	_ views.Slice[types.NodeView],
-) (*netipx.IPSet, error) {
+) (*netipz.IPSet, error) {
 	return asterixResolved(), nil
 }
 
@@ -648,8 +648,8 @@ func (u *Username) resolve(
 	_ *Policy,
 	users types.Users,
 	nodes views.Slice[types.NodeView],
-) (*netipx.IPSet, error) {
-	var ips netipx.IPSetBuilder
+) (*netipz.IPSet, error) {
+	var ips netipz.IPSetBuilder
 
 	// user:*@domain names every user of that email domain, as on SaaS.
 	if domain, ok := strings.CutPrefix(string(*u), "user:*@"); ok {
@@ -681,7 +681,7 @@ func (u *Username) resolve(
 		// ambiguous after a login. An empty set preserves other group
 		// members (#3513); the policy write boundary rejects ambiguity.
 		//nolint:nilerr // Unresolved users intentionally match no nodes.
-		return &netipx.IPSet{}, nil
+		return &netipz.IPSet{}, nil
 	}
 
 	for _, node := range nodes.All() {
@@ -764,9 +764,9 @@ func (g *Group) resolve(
 	p *Policy,
 	users types.Users,
 	nodes views.Slice[types.NodeView],
-) (*netipx.IPSet, error) {
+) (*netipz.IPSet, error) {
 	var (
-		ips  netipx.IPSetBuilder
+		ips  netipz.IPSetBuilder
 		errs []error
 	)
 
@@ -838,8 +838,8 @@ func (t *Tag) resolve(
 	p *Policy,
 	users types.Users,
 	nodes views.Slice[types.NodeView],
-) (*netipx.IPSet, error) {
-	var ips netipx.IPSetBuilder
+) (*netipz.IPSet, error) {
+	var ips netipz.IPSetBuilder
 
 	if p != nil && p.nodesByTag != nil {
 		for _, node := range p.nodesByTag[string(*t)] {
@@ -910,9 +910,9 @@ func (h *Host) resolve(
 	p *Policy,
 	_ types.Users,
 	_ views.Slice[types.NodeView],
-) (*netipx.IPSet, error) {
+) (*netipz.IPSet, error) {
 	var (
-		ips  netipx.IPSetBuilder
+		ips  netipz.IPSetBuilder
 		errs []error
 	)
 
@@ -988,7 +988,7 @@ func (p *Prefix) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Resolve resolves the [Prefix] to an [netipx.IPSet]. The [netipx.IPSet] will
+// Resolve resolves the [Prefix] to an [netipz.IPSet]. The [netipz.IPSet] will
 // contain all the IP addresses that the [Prefix] represents within Headscale.
 // It is the product of the [Prefix] and the [Policy], [types.Users], and [types.Nodes].
 //
@@ -1005,9 +1005,9 @@ func (p *Prefix) resolve(
 	_ *Policy,
 	_ types.Users,
 	_ views.Slice[types.NodeView],
-) (*netipx.IPSet, error) {
+) (*netipz.IPSet, error) {
 	var (
-		ips  netipx.IPSetBuilder
+		ips  netipz.IPSetBuilder
 		errs []error
 	)
 
@@ -1099,8 +1099,8 @@ func (ag *AutoGroup) resolve(
 	p *Policy,
 	users types.Users,
 	nodes views.Slice[types.NodeView],
-) (*netipx.IPSet, error) {
-	var build netipx.IPSetBuilder
+) (*netipz.IPSet, error) {
+	var build netipz.IPSetBuilder
 
 	switch *ag {
 	case AutoGroupInternet:
@@ -1174,7 +1174,7 @@ type Alias interface {
 	// identity in rendered errors and logs.
 	String() string
 
-	// Resolve resolves the [Alias] to a [netipx.IPSet]. The [netipx.IPSet] will
+	// Resolve resolves the [Alias] to a [netipz.IPSet]. The [netipz.IPSet] will
 	// contain all the IP addresses that the [Alias] represents within Headscale.
 	// It is the product of the [Alias] and the [Policy], [types.Users] and
 	// [types.Nodes]. This is an interface definition and the implementation is
@@ -1189,7 +1189,7 @@ type Alias interface {
 		pol *Policy,
 		users types.Users,
 		nodes views.Slice[types.NodeView],
-	) (*netipx.IPSet, error)
+	) (*netipz.IPSet, error)
 }
 
 type AliasWithPorts struct {
@@ -1462,7 +1462,7 @@ func (a *Aliases) Resolve(
 	nodes views.Slice[types.NodeView],
 ) (ResolvedAddresses, error) {
 	var (
-		ips  netipx.IPSetBuilder
+		ips  netipz.IPSetBuilder
 		errs []error
 	)
 
@@ -1479,9 +1479,9 @@ func (a *Aliases) Resolve(
 }
 
 func buildIPSetMultiErr(
-	ipBuilder *netipx.IPSetBuilder,
+	ipBuilder *netipz.IPSetBuilder,
 	errs []error,
-) (*netipx.IPSet, error) {
+) (*netipz.IPSet, error) {
 	ips, err := ipBuilder.IPSet()
 	return ips, multierr.New(append(errs, err)...)
 }
@@ -1891,25 +1891,25 @@ func (ap AutoApproverPolicy) MarshalJSON() ([]byte, error) {
 	return json.Marshal(&obj)
 }
 
-// resolveAutoApprovers resolves the [AutoApprovers] to a map of [netip.Prefix] to [netipx.IPSet].
+// resolveAutoApprovers resolves the [AutoApprovers] to a map of [netip.Prefix] to [netipz.IPSet].
 // The resulting map can be used to quickly look up if a node can self-approve a route.
 // It is intended for internal use in a [PolicyManager].
 func resolveAutoApprovers(
 	p *Policy,
 	users types.Users,
 	nodes views.Slice[types.NodeView],
-) (map[netip.Prefix]*netipx.IPSet, *netipx.IPSet, error) {
+) (map[netip.Prefix]*netipz.IPSet, *netipz.IPSet, error) {
 	if p == nil {
 		return nil, nil, nil
 	}
 
 	var err error
 
-	routes := make(map[netip.Prefix]*netipx.IPSetBuilder)
+	routes := make(map[netip.Prefix]*netipz.IPSetBuilder)
 
 	for prefix, autoApprovers := range p.AutoApprovers.Routes {
 		if _, ok := routes[prefix]; !ok {
-			routes[prefix] = new(netipx.IPSetBuilder)
+			routes[prefix] = new(netipz.IPSetBuilder)
 		}
 
 		for _, autoApprover := range autoApprovers {
@@ -1928,7 +1928,7 @@ func resolveAutoApprovers(
 		}
 	}
 
-	var exitNodeSetBuilder netipx.IPSetBuilder
+	var exitNodeSetBuilder netipz.IPSetBuilder
 
 	if len(p.AutoApprovers.ExitNode) > 0 {
 		for _, autoApprover := range p.AutoApprovers.ExitNode {
@@ -1947,7 +1947,7 @@ func resolveAutoApprovers(
 		}
 	}
 
-	ret := make(map[netip.Prefix]*netipx.IPSet)
+	ret := make(map[netip.Prefix]*netipz.IPSet)
 
 	for prefix, builder := range routes {
 		ipSet, err := builder.IPSet()
@@ -1958,7 +1958,7 @@ func resolveAutoApprovers(
 		ret[prefix] = ipSet
 	}
 
-	var exitNodeSet *netipx.IPSet
+	var exitNodeSet *netipz.IPSet
 	if len(p.AutoApprovers.ExitNode) > 0 {
 		exitNodeSet, err = exitNodeSetBuilder.IPSet()
 		if err != nil {
@@ -2430,7 +2430,7 @@ func (pol *Policy) withNodesByTag(nodes views.Slice[types.NodeView]) *Policy {
 
 // resolvedGroup is what [Group.resolve] returns for one group.
 type resolvedGroup struct {
-	ips *netipx.IPSet
+	ips *netipz.IPSet
 	err error
 }
 
@@ -3625,7 +3625,7 @@ func (a *SSHSrcAliases) Resolve(
 	nodes views.Slice[types.NodeView],
 ) (ResolvedAddresses, error) {
 	var (
-		ips  netipx.IPSetBuilder
+		ips  netipz.IPSetBuilder
 		errs []error
 	)
 

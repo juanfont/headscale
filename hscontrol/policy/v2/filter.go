@@ -12,8 +12,8 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/oschwald/netipz"
 	"github.com/rs/zerolog/log"
-	"go4.org/netipx"
 	"tailscale.com/tailcfg"
 	"tailscale.com/tailcfg/peercap"
 	"tailscale.com/types/views"
@@ -278,7 +278,7 @@ type compiledSSHRule struct {
 
 	// dests holds the destinations other than autogroup:self, nil if
 	// there are none. Every node in it gets destRules.
-	dests     *netipx.IPSet
+	dests     *netipz.IPSet
 	destRules []*tailcfg.SSHRule
 }
 
@@ -454,7 +454,7 @@ func (pol *Policy) compileSSHRules(
 		}
 
 		if len(otherDests) > 0 {
-			var dest netipx.IPSetBuilder
+			var dest netipz.IPSetBuilder
 
 			for _, dst := range otherDests {
 				ips, err := dst.Resolve(pol, users, nodes)
@@ -531,7 +531,7 @@ func sshPolicyForNode(
 			// Self-access: source node not in destination set
 			// receives rules scoped to its own user.
 			if node.IsTagged() {
-				var builder netipx.IPSetBuilder
+				var builder netipz.IPSetBuilder
 
 				node.AppendToIPSet(&builder)
 
@@ -588,8 +588,8 @@ func (pol *Policy) compileSSHPolicy(
 	return sshPolicyForNode(compiled, node), nil
 }
 
-// ipSetToPrincipals converts an [netipx.IPSet] into SSH principals, one per address.
-func ipSetToPrincipals(ipSet *netipx.IPSet) []*tailcfg.SSHPrincipal {
+// ipSetToPrincipals converts an [netipz.IPSet] into SSH principals, one per address.
+func ipSetToPrincipals(ipSet *netipz.IPSet) []*tailcfg.SSHPrincipal {
 	if ipSet == nil {
 		return nil
 	}
@@ -664,7 +664,7 @@ func groupSourcesByUser(
 	nodes views.Slice[types.NodeView],
 	srcIPs ResolvedAddresses,
 ) ([]uint, map[uint][]*tailcfg.SSHPrincipal, []*tailcfg.SSHPrincipal) {
-	userIPSets := make(map[uint]*netipx.IPSetBuilder)
+	userIPSets := make(map[uint]*netipz.IPSetBuilder)
 
 	var taggedPrincipals []*tailcfg.SSHPrincipal
 
@@ -698,7 +698,7 @@ func groupSourcesByUser(
 		uid := n.User().ID()
 
 		if _, ok := userIPSets[uid]; !ok {
-			userIPSets[uid] = &netipx.IPSetBuilder{}
+			userIPSets[uid] = &netipz.IPSetBuilder{}
 		}
 
 		n.AppendToIPSet(userIPSets[uid])

@@ -14,9 +14,9 @@ import (
 	"github.com/juanfont/headscale/hscontrol/policy/policyutil"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/oschwald/netipz"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go4.org/netipx"
 	"tailscale.com/tailcfg"
 	"tailscale.com/tailcfg/peercap"
 )
@@ -3218,10 +3218,10 @@ func TestIPSetToPrincipals(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var ipSet *netipx.IPSet
+			var ipSet *netipz.IPSet
 
 			if tt.ips != nil {
-				var builder netipx.IPSetBuilder
+				var builder netipz.IPSetBuilder
 
 				for _, ip := range tt.ips {
 					addr := netip.MustParseAddr(ip)
@@ -3671,7 +3671,7 @@ func TestGroupSourcesByUser(t *testing.T) {
 
 	// Build an IPSet that includes all node IPs
 	allIPs := func() ResolvedAddresses {
-		var b netipx.IPSetBuilder
+		var b netipz.IPSetBuilder
 		b.AddPrefix(netip.MustParsePrefix("100.64.0.0/24"))
 
 		s, _ := b.IPSet()
@@ -3725,7 +3725,7 @@ func TestGroupSourcesByUser(t *testing.T) {
 			name:  "node not in srcIPs excluded",
 			nodes: types.Nodes{&nodeAlice, &nodeBob},
 			srcIPs: func() ResolvedAddresses {
-				var b netipx.IPSetBuilder
+				var b netipz.IPSetBuilder
 				b.Add(netip.MustParseAddr("100.64.0.1")) // only alice
 
 				s, _ := b.IPSet()
@@ -4022,7 +4022,7 @@ func TestBuildSrcIPStrings(t *testing.T) {
 	t.Parallel()
 
 	// Build a resolved address set for a single IP.
-	var b netipx.IPSetBuilder
+	var b netipz.IPSetBuilder
 	b.AddPrefix(netip.MustParsePrefix("100.64.0.1/32"))
 
 	resolved, err := newResolvedAddresses(b.IPSet())
@@ -4121,7 +4121,7 @@ func TestBuildSrcIPStrings(t *testing.T) {
 
 	// Each alias is written on its own: node addresses stay listed one by
 	// one next to the wildcard range that contains them, sorted as text.
-	var pair netipx.IPSetBuilder
+	var pair netipz.IPSetBuilder
 	pair.AddPrefix(netip.MustParsePrefix("100.64.0.2/31"))
 
 	pairSet, err := pair.IPSet()

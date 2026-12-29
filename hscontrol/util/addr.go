@@ -7,10 +7,10 @@ import (
 	"net/netip"
 	"strings"
 
-	"go4.org/netipx"
+	"github.com/oschwald/netipz"
 )
 
-// This is borrowed from, and updated to use [netipx.IPSet]
+// This is borrowed from, and updated to use [netipz.IPSet]
 // https://github.com/tailscale/tailscale/blob/71029cea2ddf82007b80f465b256d027eab0f02d/wgengine/filter/tailcfg.go#L97-L162
 // TODO(kradalby): contribute upstream and make public.
 
@@ -24,8 +24,8 @@ import (
 // bits, if non-nil, is the legacy [tailcfg.FilterRule.SrcBits] CIDR length to make a IP
 // address (without a slash) treated as a CIDR of *bits length.
 // nolint
-func ParseIPSet(arg string, bits *int) (*netipx.IPSet, error) {
-	var ipSet netipx.IPSetBuilder
+func ParseIPSet(arg string, bits *int) (*netipz.IPSet, error) {
+	var ipSet netipz.IPSetBuilder
 	if arg == "*" {
 		ipSet.AddPrefix(netip.PrefixFrom(netip.IPv4Unspecified(), 0))
 		ipSet.AddPrefix(netip.PrefixFrom(netip.IPv6Unspecified(), 0))
@@ -58,7 +58,7 @@ func ParseIPSet(arg string, bits *int) (*netipx.IPSet, error) {
 			return nil, err
 		}
 
-		r := netipx.IPRangeFrom(ip1, ip2)
+		r := netipz.IPRangeFrom(ip1, ip2)
 		if !r.IsValid() {
 			return nil, fmt.Errorf("invalid IP range %q", arg)
 		}
@@ -94,39 +94,39 @@ var (
 
 // ParseIPRange parses what [ParseIPSet] accepts, apart from "*", as the single
 // range it denotes, without building a set.
-func ParseIPRange(arg string) (netipx.IPRange, error) {
+func ParseIPRange(arg string) (netipz.IPRange, error) {
 	if strings.Contains(arg, "/") {
 		pfx, err := netip.ParsePrefix(arg)
 		if err != nil {
-			return netipx.IPRange{}, err
+			return netipz.IPRange{}, err
 		}
 
 		if pfx != pfx.Masked() {
-			return netipx.IPRange{}, fmt.Errorf("%w: %v", ErrPrefixHostBits, pfx)
+			return netipz.IPRange{}, fmt.Errorf("%w: %v", ErrPrefixHostBits, pfx)
 		}
 
-		return netipx.RangeOfPrefix(pfx), nil
+		return netipz.RangeOfPrefix(pfx), nil
 	}
 
 	if strings.Count(arg, "-") == 1 {
-		return netipx.ParseIPRange(arg)
+		return netipz.ParseIPRange(arg)
 	}
 
 	ip, err := netip.ParseAddr(arg)
 	if err != nil {
-		return netipx.IPRange{}, fmt.Errorf("%w: %q", ErrInvalidIPAddress, arg)
+		return netipz.IPRange{}, fmt.Errorf("%w: %q", ErrInvalidIPAddress, arg)
 	}
 
-	r := netipx.IPRangeFrom(ip, ip)
+	r := netipz.IPRangeFrom(ip, ip)
 	if !r.IsValid() {
-		return netipx.IPRange{}, fmt.Errorf("%w: %q", ErrInvalidIPAddress, arg)
+		return netipz.IPRange{}, fmt.Errorf("%w: %q", ErrInvalidIPAddress, arg)
 	}
 
 	return r, nil
 }
 
 func GetIPPrefixEndpoints(na netip.Prefix) (netip.Addr, netip.Addr) {
-	ipRange := netipx.RangeOfPrefix(na)
+	ipRange := netipz.RangeOfPrefix(na)
 
 	return ipRange.From(), ipRange.To()
 }
@@ -159,8 +159,8 @@ func CheckRouteMasked(p netip.Prefix) error {
 	return nil
 }
 
-// IPSetAddrIter returns a function that iterates over all the IPs in the [netipx.IPSet].
-func IPSetAddrIter(ipSet *netipx.IPSet) iter.Seq[netip.Addr] {
+// IPSetAddrIter returns a function that iterates over all the IPs in the [netipz.IPSet].
+func IPSetAddrIter(ipSet *netipz.IPSet) iter.Seq[netip.Addr] {
 	return func(yield func(netip.Addr) bool) {
 		for _, rng := range ipSet.Ranges() {
 			for ip := rng.From(); ip.Compare(rng.To()) <= 0; ip = ip.Next() {

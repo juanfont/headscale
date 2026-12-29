@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/juanfont/headscale/hscontrol/types"
-	"go4.org/netipx"
+	"github.com/oschwald/netipz"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/views"
 )
@@ -550,7 +550,7 @@ func resolveSSHTestSource(
 
 	var (
 		out  []netip.Addr
-		rest netipx.IPSetBuilder
+		rest netipz.IPSetBuilder
 	)
 
 	for _, p := range addrs.Prefixes() {
@@ -645,7 +645,7 @@ func resolveSSHTestDests(
 
 // sshTestDstNodes returns the nodes one dst alias selects. autogroup:self
 // cannot resolve without per-node context, so it walks the node set keyed
-// on src's owning user. Other aliases resolve to an [netipx.IPSet] and
+// on src's owning user. Other aliases resolve to an [netipz.IPSet] and
 // match via [types.NodeView.InIPSet].
 func sshTestDstNodes(
 	alias Alias,
@@ -695,10 +695,10 @@ func sshTestDstNodes(
 	return out, nil
 }
 
-// prefixesToIPSet builds the [netipx.IPSet] that [types.NodeView.InIPSet]
+// prefixesToIPSet builds the [netipz.IPSet] that [types.NodeView.InIPSet]
 // expects on the node side.
-func prefixesToIPSet(prefixes []netip.Prefix) (*netipx.IPSet, error) {
-	var b netipx.IPSetBuilder
+func prefixesToIPSet(prefixes []netip.Prefix) (*netipz.IPSet, error) {
+	var b netipz.IPSetBuilder
 
 	for _, p := range prefixes {
 		b.AddPrefix(p)

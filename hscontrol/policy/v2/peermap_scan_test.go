@@ -9,8 +9,8 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/policy/matcher"
 	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/oschwald/netipz"
 	"github.com/stretchr/testify/require"
-	"go4.org/netipx"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/views"
 )
@@ -26,7 +26,7 @@ func buildPeerMapPairScan(
 	defer pm.mu.RUnlock()
 
 	type nodeRoutes struct {
-		subnet []netipx.IPRange
+		subnet []netipz.IPRange
 		isExit bool
 	}
 

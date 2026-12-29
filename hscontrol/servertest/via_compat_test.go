@@ -24,9 +24,9 @@ import (
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/testcapture"
+	"github.com/oschwald/netipz"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go4.org/netipx"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/tailcfg/nodecap"
@@ -1959,7 +1959,7 @@ func parseDstPrefixes(s string) ([]netip.Prefix, error) {
 	}
 
 	if strings.Contains(s, "-") {
-		r, err := netipx.ParseIPRange(s)
+		r, err := netipz.ParseIPRange(s)
 		if err != nil {
 			return nil, err
 		}

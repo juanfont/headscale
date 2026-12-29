@@ -20,10 +20,10 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/juanfont/headscale/hscontrol/util/zlog/zf"
+	"github.com/oschwald/netipz"
 	"github.com/puzpuzpuz/xsync/v4"
 	"github.com/rs/zerolog/log"
 	"github.com/tailscale/hujson"
-	"go4.org/netipx"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/views"
@@ -111,12 +111,12 @@ type PolicyManager struct {
 	matchers   []matcher.Match
 
 	tagOwnerMapHash deephash.Sum
-	tagOwnerMap     map[Tag]*netipx.IPSet
+	tagOwnerMap     map[Tag]*netipz.IPSet
 
 	exitSetHash        deephash.Sum
-	exitSet            *netipx.IPSet
+	exitSet            *netipz.IPSet
 	autoApproveMapHash deephash.Sum
-	autoApproveMap     map[netip.Prefix]*netipx.IPSet
+	autoApproveMap     map[netip.Prefix]*netipz.IPSet
 
 	// relayTargetIPs holds the IPs of nodes that are destinations of a
 	// tailscale.com/cap/relay grant; viaTargetTags holds the tags used as
@@ -124,7 +124,7 @@ type PolicyManager struct {
 	// forces peers to recompute their netmap when its online state changes
 	// (see [PolicyManager.NodeNeedsPeerRecompute]). Recomputed from the
 	// compiled grants on every policy/user/node change.
-	relayTargetIPs *netipx.IPSet
+	relayTargetIPs *netipz.IPSet
 	viaTargetTags  map[Tag]struct{}
 
 	// Lazy map of SSH policies
@@ -1066,7 +1066,7 @@ func (pm *PolicyManager) BuildPeerMap(
 	// Precompute each node's route ranges and exit-node status once; the
 	// O(n^2) pair scans below would otherwise recompute them for every pair.
 	type nodeRoutes struct {
-		subnet, loneExit []netipx.IPRange
+		subnet, loneExit []netipz.IPRange
 		isExit           bool
 	}
 
@@ -1297,7 +1297,7 @@ func (pm *PolicyManager) BuildPeerMap(
 // address family only. SaaS offers it to no one as an exit route, see
 // [types.Node.OfferedExitRoutes], and reads it as a route over the sources
 // it covers.
-func loneExitRanges(node types.NodeView) []netipx.IPRange {
+func loneExitRanges(node types.NodeView) []netipz.IPRange {
 	if len(node.OfferedExitRoutes()) > 0 {
 		return nil
 	}
@@ -1311,7 +1311,7 @@ func loneExitRanges(node types.NodeView) []netipx.IPRange {
 // the viewer. SaaS does so under via grants
 // (grant-via-internet-one-family-exit, -bare, -untagged); a rule without
 // via lists no such peer.
-func loneExitSource(via []matcher.Match, lone []netipx.IPRange) bool {
+func loneExitSource(via []matcher.Match, lone []netipz.IPRange) bool {
 	if len(lone) == 0 {
 		return false
 	}
@@ -1336,7 +1336,7 @@ func selfSourceOfSibling(
 func isViaSource(
 	srcs []matcher.Match,
 	node types.NodeView,
-	routes []netipx.IPRange,
+	routes []netipz.IPRange,
 ) bool {
 	return slices.ContainsFunc(srcs, func(m matcher.Match) bool {
 		return matcherReachesSource(&m, node.IPs(), routes)
@@ -1346,7 +1346,7 @@ func isViaSource(
 func matcherReachesSource(
 	m *matcher.Match,
 	ips []netip.Addr,
-	routes []netipx.IPRange,
+	routes []netipz.IPRange,
 ) bool {
 	return m.SrcsContainsIPs(ips...) || (len(routes) > 0 && m.SrcsOverlapsRanges(routes))
 }
@@ -1354,7 +1354,7 @@ func matcherReachesSource(
 func matcherReachesDestination(
 	m *matcher.Match,
 	ips []netip.Addr,
-	routes []netipx.IPRange,
+	routes []netipz.IPRange,
 	isExit bool,
 ) bool {
 	return m.DestsContainsIP(ips...) ||
@@ -2636,7 +2636,7 @@ func (pm *PolicyManager) invalidateGlobalPolicyCache(
 	})
 }
 
-// resolveTagOwners resolves the [TagOwners] to a map of [Tag] to [netipx.IPSet].
+// resolveTagOwners resolves the [TagOwners] to a map of [Tag] to [netipz.IPSet].
 // The resulting map can be used to quickly look up the IPSet for a given [Tag].
 // It is intended for internal use in a [PolicyManager].
 //
@@ -2647,14 +2647,14 @@ func resolveTagOwners(
 	p *Policy,
 	users types.Users,
 	nodes views.Slice[types.NodeView],
-) (map[Tag]*netipx.IPSet, error) {
-	ret := make(map[Tag]*netipx.IPSet)
+) (map[Tag]*netipz.IPSet, error) {
+	ret := make(map[Tag]*netipz.IPSet)
 	if p == nil {
 		return ret, nil
 	}
 
 	for tag, owners := range p.TagOwners {
-		var ips netipx.IPSetBuilder
+		var ips netipz.IPSetBuilder
 
 		for _, owner := range owners {
 			switch o := owner.(type) {

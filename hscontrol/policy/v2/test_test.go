@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/oschwald/netipz"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go4.org/netipx"
 )
 
 // policyTestUsers/policyTestNodes are reused across the test cases below to
@@ -403,7 +403,7 @@ func TestRunTests(t *testing.T) {
 
 // TestTestAddrsOverlapsPrefix checks the lookup against the one it replaces.
 func TestTestAddrsOverlapsPrefix(t *testing.T) {
-	var b netipx.IPSetBuilder
+	var b netipz.IPSetBuilder
 
 	for _, p := range []string{
 		"10.0.0.1/32", "10.0.0.3/32", "10.0.2.0/24", "100.64.0.0/10",

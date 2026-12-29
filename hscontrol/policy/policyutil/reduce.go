@@ -7,7 +7,7 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
-	"go4.org/netipx"
+	"github.com/oschwald/netipz"
 	"tailscale.com/tailcfg"
 )
 
@@ -100,7 +100,7 @@ func destReachesNode(
 		return false
 	}
 
-	overlaps := func(p netip.Prefix) bool { return r.Overlaps(netipx.RangeOfPrefix(p)) }
+	overlaps := func(p netip.Prefix) bool { return r.Overlaps(netipz.RangeOfPrefix(p)) }
 
 	// [types.NodeView.SubnetRoutes] holds only approved, non-exit routes:
 	// Tailscale SaaS generates no rules for advertised-but-unapproved

@@ -15,9 +15,9 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/oschwald/netipz"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go4.org/netipx"
 	xmaps "golang.org/x/exp/maps"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
@@ -3190,8 +3190,8 @@ func TestResolveAutoApprovers(t *testing.T) {
 	tests := []struct {
 		name            string
 		policy          *Policy
-		want            map[netip.Prefix]*netipx.IPSet
-		wantAllIPRoutes *netipx.IPSet
+		want            map[netip.Prefix]*netipz.IPSet
+		wantAllIPRoutes *netipz.IPSet
 		wantErr         bool
 	}{
 		{
@@ -3203,7 +3203,7 @@ func TestResolveAutoApprovers(t *testing.T) {
 					},
 				},
 			},
-			want: map[netip.Prefix]*netipx.IPSet{
+			want: map[netip.Prefix]*netipz.IPSet{
 				mp("10.0.0.0/24"): mustIPSet("100.64.0.1/32"),
 			},
 			wantAllIPRoutes: nil,
@@ -3219,7 +3219,7 @@ func TestResolveAutoApprovers(t *testing.T) {
 					},
 				},
 			},
-			want: map[netip.Prefix]*netipx.IPSet{
+			want: map[netip.Prefix]*netipz.IPSet{
 				mp("10.0.0.0/24"): mustIPSet("100.64.0.1/32"),
 				mp("10.0.1.0/24"): mustIPSet("100.64.0.2/32"),
 			},
@@ -3233,7 +3233,7 @@ func TestResolveAutoApprovers(t *testing.T) {
 					ExitNode: AutoApprovers{new(Username("user1@"))},
 				},
 			},
-			want:            map[netip.Prefix]*netipx.IPSet{},
+			want:            map[netip.Prefix]*netipz.IPSet{},
 			wantAllIPRoutes: mustIPSet("100.64.0.1/32"),
 			wantErr:         false,
 		},
@@ -3249,7 +3249,7 @@ func TestResolveAutoApprovers(t *testing.T) {
 					},
 				},
 			},
-			want: map[netip.Prefix]*netipx.IPSet{
+			want: map[netip.Prefix]*netipz.IPSet{
 				mp("10.0.0.0/24"): mustIPSet("100.64.0.1/32", "100.64.0.2/32"),
 			},
 			wantAllIPRoutes: nil,
@@ -3277,7 +3277,7 @@ func TestResolveAutoApprovers(t *testing.T) {
 					},
 				},
 			},
-			want: map[netip.Prefix]*netipx.IPSet{
+			want: map[netip.Prefix]*netipz.IPSet{
 				mp("10.0.1.0/24"): mustIPSet("100.64.0.4/32"),
 			},
 			wantAllIPRoutes: mustIPSet("100.64.0.5/32"),
@@ -3297,7 +3297,7 @@ func TestResolveAutoApprovers(t *testing.T) {
 					ExitNode: AutoApprovers{new(Username("user1@"))},
 				},
 			},
-			want: map[netip.Prefix]*netipx.IPSet{
+			want: map[netip.Prefix]*netipz.IPSet{
 				mp("10.0.0.0/24"): mustIPSet("100.64.0.1/32", "100.64.0.2/32"),
 				mp("10.0.1.0/24"): mustIPSet("100.64.0.3/32"),
 			},
@@ -3641,8 +3641,8 @@ func TestSSHUser_ParseLocalpart(t *testing.T) {
 	}
 }
 
-func mustIPSet(prefixes ...string) *netipx.IPSet {
-	var builder netipx.IPSetBuilder
+func mustIPSet(prefixes ...string) *netipz.IPSet {
+	var builder netipz.IPSetBuilder
 	for _, p := range prefixes {
 		builder.AddPrefix(mp(p))
 	}
@@ -3652,7 +3652,7 @@ func mustIPSet(prefixes ...string) *netipx.IPSet {
 	return ipSet
 }
 
-func ipSetComparer(x, y *netipx.IPSet) bool {
+func ipSetComparer(x, y *netipz.IPSet) bool {
 	if x == nil || y == nil {
 		return x == y
 	}
@@ -3818,7 +3818,7 @@ func TestResolveTagOwners(t *testing.T) {
 	tests := []struct {
 		name    string
 		policy  *Policy
-		want    map[Tag]*netipx.IPSet
+		want    map[Tag]*netipz.IPSet
 		wantErr bool
 	}{
 		{
@@ -3828,7 +3828,7 @@ func TestResolveTagOwners(t *testing.T) {
 					Tag("tag:test"): Owners{new(Username("user1@"))},
 				},
 			},
-			want: map[Tag]*netipx.IPSet{
+			want: map[Tag]*netipz.IPSet{
 				Tag("tag:test"): mustIPSet("100.64.0.1/32"),
 			},
 			wantErr: false,
@@ -3843,7 +3843,7 @@ func TestResolveTagOwners(t *testing.T) {
 					},
 				},
 			},
-			want: map[Tag]*netipx.IPSet{
+			want: map[Tag]*netipz.IPSet{
 				Tag("tag:test"): mustIPSet("100.64.0.1/32", "100.64.0.2/32"),
 			},
 			wantErr: false,
@@ -3858,7 +3858,7 @@ func TestResolveTagOwners(t *testing.T) {
 					Tag("tag:test"): Owners{new(Group("group:testgroup"))},
 				},
 			},
-			want: map[Tag]*netipx.IPSet{
+			want: map[Tag]*netipz.IPSet{
 				Tag("tag:test"): mustIPSet("100.64.0.1/32", "100.64.0.2/32"),
 			},
 			wantErr: false,
@@ -3871,7 +3871,7 @@ func TestResolveTagOwners(t *testing.T) {
 					Tag("tag:smallbrother"): Owners{new(Tag("tag:bigbrother"))},
 				},
 			},
-			want: map[Tag]*netipx.IPSet{
+			want: map[Tag]*netipz.IPSet{
 				Tag("tag:bigbrother"):   mustIPSet("100.64.0.1/32"),
 				Tag("tag:smallbrother"): mustIPSet(),
 			},
@@ -3886,7 +3886,7 @@ func TestResolveTagOwners(t *testing.T) {
 					Tag("tag:c"): Owners{new(Tag("tag:b")), new(Username("user2@"))},
 				},
 			},
-			want: map[Tag]*netipx.IPSet{
+			want: map[Tag]*netipz.IPSet{
 				Tag("tag:a"): mustIPSet("100.64.0.1/32"),
 				Tag("tag:b"): mustIPSet(),
 				Tag("tag:c"): mustIPSet("100.64.0.2/32"),
@@ -3900,7 +3900,7 @@ func TestResolveTagOwners(t *testing.T) {
 					Tag("tag:b"): Owners{new(Tag("tag:a"))},
 				},
 			},
-			want: map[Tag]*netipx.IPSet{
+			want: map[Tag]*netipz.IPSet{
 				Tag("tag:a"): mustIPSet("100.64.0.1/32"),
 				Tag("tag:b"): mustIPSet(),
 			},
