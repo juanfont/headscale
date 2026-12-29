@@ -5014,6 +5014,7 @@ func TestRegistrationRefusesAKeyEndedAfterItsCheck(t *testing.T) {
 						machineKey,
 						"ended-node",
 						req.Hostinfo.Clone(),
+						nil,
 					)
 
 					var pakErr types.PAKError
@@ -5169,6 +5170,7 @@ func TestRefusedReauthIsNeverVisible(t *testing.T) {
 					machineKey,
 					"target",
 					req.Hostinfo.Clone(),
+					nil,
 				)
 
 				restore()

@@ -92,7 +92,7 @@ func registerAuth(api huma.API, b Backend) {
 			nil,
 			util.RegisterMethodCLI,
 		)
-		b.Change(nodeChange)
+		b.Change(nodeChange...)
 
 		if err != nil {
 			return nil, mapError("registering node", err)

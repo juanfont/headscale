@@ -256,6 +256,10 @@ func (h *Headscale) handleLogout(
 		)
 		h.Change(c)
 
+		if holder, ok := h.keyMoved(node, req, err); ok {
+			return h.handleLogout(holder, req, machineKey)
+		}
+
 		if errors.Is(err, state.ErrExpiryExtension) {
 			return nil, NewHTTPError(
 				http.StatusBadRequest,
@@ -309,6 +313,10 @@ func (h *Headscale) handleLogout(
 	updatedNode, changes, err := h.state.LogoutNode(node, expiry)
 	h.Change(changes...)
 
+	if holder, ok := h.keyMoved(node, req, err); ok {
+		return h.handleLogout(holder, req, machineKey)
+	}
+
 	// The machine registered again, or was deleted, since node was read: the
 	// key this logout names is gone, as when no node holds it.
 	if errors.Is(err, state.ErrNodeKeyNotCurrent) ||
@@ -330,6 +338,28 @@ func (h *Headscale) handleLogout(
 	}
 
 	return nodeToRegisterResponse(updatedNode), nil
+}
+
+// keyMoved returns the node of the same machine that has the node key of req
+// by now, when a login gave it another node after node was read and err
+// refused the write on node. The request is then that node's.
+func (h *Headscale) keyMoved(
+	node types.NodeView,
+	req tailcfg.RegisterRequest,
+	err error,
+) (types.NodeView, bool) {
+	if !errors.Is(err, state.ErrNodeKeyNotCurrent) &&
+		!errors.Is(err, state.ErrNodeNotInNodeStore) &&
+		!errors.Is(err, state.ErrExpiryExtension) {
+		return types.NodeView{}, false
+	}
+
+	holder, ok := h.state.GetNodeByNodeKey(req.NodeKey)
+	if !ok || holder.ID() == node.ID() || holder.MachineKey() != node.MachineKey() {
+		return types.NodeView{}, false
+	}
+
+	return holder, true
 }
 
 // isAuthKey reports if the register request is a registration request
@@ -567,7 +597,7 @@ func (h *Headscale) handleRegisterWithAuthKey(
 	}
 
 	if err != nil {
-		h.Change(changed)
+		h.Change(changed...)
 
 		if errors.Is(err, state.ErrNodeKeyExpired) {
 			existing, ok := h.state.GetNodeByNodeKey(req.NodeKey)
@@ -597,12 +627,12 @@ func (h *Headscale) handleRegisterWithAuthKey(
 
 	// If node is not valid, it means an ephemeral node was deleted during logout
 	if !node.Valid() {
-		h.Change(changed)
+		h.Change(changed...)
 		//nolint:nilnil // intentional: no node to return when ephemeral deleted
 		return nil, nil
 	}
 
-	h.Change(changed)
+	h.Change(changed...)
 
 	resp := &tailcfg.RegisterResponse{
 		MachineAuthorized: node.Approved(),

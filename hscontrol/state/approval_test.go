@@ -299,7 +299,7 @@ func approvalProfiles(t *testing.T, s *State) {
 	// profile it makes.
 	s.SetDeviceApprovalForTesting(true)
 
-	fifth, c, err := s.HandleNodeFromPreAuthKey(
+	fifth, cs, err := s.HandleNodeFromPreAuthKey(
 		approvalRegisterRequest(
 			approvalKey(t, s, hsdb.NewPreAuthKey{
 				User: new(types.UserID(approvalUser(t, s).ID)), Preapproved: true,
@@ -309,7 +309,7 @@ func approvalProfiles(t *testing.T, s *State) {
 		machine,
 	)
 	require.NoError(t, err)
-	require.True(t, c.IsFull(), "peers learn of the profiles approved with it")
+	require.True(t, merged(cs).IsFull(), "peers learn of the profiles approved with it")
 	requireApproval(t, s, true, a.ID(), b.ID(), third.ID(), fourth.ID(), fifth.ID())
 	requireApproval(t, s, true, other.ID())
 }
@@ -329,13 +329,13 @@ func approvalRegistrationChange(t *testing.T, s *State) {
 			User: new(types.UserID(user.ID)), Reusable: true, Preapproved: preapproved,
 		})
 
-		nv, c, err := s.HandleNodeFromPreAuthKey(
+		nv, cs, err := s.HandleNodeFromPreAuthKey(
 			approvalRegisterRequest(secret, key.NewNode().Public()),
 			machine,
 		)
 		require.NoError(t, err)
 
-		return nv, c
+		return nv, merged(cs)
 	}
 
 	joined := key.NewMachine().Public()
@@ -840,4 +840,14 @@ func requireApproval(tb testing.TB, s *State, want bool, ids ...types.NodeID) {
 		require.NoError(tb, err)
 		require.Equal(tb, want, row.Approved, "node %d in the database", id)
 	}
+}
+
+// merged is the changes a login returns as one.
+func merged(cs []change.Change) change.Change {
+	var c change.Change
+	for _, x := range cs {
+		c = c.Merge(x)
+	}
+
+	return c
 }

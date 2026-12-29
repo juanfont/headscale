@@ -766,7 +766,7 @@ func (b *Batcher) addToBatch(changes ...change.Change) {
 	//
 	// See: https://github.com/juanfont/headscale/issues/2924
 	for _, ch := range changes {
-		for _, removedID := range ch.DeletedNodes {
+		for _, removedID := range slices.Concat(ch.DeletedNodes, ch.EndedSessions) {
 			if nc, existed := b.nodes.LoadAndDelete(removedID); existed {
 				b.totalNodes.Add(-1)
 

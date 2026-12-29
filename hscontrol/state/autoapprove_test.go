@@ -237,6 +237,7 @@ func TestRegistrationApprovalComparesReplacedNode(t *testing.T) {
 		c.machineKey,
 		hi.Hostname,
 		req.Hostinfo,
+		nil,
 	)
 	require.NoError(t, err)
 

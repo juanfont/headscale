@@ -222,7 +222,11 @@ func (m *mapSession) serveLongPoll() {
 		// See: https://github.com/juanfont/headscale/issues/3410
 		node, nodeExists := m.h.state.GetNodeByID(m.node.ID())
 
-		if !stillConnected && nodeExists && !node.IsExpired() {
+		// Nor can a node whose node key a login gave to another node.
+		taker, taken := m.h.state.GetNodeByNodeKey(m.node.NodeKey())
+		taken = taken && taker.ID() != m.node.ID()
+
+		if !stillConnected && nodeExists && !node.IsExpired() && !taken {
 			// Wait up to 15 seconds for the node to reconnect. SaaS tells peers
 			// a node left after about that long, so an outage this short moves
 			// no HA primary there either.
@@ -350,6 +354,15 @@ func (m *mapSession) serveLongPoll() {
 
 	m.h.Change(mapReqChange)
 	m.h.Change(connectChanges...)
+
+	// A login that gave this node's key away while the poll joined the batcher
+	// found no session to end; end it before the first map is written.
+	if holder, ok := m.h.state.GetNodeByNodeKey(m.node.NodeKey()); !ok ||
+		holder.ID() != m.node.ID() {
+		m.log.Info().Caller().Msg("node key taken while the session started, ending it")
+
+		return
+	}
 
 	// Loop through updates and continuously send them to the
 	// client.

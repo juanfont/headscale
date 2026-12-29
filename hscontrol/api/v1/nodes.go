@@ -683,7 +683,7 @@ func registerNodeAdminOps(api huma.API, b Backend) {
 			util.RegisterMethodCLI,
 		)
 		// Empty changes are ignored by the change sink.
-		b.Change(nodeChange)
+		b.Change(nodeChange...)
 
 		if err != nil {
 			return nil, mapError("registering node", err)

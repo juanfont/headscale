@@ -272,7 +272,7 @@ func registerAuthRequests(api huma.API, b Backend) {
 				nil,
 				util.RegisterMethodCLI,
 			)
-			b.Change(c)
+			b.Change(c...)
 
 			switch {
 			case errors.Is(err, db.ErrUserNotFound):
