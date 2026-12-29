@@ -30,5 +30,13 @@ func lockSQLite(path string) (io.Closer, error) {
 		return nil, fmt.Errorf("taking the database lock: %w", err)
 	}
 
-	return f, nil
+	return lockedFile{f}, nil
+}
+
+// lockedFile gives its lock up on Close. Closing the file alone does not while
+// a child process, between its fork and its exec, holds a copy of it.
+type lockedFile struct{ *os.File }
+
+func (f lockedFile) Close() error {
+	return errors.Join(syscall.Flock(int(f.Fd()), syscall.LOCK_UN), f.File.Close())
 }
