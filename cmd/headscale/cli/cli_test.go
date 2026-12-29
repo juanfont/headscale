@@ -1809,12 +1809,12 @@ func TestCommandLinesInTheTree(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = root.Close() })
 
-	// The nix checks build from a source filtered to the Go files and a few
-	// pages: no flake.nix. The test-cli job runs this on the whole tree.
+	// The gotest check builds from a source filtered to the Go files and a few
+	// pages: no flake.nix. The command-lines check runs this on the whole tree.
 	_, err = root.Stat("flake.nix")
 	if err != nil {
 		t.Skip(
-			"a filtered source (the nix checks): the test-cli job reads the whole checkout",
+			"a filtered source: the command-lines check reads the whole tree",
 		)
 	}
 
