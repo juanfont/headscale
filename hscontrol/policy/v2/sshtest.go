@@ -17,11 +17,12 @@ import (
 // skips them so a stale reference does not block startup. Each entry
 // names a src and one or more dst, and uses:
 //
-//   - accept: every listed user reaches every dst via an accept- or
-//     check-action rule.
+//   - accept: every listed user reaches every dst without a check.
 //   - deny: no listed user reaches any dst.
-//   - check: every listed user reaches every dst via a check-action
-//     rule specifically (accept-only matches fail the assertion).
+//   - check: every listed user reaches every dst through a check.
+//
+// Where an accept and a check rule both match, the login is checked, as on
+// Tailscale SaaS.
 
 // SSHPolicyTestResult is the outcome of a single [SSHPolicyTest].
 type SSHPolicyTestResult struct {
@@ -43,9 +44,10 @@ type SSHPolicyTestResult struct {
 	// node not reached makes the alias DENIED.
 	CheckDenied map[string][]string `json:"check_denied,omitempty"`
 
-	// DenyViaCheck holds the deny failures where the node was reached only
-	// through a check-action rule.
-	DenyViaCheck map[string][]string `json:"deny_via_check,omitempty"`
+	// AcceptViaCheck and DenyViaCheck hold the failures where every node
+	// that failed was reached through a check.
+	AcceptViaCheck map[string][]string `json:"accept_via_check,omitempty"`
+	DenyViaCheck   map[string][]string `json:"deny_via_check,omitempty"`
 }
 
 // SSHPolicyTestResults aggregates one evaluation run.
@@ -76,11 +78,17 @@ func (r SSHPolicyTestResults) Errors() string {
 
 		for _, user := range sortedUsers(res.AcceptFail) {
 			for _, dst := range res.AcceptFail[user] {
+				got := "DENIED"
+				if !failures.full() && slices.Contains(res.AcceptViaCheck[user], dst) {
+					got = "ALLOWED via check"
+				}
+
 				failures.addf(
-					"%s/%s -> %s: expected ALLOWED, got DENIED",
+					"%s/%s -> %s: expected ALLOWED, got %s",
 					src,
 					clipTestLabel(displayUser(user)),
 					clipTestLabel(dst),
+					got,
 				)
 			}
 		}
@@ -176,7 +184,13 @@ func (r SSHPolicyTestResults) data() ([]FailedTest, []testError) {
 			}
 		}
 
-		add(res.AcceptFail, testAccept, func(string, string) string { return testDeny })
+		add(res.AcceptFail, testAccept, func(user, dst string) string {
+			if slices.Contains(res.AcceptViaCheck[user], dst) {
+				return testCheck
+			}
+
+			return testDeny
+		})
 		add(res.DenyFail, testDeny, func(user, dst string) string {
 			if slices.Contains(res.DenyViaCheck[user], dst) {
 				return testCheck
@@ -302,7 +316,15 @@ func runSSHPolicyTest(
 		Passed: true,
 	}
 
-	srcAddrs, srcUserID, err := resolveSSHTestSource(test.Src, pol, users, nodes)
+	err := checkSSHTestNames(test, pol)
+	if err != nil {
+		res.Passed = false
+		res.Errors = append(res.Errors, err.Error())
+
+		return res
+	}
+
+	srcAddrs, err := resolveSSHTestSource(test.Src, pol, users, nodes)
 	if err != nil {
 		res.Passed = false
 		res.Errors = append(
@@ -332,7 +354,7 @@ func runSSHPolicyTest(
 		return res
 	}
 
-	dsts, err := resolveSSHTestDests(test.Dst, pol, users, nodes, srcUserID)
+	dsts, err := resolveSSHTestDests(test.Dst, pol, users, nodes)
 	if err != nil {
 		res.Passed = false
 		res.Errors = append(
@@ -363,6 +385,22 @@ func runSSHPolicyTest(
 	return res
 }
 
+// checkSSHTestNames refuses, in Tailscale SaaS's words, an entry whose src or
+// a dst names more than one thing, see [namesOne].
+func checkSSHTestNames(test SSHPolicyTest, pol *Policy) error {
+	if test.Src != nil && !namesOne(pol, test.Src) {
+		return fmt.Errorf("%w %q", ErrSSHTestSrcDisallowedElement, test.Src.String())
+	}
+
+	for _, dst := range test.Dst {
+		if !namesOne(pol, dst) {
+			return fmt.Errorf("%w %q", ErrSSHTestDstDisallowedElement, dst.String())
+		}
+	}
+
+	return nil
+}
+
 type sshAssertion int
 
 const (
@@ -370,6 +408,15 @@ const (
 	assertDeny
 	assertCheck
 )
+
+// want is the result the assertion asks for.
+func (k sshAssertion) want() string {
+	return [...]string{
+		assertAccept: testAccept,
+		assertDeny:   testDeny,
+		assertCheck:  testCheck,
+	}[k]
+}
 
 // evaluateAssertion records one user's outcome for each dst alias of an
 // entry, under the alias as written: the report goes back to the policy
@@ -423,6 +470,10 @@ func evaluateAssertion(
 			res.AcceptOK = appendUserDst(res.AcceptOK, user, dst.label)
 		case kind == assertAccept:
 			res.AcceptFail = appendUserDst(res.AcceptFail, user, dst.label)
+
+			if o.onlyCheck {
+				res.AcceptViaCheck = appendUserDst(res.AcceptViaCheck, user, dst.label)
+			}
 		case kind == assertDeny && o.passed:
 			res.DenyOK = appendUserDst(res.DenyOK, user, dst.label)
 		case kind == assertDeny:
@@ -452,8 +503,8 @@ type sshTestOutcome struct{ passed, notReached, onlyCheck, failed bool }
 
 // sshTestAliasOutcome reports whether user's assertion holds on every node
 // of one dst alias from every src address, whether a failing node was not
-// reached at all, and whether every failing node of a deny was reached only
-// through a check-action rule. All src addresses must agree: the first
+// reached at all, and whether every failing node was reached through a
+// check. All src addresses must agree: the first
 // counter-example fails the node.
 func sshTestAliasOutcome(
 	cache *sshTestCache,
@@ -475,23 +526,12 @@ func sshTestAliasOutcome(
 		}
 
 		for _, srcAddr := range srcAddrs {
-			a, c, plain := reachability(dstRules[srcAddr], user)
+			got := reachability(dstRules[srcAddr], user)
 
-			var holds bool
-
-			switch kind {
-			case assertAccept:
-				holds = a
-			case assertDeny:
-				holds = !a
-			case assertCheck:
-				holds = c
-			}
-
-			if !holds {
+			if got != kind.want() {
 				passed = false
-				notReached = notReached || !a
-				onlyCheck = onlyCheck && c && !plain
+				notReached = notReached || got == testDeny
+				onlyCheck = onlyCheck && got == testCheck
 
 				break
 			}
@@ -512,40 +552,37 @@ func appendUserDst(m map[string][]string, user, dst string) map[string][]string 
 	return m
 }
 
-// resolveSSHTestSource returns the src's principal addresses and, for
-// user-shaped sources, the user ID (so autogroup:self can scope to it).
-// [Tag], [Host], and IP sources return userID 0.
+// resolveSSHTestSource returns the src's principal addresses.
 //
 // SSH principals are always node addresses, so a src is represented by
 // the node addresses it covers plus one address standing in for all
 // the others, which no rule can match. The result is bounded by the
-// node count; a CIDR, `*`, or autogroup:internet src is never walked
-// address by address.
+// node count.
 func resolveSSHTestSource(
 	src Alias,
 	pol *Policy,
 	users []types.User,
 	nodes views.Slice[types.NodeView],
-) ([]netip.Addr, uint, error) {
+) ([]netip.Addr, error) {
 	if src == nil {
-		return nil, 0, nil
+		return nil, nil
 	}
 
 	// Mirrors resolveTestSource: an unregistered user fails the test.
 	if u, ok := src.(*Username); ok {
 		_, err := u.resolveUser(users)
 		if err != nil {
-			return nil, 0, fmt.Errorf("resolving: %w", err)
+			return nil, fmt.Errorf("resolving: %w", err)
 		}
 	}
 
 	addrs, err := src.Resolve(pol, users, nodes)
 	if err != nil {
-		return nil, 0, fmt.Errorf("resolving: %w", err)
+		return nil, fmt.Errorf("resolving: %w", err)
 	}
 
 	if addrs == nil || addrs.Empty() {
-		return nil, 0, nil
+		return nil, nil
 	}
 
 	var (
@@ -568,7 +605,7 @@ func resolveSSHTestSource(
 
 	restSet, err := rest.IPSet()
 	if err != nil {
-		return nil, 0, fmt.Errorf("resolving: %w", err)
+		return nil, fmt.Errorf("resolving: %w", err)
 	}
 
 	if ranges := restSet.Ranges(); len(ranges) > 0 {
@@ -579,17 +616,7 @@ func resolveSSHTestSource(
 	// decides how a check failure is rendered.
 	slices.SortFunc(out, netip.Addr.Compare)
 
-	var userID uint
-
-	u, ok := src.(*Username)
-	if ok {
-		resolved, rErr := u.resolveUser(users)
-		if rErr == nil {
-			userID = resolved.ID
-		}
-	}
-
-	return out, userID, nil
+	return out, nil
 }
 
 // sshTestLabel names an sshTests alias as its author writes it: a single
@@ -617,7 +644,6 @@ func resolveSSHTestDests(
 	pol *Policy,
 	users []types.User,
 	nodes views.Slice[types.NodeView],
-	srcUserID uint,
 ) ([]sshTestDst, error) {
 	selected := make(map[string][]types.NodeView, len(dsts))
 	out := make([]sshTestDst, 0, len(dsts))
@@ -629,7 +655,7 @@ func resolveSSHTestDests(
 		if !ok {
 			var err error
 
-			dstNodes, err = sshTestDstNodes(alias, pol, users, nodes, srcUserID)
+			dstNodes, err = sshTestDstNodes(alias, pol, users, nodes)
 			if err != nil {
 				return nil, err
 			}
@@ -643,34 +669,14 @@ func resolveSSHTestDests(
 	return out, nil
 }
 
-// sshTestDstNodes returns the nodes one dst alias selects. autogroup:self
-// cannot resolve without per-node context, so it walks the node set keyed
-// on src's owning user. Other aliases resolve to an [netipx.IPSet] and
-// match via [types.NodeView.InIPSet].
+// sshTestDstNodes returns the nodes one dst alias selects.
 func sshTestDstNodes(
 	alias Alias,
 	pol *Policy,
 	users []types.User,
 	nodes views.Slice[types.NodeView],
-	srcUserID uint,
 ) ([]types.NodeView, error) {
 	var out []types.NodeView
-
-	if ag, ok := alias.(*AutoGroup); ok && ag.Is(AutoGroupSelf) {
-		// autogroup:self is the src user's untagged nodes; tagged and
-		// address sources have no user.
-		if srcUserID == 0 {
-			return nil, nil
-		}
-
-		for _, n := range nodes.All() {
-			if nodeHasUserIdentity(n) && n.User().ID() == srcUserID {
-				out = append(out, n)
-			}
-		}
-
-		return out, nil
-	}
 
 	ips, err := alias.Resolve(pol, users, nodes)
 	if err != nil {
@@ -756,40 +762,25 @@ func compiledSSHPolicy(
 	return rules, nil
 }
 
-// reachability reports whether a source with these rules can log in as
-// user via:
-//
-//   - any of its rules (acceptHit, satisfies accept assertions)
-//   - a check-action rule (checkHit, satisfies check assertions)
-//   - a rule that is not a check (plainHit)
-func reachability(rules []*tailcfg.SSHRule, user string) (bool, bool, bool) {
-	var acceptHit, checkHit, plainHit bool
+// reachability is what a source with these rules gets logging in as user:
+// check when any check-action rule matches, wherever it stands, as clients
+// are sent those first; else accept or deny.
+func reachability(rules []*tailcfg.SSHRule, user string) string {
+	got := testDeny
 
 	for _, rule := range rules {
-		if !sshUserMapAllows(rule.SSHUsers, user) {
+		if rule.Action == nil || !sshUserMapAllows(rule.SSHUsers, user) {
 			continue
 		}
-
-		if rule.Action == nil {
-			continue
-		}
-
-		acceptHit = true
 
 		if rule.Action.HoldAndDelegate != "" {
-			checkHit = true
-		} else {
-			plainHit = true
+			return testCheck
 		}
 
-		// Early-out only when every bit is set: a rule satisfying
-		// accept does not always satisfy check.
-		if checkHit && plainHit {
-			return acceptHit, checkHit, plainHit
-		}
+		got = testAccept
 	}
 
-	return acceptHit, checkHit, plainHit
+	return got
 }
 
 // sshUserMapAllows reports whether [SSHUsers] permits user. The [SSHUsers]

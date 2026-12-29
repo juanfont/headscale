@@ -16,9 +16,11 @@
 package v2
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -37,18 +39,12 @@ import (
 // policyTesterSkipReasons lists checks where headscale's evaluator
 // differs from Tailscale SaaS, keyed <test_id>/<check>.
 var policyTesterSkipReasons = map[string]string{
-	"policytest-accept-fail-proto-icmp-not-allowed/breakdown": testEntryErrors,
-	"policytest-proto-icmp/breakdown":                         testEntryErrors,
-
 	"policytest-dst-unknown-group/breakdown":      testUnknownAlias,
 	"policytest-src-unknown-group/breakdown":      testUnknownAlias,
 	"policytest-src-unknown-user-email/breakdown": testUnknownAlias,
 }
 
-const (
-	testEntryErrors  = "TEST_ENTRY_ERRORS: SaaS reports the first shape error of a tests entry, headscale every one"
-	testUnknownAlias = "TEST_UNKNOWN_ALIAS: SaaS reports a test naming an unknown user or group as not reached, headscale as an evaluation error"
-)
+const testUnknownAlias = "TEST_UNKNOWN_ALIAS: SaaS reports a test naming an unknown user or group as not reached, headscale as an evaluation error"
 
 // TestPolicyTesterCompat replays every capture under
 // testdata/policytest_results/ against the engine.
@@ -302,7 +298,9 @@ func testWant(accept bool) string {
 func testerBreakdown(pm *PolicyManager) []string {
 	var out []string
 
-	for _, res := range runPolicyTests(pm.pol, pm.filter, pm.users, pm.nodes).Results {
+	rules := slices.Concat(pm.filter, pm.pol.viaTestRules(pm.users, pm.nodes))
+
+	for _, res := range runPolicyTests(pm.pol, rules, pm.users, pm.nodes).Results {
 		for range res.Errors {
 			out = append(out, res.Src+": error")
 		}
@@ -404,9 +402,6 @@ func compatChecksNotRun(t *testing.T, skips map[string]string, keys ...string) {
 // unregistered user passes the breakdown here: its stand-in is not reached,
 // as on SaaS.
 var standInTesterSkipReasons = map[string]string{
-	"policytest-accept-fail-proto-icmp-not-allowed/breakdown": testEntryErrors,
-	"policytest-proto-icmp/breakdown":                         testEntryErrors,
-
 	"policytest-dst-unknown-group/breakdown": testUnknownAlias,
 	"policytest-src-unknown-group/breakdown": testUnknownAlias,
 
@@ -503,4 +498,137 @@ func TestStandInsVerdict(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestSaaSPolicyTests replays /acl/validate exchanges, stored as answered in
+// testdata/saas-policy-tests.json. SaaS tests a policy against one made-up
+// device for each name in it, as [CheckPolicy] does. The tag owner sent,
+// autogroup:admin, is one headscale does not take, and no test depends on it.
+func TestSaaSPolicyTests(t *testing.T) {
+	data, err := os.ReadFile("testdata/saas-policy-tests.json")
+	require.NoError(t, err)
+
+	var exchanges []struct {
+		Name     string
+		Document json.RawMessage
+		Response testcapture.APIResponseBody
+	}
+	require.NoError(t, json.Unmarshal(data, &exchanges))
+
+	for _, tc := range exchanges {
+		t.Run(tc.Name, func(t *testing.T) {
+			compatCheck(t, saasPolicyTestSkipReasons, tc.Name+"/report", func() string {
+				doc := bytes.ReplaceAll(
+					tc.Document,
+					[]byte("autogroup:admin"),
+					[]byte("owner@"),
+				)
+
+				err := CheckPolicy(doc)
+				if err == nil {
+					return "SaaS refused; headscale accepted"
+				}
+
+				if len(tc.Response.Data) == 0 {
+					if strings.Contains(err.Error(), tc.Response.Message) {
+						return ""
+					}
+
+					return fmt.Sprintf(
+						"tailscale wants: %q\nheadscale got:   %q",
+						tc.Response.Message,
+						err.Error(),
+					)
+				}
+
+				return cmp.Diff(
+					saasFailures(tc.Response.Data),
+					explainedFailures(Explain(doc, err)),
+				)
+			})
+		})
+	}
+}
+
+// saasPolicyTestSkipReasons lists the exchanges headscale answers otherwise,
+// keyed <name>/report.
+var saasPolicyTestSkipReasons = map[string]string{
+	"source-of-ipv6-alone/report":      "IPV6_ALONE: a rule for IPv6 alone reaches a dual-stack node here; SaaS's made-up device has no IPv6 address",
+	"group-reached-in-part/report":     testGroupInPart,
+	"ssh-group-reached-in-part/report": testGroupInPart,
+}
+
+const testGroupInPart = "GROUP_IN_PART: SaaS tests a group as one device; headscale tests every device of its members"
+
+var (
+	saasWantGotRE = regexp.MustCompile(
+		`^\[acl test error\]: address "(.+)" \(protocol "[^"]*"\): want: (Accept|Drop), got: (Accept|Drop)$`,
+	)
+	saasSSHWantGotRE = regexp.MustCompile(
+		`^\[ssh test error\]: src ".*" at ".*", dst "([^"]*)" at "[^"]*", ssh user "(.*)": want: "([a-z]+)" got: "([a-z]+)"$`,
+	)
+)
+
+// saasFailures is every line of data, sorted: who, what, want and got, or
+// that the entry cannot be tested.
+func saasFailures(data []tsapi.APIErrorData) []string {
+	word := map[string]string{"Accept": testAccept, "Drop": testDeny}
+
+	var out []string
+
+	for _, d := range data {
+		for _, line := range d.Errors {
+			if m := saasWantGotRE.FindStringSubmatch(line); m != nil {
+				out = append(
+					out,
+					fmt.Sprintf(
+						"%s -> %s: want %s, got %s",
+						d.User,
+						m[1],
+						word[m[2]],
+						word[m[3]],
+					),
+				)
+			} else if m := saasSSHWantGotRE.FindStringSubmatch(line); m != nil {
+				out = append(
+					out,
+					fmt.Sprintf(
+						"%s/%s -> %s: want %s, got %s",
+						d.User,
+						m[2],
+						m[1],
+						m[3],
+						m[4],
+					),
+				)
+			} else {
+				out = append(out, "cannot be tested")
+			}
+		}
+	}
+
+	slices.Sort(out)
+
+	return out
+}
+
+// explainedFailures is e as [saasFailures] renders SaaS's answer.
+func explainedFailures(e Explanation) []string {
+	out := slices.Repeat([]string{"cannot be tested"}, len(e.Errors))
+
+	for _, f := range e.FailedTests {
+		who := f.Src
+		if f.Kind == "ssh" {
+			who += "/" + f.User
+		}
+
+		out = append(
+			out,
+			fmt.Sprintf("%s -> %s: want %s, got %s", who, f.Dst, f.Want, f.Got),
+		)
+	}
+
+	slices.Sort(out)
+
+	return out
 }

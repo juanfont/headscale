@@ -21,6 +21,7 @@ It also has many breaking changes: the command line is new, the configuration is
 - Tagged nodes reconnect on shared devices with single-use auth keys. [#3883](https://github.com/juanfont/headscale/pull/3883)
 - Headscale accepts OIDC ID tokens signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 when the provider advertises the algorithm. [#3699](https://github.com/juanfont/headscale/pull/3699)
 - Building Headscale from source requires Go 1.27.5 or newer. [#3699](https://github.com/juanfont/headscale/pull/3699)
+- `tests` and `sshTests` in a policy follow Tailscale more closely. See [BREAKING](#breaking) for tests that can now fail a policy write. [#3929](https://github.com/juanfont/headscale/pull/3929)
 
 **Changed since 0.30.0-alpha.1**
 
@@ -1019,6 +1020,10 @@ A policy must list the tag: add `"tag:tailsql": []` to `tagOwners`. Without it, 
 - `tests.accept` checks every resolved destination node. Narrow assertions where needed. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Remove source address ranges from `tests` and `sshTests`. Replace `autogroup:member` in `sshTests` destinations. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Offline `policy set` checks user references, `tests`, and `sshTests`. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- `accept` in `sshTests` fails when the login needs a check, as Tailscale does. List those logins under `check`. [#3929](https://github.com/juanfont/headscale/pull/3929)
+- `tests` without `proto` check TCP or UDP, as Tailscale does. Before, ICMP counted too. To test ping, set `"proto": "icmp"` and use port `0`. [#3929](https://github.com/juanfont/headscale/pull/3929)
+- `tests` follow `via` grants and reach a node over IPv4 or IPv6. A `deny` that passed before can now fail a policy write. [#3929](https://github.com/juanfont/headscale/pull/3929)
+- `tests` and `sshTests` reject `*`, autogroups and `user:*@domain` on a policy write, as Tailscale does. Name one user, group, tag, host or IP address. A stored policy that uses them still loads at startup, with a warning. [#3929](https://github.com/juanfont/headscale/pull/3929)
 - A policy reference to a user matches the provider identifier first, then the email, then the username. A reference that matches several users fails a policy write; at startup and after a user update it is logged and matches nobody. A bare `@` matches nobody. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Headscale rejects empty policy writes. Use `{}` to allow all. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - A policy without `acls` or `grants` allows only tailnet addresses and approved routes. Hosts outside the tailnet cannot connect to nodes. Use `autogroup:danger-all` to allow all addresses. [#3649](https://github.com/juanfont/headscale/pull/3649)

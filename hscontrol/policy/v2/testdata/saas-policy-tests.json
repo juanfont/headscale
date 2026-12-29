@@ -1,0 +1,1146 @@
+[
+  {
+    "Name": "ssh-check-and-accept",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"],
+        "tag:t3": ["autogroup:admin"]
+      },
+      "groups": {
+        "group:g": ["alice@example.com", "bob@example.com"]
+      },
+      "acls": [
+        {
+          "action": "accept",
+          "src": ["tag:t1"],
+          "dst": ["tag:t2:22"]
+        }
+      ],
+      "ssh": [
+        {
+          "action": "check",
+          "src": ["group:g"],
+          "dst": ["tag:t2"],
+          "users": ["root"]
+        },
+        {
+          "action": "accept",
+          "src": ["tag:t1"],
+          "dst": ["tag:t2"],
+          "users": ["root"]
+        },
+        {
+          "action": "accept",
+          "src": ["group:g"],
+          "dst": ["tag:t3"],
+          "users": ["root"]
+        },
+        {
+          "action": "check",
+          "src": ["group:g"],
+          "dst": ["tag:t3"],
+          "users": ["root"]
+        }
+      ],
+      "sshTests": [
+        {
+          "src": "group:g",
+          "dst": ["tag:t2"],
+          "accept": ["root"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["tag:t2"],
+          "deny": ["root"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["tag:t2"],
+          "check": ["root"]
+        },
+        {
+          "src": "tag:t1",
+          "dst": ["tag:t2"],
+          "accept": ["root"]
+        },
+        {
+          "src": "tag:t1",
+          "dst": ["tag:t2"],
+          "check": ["root"]
+        },
+        {
+          "src": "alice@example.com",
+          "dst": ["tag:t3"],
+          "accept": ["root"]
+        },
+        {
+          "src": "alice@example.com",
+          "dst": ["tag:t3"],
+          "check": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "group:g",
+          "errors": [
+            "[ssh test error]: src \"group:g\" at \"100.64.0.2\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"root\": want: \"accept\" got: \"check\""
+          ]
+        },
+        {
+          "user": "group:g",
+          "errors": [
+            "[ssh test error]: src \"group:g\" at \"100.64.0.2\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"root\": want: \"deny\" got: \"check\""
+          ]
+        },
+        {
+          "user": "tag:t1",
+          "errors": [
+            "[ssh test error]: src \"tag:t1\" at \"100.64.0.0\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"root\": want: \"check\" got: \"accept\""
+          ]
+        },
+        {
+          "user": "alice@example.com",
+          "errors": [
+            "[ssh test error]: src \"alice@example.com\" at \"100.64.0.3\", dst \"tag:t3\" at \"100.64.0.5\", ssh user \"root\": want: \"accept\" got: \"check\""
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "ssh-all-lists",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "ssh": [
+        {
+          "action": "accept",
+          "src": ["tag:t1"],
+          "dst": ["tag:t2"],
+          "users": ["autogroup:nonroot"]
+        },
+        {
+          "action": "accept",
+          "src": ["autogroup:member"],
+          "dst": ["autogroup:self"],
+          "users": ["root"]
+        }
+      ],
+      "tests": [
+        {
+          "src": "tag:t1",
+          "deny": ["tag:t2:22"]
+        }
+      ],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["tag:t2"],
+          "accept": ["bin"],
+          "deny": ["root", "bin"],
+          "check": ["root", "bin"]
+        },
+        {
+          "src": "tag:t2",
+          "dst": ["tag:t2", "tag:t1"],
+          "deny": ["root"]
+        },
+        {
+          "src": "tag:t1",
+          "dst": ["tag:t2"],
+          "accept": ["autogroup:nonroot"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "tag:t1",
+          "errors": [
+            "[ssh test error]: src \"tag:t1\" at \"100.64.0.0\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"root\": want: \"check\" got: \"deny\"",
+            "[ssh test error]: src \"tag:t1\" at \"100.64.0.0\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"bin\": want: \"check\" got: \"accept\"",
+            "[ssh test error]: src \"tag:t1\" at \"100.64.0.0\", dst \"tag:t2\" at \"100.64.0.1\", ssh user \"bin\": want: \"deny\" got: \"accept\""
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "proto-omitted",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"],
+        "tag:t3": ["autogroup:admin"]
+      },
+      "hosts": {
+        "hudp": "192.0.2.1",
+        "hicmp": "192.0.2.2",
+        "htcp": "192.0.2.3",
+        "hsctp": "192.0.2.4"
+      },
+      "acls": [
+        {
+          "action": "accept",
+          "proto": "udp",
+          "src": ["tag:t1"],
+          "dst": ["hudp:53"]
+        },
+        {
+          "action": "accept",
+          "proto": "icmp",
+          "src": ["tag:t1"],
+          "dst": ["hicmp:*"]
+        },
+        {
+          "action": "accept",
+          "proto": "tcp",
+          "src": ["tag:t1"],
+          "dst": ["htcp:22"]
+        },
+        {
+          "action": "accept",
+          "proto": "sctp",
+          "src": ["tag:t1"],
+          "dst": ["hsctp:22"]
+        }
+      ],
+      "tests": [
+        {
+          "src": "tag:t1",
+          "accept": ["hudp:53", "hicmp:22", "htcp:22", "hsctp:22"]
+        },
+        {
+          "src": "tag:t1",
+          "deny": ["hudp:53", "hicmp:22", "htcp:22", "hsctp:22"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "icmp",
+          "accept": ["hicmp:0", "htcp:0"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "icmp",
+          "accept": ["hicmp:22"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "sctp",
+          "accept": ["hsctp:22", "htcp:22"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "tag:t1",
+          "errors": [
+            "[acl test error]: address \"hicmp:22\" (protocol \"tcp\"): want: Accept, got: Drop",
+            "[acl test error]: address \"hsctp:22\" (protocol \"tcp\"): want: Accept, got: Drop"
+          ]
+        },
+        {
+          "user": "tag:t1",
+          "errors": [
+            "[acl test error]: address \"hudp:53\" (protocol \"tcp\"): want: Drop, got: Accept",
+            "[acl test error]: address \"htcp:22\" (protocol \"tcp\"): want: Drop, got: Accept"
+          ]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"htcp:22\" (protocol \"sctp\"): want: Accept, got: Drop"]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "proto-without-ports",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "grants": [
+        {
+          "src": ["tag:t1"],
+          "dst": ["192.0.2.1"],
+          "ip": ["22"]
+        },
+        {
+          "src": ["tag:t1"],
+          "dst": ["192.0.2.2"],
+          "ip": ["*"]
+        },
+        {
+          "src": ["tag:t1"],
+          "dst": ["192.0.2.3"],
+          "ip": ["icmp:*"]
+        },
+        {
+          "src": ["tag:t1"],
+          "dst": ["192.0.2.4"],
+          "ip": ["tcp:22"]
+        },
+        {
+          "src": ["tag:t1"],
+          "dst": ["2001:db8::1"],
+          "ip": ["ipv6-icmp:*"]
+        }
+      ],
+      "tests": [
+        {
+          "src": "tag:t1",
+          "proto": "icmp",
+          "accept": ["192.0.2.1:0"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "icmp",
+          "accept": ["192.0.2.1:22"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "icmp",
+          "accept": ["192.0.2.1:80"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "icmp",
+          "accept": ["192.0.2.2:0", "192.0.2.3:0", "192.0.2.3:7"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "icmp",
+          "accept": ["192.0.2.4:0"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "ipv6-icmp",
+          "accept": ["[2001:db8::1]:0"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "ipv6-icmp",
+          "accept": ["192.0.2.2:0", "192.0.2.3:0"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "icmp",
+          "accept": ["[2001:db8::1]:0"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "gre",
+          "accept": ["192.0.2.2:0"]
+        },
+        {
+          "src": "tag:t1",
+          "proto": "sctp",
+          "accept": ["192.0.2.2:5"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["192.0.2.1:0"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["192.0.2.2:0"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"192.0.2.3:0\" (protocol \"ipv6-icmp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"[2001:db8::1]:0\" (protocol \"icmp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"192.0.2.2:0\" (protocol \"gre\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"192.0.2.2:5\" (protocol \"sctp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"192.0.2.1:0\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "source-of-one-family",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "grants": [
+        {
+          "src": ["100.64.0.0/10"],
+          "dst": ["tag:t2"],
+          "ip": ["82"]
+        },
+        {
+          "src": ["tag:t1"],
+          "dst": ["100.64.0.0/10"],
+          "ip": ["85"]
+        },
+        {
+          "src": ["100.64.0.0/10"],
+          "dst": ["fd7a:115c:a1e0::/48"],
+          "ip": ["87"]
+        },
+        {
+          "src": ["100.64.0.0/10"],
+          "dst": ["2001:db8::1"],
+          "ip": ["88"]
+        }
+      ],
+      "tests": [
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t2:82"]
+        },
+        {
+          "src": "tag:t1",
+          "deny": ["tag:t2:82"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t2:85"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t2:87"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["[2001:db8::1]:88"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"tag:t2:82\" (protocol \"tcp\"): want: Drop, got: Accept"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"tag:t2:87\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"[2001:db8::1]:88\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "source-of-ipv6-alone",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "grants": [
+        {
+          "src": ["fd7a:115c:a1e0::/48"],
+          "dst": ["tag:t2"],
+          "ip": ["84"]
+        },
+        {
+          "src": ["tag:t1"],
+          "dst": ["fd7a:115c:a1e0::/48"],
+          "ip": ["86"]
+        }
+      ],
+      "tests": [
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t2:84"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t2:86"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"tag:t2:84\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"tag:t2:86\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "grants-by-address",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"],
+        "tag:t3": ["autogroup:admin"]
+      },
+      "hosts": {
+        "inside": "10.9.0.7",
+        "other": "10.9.1.7",
+        "pub": "8.8.8.8"
+      },
+      "grants": [
+        {
+          "src": ["tag:t1"],
+          "dst": ["10.9.0.0/24"],
+          "ip": ["22"],
+          "via": ["tag:t3"]
+        },
+        {
+          "src": ["tag:t1"],
+          "dst": ["10.9.1.0/24"],
+          "ip": ["tcp:22"]
+        },
+        {
+          "src": ["*"],
+          "dst": ["tag:t2"],
+          "ip": ["80"]
+        },
+        {
+          "src": ["tag:t1"],
+          "dst": ["autogroup:internet"],
+          "ip": ["443"]
+        },
+        {
+          "src": ["tag:t1"],
+          "dst": ["tag:t3"],
+          "app": {
+            "example.com/cap/x": [{}]
+          }
+        },
+        {
+          "src": ["autogroup:danger-all"],
+          "dst": ["tag:t2"],
+          "ip": ["81"]
+        },
+        {
+          "src": ["100.64.0.0/10"],
+          "dst": ["tag:t2"],
+          "ip": ["82"]
+        },
+        {
+          "src": ["autogroup:tagged"],
+          "dst": ["autogroup:tagged"],
+          "ip": ["83"]
+        }
+      ],
+      "tests": [
+        {
+          "src": "tag:t1",
+          "accept": ["inside:22"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["other:22"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t2:80"]
+        },
+        {
+          "src": "8.8.8.8",
+          "accept": ["tag:t2:80"]
+        },
+        {
+          "src": "8.8.8.8",
+          "accept": ["tag:t2:81"]
+        },
+        {
+          "src": "100.99.99.99",
+          "accept": ["tag:t2:80"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["pub:443"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t3:1"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t2:82"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t2:83"]
+        },
+        {
+          "src": "10.9.0.7",
+          "accept": ["tag:t2:80"]
+        },
+        {
+          "src": "tag:t1",
+          "accept": ["tag:t1:83"]
+        },
+        {
+          "src": "fd00::1",
+          "accept": ["tag:t2:81"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "8.8.8.8",
+          "errors": ["[acl test error]: address \"tag:t2:80\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address \"tag:t3:1\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "10.9.0.7",
+          "errors": ["[acl test error]: address \"tag:t2:80\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "group-reached-in-part",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"],
+        "tag:t3": ["autogroup:admin"]
+      },
+      "groups": {
+        "group:g": ["alice@example.com", "bob@example.com"],
+        "group:o": ["alice@example.com"]
+      },
+      "acls": [
+        {
+          "action": "accept",
+          "src": ["alice@example.com"],
+          "dst": ["tag:t2:22", "alice@example.com:22"]
+        },
+        {
+          "action": "accept",
+          "src": ["autogroup:member"],
+          "dst": ["autogroup:self:80"]
+        },
+        {
+          "action": "accept",
+          "src": ["alice@example.com"],
+          "dst": ["tag:t3:22"]
+        },
+        {
+          "action": "accept",
+          "src": ["bob@example.com"],
+          "dst": ["tag:t3:22"]
+        },
+        {
+          "action": "accept",
+          "src": ["group:g"],
+          "dst": ["tag:t1:443"]
+        }
+      ],
+      "tests": [
+        {
+          "src": "group:g",
+          "accept": ["tag:t2:22"]
+        },
+        {
+          "src": "group:g",
+          "deny": ["tag:t2:22"]
+        },
+        {
+          "src": "group:g",
+          "accept": ["tag:t3:22"]
+        },
+        {
+          "src": "group:g",
+          "accept": ["tag:t1:443"]
+        },
+        {
+          "src": "alice@example.com",
+          "accept": ["tag:t2:22", "tag:t1:443", "alice@example.com:22", "group:g:22", "alice@example.com:80"]
+        },
+        {
+          "src": "alice@example.com",
+          "deny": ["tag:t2:22", "tag:t1:443", "alice@example.com:22", "group:g:22", "alice@example.com:80"]
+        },
+        {
+          "src": "group:o",
+          "accept": ["tag:t2:22"]
+        },
+        {
+          "src": "group:g",
+          "accept": ["group:g:80"]
+        },
+        {
+          "src": "group:g",
+          "deny": ["group:g:80"]
+        },
+        {
+          "src": "bob@example.com",
+          "accept": ["alice@example.com:80"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "group:g",
+          "errors": ["[acl test error]: address \"tag:t2:22\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "group:g",
+          "errors": ["[acl test error]: address \"tag:t3:22\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "alice@example.com",
+          "errors": [
+            "[acl test error]: address \"group:g:22\" (protocol \"tcp\"): want: Accept, got: Drop",
+            "[acl test error]: address \"alice@example.com:80\" (protocol \"tcp\"): want: Accept, got: Drop"
+          ]
+        },
+        {
+          "user": "alice@example.com",
+          "errors": [
+            "[acl test error]: address \"tag:t2:22\" (protocol \"tcp\"): want: Drop, got: Accept",
+            "[acl test error]: address \"tag:t1:443\" (protocol \"tcp\"): want: Drop, got: Accept",
+            "[acl test error]: address \"alice@example.com:22\" (protocol \"tcp\"): want: Drop, got: Accept"
+          ]
+        },
+        {
+          "user": "group:o",
+          "errors": ["[acl test error]: address \"tag:t2:22\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "group:g",
+          "errors": ["[acl test error]: address \"group:g:80\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        },
+        {
+          "user": "bob@example.com",
+          "errors": ["[acl test error]: address \"alice@example.com:80\" (protocol \"tcp\"): want: Accept, got: Drop"]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "ssh-group-reached-in-part",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"],
+        "tag:t3": ["autogroup:admin"]
+      },
+      "groups": {
+        "group:g": ["alice@example.com", "bob@example.com"]
+      },
+      "acls": [],
+      "ssh": [
+        {
+          "action": "accept",
+          "src": ["alice@example.com"],
+          "dst": ["tag:t2"],
+          "users": ["root"]
+        },
+        {
+          "action": "check",
+          "src": ["alice@example.com"],
+          "dst": ["tag:t3"],
+          "users": ["root"]
+        },
+        {
+          "action": "accept",
+          "src": ["bob@example.com"],
+          "dst": ["tag:t3"],
+          "users": ["root"]
+        },
+        {
+          "action": "accept",
+          "src": ["autogroup:member"],
+          "dst": ["autogroup:self"],
+          "users": ["autogroup:nonroot"]
+        }
+      ],
+      "sshTests": [
+        {
+          "src": "group:g",
+          "dst": ["tag:t2"],
+          "accept": ["root"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["tag:t2"],
+          "deny": ["root"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["tag:t3"],
+          "check": ["root"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["tag:t3"],
+          "accept": ["root"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["tag:t3"],
+          "deny": ["root"]
+        },
+        {
+          "src": "alice@example.com",
+          "dst": ["group:g"],
+          "accept": ["bin"]
+        },
+        {
+          "src": "alice@example.com",
+          "dst": ["group:g"],
+          "deny": ["bin"]
+        },
+        {
+          "src": "alice@example.com",
+          "dst": ["alice@example.com"],
+          "accept": ["bin"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["group:g"],
+          "accept": ["bin"]
+        },
+        {
+          "src": "group:g",
+          "dst": ["group:g"],
+          "deny": ["bin"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "group:g",
+          "errors": [
+            "[ssh test error]: src \"group:g\" at \"100.64.0.0\", dst \"tag:t2\" at \"100.64.0.3\", ssh user \"root\": want: \"accept\" got: \"deny\""
+          ]
+        },
+        {
+          "user": "group:g",
+          "errors": [
+            "[ssh test error]: src \"group:g\" at \"100.64.0.0\", dst \"tag:t3\" at \"100.64.0.4\", ssh user \"root\": want: \"check\" got: \"deny\""
+          ]
+        },
+        {
+          "user": "group:g",
+          "errors": [
+            "[ssh test error]: src \"group:g\" at \"100.64.0.0\", dst \"tag:t3\" at \"100.64.0.4\", ssh user \"root\": want: \"accept\" got: \"deny\""
+          ]
+        },
+        {
+          "user": "alice@example.com",
+          "errors": [
+            "[ssh test error]: src \"alice@example.com\" at \"100.64.0.1\", dst \"group:g\" at \"100.64.0.0\", ssh user \"bin\": want: \"accept\" got: \"deny\""
+          ]
+        },
+        {
+          "user": "alice@example.com",
+          "errors": [
+            "[ssh test error]: src \"alice@example.com\" at \"100.64.0.1\", dst \"alice@example.com\" at \"100.64.0.1\", ssh user \"bin\": want: \"accept\" got: \"deny\""
+          ]
+        },
+        {
+          "user": "group:g",
+          "errors": [
+            "[ssh test error]: src \"group:g\" at \"100.64.0.0\", dst \"group:g\" at \"100.64.0.0\", ssh user \"bin\": want: \"accept\" got: \"deny\""
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "tests-dst-names-many",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "tests": [
+        {
+          "src": "tag:t1",
+          "deny": ["autogroup:member:22"]
+        },
+        {
+          "src": "tag:t1",
+          "deny": ["autogroup:tagged:22"]
+        },
+        {
+          "src": "tag:t1",
+          "deny": ["*:22"]
+        },
+        {
+          "src": "tag:t1",
+          "deny": ["user:*@example.com:22"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address autogroup:member:22: too many colons in address"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address autogroup:tagged:22: too many colons in address"]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"*\""]
+        },
+        {
+          "user": "tag:t1",
+          "errors": ["[acl test error]: address user:*@example.com:22: too many colons in address"]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "tests-src-names-many",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "tests": [
+        {
+          "src": "autogroup:self",
+          "deny": ["tag:t2:22"]
+        },
+        {
+          "src": "autogroup:danger-all",
+          "deny": ["tag:t2:22"]
+        },
+        {
+          "src": "user:*@example.com",
+          "deny": ["tag:t2:22"]
+        },
+        {
+          "src": "192.0.2.1/32",
+          "deny": ["tag:t2:22"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "test(s) failed",
+      "data": [
+        {
+          "user": "autogroup:self",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"autogroup:self\""]
+        },
+        {
+          "user": "autogroup:danger-all",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"autogroup:danger-all\""]
+        },
+        {
+          "user": "user:*@example.com",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"user:*@example.com\""]
+        },
+        {
+          "user": "192.0.2.1/32",
+          "errors": ["[acl test error]: user or host is invalid: unknown user or host: \"192.0.2.1/32\""]
+        }
+      ]
+    }
+  },
+  {
+    "Name": "ssh-src-member",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "autogroup:member",
+          "dst": ["tag:t2"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests src contains disallowed element \"autogroup:member\""
+    }
+  },
+  {
+    "Name": "ssh-src-tagged",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "autogroup:tagged",
+          "dst": ["tag:t1"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests src contains disallowed element \"autogroup:tagged\""
+    }
+  },
+  {
+    "Name": "ssh-src-wildcard",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "*",
+          "dst": ["tag:t1"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests src contains disallowed element \"*\""
+    }
+  },
+  {
+    "Name": "ssh-src-domain",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "user:*@example.com",
+          "dst": ["tag:t2"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests src contains disallowed element \"user:*@example.com\""
+    }
+  },
+  {
+    "Name": "ssh-dst-tagged",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["autogroup:tagged"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests dst contains disallowed element \"autogroup:tagged\""
+    }
+  },
+  {
+    "Name": "ssh-dst-self",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["autogroup:self"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests dst contains disallowed element \"autogroup:self\""
+    }
+  },
+  {
+    "Name": "ssh-dst-wildcard",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["*"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests dst contains disallowed element \"*\""
+    }
+  },
+  {
+    "Name": "ssh-dst-domain",
+    "Document": {
+      "tagOwners": {
+        "tag:t1": ["autogroup:admin"],
+        "tag:t2": ["autogroup:admin"]
+      },
+      "acls": [],
+      "sshTests": [
+        {
+          "src": "tag:t1",
+          "dst": ["user:*@example.com"],
+          "deny": ["root"]
+        }
+      ]
+    },
+    "Response": {
+      "message": "SSH tests dst contains disallowed element \"user:*@example.com\""
+    }
+  }
+]
