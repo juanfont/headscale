@@ -1163,15 +1163,7 @@ func (run *reauthRun) cellChecks(
 		func() string { return renderDeadlines(got()) },
 	)
 
-	saasSet := step.At
-
-	for _, a := range step.Actions {
-		if node, ok := setsExpiry(a); ok && node == cell {
-			saasSet = step.At.Add(time.Duration(a.OffsetMS) * time.Millisecond)
-		}
-	}
-
-	recorded := expiryDistances(want, run.saasPrev, saasSet)
+	recorded := expiryDistances(want, run.saasPrev, recordedExpirySet(step, cell))
 
 	check("expires-in", strings.Join(recorded, "; "), func() string {
 		return sameDistances(
@@ -1831,6 +1823,20 @@ func renderExpiry(views []deviceView, prev map[string]deviceView) string {
 // Tailscale reports apart from the key expiry switch.
 func renderDeadlines(views []deviceView) string {
 	return renderEach(views, func(v deviceView) string { return v.deadline })
+}
+
+// recordedExpirySet is when the step's last action that can set an expiry of
+// cell's device ran, or when the step started.
+func recordedExpirySet(step testcapture.Step, cell string) time.Time {
+	set := step.At
+
+	for _, a := range step.Actions {
+		if node, ok := setsExpiry(a); ok && node == cell {
+			set = step.At.Add(time.Duration(a.OffsetMS) * time.Millisecond)
+		}
+	}
+
+	return set
 }
 
 // expiryDistances gives how long after set, when the step's last action that can

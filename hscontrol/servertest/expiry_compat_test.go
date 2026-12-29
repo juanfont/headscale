@@ -462,7 +462,7 @@ func (e *expiryStep) apiChecks(
 				return deviceRoutes{}, false
 			}
 
-			status, body := e.r.call(t, http.MethodGet, path, nil)
+			status, body := e.r.call(t, http.MethodGet, path)
 
 			var out deviceRoutes
 
@@ -554,7 +554,7 @@ func (e *expiryStep) apiChecks(
 						return "no device"
 					}
 
-					status, body := e.r.call(t, http.MethodGet, path, nil)
+					status, body := e.r.call(t, http.MethodGet, path)
 
 					var got map[string]json.RawMessage
 					if status != http.StatusOK || json.Unmarshal(body, &got) != nil {

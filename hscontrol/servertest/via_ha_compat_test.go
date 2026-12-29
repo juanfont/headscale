@@ -1029,7 +1029,7 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 			// starts empty.
 			hi := r.hostinfo[a.Node].Clone()
 			hi.Hostname = a.Hostname
-			hi.RequestTags = requestTags(a, nil)
+			hi.RequestTags = requestTags(a)
 
 			cl := r.clients[a.Node]
 
@@ -1135,7 +1135,7 @@ func (r *stepReplay) join(
 	hi := &tailcfg.Hostinfo{
 		BackendLogID: "servertest-" + a.Node,
 		Hostname:     a.Hostname,
-		RequestTags:  requestTags(a, nil),
+		RequestTags:  requestTags(a),
 	}
 	if len(a.Routes) > 0 {
 		hi.RoutableIPs = prefixes(t, a.Routes)
@@ -1210,7 +1210,7 @@ func (r *stepReplay) relogin(
 	hi := r.hostinfo[a.Node].Clone()
 	hi.Hostname = a.Hostname
 	hi.RoutableIPs = prefixes(t, a.Routes)
-	hi.RequestTags = requestTags(a, nil)
+	hi.RequestTags = requestTags(a)
 	r.hostinfo[a.Node] = hi
 
 	if r.interactive != nil && r.interactive(step, a) {
@@ -1332,7 +1332,7 @@ func (r *stepReplay) daemon(
 		r.sendHostinfo(ctx, t, a.Node)
 
 	case a.Kind == "set_tags":
-		r.hostinfo[a.Node].RequestTags = requestTags(a, nil)
+		r.hostinfo[a.Node].RequestTags = requestTags(a)
 		r.sendHostinfo(ctx, t, a.Node)
 
 	case a.Kind == "break_tcp_conns":
@@ -1458,11 +1458,10 @@ func (r *stepReplay) v2Path(path string) (string, bool) {
 	return "/api/v2" + path, true
 }
 
-// requestTags is the Hostinfo.RequestTags a login sends: the action's when
-// it set them, else the ones the node sent last.
-func requestTags(a testcapture.Action, last []string) []string {
+// requestTags is the Hostinfo.RequestTags a login sends: the action's, or none.
+func requestTags(a testcapture.Action) []string {
 	if a.RequestTags == nil {
-		return last
+		return nil
 	}
 
 	return *a.RequestTags
@@ -1772,11 +1771,11 @@ func (r *stepReplay) exchange(
 	)
 }
 
-// call sends one v2 API request as the admin.
-func (r *stepReplay) call(t *testing.T, method, path string, body []byte) (int, []byte) {
+// call sends one v2 API request without a body as the admin.
+func (r *stepReplay) call(t *testing.T, method, path string) (int, []byte) {
 	t.Helper()
 
-	return r.send(t, testcapture.Action{Method: method}, path, body)
+	return r.send(t, testcapture.Action{Method: method}, path, nil)
 }
 
 // send sends a to path with body, by the credential of its principal.

@@ -2134,7 +2134,6 @@ func (r *stepReplay) roleRename(t *testing.T, stepName string, a testcapture.Act
 		t,
 		http.MethodPost,
 		fmt.Sprintf("/api/v1/user/%d/rename/%s", user.ID, name),
-		nil,
 	)
 	require.Equal(t, http.StatusOK, status, "%s: rename %s: %s", stepName, alias, resp)
 }

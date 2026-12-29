@@ -468,7 +468,6 @@ func (r *stepReplay) hsDeviceRoutes(t *testing.T, alias string) (deviceRoutes, b
 		t,
 		http.MethodGet,
 		"/api/v2/device/"+nodes[0].StringID()+"/routes",
-		nil,
 	)
 	require.Equal(t, http.StatusOK, status, "%s", body)
 

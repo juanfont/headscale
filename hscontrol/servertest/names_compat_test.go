@@ -396,7 +396,7 @@ func (n *nameReplay) hsDevice(t *testing.T, alias string) (saasDevice, string) {
 		return saasDevice{}, fmt.Sprintf("devices %d", len(nodes))
 	}
 
-	status, body := n.call(t, http.MethodGet, "/api/v2/device/"+nodes[0].StringID(), nil)
+	status, body := n.call(t, http.MethodGet, "/api/v2/device/"+nodes[0].StringID())
 	require.Equal(t, http.StatusOK, status, "%s", body)
 
 	var dev saasDevice
