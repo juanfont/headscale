@@ -744,7 +744,6 @@ func deviceListChecks(t *testing.T, r *stepReplay, step testcapture.Step) []step
 			t,
 			http.MethodGet,
 			"/api/v2/tailnet/-/devices?fields=all",
-			nil,
 		)
 		if status != http.StatusOK {
 			return saasDevice{}, fmt.Sprintf("status %d", status)

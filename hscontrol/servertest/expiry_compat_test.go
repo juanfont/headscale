@@ -63,6 +63,31 @@ func TestNodeExpiryCompat(t *testing.T) {
 	})
 }
 
+// expireOnTime runs headscale's expiry pass on a short timer, so peers learn when an
+// expiry a client asked for passes. The test server runs no scheduled tasks.
+func (r *stepReplay) expireOnTime(t *testing.T) {
+	t.Helper()
+
+	go func() {
+		tick := time.NewTicker(250 * time.Millisecond)
+		defer tick.Stop()
+
+		last := time.Unix(0, 0)
+
+		for {
+			select {
+			case <-t.Context().Done():
+				return
+			case <-tick.C:
+				next, changes, _ := r.srv.State().ExpireExpiredNodes(last)
+				last = next
+
+				r.srv.App.Change(changes...)
+			}
+		}
+	}()
+}
+
 func runNodeExpiryCompat(t *testing.T, id, observer string) {
 	t.Helper()
 
@@ -82,26 +107,7 @@ func runNodeExpiryCompat(t *testing.T, id, observer string) {
 	r := newStepReplay(t, c, opts...)
 	r.paths = true
 
-	// The test server runs no scheduled tasks. Run headscale's expiry pass on
-	// a short timer, so peers learn when an expiry a client asked for passes.
-	go func() {
-		tick := time.NewTicker(250 * time.Millisecond)
-		defer tick.Stop()
-
-		last := time.Unix(0, 0)
-
-		for {
-			select {
-			case <-t.Context().Done():
-				return
-			case <-tick.C:
-				next, changes, _ := r.srv.State().ExpireExpiredNodes(last)
-				last = next
-
-				r.srv.App.Change(changes...)
-			}
-		}
-	}()
+	r.expireOnTime(t)
 
 	// A change is judged against the step before only, so both sides
 	// compare the same span.
@@ -456,7 +462,7 @@ func (e *expiryStep) apiChecks(
 				return deviceRoutes{}, false
 			}
 
-			status, body := e.r.call(t, http.MethodGet, path, nil)
+			status, body := e.r.call(t, http.MethodGet, path)
 
 			var out deviceRoutes
 
@@ -548,7 +554,7 @@ func (e *expiryStep) apiChecks(
 						return "no device"
 					}
 
-					status, body := e.r.call(t, http.MethodGet, path, nil)
+					status, body := e.r.call(t, http.MethodGet, path)
 
 					var got map[string]json.RawMessage
 					if status != http.StatusOK || json.Unmarshal(body, &got) != nil {

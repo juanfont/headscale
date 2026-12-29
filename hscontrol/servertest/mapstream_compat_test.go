@@ -2018,7 +2018,7 @@ func (r *stepReplay) applyUserRole(t *testing.T, step testcapture.Step) {
 				"%s: replay of a refused policy",
 				step.Name,
 			)
-			r.setPolicy(t, step.Name, adminPolicy(r.c.Tailnet, string(a.Body)))
+			r.setPolicy(t, step.Name, string(a.Body))
 
 		case "role":
 			r.roleRename(t, step.Name, a)
@@ -2134,7 +2134,6 @@ func (r *stepReplay) roleRename(t *testing.T, stepName string, a testcapture.Act
 		t,
 		http.MethodPost,
 		fmt.Sprintf("/api/v1/user/%d/rename/%s", user.ID, name),
-		nil,
 	)
 	require.Equal(t, http.StatusOK, status, "%s: rename %s: %s", stepName, alias, resp)
 }

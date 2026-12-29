@@ -41,6 +41,10 @@ type TestServer struct {
 	// of `headscale serve` does: no TLS, no credential.
 	SocketPath string
 
+	// EphemeralGCStarted is just before the ephemeral nodes stored at start
+	// got their timeout.
+	EphemeralGCStarted time.Time
+
 	memNet     *memnet.Network
 	ln         net.Listener
 	httpServer *http.Server
@@ -73,6 +77,7 @@ type serverConfig struct {
 	revokedRetention *time.Duration
 	policyFile       string
 	connectedSeen    func() time.Time
+	dir              string
 }
 
 func defaultServerConfig() *serverConfig {
@@ -128,6 +133,13 @@ func WithRegisterCacheExpiration(d time.Duration) ServerOption {
 // WithEphemeralTimeout sets the ephemeral node inactivity timeout.
 func WithEphemeralTimeout(d time.Duration) ServerOption {
 	return func(c *serverConfig) { c.ephemeralTimeout = d }
+}
+
+// WithDir keeps the server's keys and database in dir, so a server started on
+// it later is this one restarted. Start that once the test or subtest that owns
+// this one has ended: [TestServer.Close] leaves the database in use.
+func WithDir(dir string) ServerOption {
+	return func(c *serverConfig) { c.dir = dir }
 }
 
 // WithNodeExpiry sets the default node key expiry duration.
@@ -198,7 +210,10 @@ func NewServer(tb testing.TB, opts ...ServerOption) *TestServer {
 		o(sc)
 	}
 
-	tmpDir := tb.TempDir()
+	tmpDir := sc.dir
+	if tmpDir == "" {
+		tmpDir = tb.TempDir()
+	}
 
 	prefixV4 := sc.prefixV4
 	prefixV6 := netip.MustParsePrefix("fd7a:115c:a1e0::/48")
@@ -331,6 +346,9 @@ func start(
 
 	// Start subsystems.
 	app.StartBatcherForTest(tb)
+
+	ephemeralGCStarted := time.Now()
+
 	app.StartEphemeralGCForTest(tb)
 	app.StartPolicyWatchForTest(tb)
 
@@ -389,13 +407,14 @@ func start(
 	serverURL := "http://" + ln.Addr().String()
 
 	ts := &TestServer{
-		App:          app,
-		URL:          serverURL,
-		SocketPath:   socketPath,
-		memNet:       &memNetwork,
-		ln:           ln,
-		httpServer:   httpServer,
-		socketServer: socketServer,
+		EphemeralGCStarted: ephemeralGCStarted,
+		App:                app,
+		URL:                serverURL,
+		SocketPath:         socketPath,
+		memNet:             &memNetwork,
+		ln:                 ln,
+		httpServer:         httpServer,
+		socketServer:       socketServer,
 		socketClient: &http.Client{Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				return new(net.Dialer).DialContext(ctx, "unix", socketPath)
