@@ -1118,9 +1118,9 @@ func openDB(cfg types.DatabaseConfig, sqlitePath string) (*gorm.DB, error) {
 			return nil, err
 		}
 
+		// No idle limit: closing the one connection ends a :memory: database.
 		sqlDB.SetMaxIdleConns(1)
 		sqlDB.SetMaxOpenConns(1)
-		sqlDB.SetConnMaxIdleTime(time.Hour)
 
 		return db, nil
 
