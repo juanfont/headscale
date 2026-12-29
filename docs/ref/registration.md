@@ -131,7 +131,9 @@ best suited for automation.
 
     The above prints an auth key with the default settings (can be used once and is valid for one hour). Use this auth
     key to register a node non-interactively. You don't need to provide the `--advertise-tags` parameter as the tags are
-    automatically read from the auth key. Advertising a subset of the key's tags is accepted; any other tag is rejected:
+    automatically read from the auth key. If you do provide it, name all tags of the key, or only tags that each are
+    owned by a tag of the key in [`tagOwners`](https://tailscale.com/docs/reference/syntax/policy-file#tag-owners). Any
+    other choice is rejected, also a part of the key's tags:
 
     ```console
     tailscale up --login-server <YOUR_HEADSCALE_URL> --auth-key <YOUR_AUTH_KEY>

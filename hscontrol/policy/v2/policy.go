@@ -1778,23 +1778,43 @@ func (pm *PolicyManager) UserCanHaveTag(user types.UserView, tag string) bool {
 	return false
 }
 
-// TagOwnedByTags reports whether a credential holding ownerTags is authorised to
-// apply tag: the credential holds it, or an owner matches a held tag or autogroup:tagged.
-// Ownership reaches one hop, as on Tailscale SaaS: a tag owned by a tag that
-// ownerTags own is not reached. This is the tag-level check used when an
-// OAuth access token mints an auth key: the requested tags must each be owned
-// by the token's tags, so an operator token tagged tag:k8s-operator may mint
-// tag:k8s keys when the policy declares "tag:k8s": ["tag:k8s-operator"]. It is
-// purely tag-relational and does not consult node IPs.
-func (pm *PolicyManager) TagOwnedByTags(tag string, ownerTags []string) bool {
-	return slices.Contains(pm.TagsOwnedByTags(ownerTags), tag)
+// TagsRefused returns which of asked a holder of held may not give, nil when it may give
+// them all, as on Tailscale SaaS: it gives exactly what it holds, in any order, or tags
+// that the policy each names one of held for as an owner, one step and no further. So a
+// part of held is refused, and one of held beside a tag it owns. A tag asked twice is not
+// what it holds either.
+//
+// The holder is an OAuth access token or client, or a tagged auth key at a join: an
+// operator with tag:k8s-operator may make tag:k8s keys when the policy declares
+// "tag:k8s": ["tag:k8s-operator"].
+func (pm *PolicyManager) TagsRefused(held, asked []string) []string {
+	whole := slices.Compact(slices.Sorted(slices.Values(held)))
+	if slices.Equal(whole, slices.Sorted(slices.Values(asked))) {
+		return nil
+	}
+
+	if pm == nil {
+		return slices.Clone(asked)
+	}
+
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+
+	var refused []string
+
+	for _, tag := range asked {
+		if pm.pol == nil || !tagsOwn(pm.pol.TagOwners[Tag(tag)], held) {
+			refused = append(refused, tag)
+		}
+	}
+
+	return refused
 }
 
-// TagsOwnedByTags returns every tag a credential holding ownerTags may apply:
-// ownerTags, and each tag directly owned by them or autogroup:tagged, one step and no
-// further. Sorted, without duplicates. It is the one place of that rule:
-// [PolicyManager.TagOwnedByTags] asks it, and GET /me shows it. A nil
-// manager allows nothing.
+// TagsOwnedByTags returns ownerTags and each tag directly owned by them or
+// autogroup:tagged, one step and no further. Sorted, without duplicates. GET /me shows
+// it; which of them can be given together [PolicyManager.TagsRefused] says. A nil
+// manager has none.
 func (pm *PolicyManager) TagsOwnedByTags(ownerTags []string) []string {
 	if pm == nil {
 		return nil
@@ -1806,16 +1826,7 @@ func (pm *PolicyManager) TagsOwnedByTags(ownerTags []string) []string {
 
 	if pm.pol != nil {
 		for tag, owners := range pm.pol.TagOwners {
-			if slices.ContainsFunc(owners, func(owner Owner) bool {
-				switch o := owner.(type) {
-				case *AutoGroup:
-					return o.Is(AutoGroupTagged) && len(ownerTags) > 0
-				case *Tag:
-					return slices.Contains(ownerTags, string(*o))
-				default:
-					return false
-				}
-			}) {
+			if tagsOwn(owners, ownerTags) {
 				out = append(out, string(tag))
 			}
 		}
@@ -1826,6 +1837,21 @@ func (pm *PolicyManager) TagsOwnedByTags(ownerTags []string) []string {
 	slices.Sort(out)
 
 	return slices.Compact(out)
+}
+
+// tagsOwn reports whether owners name one of ownerTags, or autogroup:tagged. One of
+// ownerTags does not own itself unless the policy says so.
+func tagsOwn(owners Owners, ownerTags []string) bool {
+	return slices.ContainsFunc(owners, func(owner Owner) bool {
+		switch o := owner.(type) {
+		case *AutoGroup:
+			return o.Is(AutoGroupTagged) && len(ownerTags) > 0
+		case *Tag:
+			return slices.Contains(ownerTags, string(*o))
+		default:
+			return false
+		}
+	})
 }
 
 // userMatchesOwner checks if a user matches a tag owner entry.
@@ -2642,7 +2668,7 @@ func (pm *PolicyManager) invalidateGlobalPolicyCache(
 //
 // Only a tag's own users and groups count: owning a tag does not give the
 // tags it owns, as on Tailscale SaaS. A tag listed as owner is answered by
-// [PolicyManager.TagOwnedByTags].
+// [PolicyManager.TagsRefused].
 func resolveTagOwners(
 	p *Policy,
 	users types.Users,

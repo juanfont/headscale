@@ -1287,8 +1287,8 @@ func TestAuthenticationFlows(t *testing.T) {
 		// WHAT: Tests that PreAuthKey registrations cannot claim tags the key lacks
 		// INPUT: Untagged PreAuthKey registration with [tailcfg.Hostinfo.RequestTags] set
 		// EXPECTED: Registration fails with "requested tags [...] are invalid or not permitted" error
-		// WHY: PreAuthKey nodes get their tags from the key; only a subset of the
-		// key's own tags may be advertised
+		// WHY: PreAuthKey nodes get their tags from the key; only all of the
+		// key's own tags, or tags they own, may be advertised
 		{
 			name: "preauth_key_rejects_request_tags",
 			//nolint:thelper
@@ -1372,15 +1372,13 @@ func TestAuthenticationFlows(t *testing.T) {
 			wantError:  true, // RequestTags rejected for PreAuthKey registrations
 		},
 
-		// TEST: Tagged PreAuthKey accepts RequestTags that are a subset of the key's tags
-		// WHAT: The tailscale client's OAuth authkey flow re-advertises the key's
-		// own tags via --advertise-tags.
+		// TEST: Tagged PreAuthKey rejects RequestTags that are a part of the key's tags
+		// WHAT: A client asks for one of the two tags of its key.
 		// INPUT: Tagged PreAuthKey ([tag:authorized, tag:other]) with RequestTags [tag:authorized]
-		// EXPECTED: Registration succeeds; node carries all of the key's tags.
-		// WHY: Advertising tags the key already grants is not an escalation; tags
-		// still come from the key, not the request.
+		// EXPECTED: Registration fails naming the tag
+		// WHY: As Tailscale: a key gives all its tags, or tags that they own.
 		{
-			name: "tagged_preauth_key_accepts_subset_request_tags",
+			name: "tagged_preauth_key_rejects_subset_request_tags",
 			//nolint:thelper
 			setupFunc: func(t *testing.T, app *Headscale) (string, error) {
 				t.Helper()
@@ -1414,30 +1412,14 @@ func TestAuthenticationFlows(t *testing.T) {
 				}
 			},
 			machineKey: machineKey1.Public,
-			wantAuth:   true,
-			validate: func(t *testing.T, _ *tailcfg.RegisterResponse, app *Headscale) {
-				t.Helper()
-
-				node, found := app.state.GetNodeByNodeKey(nodeKey1.Public())
-				require.True(t, found)
-				assert.True(t, node.IsTagged())
-				assert.ElementsMatch(
-					t,
-					[]string{"tag:authorized", "tag:other"},
-					node.Tags().AsSlice(),
-				)
-				assert.False(
-					t,
-					node.UserID().Valid(),
-					"tagged node must not be user-owned",
-				)
-			},
+			wantError:  true,
+			wantErrMsg: "[tag:authorized] are invalid",
 		},
 
 		// TEST: Tagged PreAuthKey rejects RequestTags that go beyond the key's tags
 		// WHAT: A request mixing a key tag with a foreign tag
 		// INPUT: Tagged PreAuthKey ([tag:authorized]) with RequestTags [tag:authorized, tag:client-wants-this]
-		// EXPECTED: Registration fails naming only the foreign tag
+		// EXPECTED: Registration fails naming both tags, as neither is owned by the key's
 		// WHY: One matching tag must not smuggle in others
 		{
 			name: "tagged_preauth_key_rejects_partially_foreign_request_tags",
@@ -1475,7 +1457,7 @@ func TestAuthenticationFlows(t *testing.T) {
 			},
 			machineKey: machineKey1.Public,
 			wantError:  true,
-			wantErrMsg: "[tag:client-wants-this] are invalid",
+			wantErrMsg: "[tag:authorized tag:client-wants-this] are invalid",
 		},
 
 		// TEST: Existing tagged node logging in again with foreign RequestTags is rejected
@@ -1544,13 +1526,13 @@ func TestAuthenticationFlows(t *testing.T) {
 		},
 
 		// TEST: Existing tagged node re-registers with a spent single-use key advertising a subset
-		// WHAT: Container restart re-running `tailscale up --authkey` with the key's
-		// own tag after an admin retagged the node
+		// WHAT: Container restart re-running `tailscale up --authkey` with one of the
+		// key's tags after an admin retagged the node
 		// INPUT: Single-use PreAuthKey ([tag:authorized, tag:other]) registers, admin
 		// sets tags [tag:admin], same key and node key re-register with RequestTags [tag:authorized]
 		// EXPECTED: Re-registration succeeds; admin's tags preserved
-		// WHY: The subset check must not break the same-key restart path, and the
-		// same key must not undo an admin override
+		// WHY: A login with a part of the key's tags is refused, a restart is no login;
+		// and the same key must not undo an admin override
 		{
 			name: "existing_tagged_node_reregister_spent_key_subset_tags_keeps_admin_tags",
 			//nolint:thelper
@@ -1583,7 +1565,7 @@ func TestAuthenticationFlows(t *testing.T) {
 						NodeKey: nodeKey1.Public(),
 						Hostinfo: &tailcfg.Hostinfo{
 							Hostname:    "tagged-pak-spent-node",
-							RequestTags: []string{"tag:authorized"},
+							RequestTags: []string{"tag:other", "tag:authorized"},
 						},
 						Expiry: time.Now().Add(24 * time.Hour),
 					},

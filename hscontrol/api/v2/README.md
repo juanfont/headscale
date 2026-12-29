@@ -71,13 +71,13 @@ operator is OAuth-only. Supporting OAuth lets all of them drive Headscale.
   not a Huma operation: it takes `application/x-www-form-urlencoded` and emits
   RFC 6749 OAuth2 error bodies (`{"error","error_description"}`). Credentials
   arrive in the body or HTTP Basic; optional space-delimited `scope`/`tags`
-  narrow the token to a subset of the client's grant. It returns a 1-hour
-  `Bearer` access token (`hskey-oauthtok-…`).
+  give the token some of the client's scopes, and tags by the rule below. It
+  returns a 1-hour `Bearer` access token (`hskey-oauthtok-…`).
 - **Scope enforcement** is the one seam in `authMiddleware`. **Tag enforcement**:
-  an auth key minted by a token may only carry tags the token holds, or tags
-  owned-by them via the policy `tagOwners` (`State.TagOwnedByTags` →
-  `policy/v2`), so e.g. an operator token tagged `tag:k8s-operator` may mint
-  `tag:k8s` keys.
+  a token gives a key, a client or a device all the tags it holds, or tags that
+  each are owned by one of them in the policy's `tagOwners`, and nothing between
+  (`State.TagsRefused` → `policy/v2`), so e.g. an operator token tagged
+  `tag:k8s-operator` may mint `tag:k8s` keys.
 - Credentials/tokens are stored like API keys, as rows of the unified
   `credentials` table: a public id/prefix plus a **SHA-256** hash of the
   256-bit secret (no JWT, no signing keys). `OAuthClient` and

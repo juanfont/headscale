@@ -291,7 +291,7 @@ An OAuth access token can give a new OAuth client only scopes that its own scope
 
 ### token_must_own_tags { #token_must_own_tags }
 
-An OAuth access token must hold, or own in the policy's tagOwners, every tag it gives: to a node, where it must also own every tag the node has now, and to an auth key or an OAuth client. GET /me lists these tags as authorization.tags. An API key may give any tag of the policy.
+An OAuth access token gives a node, an auth key or an OAuth client all the tags it holds, or tags that each are owned by one of these in the policy's tagOwners: not a part of its own tags, and none of them beside a tag it owns. To set the tags of a node it must also be one that may give the node the tags it has now. An API key may give any tag of the policy.
 
 ## Warnings of health { #warnings }
 

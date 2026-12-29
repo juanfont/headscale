@@ -4278,7 +4278,8 @@ func TestPeerRelayGrantMakesRelayVisible(t *testing.T) {
 	}
 }
 
-func TestTagOwnedByTags(t *testing.T) {
+// TestTagsRefused: a holder gives all it holds or what it owns, and nothing between.
+func TestTagsRefused(t *testing.T) {
 	// tag:leaf is owned by tag:mid, which is owned by tag:root: a tag-to-tag
 	// delegation chain, the shape an operator token uses to mint narrower keys.
 	const policy = `{
@@ -4286,6 +4287,8 @@ func TestTagOwnedByTags(t *testing.T) {
 			"tag:root": [],
 			"tag:mid":  ["tag:root"],
 			"tag:leaf": ["tag:mid"],
+			"tag:self": ["tag:self"],
+			"tag:any":  ["autogroup:tagged"],
 			"tag:lone": []
 		},
 		"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]
@@ -4294,92 +4297,65 @@ func TestTagOwnedByTags(t *testing.T) {
 	pm, err := NewPolicyManager([]byte(policy), nil, types.Nodes{}.ViewSlice())
 	require.NoError(t, err)
 
-	tests := []struct {
-		name      string
-		tag       string
-		ownerTags []string
-		want      bool
+	for name, tt := range map[string]struct {
+		held, asked, want []string
 	}{
-		{
-			name:      "directly held tag needs no policy",
-			tag:       "tag:lone",
-			ownerTags: []string{"tag:lone"},
-			want:      true,
-		},
-		{
-			name:      "one-hop owned-by",
-			tag:       "tag:mid",
-			ownerTags: []string{"tag:root"},
-			want:      true,
-		},
-		{
-			name:      "two hops are not reached",
-			tag:       "tag:leaf",
-			ownerTags: []string{"tag:root"},
-			want:      false,
-		},
-		{
-			name:      "one of several held tags owns it",
-			tag:       "tag:leaf",
-			ownerTags: []string{"tag:lone", "tag:mid"},
-			want:      true,
-		},
-		{
-			name:      "owning one link does not grant a sibling",
-			tag:       "tag:lone",
-			ownerTags: []string{"tag:root"},
-			want:      false,
-		},
-		{
-			name:      "unowned tag denied",
-			tag:       "tag:leaf",
-			ownerTags: []string{"tag:unrelated"},
-			want:      false,
-		},
-		{
-			name:      "empty owners deny a delegated tag",
-			tag:       "tag:leaf",
-			ownerTags: nil,
-			want:      false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			require.Equal(t, tt.want, pm.TagOwnedByTags(tt.tag, tt.ownerTags))
+		"all it holds":             {held: []string{"tag:root", "tag:lone"}, asked: []string{"tag:root", "tag:lone"}},
+		"in another order":         {held: []string{"tag:root", "tag:lone"}, asked: []string{"tag:lone", "tag:root"}},
+		"held twice, asked once":   {held: []string{"tag:lone", "tag:lone"}, asked: []string{"tag:lone"}},
+		"all, not in the policy":   {held: []string{"tag:gone"}, asked: []string{"tag:gone"}},
+		"a part":                   {held: []string{"tag:root", "tag:lone"}, asked: []string{"tag:root"}, want: []string{"tag:root"}},
+		"a part that owns itself":  {held: []string{"tag:self", "tag:lone"}, asked: []string{"tag:self"}},
+		"a part that another owns": {held: []string{"tag:root", "tag:mid"}, asked: []string{"tag:mid"}},
+		"asked twice":              {held: []string{"tag:lone"}, asked: []string{"tag:lone", "tag:lone"}, want: []string{"tag:lone", "tag:lone"}},
+		"owned":                    {held: []string{"tag:root"}, asked: []string{"tag:mid"}},
+		"owned by one of several":  {held: []string{"tag:lone", "tag:mid"}, asked: []string{"tag:leaf"}},
+		"owned by any tag":         {held: []string{"tag:lone"}, asked: []string{"tag:any"}},
+		"owned by different ones":  {held: []string{"tag:root", "tag:mid"}, asked: []string{"tag:leaf", "tag:mid"}},
+		"held and owned":           {held: []string{"tag:root"}, asked: []string{"tag:root", "tag:mid"}, want: []string{"tag:root"}},
+		"all and owned":            {held: []string{"tag:root", "tag:lone"}, asked: []string{"tag:lone", "tag:mid", "tag:root"}, want: []string{"tag:lone", "tag:root"}},
+		"two steps":                {held: []string{"tag:root"}, asked: []string{"tag:leaf"}, want: []string{"tag:leaf"}},
+		"its owner":                {held: []string{"tag:mid"}, asked: []string{"tag:root"}, want: []string{"tag:root"}},
+		"not in the policy":        {held: []string{"tag:root"}, asked: []string{"tag:gone"}, want: []string{"tag:gone"}},
+		"holds nothing":            {asked: []string{"tag:leaf", "tag:any"}, want: []string{"tag:leaf", "tag:any"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Equal(t, tt.want, pm.TagsRefused(tt.held, tt.asked))
 		})
 	}
 
-	t.Run("nil policy manager denies", func(t *testing.T) {
+	t.Run("nil policy manager owns nothing", func(t *testing.T) {
 		var nilPM *PolicyManager
-		require.False(t, nilPM.TagOwnedByTags("tag:leaf", []string{"tag:root"}))
+		require.Equal(
+			t,
+			[]string{"tag:mid"},
+			nilPM.TagsRefused([]string{"tag:root"}, []string{"tag:mid"}),
+		)
 	})
 
-	t.Run("TagsOwnedByTags lists what TagOwnedByTags allows", func(t *testing.T) {
+	t.Run("TagsOwnedByTags lists the held and the owned", func(t *testing.T) {
 		require.Equal(
 			t,
-			[]string{"tag:mid", "tag:root"},
+			[]string{"tag:any", "tag:mid", "tag:root"},
 			pm.TagsOwnedByTags([]string{"tag:root"}),
-		)
-		require.Equal(
-			t,
-			[]string{"tag:leaf", "tag:lone", "tag:mid"},
-			pm.TagsOwnedByTags([]string{"tag:mid", "tag:lone"}),
 		)
 		require.Empty(t, pm.TagsOwnedByTags(nil))
 
 		var nilPM *PolicyManager
-		require.Empty(
-			t,
-			nilPM.TagsOwnedByTags([]string{"tag:x"}),
-			"as TagOwnedByTags: a nil manager allows nothing",
-		)
+		require.Empty(t, nilPM.TagsOwnedByTags([]string{"tag:x"}))
 	})
 
 	t.Run("PolicyTags lists tagOwners by name", func(t *testing.T) {
 		require.Equal(
 			t,
-			[]string{"tag:leaf", "tag:lone", "tag:mid", "tag:root"},
+			[]string{
+				"tag:any",
+				"tag:leaf",
+				"tag:lone",
+				"tag:mid",
+				"tag:root",
+				"tag:self",
+			},
 			pm.PolicyTags(),
 		)
 

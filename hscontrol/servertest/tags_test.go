@@ -343,3 +343,43 @@ func TestTagRequestsWithoutReauth(t *testing.T) {
 		})
 	}
 }
+
+// TestKeyTagsPartRestart: a device that joined while a part of its key's tags was
+// taken, and still asks for that part, starts again with its tags; only a new login
+// with the part is refused.
+func TestKeyTagsPartRestart(t *testing.T) {
+	t.Parallel()
+
+	srv, owner := tagServer(t)
+	uid := types.UserID(owner.ID)
+	whole := []string{"tag:one", "tag:two"}
+	pak, err := srv.State().CreatePreAuthKey(&uid, false, false, nil, whole)
+	require.NoError(t, err)
+
+	cl := servertest.NewClient(
+		t,
+		srv,
+		"agent",
+		servertest.WithUser(owner),
+		servertest.WithAuthKey(pak.Key),
+	)
+	id := findNodeID(t, srv, cl.Name)
+	requireDeviceTags(t, srv, cl, id, whole...)
+
+	hi := srvNodeView(t, srv, id).Hostinfo().AsStruct()
+	hi.RequestTags = []string{"tag:one"}
+
+	require.NoError(t, cl.Restart(t.Context(), hi))
+	require.NoError(t, cl.RestartWithKey(t.Context(), pak.Key, hi))
+	requireDeviceTags(t, srv, cl, id, whole...)
+	require.Equal(t, 1, srv.State().ListNodes().Len())
+
+	next, err := srv.State().CreatePreAuthKey(&uid, false, false, nil, whole)
+	require.NoError(t, err)
+	require.ErrorContains(
+		t,
+		cl.Relogin(t.Context(), next.Key, true, hi),
+		"requested tags [tag:one] are invalid or not permitted",
+	)
+	requireDeviceTags(t, srv, cl, id, whole...)
+}

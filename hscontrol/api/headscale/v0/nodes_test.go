@@ -838,6 +838,13 @@ func TestSetNodeTags(t *testing.T) {
 
 		p := decodeProblem(
 			t,
+			put(nodes[2], `{"tags": ["tag:ci", "tag:web"]}`, bearer),
+			CodeForbidden,
+		)
+		require.Equal(t, "token_must_own_tags", p.Details["rule"], "held and owned")
+
+		p = decodeProblem(
+			t,
 			put(nodes[2], `{"tags": ["tag:build"]}`, bearer),
 			CodeForbidden,
 		)

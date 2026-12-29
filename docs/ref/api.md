@@ -110,8 +110,9 @@ Build the auth key from the secret:
 1. Swap the prefix: `hskey-client-…` becomes `tskey-client-…`. The client only
    runs the exchange for `tskey-client-`; Headscale accepts both.
 1. Append `?baseURL=<your Headscale URL>`.
-1. Set `--advertise-tags`. Each tag must be one of the OAuth client's tags, or
-   owned by one of them.
+1. Set `--advertise-tags`: all tags of the OAuth client, or only tags that each
+   are owned by one of them in `tagOwners`. A part of the client's tags is
+   refused, and so is one of them beside a tag it owns.
 
 ```text
 tskey-client-<id>-<secret>?baseURL=https://headscale.example.com

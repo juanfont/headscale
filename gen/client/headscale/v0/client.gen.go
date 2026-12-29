@@ -665,7 +665,7 @@ type Authorization struct {
 	// Scopes The scopes the request has. An API key and the unix socket have all.
 	Scopes []string `json:"scopes"`
 
-	// Tags The tags the caller may give, with those they own in the policy. null: tags do not limit the caller.
+	// Tags The tags the caller holds, with those they own in the policy. It gives all it holds, or only owned ones. null: tags do not limit the caller.
 	Tags nullable.Nullable[[]string] `json:"tags"`
 }
 

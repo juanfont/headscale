@@ -442,9 +442,9 @@ func createAuthKey(
 	switch {
 	case len(create.Tags) > 0:
 		// Every tag must be defined in policy, also for an admin key (probe-A
-		// A1). A key minted by an OAuth token may only carry tags within the
-		// token's grant (held directly, or owned by a held tag), matching
-		// SetNodeTags. An admin key records its user as the key's creator.
+		// A1). A key minted by an OAuth token may only carry the tags of the
+		// token, or tags they own, matching SetNodeTags. An admin key records
+		// its user as the key's creator.
 		checkTags = func(pol state.TagPolicy) error {
 			err := undefinedTagsRefused(pol, create.Tags)
 			if err != nil {
@@ -452,7 +452,7 @@ func createAuthKey(
 			}
 
 			if isOAuth {
-				if refused := unownedTags(pol, create.Tags, tokenTags); len(refused) > 0 {
+				if refused := pol.TagsRefused(tokenTags, create.Tags); len(refused) > 0 {
 					return tagsRefused("", refused)
 				}
 			}
@@ -590,7 +590,7 @@ func createOAuthClient(
 			// tokens then take any tag: Tailscale allows it (probe-U U1a,
 			// U1h-U1j).
 			if tokenTags, isOAuth := principalTags(ctx); isOAuth {
-				if unowned := unownedTags(pol, body.Tags, tokenTags); len(unowned) > 0 {
+				if unowned := pol.TagsRefused(tokenTags, body.Tags); len(unowned) > 0 {
 					refused = tagsRefused("", unowned)
 				}
 			}

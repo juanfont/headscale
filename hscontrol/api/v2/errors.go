@@ -172,19 +172,6 @@ func policyRefusal(err error) (string, []apiErrorData) {
 	return "test(s) failed", data
 }
 
-// unownedTags returns the tags a token holding tokenTags may not apply.
-func unownedTags(pol state.TagPolicy, tags, tokenTags []string) []string {
-	var out []string
-
-	for _, tag := range tags {
-		if !pol.TagOwnedByTags(tag, tokenTags) {
-			out = append(out, tag)
-		}
-	}
-
-	return out
-}
-
 // undefinedTagsRefused refuses the tags no policy defines, as Tailscale does
 // for any caller (probe-A A1, probe-R).
 func undefinedTagsRefused(pol state.TagPolicy, tags []string) error {
