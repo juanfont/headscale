@@ -3890,6 +3890,11 @@ func TestPAKWakeAcceptsRequestedTags(t *testing.T) {
 	assert.Equal(t, []string{"tag:prod"}, row.Tags)
 	assert.Equal(t, "h1", ns.Hostname)
 
+	// A good key: a spent one would be refused as the key, before the tag.
+	good, err := s.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+	require.NoError(t, err)
+
+	req.Auth = &tailcfg.RegisterResponseAuth{AuthKey: good.Key}
 	req.NodeKey = key.NewNode().Public()
 	req.Hostinfo = &tailcfg.Hostinfo{Hostname: "h1", RequestTags: []string{"tag:other"}}
 	_, _, err = s.HandleNodeFromPreAuthKey(req, c.machineKey)

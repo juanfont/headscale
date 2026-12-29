@@ -5283,7 +5283,7 @@ func pakReregister(
 // and the tailscale client's OAuth authkey flow always does it. Other
 // requested tags replace the key's when a tagged key's tags own each one,
 // or a user's key's user owns it directly, as on Tailscale SaaS; otherwise
-// they are refused, ahead of the key's own error, so new nodes and
+// they are refused, after the key's own error, so new nodes and
 // re-registrations are held to the same rule.
 func (s *State) requestedTagsForPreAuthKey(
 	hostinfo *tailcfg.Hostinfo,
@@ -5325,9 +5325,10 @@ func (s *State) preAuthKeyCanOwnTag(pak *types.PreAuthKey, tag string) bool {
 		(!pak.IsTagged() && pak.User != nil && s.polMan.UserCanHaveTag(pak.User.View(), tag))
 }
 
+// requestedTagsErrorTakesPrecedence: as on Tailscale, a bad key is named
+// before a tag the login may not have; a wake-up uses no key and writes no tags.
 func requestedTagsErrorTakesPrecedence(tagsErr, keyErr error, reauth bool) bool {
-	return tagsErr != nil && !errors.Is(keyErr, ErrNodeKeyExpired) &&
-		(reauth || keyErr != nil)
+	return tagsErr != nil && keyErr == nil && reauth
 }
 
 //nolint:gocyclo // sequential validation/update/create paths with security-sensitive ordering
