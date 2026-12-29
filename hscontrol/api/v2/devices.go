@@ -149,9 +149,10 @@ type (
 		KeyExpiryDisabled bool `json:"keyExpiryDisabled"`
 	}
 	setSubnetRoutesRequest struct {
-		_ struct{} `additionalProperties:"true"`
+		_ struct{} `additionalProperties:"true" nullable:"true"`
 
-		Routes []string `json:"routes" nullable:"false"`
+		// Routes left out or null clears them, as Tailscale answers.
+		Routes []string `json:"routes" required:"false"`
 	}
 )
 
@@ -188,7 +189,8 @@ type (
 	}
 	setSubnetRoutesInput struct {
 		DeviceID string `path:"id"`
-		Body     setSubnetRoutesRequest
+		// No body clears the routes, as Tailscale answers.
+		Body *setSubnetRoutesRequest `required:"false"`
 	}
 	deviceIDInput struct {
 		DeviceID string `path:"id"`
@@ -604,7 +606,12 @@ func registerDevices(api huma.API, b Backend) {
 			return nil, err
 		}
 
-		approved, err := parseRoutes(in.Body.Routes)
+		var routes []string
+		if in.Body != nil {
+			routes = in.Body.Routes
+		}
+
+		approved, err := parseRoutes(routes)
 		if err != nil {
 			return nil, err
 		}
