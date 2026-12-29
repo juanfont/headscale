@@ -102,7 +102,16 @@ func exampleOf(keys []keyInfo, cfg *types.Config, opts ExampleOptions, root stri
 		enc := yaml.NewEncoder(&block)
 		enc.SetIndent(2)
 
-		err := enc.Encode(map[string]any{name: orEmpty(values[k.Path], k.Field.Type)})
+		var n yaml.Node
+
+		err := n.Encode(map[string]any{name: orEmpty(values[k.Path], k.Field.Type)})
+		if err != nil {
+			return nil, err
+		}
+
+		quoteKeptBlocks(&n)
+
+		err = enc.Encode(&n)
 		if err != nil {
 			return nil, err
 		}
@@ -202,6 +211,18 @@ func wrap(text string, width int) []string {
 	}
 
 	return lines
+}
+
+// quoteKeptBlocks quotes each string that YAML would write as a kept block
+// ("|+"): such a block takes in the blank line before the next key's comment.
+func quoteKeptBlocks(n *yaml.Node) {
+	if n.Kind == yaml.ScalarNode && strings.HasSuffix(n.Value, "\n\n") {
+		n.Style = yaml.DoubleQuotedStyle
+	}
+
+	for _, c := range n.Content {
+		quoteKeptBlocks(c)
+	}
 }
 
 // flowYAML is v in YAML flow style, on one line.
