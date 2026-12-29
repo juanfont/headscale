@@ -2,11 +2,13 @@ package hscontrol
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/tailcfg"
 )
 
@@ -124,4 +127,53 @@ func TestDERPRefreshDoesNotBlockScheduledTasks(t *testing.T) {
 		50*time.Millisecond,
 		"extra records not reloaded while the DERP refresh is stuck",
 	)
+}
+
+var errTickWriteDown = errors.New("database down")
+
+// TestExpiryRetryRunsOnTheTick: the periodic task stores an expiry whose
+// write failed, once the database takes writes again.
+func TestExpiryRetryRunsOnTheTick(t *testing.T) {
+	app := createTestApp(t)
+	user := app.state.CreateUserForTest("tick-user")
+	node := app.state.CreateRegisteredNodeForTest(user, "tick-node")
+	node.User = user
+	nv := app.state.PutNodeInStoreForTest(*node)
+
+	var down atomic.Bool
+
+	db := app.state.DB().DB
+	require.NoError(t, db.Callback().Update().Before("gorm:update").
+		Register("tick_fail_node_writes", func(tx *gorm.DB) {
+			if _, ok := tx.Statement.Model.(*types.Node); ok && down.Load() {
+				_ = tx.AddError(errTickWriteDown)
+			}
+		}))
+
+	down.Store(true)
+
+	past := time.Now().Add(-time.Hour).UTC()
+	_, _, err := app.state.ExpireNodeAt(nv.ID(), past)
+	require.Error(t, err)
+
+	down.Store(false)
+
+	ctx, cancel := context.WithCancel(t.Context())
+
+	var tasks sync.WaitGroup
+
+	tasks.Go(func() { app.scheduledTasks(ctx) })
+	t.Cleanup(func() {
+		cancel()
+		tasks.Wait()
+	})
+
+	assert.Eventually(t, func() bool {
+		var row types.Node
+		if db.First(&row, nv.ID()).Error != nil || row.Expiry == nil {
+			return false
+		}
+
+		return row.Expiry.Sub(past).Abs() < time.Millisecond
+	}, 3*updateInterval, 100*time.Millisecond, "the tick stores the expiry")
 }
