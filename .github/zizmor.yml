@@ -15,3 +15,6 @@ rules:
       # headscale-up/action.yml: a lockfile cannot pin a composite action file,
       # but actions.lock pins its uses under each workflow calling it with $/.
       - action.yml
+      # kranix is meant to be called at @main: its own actions.lock pins what it
+      # uses, and gh-actions-lock leaves the call out.
+      - flake.yml

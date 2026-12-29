@@ -16,7 +16,7 @@ const (
 
 var errUnknownGate = errors.New("unknown gate level (want none|quick|full)")
 
-// flakeChecks are the same derivations nix-checks.yml evaluates on a pull
+// flakeChecks are the same derivations flake.yml evaluates on a pull
 // request. Running them here is close to free: this job runs on the default
 // branch, so its binary-cache writes are readable by every later pull request
 // job, which then gets a cache hit instead of a rebuild.

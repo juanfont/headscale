@@ -1,0 +1,33 @@
+name: Actions lock
+
+# actions.lock is generated from GitHub, not from the tree, so it is verified
+# upstream; a flake check has no network.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  actions-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: NixOS/nix-installer-action@v1.1.1
+      # The flake's own nixpkgs, so the tack lock moves the version rather than
+      # a second pin someone has to remember.
+      - name: Verify actions.lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: nix shell --impure --expr '(import ./.tack { }).nixpkgs.legacyPackages.${builtins.currentSystem}.gh-actions-lock' --command gh-actions-lock --no-interactive --verify

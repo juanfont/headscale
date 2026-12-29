@@ -3,22 +3,8 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
-    '.github/workflows/build.yml':
+    '.github/workflows/actions-lock.yml':
         - 'actions/checkout@v7.0.1'
-        - 'actions/github-script@v9.0.0'
-        - 'actions/upload-artifact@v7.0.2'
-        - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.1.1'
-    '.github/workflows/check-generated.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.1.1'
-    '.github/workflows/check-tests.yaml':
-        - 'actions/checkout@v7.0.1'
-        - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
         - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/container-main.yml':
         - 'actions/checkout@v7.0.1'
@@ -33,6 +19,7 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
+    '.github/workflows/flake.yml': []
     '.github/workflows/gc.yml':
         - 'actions/checkout@v7.0.1'
         - 'mic92/hestia@v3.1.0'
@@ -55,15 +42,6 @@ workflows:
         - 'actions/checkout@v7.0.1'
     '.github/workflows/needs-more-info-timer.yml':
         - 'hustcer/setup-nu@v3.30'
-    '.github/workflows/nix-checks.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.1.1'
-    '.github/workflows/nix-module-test.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'dorny/paths-filter@v4.0.3'
-        - 'mic92/hestia@v3.1.0'
-        - 'nixos/nix-installer-action@v1.1.1'
     '.github/workflows/release-check.yml':
         - 'actions/checkout@v7.0.1'
         - 'mic92/hestia@v3.1.0'
@@ -147,11 +125,6 @@ dependencies:
         commit: 'sha1-9000827ccba6bdab643e8b6fd33ac0654aef8333'
         owner_id: 44036562
         repo_id: 192626254
-    'actions/github-script@v9.0.0':
-        ref: 'v9.0.0'
-        commit: 'sha1-3a2844b7e9c422d3c10d287c895573f7108da1b3'
-        owner_id: 44036562
-        repo_id: 205262760
     'actions/setup-python@v7.1.0':
         ref: 'v7.1.0'
         commit: 'sha1-6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'
