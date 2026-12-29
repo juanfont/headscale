@@ -1648,9 +1648,9 @@ func (s *State) SaveNode(node types.NodeView) (types.NodeView, change.Change, er
 // the node-removal notification, even if a later policy refresh fails. Callers
 // must publish the changes before handling the error so live sessions are
 // still torn down after a committed deletion. Concurrent deletes of one node
-// act once: a call that finds the row already gone returns no changes and
-// [ErrNodeNotInNodeStore], and only the call that removed the row frees the
-// addresses.
+// act once: a call that finds the row and the node already gone returns no
+// changes and [ErrNodeNotInNodeStore], and only the call that takes the node out
+// of the NodeStore frees the addresses.
 func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
 	s.ownersMu.RLock()
 	defer s.ownersMu.RUnlock()
@@ -1663,12 +1663,21 @@ func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
 
 		return s.db.DeleteNode(node.AsStruct())
 	}()
-	if err != nil {
-		if errors.Is(err, hsdb.ErrNodeNotFound) {
-			return nil, fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, node.ID())
-		}
 
-		return nil, err
+	return s.finishDelete(node, genBefore, err)
+}
+
+// finishDelete ends the delete of node whose row delete ended with rowErr. A
+// row that is gone may be the work of an earlier delete that missed the answer
+// of the database and left the rest undone, or of one that is still at it, so
+// the one that takes the node out of the NodeStore frees the addresses.
+func (s *State) finishDelete(
+	node types.NodeView,
+	genBefore uint64,
+	rowErr error,
+) ([]change.Change, error) {
+	if rowErr != nil && !errors.Is(rowErr, hsdb.ErrNodeNotFound) {
+		return nil, rowErr
 	}
 
 	// The database is the durable source of truth. Only remove the in-memory
@@ -1676,9 +1685,12 @@ func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
 	// node look deleted until the next restart. persistMu stays out of this
 	// write: a persist that still finds the node updates no row, and holding
 	// it would give every concurrent delete a NodeStore batch of its own.
-	peers := s.nodeStore.DeleteNode(node.ID())
-
-	s.ipAlloc.FreeIPs(node.IPs())
+	peers, removed := s.nodeStore.DeleteNodes([]types.NodeID{node.ID()}, nil)[node.ID()]
+	if removed {
+		s.ipAlloc.FreeIPs(node.IPs())
+	} else if rowErr != nil {
+		return nil, fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, node.ID())
+	}
 
 	// Explicit removals of their own, ahead of the policy refresh, so peers
 	// learn of the deletion without depending on their sent-peers tracking,
@@ -2375,9 +2387,7 @@ func (s *State) ExpireNodeIf(
 // DeleteNodeIf is [State.DeleteNode] when the node still has revision. The
 // check claims the node in the NodeStore, which refuses every admin write
 // to it from then on, so the check holds while the row is deleted first; a
-// failed delete gives the node back untouched. When another delete removed
-// the row first, that delete frees the addresses and this one answers that
-// the node is gone.
+// failed delete gives the node back untouched.
 func (s *State) DeleteNodeIf(
 	nodeID types.NodeID,
 	revision string,
@@ -2415,28 +2425,14 @@ func (s *State) deleteClaimed(
 	}()
 
 	err = s.deleteNodeRow(node)
-	if errors.Is(err, hsdb.ErrNodeNotFound) {
-		return nil, fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, nodeID)
-	}
-
-	if err != nil {
+	if err != nil && !errors.Is(err, hsdb.ErrNodeNotFound) {
 		return nil, err
 	}
 
-	peers := s.nodeStore.DeleteNode(nodeID)
+	changes, err := s.finishDelete(node, genBefore, err)
 	removed = true
 
-	s.ipAlloc.FreeIPs(node.IPs())
-
-	changes := change.NodeRemoved(nodeID, peers...)
-
-	policyChange, err := s.updatePolicyManagerNodes(genBefore)
-	if err != nil {
-		return append(changes, policyChange),
-			fmt.Errorf("updating policy manager after node deletion: %w", err)
-	}
-
-	return append(changes, policyChange), nil
+	return changes, err
 }
 
 // deleteNodeRow deletes the node's row under persistMu; a node that is not

@@ -32,6 +32,57 @@ var (
 	errRegistrationGCName   = errors.New("node name persistence failed")
 )
 
+// TestEphemeralGCTriesAgain: a deletion that the database fails is not the last
+// word on a node whose client never comes back.
+func TestEphemeralGCTriesAgain(t *testing.T) {
+	t.Parallel()
+
+	app := createTestApp(t)
+	app.cfg.Node.Ephemeral.InactivityTimeout = 50 * time.Millisecond
+
+	user := app.state.CreateUserForTest("eph-gc-again")
+	pak, err := app.state.CreatePreAuthKey(user.TypedID(), false, true, nil, nil)
+	require.NoError(t, err)
+
+	var deletions atomic.Int32
+
+	require.NoError(
+		t,
+		app.state.DB().
+			DB.Callback().
+			Delete().
+			Before("gorm:delete").
+			Register("fail_first_gc", func(tx *gorm.DB) {
+				if tx.Statement.Table == "nodes" && deletions.Add(1) == 1 {
+					_ = tx.AddError(errGCDelete)
+				}
+			}),
+	)
+
+	app.StartEphemeralGCForTest(t)
+
+	nodeKey := key.NewNode().Public()
+	_, err = app.handleRegister(
+		t.Context(),
+		tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+			NodeKey:  nodeKey,
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "eph-gc-again"},
+		},
+		key.NewMachine().Public(),
+	)
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool {
+		_, ok := app.state.GetNodeByNodeKey(nodeKey)
+
+		return !ok
+	}, 5*time.Second, 10*time.Millisecond)
+	assert.Equal(t, int32(2), deletions.Load(), "one failed, then one that worked")
+}
+
+var errGCDelete = errors.New("injected node deletion failure")
+
 func TestEphemeralGCArmedAfterNamePersistFailure(t *testing.T) {
 	t.Parallel()
 
