@@ -21,6 +21,8 @@ import (
 	"maps"
 	"net/http"
 	"net/netip"
+	"net/url"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -28,9 +30,7 @@ import (
 	"testing"
 	"time"
 
-	hsdb "github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/servertest"
-	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/testcapture"
 	"github.com/stretchr/testify/assert"
@@ -721,6 +721,16 @@ type stepReplay struct {
 	keyTags  map[string][]string
 	keyUsers map[string]*types.User
 
+	// oauthIDs and oauthSecrets are the OAuth clients by label, tokens their
+	// access tokens and userKeys the API keys of users other than the admin.
+	oauthIDs, oauthSecrets, tokens, userKeys map[string]string
+
+	// unmade are the keys SaaS made and headscale refused, as listed.
+	unmade map[string]bool
+
+	// answered are the entries of [answerDiffers] the replay reached.
+	answered map[string]bool
+
 	// profiles holds the login a node switched away from.
 	profiles map[string]persist.Persist
 
@@ -731,6 +741,9 @@ type stepReplay struct {
 	// made holds the ID of every node each machine made, first made first, so
 	// a label keeps its device and a deleted one can still be addressed.
 	made map[string][]string
+
+	// expirySet is when each machine's last action that can set an expiry ran.
+	expirySet map[string]time.Time
 
 	// memState lists the nodes whose tailscaled ran with --state=mem:.
 	memState map[string]bool
@@ -756,6 +769,105 @@ type stepReplay struct {
 	// approved by the key's user instead of with the key.
 	interactive func(step testcapture.Step, a testcapture.Action) bool
 }
+
+// answerDiffers lists, by reason, the requests of a replay that headscale
+// answers otherwise than SaaS, and its answer: a status, or whether it accepted
+// an asked expiry.
+var answerDiffers = map[string]map[string]string{
+	tokenOwned: {
+		"tag-part-again/tq-narrow-owned token TQ-narrow":           "400",
+		"tag-part-again/tq-token token TQ-owned":                   "400",
+		"tag-part-again/tq-token-part POST /tailnet/-/keys":        "401",
+		"tag-part-again/tq-token-turned POST /tailnet/-/keys":      "401",
+		"tag-part-again/tq-token-client-held POST /tailnet/-/keys": "401",
+		"tag-part-again/tq-token-client-all POST /tailnet/-/keys":  "401",
+		"tag-part-again/tq-token-with-held POST /tailnet/-/keys":   "401",
+	},
+	sameTags: {
+		"tag-current/tc-foreign-same POST /device/{device:tc-dev}/tags": "400",
+	},
+	clientSubset: {
+		"tag-current/tc-held-owned-all POST /device/{device:tc-dev}/tags":    "200",
+		"tag-current/tc-part-more POST /device/{device:tc-dev}/tags":         "200",
+		"tag-current/tc-part-owned POST /device/{device:tc-dev}/tags":        "200",
+		"tag-part-again/tq-client-held POST /tailnet/-/keys":                 "200",
+		"tag-part-again/tq-client-held-owned POST /tailnet/-/keys":           "200",
+		"tag-part-again/tq-narrow-held token TQ-narrow":                      "200",
+		"tag-part-again/tq-set-held POST /device/{device:tq-set}/tags":       "200",
+		"tag-part-again/tq-set-held-owned POST /device/{device:tq-set}/tags": "200",
+		"tag-part/tp-one-held-owned POST /tailnet/-/keys":                    "200",
+		"tag-part/tp-one-twice POST /tailnet/-/keys":                         "200",
+		"tag-part/tp-owns-owner POST /tailnet/-/keys":                        "200",
+		"tag-part/tp-two-all-owned POST /tailnet/-/keys":                     "200",
+		"tag-part/tp-two-first POST /tailnet/-/keys":                         "200",
+		"tag-part/tp-two-held-owned POST /tailnet/-/keys":                    "200",
+		"tag-part/tp-two-second POST /tailnet/-/keys":                        "200",
+		"tag-owner-chain/C-two-mint-subset POST /tailnet/-/keys":             "200",
+	},
+	bodyRefused: {
+		"node-routes-body/rb-empty POST /device/{device:rb-dev}/routes":      "400",
+		"node-routes-body/rb-missing POST /device/{device:rb-dev}/routes":    "422",
+		"node-routes-body/rb-misspelt POST /device/{device:rb-dev}/routes":   "422",
+		"node-routes-body/rb-null-body POST /device/{device:rb-dev}/routes":  "422",
+		"node-routes-body/rb-null-extra POST /device/{device:rb-dev}/routes": "422",
+	},
+	noRoles: {
+		"tag-claim/tc-member POST /users/{user:thor}/role":         "404",
+		"tag-gone/tg-member POST /users/{user:thor}/role":          "404",
+		"reauth-wake-tags/wt-member POST /users/{user:thor}/role":  "404",
+		"tag-member/tm-member POST /users/{user:thor}/role":        "404",
+		"tag-owner-chain/thor-member POST /users/{user:thor}/role": "404",
+		"tag-tagged/tt-member POST /users/{user:thor}/role":        "404",
+	},
+	memberMints: {
+		"tag-owner-chain/thor-mint-base POST /tailnet/-/keys":  "200",
+		"tag-owner-chain/thor-mint-cyc2 POST /tailnet/-/keys":  "200",
+		"tag-owner-chain/thor-mint-dtop POST /tailnet/-/keys":  "200",
+		"tag-owner-chain/thor-mint-gmid POST /tailnet/-/keys":  "200",
+		"tag-owner-chain/thor-mint-mid POST /tailnet/-/keys":   "200",
+		"tag-owner-chain/thor-mint-mixed POST /tailnet/-/keys": "200",
+		"tag-owner-chain/thor-mint-other POST /tailnet/-/keys": "200",
+		"tag-owner-chain/thor-mint-top POST /tailnet/-/keys":   "200",
+	},
+	noDNSWrites: {
+		"expiry/A-retire POST /tailnet/-/dns/nameservers": "404",
+		"expiry/A7-dns POST /tailnet/-/dns/nameservers":   "404",
+		"expiry/setup POST /tailnet/-/dns/nameservers":    "404",
+		"expiry/setup POST /tailnet/-/dns/preferences":    "404",
+	},
+	noSettingsWrites: {
+		"node-approval/ap-on PATCH /tailnet/-/settings": "501",
+	},
+	extendRefused: {
+		"node-set-expire-later/sl-tagged-later cli sl-tagged": "refused",
+		"node-set-expire-later/sl-user-later cli sl-user":     "refused",
+	},
+	expiryAsked: {
+		"node-set-expire-beyond/sb-user-live cli sb-user": "accepted",
+	},
+}
+
+const (
+	bodyRefused = "BODY_REFUSED: SaaS reads a routes write without a list as no routes; " +
+		"headscale refuses it"
+	tokenOwned = "TOKEN_OWNED: SaaS lets a token be narrowed to tags its client's tags own; headscale refuses it, " +
+		"so there is no token to make keys with"
+	sameTags = "SAME_TAGS: SaaS lets a token set the tags a device has already, whoever's they are; headscale " +
+		"refuses tags the token may not use"
+	clientSubset = "TAG_SUBSET: who holds tags, an OAuth client or a tagged key, gets on SaaS all of them or " +
+		"only tags they own; headscale takes a part, and both kinds together"
+	noRoles = "NO_ROLES: headscale's users have no roles, so its API has no call to " +
+		"set one"
+	memberMints = "MEMBER_MINTS: SaaS lets a member's API key mint no tagged key; " +
+		"headscale has no roles, so any user's does"
+	noDNSWrites = "NO_DNS_WRITES: headscale takes DNS from its configuration, not from " +
+		"its API"
+	noSettingsWrites = "NO_SETTINGS_WRITES: headscale takes the settings from its " +
+		"configuration, not from its API"
+	extendRefused = "EXTEND_REFUSED: with the key expiry switched off, or on a tagged " +
+		"device, SaaS lets a client ask for a later expiry; headscale refuses " +
+		"it"
+)
 
 func newStepReplay(
 	t *testing.T,
@@ -786,7 +898,16 @@ func newStepReplay(
 		keyIDs:   map[string]uint64{},
 		keyTags:  map[string][]string{},
 		keyUsers: map[string]*types.User{},
-		profiles: map[string]persist.Persist{},
+		oauthIDs: map[string]string{},
+		tokens:   map[string]string{},
+		userKeys: map[string]string{},
+		answered: map[string]bool{},
+		unmade:   map[string]bool{},
+
+		expirySet: map[string]time.Time{},
+		profiles:  map[string]persist.Persist{},
+
+		oauthSecrets: map[string]string{},
 
 		keyExpires: map[string]time.Time{},
 		made:       map[string][]string{},
@@ -829,6 +950,10 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 		switch a.Kind {
 		case "join", "relogin", "login", "switch_profile":
 			r.awaitsLogin[a.Node] = false
+		}
+
+		if node, ok := setsExpiry(a); ok {
+			r.expirySet[node] = time.Now()
 		}
 
 		switch a.Kind {
@@ -943,7 +1068,8 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 			r.remember(a.Node)
 
 		case "start", "kill", "shutdown", "logout", "advertise", "set_hostname",
-			"break_tcp_conns", "rotate_disco_key", "cli", "disconnect_control", "down", "up":
+			"break_tcp_conns", "rotate_disco_key", "cli", "disconnect_control", "down", "up",
+			"set_tags":
 			r.daemon(ctx, t, step.Name, a)
 
 		case "retire":
@@ -957,7 +1083,7 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 			}
 
 		case "token":
-			// An OAuth client's token; the keys it mints go to State.
+			r.token(t, step.Name, a)
 
 		case "wait", "barrier":
 			// SaaS settle time, and the probe's wait for SaaS to show the
@@ -972,6 +1098,24 @@ func (r *stepReplay) apply(t *testing.T, step testcapture.Step) map[string]error
 	}
 
 	return refused
+}
+
+// setsExpiry gives the machine whose device a can give another expiry.
+func setsExpiry(a testcapture.Action) (string, bool) {
+	switch a.Kind {
+	case "join", "relogin", "login", "logout", "shutdown", "cli":
+		return a.Node, true
+	case "restart":
+		return a.Node, a.Key != ""
+	case "api":
+		rest, ok := strings.CutPrefix(a.Path, "/device/{device:")
+		label, _, _ := strings.Cut(rest, "}")
+		node, _, _ := strings.Cut(label, "#")
+
+		return node, ok && a.Method == http.MethodPost
+	}
+
+	return "", false
 }
 
 // join replays a join, the step's action a, as an interactive login approve
@@ -1061,18 +1205,12 @@ func (r *stepReplay) relogin(
 		return cl.RestartWithKey(ctx, r.keys[a.Key], r.hostinfo[a.Node].Clone())
 	}
 
-	// The probe restates hostname and routes on every login.
+	// The probe restates hostname, routes and tags on every login: no tags
+	// recorded is none asked for.
 	hi := r.hostinfo[a.Node].Clone()
 	hi.Hostname = a.Hostname
 	hi.RoutableIPs = prefixes(t, a.Routes)
-	// `tailscale up --force-reauth` restates every flag: no tags sent is
-	// none asked for.
-	last := hi.RequestTags
-	if a.Force {
-		last = nil
-	}
-
-	hi.RequestTags = requestTags(a, last)
+	hi.RequestTags = requestTags(a, nil)
 	r.hostinfo[a.Node] = hi
 
 	if r.interactive != nil && r.interactive(step, a) {
@@ -1193,6 +1331,10 @@ func (r *stepReplay) daemon(
 		r.hostinfo[a.Node].Hostname = a.Hostname
 		r.sendHostinfo(ctx, t, a.Node)
 
+	case a.Kind == "set_tags":
+		r.hostinfo[a.Node].RequestTags = requestTags(a, nil)
+		r.sendHostinfo(ctx, t, a.Node)
+
 	case a.Kind == "break_tcp_conns":
 		// The client polls again under the same key.
 		require.NoError(t, cl.RestartPoll(ctx), "%s: reconnect", stepName)
@@ -1207,8 +1349,23 @@ func (r *stepReplay) daemon(
 		// shortcut: the replay asks for at most setExpireLifetime, so the
 		// wait that follows need not be real; a check of the exact expiry
 		// would need the full duration.
-		// A refusal is in the client's register attempts.
-		_ = cl.SetExpirySooner(ctx, time.Now().Add(min(d, setExpireLifetime)))
+		if d < time.Hour {
+			d = min(d, setExpireLifetime)
+		}
+
+		answer := func(refused bool) string {
+			if refused {
+				return "refused"
+			}
+
+			return "accepted"
+		}
+
+		err = cl.SetExpirySooner(ctx, time.Now().Add(d))
+
+		require.NotNil(t, a.Exit, "%s: set-expire without its exit status", stepName)
+		want, got := answer(*a.Exit != 0), answer(err != nil)
+		r.sameAnswer(t, stepName, a, want, got, fmt.Append(nil, err))
 
 	case strings.HasPrefix(args, "set --hostname="):
 		r.hostinfo[a.Node].Hostname = strings.TrimPrefix(args, "set --hostname=")
@@ -1284,6 +1441,13 @@ func (r *stepReplay) v2Path(path string) (string, bool) {
 		return "/api/v2/device/" + r.made[alias][n-1] + tail, true
 	}
 
+	if rest, ok := strings.CutPrefix(path, "/tailnet/-/keys/{client:"); ok {
+		label, tail, _ := strings.Cut(rest, "}")
+		id, ok := r.oauthIDs[label]
+
+		return "/api/v2/tailnet/-/keys/" + id + tail, ok
+	}
+
 	if rest, ok := strings.CutPrefix(path, "/tailnet/-/keys/{key:"); ok {
 		label, tail, _ := strings.Cut(rest, "}")
 		id, ok := r.keyIDs[label]
@@ -1337,9 +1501,9 @@ func (r *stepReplay) setPolicy(t *testing.T, stepName, policy string) {
 	}
 }
 
-// api replays one admin exchange, the i-th action of its step. Device calls
-// and key deletes go to the v2 API; key mints, which it would answer with
-// secrets, go to State. Reads are replayed only with readAPI.
+// api replays one API exchange, the i-th action of its step, through the v2 API
+// as recorded. A policy goes to State, as its users get other names. Reads are
+// replayed only with readAPI.
 func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Action) {
 	t.Helper()
 
@@ -1353,14 +1517,6 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 			r.exchange(t, stepName, i, a, path)
 		}
 
-	case a.Method == http.MethodPost && strings.HasPrefix(a.Path, "/tailnet/-/dns/"):
-		// Headscale reads DNS from its config, which a consumer sets from
-		// the capture's input; it has no API to change it.
-
-	case a.Method == http.MethodPost && a.Path == "/tailnet/-/acl/validate":
-		// A validation changes nothing, and headscale's v2 API has none;
-		// TestAPIv2ACLCompat in .. lists that difference.
-
 	case a.Method == http.MethodPost && a.Path == "/tailnet/-/acl":
 		require.Equal(
 			t,
@@ -1372,156 +1528,293 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 		r.setPolicy(t, stepName, string(a.Body))
 
 	case a.Method == http.MethodPost && a.Path == "/tailnet/-/keys":
-		require.Equal(
-			t,
-			http.StatusOK,
-			a.Status,
-			"%s: replay of a refused mint %s",
-			stepName,
-			a.Key,
-		)
+		r.mint(t, stepName, a)
 
-		var body struct {
-			Capabilities struct {
-				Devices struct {
-					Create struct {
-						Reusable      bool     `json:"reusable"`
-						Ephemeral     bool     `json:"ephemeral"`
-						Preauthorized bool     `json:"preauthorized"`
-						Tags          []string `json:"tags"`
-					} `json:"create"`
-				} `json:"devices"`
-			} `json:"capabilities"`
-			ExpirySeconds int    `json:"expirySeconds"`
-			KeyType       string `json:"keyType"`
-		}
-		require.NoError(t, json.Unmarshal(a.Body, &body), "%s: key body", stepName)
+	case r.unmade[path.Base(a.Path)]:
 
-		// An OAuth client's keys record no user, so the replay needs no
-		// client.
-		if body.KeyType == "client" {
+	default:
+		path, ok := r.v2Path(a.Path)
+		require.True(t, ok, "%s: %s names nothing the replay made", stepName, a.Path)
+
+		if r.exchange(t, stepName, i, a, path) || a.Status != http.StatusOK {
 			return
 		}
 
-		create := body.Capabilities.Devices.Create
-		expiry := time.Now().Add(time.Duration(body.ExpirySeconds) * time.Second)
+		// Headscale refused what SaaS did, as [answerDiffers] has it. The
+		// change is made another way where there is one, so what follows
+		// starts from the same state.
+		switch {
+		case strings.HasSuffix(a.Path, "/routes"):
+			status, resp := r.send(t, a, path, []byte(`{"routes":[]}`))
+			require.Equal(t, http.StatusOK, status, "%s: %s", stepName, resp)
 
-		var (
-			pak *types.PreAuthKeyNew
-			err error
-		)
-
-		// The admin mints as the tailnet owner; a user's own key mints as
-		// that user, and an OAuth client's token as nobody.
-		user := r.admin
-		if strings.HasPrefix(a.Principal, "token:") {
-			_, pak, err = r.srv.State().CreateAuthKeyIf(hsdb.NewPreAuthKey{
-				Tags:       create.Tags,
-				Reusable:   create.Reusable,
-				Ephemeral:  create.Ephemeral,
-				Expiration: &expiry,
-				ByToken:    true,
-			}, func(state.TagPolicy) error { return nil })
-		} else {
-			if name, ok := strings.CutPrefix(a.Principal, "user:"); ok {
-				user, ok = r.users[name]
-				require.True(t, ok, "%s: mint as unknown %s", stepName, a.Principal)
+		case a.Path == "/tailnet/-/settings":
+			var body struct {
+				DevicesApprovalOn *bool `json:"devicesApprovalOn"`
 			}
-
-			uid := types.UserID(user.ID)
-			_, pak, err = r.srv.State().CreateAuthKeyIf(hsdb.NewPreAuthKey{
-				User:        &uid,
-				Tags:        create.Tags,
-				Reusable:    create.Reusable,
-				Ephemeral:   create.Ephemeral,
-				Preapproved: create.Preauthorized,
-				Expiration:  &expiry,
-			}, func(state.TagPolicy) error { return nil })
-			r.keyUsers[a.Key] = user
+			require.NoError(t, json.Unmarshal(a.Body, &body))
+			require.NotNil(
+				t,
+				body.DevicesApprovalOn,
+				"%s: no replay for %s",
+				stepName,
+				a.Body,
+			)
+			r.srv.State().SetDeviceApprovalForTesting(*body.DevicesApprovalOn)
 		}
+	}
+}
 
-		require.NoError(t, err, "%s: mint %s", stepName, a.Key)
+// mint replays the creation of an auth key or an OAuth client.
+func (r *stepReplay) mint(t *testing.T, stepName string, a testcapture.Action) {
+	t.Helper()
 
-		r.keys[a.Key] = pak.Key
-		r.keyIDs[a.Key] = pak.ID
-		r.keyTags[a.Key] = create.Tags
+	status, resp := r.send(t, a, "/api/v2"+a.Path, a.Body)
+	if !r.sameAnswer(
+		t,
+		stepName,
+		a,
+		strconv.Itoa(a.Status),
+		strconv.Itoa(status),
+		resp,
+	) ||
+		status != http.StatusOK {
+		r.unmade["{key:"+a.Key+"}"] = a.Status == http.StatusOK
 
-		var minted struct {
-			Expires time.Time `json:"expires"`
+		return
+	}
+
+	var made struct {
+		ID, Key, KeyType string
+	}
+	require.NoError(t, json.Unmarshal(resp, &made), "%s: %s", stepName, a.Key)
+
+	if made.KeyType == "client" {
+		r.oauthIDs[a.Client], r.oauthSecrets[a.Client] = made.ID, made.Key
+
+		return
+	}
+
+	var body struct {
+		Capabilities struct {
+			Devices struct {
+				Create struct{ Tags []string }
+			}
 		}
-		if json.Unmarshal(a.Response, &minted) == nil && !minted.Expires.IsZero() {
-			r.keyExpires[a.Key] = minted.Expires
+	}
+	require.NoError(t, json.Unmarshal(a.Body, &body), "%s: key body", stepName)
+
+	id, err := strconv.ParseUint(made.ID, 10, 64)
+	require.NoError(t, err, "%s: key %s", stepName, a.Key)
+
+	r.keys[a.Key] = made.Key
+	r.keyIDs[a.Key] = id
+	r.keyTags[a.Key] = body.Capabilities.Devices.Create.Tags
+
+	if user := r.principalUser(t, a); user != nil {
+		r.keyUsers[a.Key] = user
+	}
+
+	var minted struct {
+		Expires time.Time `json:"expires"`
+	}
+	if json.Unmarshal(a.Response, &minted) == nil && !minted.Expires.IsZero() {
+		r.keyExpires[a.Key] = minted.Expires
+	}
+}
+
+// principalUser is the user who sent a, or nil for an OAuth client's token.
+// The admin is the tailnet's owner.
+func (r *stepReplay) principalUser(t *testing.T, a testcapture.Action) *types.User {
+	t.Helper()
+
+	if strings.HasPrefix(a.Principal, "token:") {
+		return nil
+	}
+
+	name, ok := strings.CutPrefix(a.Principal, "user:")
+	if !ok {
+		return r.admin
+	}
+
+	require.Contains(t, r.users, name, "request of an unknown user")
+
+	return r.users[name]
+}
+
+// token replays an OAuth client's request for an access token.
+func (r *stepReplay) token(t *testing.T, stepName string, a testcapture.Action) {
+	t.Helper()
+
+	form := url.Values{
+		"grant_type":    {"client_credentials"},
+		"client_id":     {r.oauthIDs[a.Client]},
+		"client_secret": {r.oauthSecrets[a.Client]},
+	}
+	if a.Scope != nil {
+		form.Set("scope", *a.Scope)
+	}
+
+	if a.RequestTags != nil {
+		form.Set("tags", strings.Join(*a.RequestTags, " "))
+	}
+
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		r.srv.URL+"/api/v2/oauth/token",
+		strings.NewReader(form.Encode()),
+	)
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	resp, err := r.http.Do(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	out, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+
+	want, got := strconv.Itoa(a.Status), strconv.Itoa(resp.StatusCode)
+	if !r.sameAnswer(t, stepName, a, want, got, out) || resp.StatusCode != http.StatusOK {
+		return
+	}
+
+	var made struct {
+		AccessToken string `json:"access_token"`
+	}
+	require.NoError(t, json.Unmarshal(out, &made))
+	r.tokens["token:"+a.Client] = made.AccessToken
+}
+
+// sameAnswer reports whether headscale answered a as SaaS did. An answer that
+// differs must be the one [answerDiffers] lists.
+func (r *stepReplay) sameAnswer(
+	t *testing.T,
+	stepName string,
+	a testcapture.Action,
+	want, got string,
+	detail []byte,
+) bool {
+	t.Helper()
+
+	what := a.Method + " " + a.Path
+	if a.Kind != "api" {
+		what = a.Kind + " " + a.Node + a.Client
+	}
+
+	key := r.c.TestID + "/" + stepName + " " + what
+
+	for reason, answers := range answerDiffers {
+		if listed, ok := answers[key]; ok && r.applies(reason) {
+			r.answered[key] = true
+
+			assert.NotEqual(t, want, got, "answers as SaaS; delete the entry %q", key)
+
+			want = listed
+
+			break
 		}
+	}
 
-	case a.Method == http.MethodDelete && strings.HasPrefix(a.Path, "/tailnet/-/keys/{key:"):
-		path, ok := r.v2Path(a.Path)
-		require.True(t, ok, "%s: delete of unknown key %q", stepName, a.Path)
+	assert.Equal(t, want, got, "%s: %s", key, detail)
 
-		r.exchange(t, stepName, i, a, path)
+	return !r.answered[key]
+}
 
-	case a.Method == http.MethodPatch && a.Path == "/tailnet/-/settings":
-		// Headscale takes device approval from its config, not from the API.
-		var body struct {
-			DevicesApprovalOn *bool `json:"devicesApprovalOn"`
+// applies reports whether a reason of [answerDiffers] holds in this replay:
+// without an auth key headscale does not drop an asked expiry.
+func (r *stepReplay) applies(reason string) bool {
+	return reason != expiryAsked || r.interactive == nil
+}
+
+// requireAnswered fails on an entry of [answerDiffers] the replay never reached.
+func (r *stepReplay) requireAnswered(t *testing.T) {
+	t.Helper()
+
+	for reason, answers := range answerDiffers {
+		for key := range answers {
+			if strings.HasPrefix(key, r.c.TestID+"/") && !r.answered[key] &&
+				r.applies(reason) {
+				t.Errorf("entry %q names no request", key)
+			}
 		}
-		require.NoError(t, json.Unmarshal(a.Body, &body))
-		require.NotNil(
-			t,
-			body.DevicesApprovalOn,
-			"%s: no replay for %s",
-			stepName,
-			a.Body,
-		)
-		r.srv.State().SetDeviceApprovalForTesting(*body.DevicesApprovalOn)
-
-	case a.Method == http.MethodPost && strings.HasSuffix(a.Path, "/role"):
-		// Headscale has no user roles; a role decides only what the user's
-		// own API key may call, and the replay mints for him directly.
-
-	case strings.HasPrefix(a.Path, "/device/"):
-		path, ok := r.v2Path(a.Path)
-		require.True(t, ok, "%s: %s names no single device", stepName, a.Path)
-
-		r.exchange(t, stepName, i, a, path)
-
-	default:
-		t.Fatalf("%s: no replay for %s %s", stepName, a.Method, a.Path)
 	}
 }
 
 // exchange sends a's request to headscale at path. With readAPI the answer
-// is kept for the consumer; otherwise its status must be SaaS's.
+// is kept for the consumer; otherwise it must be SaaS's, which it reports, or
+// the one [answerDiffers] lists.
 func (r *stepReplay) exchange(
 	t *testing.T,
 	stepName string,
 	i int,
 	a testcapture.Action,
 	path string,
-) {
+) bool {
 	t.Helper()
 
-	status, resp := r.call(t, a.Method, path, a.Body)
+	status, resp := r.send(t, a, path, a.Body)
 	if r.readAPI {
 		r.answers[i] = apiAnswer{status: status, body: resp}
 
-		return
+		return status == a.Status
 	}
 
-	require.Equal(t, a.Status, status, "%s: %s %s: %s", stepName, a.Method, a.Path, resp)
+	return r.sameAnswer(
+		t,
+		stepName,
+		a,
+		strconv.Itoa(a.Status),
+		strconv.Itoa(status),
+		resp,
+	)
 }
 
 // call sends one v2 API request as the admin.
 func (r *stepReplay) call(t *testing.T, method, path string, body []byte) (int, []byte) {
 	t.Helper()
 
+	return r.send(t, testcapture.Action{Method: method}, path, body)
+}
+
+// send sends a to path with body, by the credential of its principal.
+func (r *stepReplay) send(
+	t *testing.T,
+	a testcapture.Action,
+	path string,
+	body []byte,
+) (int, []byte) {
+	t.Helper()
+
+	// A body that is no JSON is stored as a JSON string, an empty one as "".
+	if bytes.HasPrefix(body, []byte(`"`)) {
+		var text string
+		require.NoError(t, json.Unmarshal(body, &text))
+
+		body = []byte(text)
+	}
+
+	bearer := r.apiKey
+	if user := r.principalUser(t, a); user == nil {
+		bearer = r.tokens[a.Principal]
+	} else if user != r.admin {
+		if r.userKeys[user.Name] == "" {
+			r.userKeys[user.Name] = r.srv.CreateAPIKey(t, user)
+		}
+
+		bearer = r.userKeys[user.Name]
+	}
+
 	req, err := http.NewRequestWithContext(
 		context.Background(),
-		method,
+		a.Method,
 		r.srv.URL+path,
 		bytes.NewReader(body),
 	)
 	require.NoError(t, err)
-	req.Header.Set("Authorization", "Bearer "+r.apiKey)
+	req.Header.Set("Authorization", "Bearer "+bearer)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := r.http.Do(req)

@@ -36,7 +36,10 @@ import (
 // <test_id>/<step>[/<node or action index>]/<check>, with "collection" for
 // the step of what killed nodes leave behind. A listed check that matches
 // fails, so a fix must delete its entry.
-var lifecycleSkipReasons = map[string]string{}
+var lifecycleSkipReasons = map[string]string{
+	"ephemeral-lifecycle/setup/1/status": noDNSWrites,
+	"ephemeral-lifecycle/setup/2/status": noDNSWrites,
+}
 
 // TestRouteApprovalCompat replays a user-owned router through admin
 // approvals and revokes, same-key and forced re-auth, a hostname change,
@@ -65,7 +68,12 @@ func TestLifecycleSkipEntriesNameCaptures(t *testing.T) {
 	requireSkipCaptures(
 		t,
 		reauthSkipReasons,
-		append([]string{"owner-routes", "ephemeral-lifecycle"}, reauthCompatTests...)...)
+		slices.Concat(
+			[]string{"owner-routes", "ephemeral-lifecycle"},
+			reauthCompatTests,
+			nodeCaptures(t),
+			drawnCaptures(t),
+		)...)
 }
 
 // stepCheck is one rendering of a step outcome: SaaS's, and how to read

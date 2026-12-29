@@ -17,6 +17,8 @@ import (
 	"maps"
 	"net/http"
 	"net/netip"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,14 +30,62 @@ import (
 	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
+	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/netmap"
+	"tailscale.com/wgengine/filter"
 )
 
 // reauthSkipReasons lists checks where headscale differs from SaaS, keyed
 // <test_id>/<step>[/<node>]/<check>. A listed check that matches fails, so a
 // fix must delete its entry.
 var reauthSkipReasons = map[string]string{
+	"draw-234/draw-234-16-set-expire/dr-1/expires-in":                       expiryAsked,
+	"draw-234/draw-234-13-relogin/dr-1/expires-in":                          taggedTimeKept,
+	"draw-9/draw-9-11-logout/dr-2/expires-in":                               logoutDate,
+	"draw-9/draw-9-03-logout/dr-1/expires-in":                               logoutDate,
+	"identity/w-logout-logout/w-logout/expires-in":                          logoutDate,
+	"node-approval/ap-first-third/ap-first/expires-in":                      profileTagged,
+	"node-expired/ex-tagged-force/ex-tagged/expires-in":                     expiryTimeKept,
+	"node-key-gone/kg-none-restart/kg-none/refusal-words":                   keyGone,
+	"node-one-key/ok-expired-first/ok-expired/expires-in":                   expiredSecond,
+	"node-one-key/ok-forced-first/ok-forced/expires-in":                     secondNode,
+	"node-one-key/ok-forced-second-again/ok-forced/expires-in":              secondNode,
+	"node-routes-owner/ro-login-prod/ro-login/expires-in":                   expiryTimeKept,
+	"node-routes-owner/ro-policy-back/ro-login/expires-in":                  expiryTimeKept,
+	"node-routes-owner/ro-policy-none/ro-login/expires-in":                  expiryTimeKept,
+	"node-set-expire-beyond/sb-tagged-live/sb-tagged/expires-in":            expiryAsked,
+	"node-set-expire-later/sl-tagged-later/sl-tagged/expires-in":            expiryAsked,
+	"node-set-expire-later/sl-user-later/sl-user/expires-in":                expiryAsked,
+	"reauth-foreign/t-logout-logout/t-logout/expires-in":                    logoutDate,
+	"reauth-wake-tags/wt-foreign-restart/wt-foreign/expires-in":             tagsAwake,
+	"reauth-wake-tags/wt-foreign-tsnet-restart/wt-foreign-tsnet/expires-in": tagsAwake,
+	"reauth-wake-tags/wt-more-restart/wt-more/expires-in":                   tagsAwake,
+	"reauth-wake-tags/wt-more-tsnet-restart/wt-more-tsnet/expires-in":       tagsAwake,
+	"reauth-wake/wk-force-other-relogin/wk-force-other/expires-in":          expiryTimeKept,
+	"tag-claim/tc-adm-own-tags-relogin/tc-adm-own-tags/expires-in":          expiryTimeKept,
+	"tag-claim/tc-oc-own-relogin/tc-oc-own/expires-in":                      ownerOverride,
+	"tag-claim/tc-thor-own-relogin/tc-thor-own/expires-in":                  ownerOverride,
+	"node-set-expire-beyond/sb-user-expired/sb-user/expires-in":             expiryUncapped,
+	"node-approval/ap-first-delete-first/obs/filter-deleted":                deletedKept,
+	"node-approval/ap-first-restart/obs/filter-deleted":                     deletedKept,
+	"node-approval/ap-last-delete/obs/filter-deleted":                       deletedKept,
+	"node-expired-gone/eg-tagged-bounce/obs/filter-deleted":                 deletedKept,
+	"node-expired-gone/eg-tagged-login-none/obs/filter-deleted":             deletedKept,
+	"node-expired-gone/eg-tagged-login/obs/filter-deleted":                  deletedKept,
+	"node-expired-gone/eg-tagged-tsnet-restart/obs/filter-deleted":          deletedKept,
+	"node-expired-gone/eg-user-tsnet-restart/obs/filter-deleted":            deletedKept,
+	"node-key-gone/kg-del-user-bounce/obs/filter-deleted":                   deletedKept,
+	"node-key-gone/kg-del-user-delete-device/obs/filter-deleted":            deletedKept,
+	"node-name-taken/nt-a-delete/obs/filter-deleted":                        deletedKept,
+	"node-name-taken/nt-a2-force/obs/filter-deleted":                        deletedKept,
+	"node-name-taken/nt-a2-login/obs/filter-deleted":                        deletedKept,
+	"node-name-taken/nt-a2-restart/obs/filter-deleted":                      deletedKept,
+	"node-name-taken/nt-b-delete/obs/filter-deleted":                        deletedKept,
+	"node-name-taken/nt-b1-force/obs/filter-deleted":                        deletedKept,
+	"node-name-taken/nt-b1-login/obs/filter-deleted":                        deletedKept,
+	"node-name-taken/nt-b1-restart/obs/filter-deleted":                      deletedKept,
+
 	"reauth/late-pak-spent-key/late-pak/text":        refusalText,
 	"reauth/late-pak-spent-key/late-pak/legacy-text": refusalText,
 
@@ -109,6 +159,16 @@ var reauthSkipReasons = map[string]string{
 const (
 	ownerOverride = "OWNER_OVERRIDE: SaaS lets the tailnet Owner take back any tagged device; headscale has no " +
 		"Owner role, so only the user of the key the device joined with takes it back"
+	askIgnored = "ASK_IGNORED: SaaS takes the tags a joined device asks for without a login, or expires it when it " +
+		"may not have them; headscale does neither"
+	logoutDate = "LOGOUT_DATE: SaaS dates the expiry of a device that logs out a day before the logout, " +
+		"headscale at the logout; expired either way"
+	expiryUncapped = "EXPIRY_UNCAPPED: SaaS gives a login that asks for a later expiry no more than the tailnet's " +
+		"key duration; headscale gives what the client asks for"
+	taggedTimeKept = "TAGGED_TIME_KEPT: a forced login gives a tagged device a new expiry time on SaaS; headscale " +
+		"keeps the stored one"
+	deletedKept = "DELETED_KEPT: SaaS leaves a deleted device's addresses in the filters until something " +
+		"else changes; headscale takes them out at once"
 	refusalText = "REFUSAL_TEXT: SaaS refuses a key by naming its ID; headscale says why the key is refused"
 	loginTagged = "LOGIN_TAGGED: a node tagged at an interactive join records no user, so any login takes it " +
 		"back; SaaS keeps the joining user as the device's user and gives anyone else a second device"
@@ -120,18 +180,25 @@ const (
 	keyGone = "KEY_GONE: SaaS lets a device that proves its own live node key log in with an auth key that does " +
 		"not exist; headscale refuses the key first"
 	routesKept = "ROUTES_KEPT: SaaS drops the routes that only autoApprovers approved when the device's new owner " +
-		"is not approved for them; headscale keeps every approval on an owner change"
+		"is not approved for them, and judges them again at a login with a new node key and at another " +
+		"announcement; headscale keeps every approval"
 	secondNode = "SECOND_NODE: SaaS keeps the device a live node key belongs to, whoever's auth key comes with it; " +
 		"headscale makes the key's user a second node on the same node key, and peers see only one of the two"
 	expiredSecond = "EXPIRED_SECOND: SaaS answers an expired node key before it looks at the auth key, so another " +
 		"user's second device gets a node key of its own; headscale makes the second node on the old node key"
 	expiryFirst = "EXPIRY_FIRST: SaaS tells a user's expired device so before it refuses an unknown auth key; " +
 		"headscale refuses the key at once"
+	expiryAsked = "EXPIRY_ASKED: SaaS stores the earlier expiry a client asks for; tailscaled sends its auth key " +
+		"with it, and headscale then takes the request for a login and drops the expiry"
+	ephemeralKept = "EPHEMERAL_KEPT: SaaS makes a device as ephemeral as the key of its last login; headscale " +
+		"leaves it as it was"
+	taggedTwo     = "TAGGED_TWO: SaaS lets a tagged key log in on a machine with two users' devices; headscale refuses"
 	addressesBack = "ADDRESSES_BACK: a deleted device that logs in again on its node key gets its old addresses " +
 		"back on SaaS; headscale gives it new ones"
 	waitingSource = "WAITING_SOURCE: SaaS leaves a device that waits for approval out of its peers' packet " +
 		"filters; headscale has it there as a source"
-	profileTagged = "PROFILE_TAGGED: a tagged key's login on a new profile makes a device of its own on SaaS; " +
+	profileTagged = "PROFILE_TAGGED: a tagged key's login on a new profile, or on another user's device, makes a " +
+		"device of its own on SaaS; " +
 		"headscale turns the machine's only user node into the tagged one"
 )
 
@@ -149,6 +216,12 @@ var reauthDiffers = map[string]map[string]string{
 		"node-routes-owner/ro-policy-back/ro-login/expires": "set",
 	},
 	routesKept: {
+		"node-approver-gone-login/al-auto-login/al-auto/routes":       "[10.20.1.0/24]",
+		"node-approver-gone-login/al-auto-login/al-auto/served-obs":   "allowed [10.20.1.0/24] primary [10.20.1.0/24]",
+		"node-routes-same-tags/rs-gained-same/rs-gained/routes":       "[10.21.2.0/24]",
+		"node-routes-same-tags/rs-gained-same/rs-gained/served-obs":   "allowed [10.21.2.0/24] primary [10.21.2.0/24]",
+		"node-routes-same-tags/rs-lost-change/rs-lost/routes":         "[10.21.1.0/24]",
+		"node-routes-same-tags/rs-lost-change/rs-lost/served-obs":     "allowed [10.21.1.0/24] primary [10.21.1.0/24]",
 		"node-routes-retag/rr-user-at-once/rr-user/routes":            "[10.20.1.0/24 10.22.1.0/24 10.23.1.0/24]",
 		"node-routes-retag/rr-user-at-once/rr-user/served-obs":        "allowed [10.20.1.0/24 10.22.1.0/24 10.23.1.0/24] primary [10.20.1.0/24 10.22.1.0/24 10.23.1.0/24]",
 		"node-routes-retag/rr-user-late-tags/rr-user-late/routes":     "[10.20.2.0/24 10.22.2.0/24 10.23.2.0/24]",
@@ -285,6 +358,55 @@ var reauthDiffers = map[string]map[string]string{
 	expiryFirst: {
 		"node-expired-gone/eg-user-login-none/eg-user/outcome": "refused",
 	},
+	askIgnored: {
+		"tag-part-again/tq-joined-held-ask/tq-joined-held/expires-in":                "unchanged",
+		"tag-part-again/tq-joined-held-ask/tq-joined-held/expiry":                    "disabled",
+		"tag-part-again/tq-joined-held-ask/tq-joined-held/expiry-switch":             "off",
+		"tag-part-again/tq-joined-held-ask/tq-joined-held/peer-obs":                  "valid",
+		"tag-part-again/tq-joined-held-owned-ask/tq-joined-held-owned/expires-in":    "unchanged",
+		"tag-part-again/tq-joined-held-owned-ask/tq-joined-held-owned/expiry":        "disabled",
+		"tag-part-again/tq-joined-held-owned-ask/tq-joined-held-owned/expiry-switch": "off",
+		"tag-part-again/tq-joined-held-owned-ask/tq-joined-held-owned/peer-obs":      "valid",
+		"tag-part-again/tq-joined-owned-ask/tq-joined-owned/owner":                   "tags [tag:own-base tag:own-other]",
+		"tag-part-again/tq-user-held-ask/tq-user-held/expires-in":                    "unchanged",
+		"tag-part-again/tq-user-held-ask/tq-user-held/expiry":                        "future, unchanged",
+		"tag-part-again/tq-user-held-ask/tq-user-held/peer-obs":                      "valid",
+		"tag-part-again/tq-user-held-owned-ask/tq-user-held-owned/expires-in":        "unchanged",
+		"tag-part-again/tq-user-held-owned-ask/tq-user-held-owned/expiry":            "future, unchanged",
+		"tag-part-again/tq-user-held-owned-ask/tq-user-held-owned/peer-obs":          "valid",
+		"tag-part-again/tq-user-owned-ask/tq-user-owned/owner":                       "tags [tag:own-base tag:own-other]",
+	},
+	clientSubset: {
+		"tag-current/tc-held-owned-all/tc-dev/owner":              "tags [tag:own-base tag:own-other]",
+		"tag-current/tc-part-more/tc-dev/owner":                   "tags [tag:own-base tag:own-other]",
+		"tag-current/tc-part-owned/tc-dev/owner":                  "tags [tag:own-mid]",
+		"tag-part-again/tq-set-held-owned/tq-set/owner":           "tags [tag:own-base tag:own-mid]",
+		"tag-part-again/tq-set-held/tq-set/owner":                 "tags [tag:own-base]",
+		"tag-part/tp-join-first/tp-first/created-by":              "user odin",
+		"tag-part/tp-join-first/tp-first/devices":                 "devices 1, first kept true",
+		"tag-part/tp-join-first/tp-first/ephemeral":               "false",
+		"tag-part/tp-join-first/tp-first/expires":                 "set",
+		"tag-part/tp-join-first/tp-first/expires-in":              "4320h0m0s",
+		"tag-part/tp-join-first/tp-first/expiry":                  "disabled",
+		"tag-part/tp-join-first/tp-first/expiry-switch":           "off",
+		"tag-part/tp-join-first/tp-first/outcome":                 "accepted",
+		"tag-part/tp-join-first/tp-first/owner":                   "tags [tag:own-base tag:own-other]",
+		"tag-part/tp-join-first/tp-first/peer-obs":                "valid",
+		"tag-part/tp-join-first/tp-first/refusal-words":           "none",
+		"tag-part/tp-join-first/tp-first/tag-refusal":             "",
+		"tag-part/tp-join-held-owned/tp-held-owned/created-by":    "user odin",
+		"tag-part/tp-join-held-owned/tp-held-owned/devices":       "devices 1, first kept true",
+		"tag-part/tp-join-held-owned/tp-held-owned/ephemeral":     "false",
+		"tag-part/tp-join-held-owned/tp-held-owned/expires":       "set",
+		"tag-part/tp-join-held-owned/tp-held-owned/expires-in":    "4320h0m0s",
+		"tag-part/tp-join-held-owned/tp-held-owned/expiry":        "disabled",
+		"tag-part/tp-join-held-owned/tp-held-owned/expiry-switch": "off",
+		"tag-part/tp-join-held-owned/tp-held-owned/outcome":       "accepted",
+		"tag-part/tp-join-held-owned/tp-held-owned/owner":         "tags [tag:own-base tag:own-mid]",
+		"tag-part/tp-join-held-owned/tp-held-owned/peer-obs":      "valid",
+		"tag-part/tp-join-held-owned/tp-held-owned/refusal-words": "none",
+		"tag-part/tp-join-held-owned/tp-held-owned/tag-refusal":   "",
+	},
 }
 
 // reauthNotCompared lists, by key prefix, checks left out: SaaS's answer
@@ -326,7 +448,8 @@ var reauthNotCompared = []string{
 	"node-one-key/ok-expired-second/ok-expired/peer-key-obs",
 }
 
-// reauthCompatTests are the captures [runReauthCompat] replays.
+// reauthCompatTests are the captures [runReauthCompat] replays, besides those of
+// [nodeCaptures].
 var reauthCompatTests = []string{
 	"reauth",
 	"reauth-foreign",
@@ -336,20 +459,31 @@ var reauthCompatTests = []string{
 	"tag-owner-chain",
 	"tag-member",
 	"tag-tagged",
+	"tag-part",
+	"tag-part-again",
+	"tag-current",
 	"reauth-wake",
 	"reauth-wake-tsnet",
 	"reauth-wake-tags",
 	"tag-gone",
 	"tag-claim",
-	"node-key-gone",
-	"node-name-taken",
-	"node-routes-retag",
-	"node-expired",
-	"node-approval",
-	"node-routes-owner",
-	"node-key-race",
-	"node-one-key",
-	"node-expired-gone",
+}
+
+// nodeCaptures are all the node-* captures, so that a new recording cannot be
+// left out unseen.
+func nodeCaptures(t *testing.T) []string {
+	t.Helper()
+
+	files, err := filepath.Glob("testdata/steps/node-*.hujson")
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+
+	ids := make([]string, len(files))
+	for i, f := range files {
+		ids[i] = strings.TrimSuffix(filepath.Base(f), ".hujson")
+	}
+
+	return ids
 }
 
 // reauthOverlapped are the steps whose API write was sent while a login was
@@ -388,7 +522,7 @@ func TestReauthCompat(t *testing.T) {
 		runRouteLifecycleCompat(t, "owner-routes", "obs", reauthSkipReasons)
 	})
 
-	for _, id := range reauthCompatTests {
+	for _, id := range slices.Concat(reauthCompatTests, nodeCaptures(t)) {
 		for _, via := range []string{"key", "login"} {
 			t.Run(id+"/via="+via, func(t *testing.T) {
 				t.Parallel()
@@ -428,29 +562,10 @@ func runReauthCompat(t *testing.T, id string, viaLogin bool) {
 	run := newReauthRun(t, c, viaLogin)
 
 	for _, step := range c.Steps {
-		// The replay mints an OAuth client's keys through State and has no
-		// client to delete; ../policy/v2 checks a client's mints against
-		// TagOwnedByTags, which headscale's mint asks.
-		if slices.ContainsFunc(step.Actions, oauthBeyondReplay) {
-			break
-		}
-
-		if step.Result == "setup-failed" {
-			require.False(
-				t,
-				slices.ContainsFunc(step.Actions, func(a testcapture.Action) bool {
-					return a.Kind != "api" || a.Status < http.StatusBadRequest
-				}),
-				"%s: a failed setup is skipped only when SaaS refused all of it",
-				step.Name,
-			)
-
-			continue
-		}
-
+		// A failed setup is followed too: SaaS refused its requests.
 		require.Contains(
 			t,
-			[]string{"observed", "expected-refusal"},
+			[]string{"observed", "expected-refusal", "setup-failed"},
 			step.Result,
 			"%s: the replay follows every step",
 			step.Name,
@@ -458,6 +573,8 @@ func runReauthCompat(t *testing.T, id string, viaLogin bool) {
 
 		run.step(t, step)
 	}
+
+	run.r.requireAnswered(t)
 
 	if !viaLogin {
 		for _, p := range reauthNotCompared {
@@ -467,10 +584,17 @@ func runReauthCompat(t *testing.T, id string, viaLogin bool) {
 		}
 	}
 
+	run.requireSkipsNamed(t)
+}
+
+// requireSkipsNamed fails on an entry of the capture that named no check.
+func (run *reauthRun) requireSkipsNamed(t *testing.T) {
+	t.Helper()
+
 	for k := range run.skips {
 		check := k[strings.LastIndex(k, "/")+1:]
-		if !strings.HasPrefix(k, id+"/") || refusalCheck(check) ||
-			strings.HasPrefix(check, "login-") != viaLogin {
+		if !strings.HasPrefix(k, run.c.TestID+"/") || refusalCheck(check) ||
+			strings.HasPrefix(check, "login-") != run.viaLogin {
 			continue
 		}
 
@@ -504,6 +628,9 @@ type reauthRun struct {
 
 	prevCaptures map[string]testcapture.Node
 
+	// stop is the step at which headscale differs: nothing after it compares.
+	stop string
+
 	// evaluated are the checks held, leftOut the [reauthNotCompared] entries
 	// that matched one.
 	evaluated, leftOut map[string]bool
@@ -512,7 +639,7 @@ type reauthRun struct {
 // wholeDevice reports whether capture id records whole devices: one device
 // or one machine's devices at a time, through every state.
 func wholeDevice(id string) bool {
-	return strings.HasPrefix(id, "node-")
+	return strings.HasPrefix(id, "node-") || strings.HasPrefix(id, "draw-")
 }
 
 // before is headscale's state for a step's cells just before it runs.
@@ -560,10 +687,12 @@ func newReauthRun(
 
 	// Never minted on Tailscale either: the captures log in with a key nobody
 	// made.
-	for _, label := range []string{"KG-none", "EG-none"} {
+	for _, label := range []string{"KG-none", "EG-none", "DR-none"} {
 		run.r.keys[label] = "hskey-auth-" + strings.Repeat("a", 12) +
 			"-" + strings.Repeat("b", 64)
 	}
+
+	run.r.expireOnTime(t)
 
 	if viaLogin {
 		run.r.interactive = func(step testcapture.Step, a testcapture.Action) bool {
@@ -733,11 +862,53 @@ func (run *reauthRun) hold(t *testing.T, step string, checks []stepCheck) {
 		run.evaluated[prefix+ch.name] = true
 	}
 
+	if run.stop == step {
+		t.Run(step, func(t *testing.T) { holdDiffers(t, checks) })
+
+		return
+	}
+
 	if len(checks) > 0 {
 		t.Run(step, func(t *testing.T) {
 			holdChecks(t, run.skips, prefix, checks, run.evaluated)
 		})
 	}
+}
+
+// holdDiffers checks that headscale still differs from Tailscale somewhere.
+func holdDiffers(t *testing.T, checks []stepCheck) {
+	t.Helper()
+
+	const holdTicks = 5
+
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+
+	var differ []string
+
+	held := 0
+	for deadline := time.Now().Add(5 * time.Second); held < holdTicks &&
+		(held > 0 || time.Now().Before(deadline)); <-tick.C {
+		differ = differ[:0]
+
+		for _, c := range checks {
+			if c.got() != c.want {
+				differ = append(differ, c.name)
+			}
+		}
+
+		held++
+		if len(differ) > 0 {
+			held = 0
+		}
+	}
+
+	require.NotEmpty(
+		t,
+		differ,
+		"matches SaaS; delete the entry that ends the replay here",
+	)
+	t.Logf("differs in %s", strings.Join(differ, ", "))
 }
 
 // holdLogin checks that a replayed login ran to its own end: an approved one
@@ -946,7 +1117,8 @@ func (run *reauthRun) cellChecks(
 		})
 	}
 
-	if isLogin || restarted && whole {
+	// A client whose last login was refused asks for nothing when it restarts.
+	if isLogin || restarted && whole && len(step.Register[cell]) > 0 {
 		check("outcome", registerOutcome(step.Register[cell]), func() string {
 			return registerOutcome(
 				r.clients[cell].RegisterAttempts()[prev.attempts[cell]:],
@@ -955,6 +1127,15 @@ func (run *reauthRun) cellChecks(
 	}
 
 	if isLogin {
+		words := refusalWords(step.Register[login.Node])
+		check("refusal-words", words, func() string {
+			ours := refusalWords(r.clients[cell].RegisterAttempts()[prev.attempts[cell]:])
+			if slices.Contains(refusalPairs[words], ours) {
+				return words
+			}
+
+			return ours
+		})
 		check("tag-refusal", tagRefusal(step.Register[login.Node]), func() string {
 			return tagRefusal(r.clients[cell].RegisterAttempts()[prev.attempts[cell]:])
 		})
@@ -981,6 +1162,23 @@ func (run *reauthRun) cellChecks(
 		renderDeadlines(want),
 		func() string { return renderDeadlines(got()) },
 	)
+
+	saasSet := step.At
+
+	for _, a := range step.Actions {
+		if node, ok := setsExpiry(a); ok && node == cell {
+			saasSet = step.At.Add(time.Duration(a.OffsetMS) * time.Millisecond)
+		}
+	}
+
+	recorded := expiryDistances(want, run.saasPrev, saasSet)
+
+	check("expires-in", strings.Join(recorded, "; "), func() string {
+		return sameDistances(
+			recorded,
+			expiryDistances(got(), prev.views, r.expirySet[cell]),
+		)
+	})
 	check(
 		"expiry-switch",
 		renderSwitches(want),
@@ -1032,35 +1230,46 @@ func (run *reauthRun) cellChecks(
 			})
 		}
 
-		if restarted {
-			selfID := self.Netmap.SelfNode.ID()
-			saas := discoChange(
-				peerDisco(run.prevCaptures[obs].Netmap, selfID),
-				peerDisco(view.Netmap, selfID),
-			)
-
-			check("disco-"+obs, saas, func() string {
-				nm := r.clients[cell].Netmap()
-				views := got()
-
-				i := slices.IndexFunc(views, func(v deviceView) bool {
-					return nm != nil && v.nodeID == nm.SelfNode.ID()
-				})
-				if i < 0 {
-					return "no device"
-				}
-
-				v := views[i]
-
-				return discoChange(
-					prev.disco[obs+"/"+v.id],
-					peerDisco(r.clients[obs].Netmap(), v.nodeID),
-				)
-			})
+		if restarted && run.prevCaptures[obs].Netmap != nil {
+			checks = append(checks, run.discoCheck(cell, obs, self, view, prev, got))
 		}
 	}
 
 	return checks
+}
+
+// discoCheck compares whether an observer has another disco key for the cell's
+// device after a restart.
+func (run *reauthRun) discoCheck(
+	cell, obs string,
+	self, view testcapture.Node,
+	prev before,
+	got func() []deviceView,
+) stepCheck {
+	selfID := self.Netmap.SelfNode.ID()
+	saas := discoChange(
+		peerDisco(run.prevCaptures[obs].Netmap, selfID),
+		peerDisco(view.Netmap, selfID),
+	)
+
+	return stepCheck{cell + "/disco-" + obs, saas, func() string {
+		nm := run.r.clients[cell].Netmap()
+		views := got()
+
+		i := slices.IndexFunc(views, func(v deviceView) bool {
+			return nm != nil && v.nodeID == nm.SelfNode.ID()
+		})
+		if i < 0 {
+			return "no device"
+		}
+
+		v := views[i]
+
+		return discoChange(
+			prev.disco[obs+"/"+v.id],
+			peerDisco(run.r.clients[obs].Netmap(), v.nodeID),
+		)
+	}}
 }
 
 // wholeChecks are the checks of a [wholeDevice] capture on the cell itself.
@@ -1212,18 +1421,6 @@ func loginReplayable(
 		strings.HasSuffix(registerOutcome(step.Register[a.Node]), "accepted")
 }
 
-// oauthBeyondReplay reports whether a is an admin call on an OAuth client, or
-// a write its token made other than a mint SaaS accepted.
-func oauthBeyondReplay(a testcapture.Action) bool {
-	mint := a.Method == http.MethodPost && a.Path == "/tailnet/-/keys" &&
-		a.Status == http.StatusOK
-	tokenWrite := strings.HasPrefix(a.Principal, "token:") &&
-		a.Method != http.MethodGet &&
-		!mint
-
-	return a.Kind == "api" && (strings.Contains(a.Path, "{client:") || tokenWrite)
-}
-
 // tagRefusal is the text of a login's answer refusing its tags or its key's:
 // a client shows it as it is, so unlike other refusals its words are
 // compared.
@@ -1236,6 +1433,35 @@ func tagRefusal(attempts []testcapture.RegisterAttempt) string {
 	}
 
 	return ""
+}
+
+// refusalPairs lists what headscale says where SaaS refuses a login in the words
+// of the key, if it means the same.
+var refusalPairs = map[string][]string{
+	"invalid key: API key ID not valid": {
+		"authkey already used",
+		"authkey expired",
+		"authkey revoked",
+	},
+	"invalid key: API key does not exist": {
+		"invalid pre auth key",
+	},
+}
+
+var keyID = regexp.MustCompile(`key \S+ not valid`)
+
+// refusalWords is the first refusal of a login, without the ID of its key.
+func refusalWords(attempts []testcapture.RegisterAttempt) string {
+	for _, a := range attempts {
+		if a.Err == "" || strings.Contains(a.Err, "context canceled") ||
+			strings.Contains(a.Err, unexpectedAuthURL) {
+			continue
+		}
+
+		return keyID.ReplaceAllString(a.Err, "key ID not valid")
+	}
+
+	return "none"
 }
 
 // registerOutcome reads a login's register exchanges up to the answer that
@@ -1333,11 +1559,12 @@ type deviceView struct {
 	nodeID    tailcfg.NodeID
 	tagged    bool
 	owner     string
-	user      string // SaaS's device user; headscale's CreatedByUserID
-	expiry    string // "disabled", "past" or "future"
-	expires   string // the raw expiry, to tell a renewal from no change
-	deadline  string // "none" or "set": whether a time is kept, key expiry on or off
-	switchOff bool   // keyExpiryDisabled, apart from any time
+	user      string    // SaaS's device user; headscale's CreatedByUserID
+	expiry    string    // "disabled", "past" or "future"
+	expires   string    // the raw expiry, to tell a renewal from no change
+	deadline  string    // "none" or "set": whether a time is kept, key expiry on or off
+	expiresAt time.Time // that time
+	switchOff bool      // keyExpiryDisabled, apart from any time
 	ephemeral bool
 	nodeKey   string
 	addrs     string
@@ -1388,6 +1615,8 @@ func saasDeviceView(c *testcapture.Capture, d saasDevice, at time.Time) deviceVi
 	deadline := "none"
 	if err == nil && !exp.IsZero() {
 		deadline = "set"
+	} else {
+		exp = time.Time{}
 	}
 
 	if err == nil && !d.KeyExpiryDisabled {
@@ -1406,6 +1635,7 @@ func saasDeviceView(c *testcapture.Capture, d saasDevice, at time.Time) deviceVi
 		expiry:    expiry,
 		expires:   d.Expires,
 		deadline:  deadline,
+		expiresAt: exp,
 		switchOff: d.KeyExpiryDisabled,
 		ephemeral: d.IsEphemeral,
 		nodeKey:   d.NodeKey,
@@ -1482,7 +1712,7 @@ func (r *stepReplay) hsViews(alias string) []deviceView {
 		}
 
 		if exp, ok := nv.Expiry().GetOk(); ok && !exp.IsZero() {
-			v.deadline = "set"
+			v.deadline, v.expiresAt = "set", exp
 		}
 
 		if exp, ok := nv.KeyExpiry(); ok && !exp.IsZero() {
@@ -1601,6 +1831,49 @@ func renderExpiry(views []deviceView, prev map[string]deviceView) string {
 // Tailscale reports apart from the key expiry switch.
 func renderDeadlines(views []deviceView) string {
 	return renderEach(views, func(v deviceView) string { return v.deadline })
+}
+
+// expiryDistances gives how long after set, when the step's last action that can
+// set one ran, each device's expiry is, or that the step did not move it.
+func expiryDistances(
+	views []deviceView,
+	prev map[string]deviceView,
+	set time.Time,
+) []string {
+	out := make([]string, len(views))
+
+	for i, v := range views {
+		p, had := prev[v.id]
+
+		switch {
+		case v.expiresAt.IsZero():
+			out[i] = "none"
+		case had && p.expiresAt.Equal(v.expiresAt):
+			out[i] = "unchanged"
+		default:
+			out[i] = v.expiresAt.Sub(set).Round(time.Second).String()
+		}
+	}
+
+	return out
+}
+
+// expiryTolerance is how far two distances may be apart: a recorded one starts
+// when the client was started, and Tailscale answers seconds later.
+const expiryTolerance = 30 * time.Second
+
+// sameDistances is got, with each distance close to the recorded one as recorded.
+func sameDistances(recorded, got []string) string {
+	for i := range min(len(recorded), len(got)) {
+		w, errWant := time.ParseDuration(recorded[i])
+		g, errGot := time.ParseDuration(got[i])
+
+		if errWant == nil && errGot == nil && (w-g).Abs() <= expiryTolerance {
+			got[i] = recorded[i]
+		}
+	}
+
+	return strings.Join(got, "; ")
 }
 
 // renderSwitches gives each device's key expiry switch as sent, whether or
@@ -1784,10 +2057,25 @@ func (r *stepReplay) keyChecks(step testcapture.Step) []stepCheck {
 	return checks
 }
 
+// saasDeviceAddrs names each address of the recorded devices by its device.
+func saasDeviceAddrs(devices []saasDevice) map[netip.Addr]string {
+	out := map[netip.Addr]string{}
+
+	for _, d := range devices {
+		for _, s := range d.Addresses {
+			addr, err := netip.ParseAddr(s)
+			if err == nil {
+				out[addr] = deviceLabelAlias(d.ID)
+			}
+		}
+	}
+
+	return out
+}
+
 // filterChecks compares each captured observer's packet filter, as source
-// devices, ports and the observer's address family per rule. Addresses of
-// deleted devices, which Tailscale keeps in its filters until something else
-// changes, are left out.
+// devices, ports and the observer's address family per rule. Whether it still
+// lets in the addresses of deleted devices is a check of its own.
 func (r *stepReplay) filterChecks(
 	t *testing.T,
 	step testcapture.Step,
@@ -1796,16 +2084,7 @@ func (r *stepReplay) filterChecks(
 ) []stepCheck {
 	t.Helper()
 
-	saasNames := map[netip.Addr]string{}
-
-	for _, d := range devices {
-		for _, s := range d.Addresses {
-			addr, err := netip.ParseAddr(s)
-			if err == nil {
-				saasNames[addr] = deviceLabelAlias(d.ID)
-			}
-		}
-	}
+	saasNames := saasDeviceAddrs(devices)
 
 	stale := func(p netip.Prefix) bool {
 		return p.IsSingleIP() && saasNames[p.Addr()] == "" &&
@@ -1822,7 +2101,10 @@ func (r *stepReplay) filterChecks(
 			continue
 		}
 
-		var want []string
+		var (
+			want []string
+			gone int
+		)
 
 		for _, rule := range view.PacketFilterRules {
 			var srcs []netip.Prefix
@@ -1834,7 +2116,10 @@ func (r *stepReplay) filterChecks(
 				srcs = append(srcs, pfxs...)
 			}
 
+			all := len(srcs)
 			srcs = slices.DeleteFunc(srcs, stale)
+			gone += all - len(srcs)
+
 			if len(srcs) == 0 {
 				continue
 			}
@@ -1854,6 +2139,28 @@ func (r *stepReplay) filterChecks(
 
 		checks = append(
 			checks,
+			stepCheck{
+				obs + "/filter-deleted",
+				strconv.FormatBool(gone > 0),
+				func() string {
+					nm := r.clients[obs].Netmap()
+					if nm == nil {
+						return "no netmap"
+					}
+
+					names := r.addrNames()
+
+					return strconv.FormatBool(slices.ContainsFunc(
+						nm.PacketFilter,
+						func(m filter.Match) bool {
+							return slices.ContainsFunc(m.Srcs, func(p netip.Prefix) bool {
+								return p.IsSingleIP() && prefixInTailscaleRange(p) &&
+									names[p.Addr()] == ""
+							})
+						},
+					))
+				},
+			},
 			stepCheck{obs + "/filter", filterLines(want), func() string {
 				nm := r.clients[obs].Netmap()
 				if nm == nil {
@@ -1896,6 +2203,11 @@ func familyLines(
 	ports tailcfg.PortRange,
 	nm *netmap.NetworkMap,
 ) []string {
+	// A family's half of "*" does not show that it is one.
+	if slices.Contains(srcs, tsaddr.TailscaleULARange()) {
+		names = nil
+	}
+
 	srcs = slices.DeleteFunc(slices.Clone(srcs), func(p netip.Prefix) bool {
 		return p.Addr().Is4() != dst.Addr().Is4()
 	})
