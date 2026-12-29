@@ -234,28 +234,19 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 
 		// Schedule and Cancel run outside the session transition, so a
 		// disconnecting session can arm a timer after a reconnect already
-		// cancelled it. The session count is authoritative; a stale timer
-		// is dropped and the next disconnect arms a fresh one. Not Online():
-		// an expired node keeps polling while offline.
-		// ponytail: a Connect between this check and DeleteNode still loses
-		// the node; only reachable after a full inactivity timeout. Needs a
-		// delete-if-idle in State if that edge matters.
-		if node.ActiveSessions() > 0 {
-			glog.Debug().Msg("node has a live session, skipping")
-
-			return
-		}
-
-		// A user claiming a tagged node can clear its ephemeral flag after
-		// the timer is armed.
-		if !node.IsEphemeral() {
-			glog.Debug().Msg("node is no longer ephemeral, skipping")
-
-			return
-		}
-
-		changes, err := app.state.DeleteNode(node)
+		// cancelled it, and a client can be back since. State asks again as it
+		// deletes; a node that it spares has a newer timer, or gets one as its
+		// session ends.
+		// ponytail: a Connect between that check and the delete still loses
+		// the node; only reachable after a full inactivity timeout.
+		changes, err := app.state.DeleteIdleNode(node)
 		app.Change(changes...)
+
+		if errors.Is(err, state.ErrNodeInUse) {
+			glog.Debug().Msg("node is in use or no longer ephemeral, skipping")
+
+			return
+		}
 
 		if errors.Is(err, state.ErrNodeNotInNodeStore) {
 			glog.Debug().Msg("node already deleted")
@@ -271,6 +262,12 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		glog.Debug().Msg("node deleted after inactivity timeout")
 	})
 	app.ephemeralGC = ephemeralGC
+	app.state.UseEphemeralTimers(state.EphemeralTimers{
+		Arm: func(id types.NodeID) {
+			ephemeralGC.Schedule(id, cfg.Node.Ephemeral.InactivityTimeout)
+		},
+		Armed: ephemeralGC.IsScheduled,
+	})
 
 	app.authProvider, err = app.newAuthProvider(ctx, oidcClientSecret)
 	if err != nil {
