@@ -123,6 +123,11 @@ var providers = map[string]struct {
 		build:    func() Provider { return new(rfc2136.Provider) },
 		required: []string{"server", "key_name", "key_alg", "key"},
 	},
+	// The key is account-wide; TransIP cannot limit it to a domain.
+	"transip": {
+		build:    func() Provider { return new(transIP) },
+		required: []string{"login", "private_key"},
+	},
 }
 
 var (

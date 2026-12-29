@@ -85,6 +85,11 @@ func TestSettingNames(t *testing.T) {
 		[]string{"api_key", "api_secret_key"},
 		SettingNames("porkbun"),
 	)
+	assert.Equal(
+		t,
+		[]string{"login", "private_key"},
+		SettingNames("transip"),
+	)
 	assert.Nil(t, SettingNames("route53"))
 	assert.Nil(t, SettingNames(""))
 }
@@ -312,6 +317,12 @@ func TestNewProvider(t *testing.T) {
 			name:     "digitalocean without auth_token",
 			provider: "digitalocean",
 			settings: map[string]any{"name": "digitalocean"},
+			wantErr:  ErrProviderConfig,
+		},
+		{
+			name:     "transip without private_key",
+			provider: "transip",
+			settings: map[string]any{"login": "user"},
 			wantErr:  ErrProviderConfig,
 		},
 		{

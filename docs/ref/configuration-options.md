@@ -2285,6 +2285,7 @@ The DNS provider that writes challenge records: `name` selects it, the other key
 | `porkbun`        | `api_key`, `api_secret_key`                                         |
 | `powerdns`       | `api_token`, `debug`, `server_id`, `server_url`                     |
 | `rfc2136`        | `key`, `key_alg`, `key_name`, `server`                              |
+| `transip`        | `login`, `private_key`                                              |
 
 Each text setting can also be set on its own as `HEADSCALE_DNS_CHALLENGE_PROVIDER_<SETTING>`, e.g. `HEADSCALE_DNS_CHALLENGE_PROVIDER_API_KEY`, which wins over the same setting in `HEADSCALE_DNS_CHALLENGE_PROVIDER` and in the configuration file. An object setting, such as the `config` of `acmedns`, goes inside the JSON object of `HEADSCALE_DNS_CHALLENGE_PROVIDER`, or in a JSON file that its own variable names with `file:<path>`. See [Environment variables](dns.md#environment-variables).
 
