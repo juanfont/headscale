@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/config"
@@ -1172,6 +1173,26 @@ func sqliteTestConfig(path string) *types.Config {
 		},
 		Policy: types.PolicyConfig{Mode: types.PolicyModeDB},
 	}
+}
+
+// TestSQLiteMemoryOutlivesIdleHours: a :memory: database lives as long as its
+// one connection, so a server that stays quiet for hours keeps its data.
+func TestSQLiteMemoryOutlivesIdleHours(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		hsdb, err := NewHeadscaleDatabase(t.Context(), sqliteTestConfig(":memory:"))
+		require.NoError(t, err)
+
+		defer func() { require.NoError(t, hsdb.Close()) }()
+
+		created := hsdb.CreateUserForTest("quiet")
+
+		time.Sleep(2 * time.Hour) //nolint:forbidigo // synctest fake clock
+		synctest.Wait()
+
+		got, err := hsdb.GetUserByID(types.UserID(created.ID))
+		require.NoError(t, err)
+		require.Equal(t, "quiet", got.Name)
+	})
 }
 
 // TestSQLiteMigrationKeepsPreAuthKeySequence deletes keys before the upgrade
