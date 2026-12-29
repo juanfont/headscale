@@ -347,10 +347,20 @@ func isTailscaleReservedIP(ip netip.Addr) bool {
 // will remove the IPs in that family from the node.
 //
 // TODO(0.33): remove with /api/v1, the only caller of State.BackfillNodeIPs.
-func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
+//
+// When its transaction failed before COMMIT, so rolled back for certain, it
+// also returns the addresses it took from i, for the caller to free. A failed
+// COMMIT may still land: then it returns none. Once committed, it returns
+// every node as stored, so no read after the COMMIT is needed.
+func (db *HSDatabase) BackfillNodeIPs(
+	i *IPAllocator,
+) ([]string, types.Nodes, []netip.Addr, error) {
 	var (
-		err error
-		ret []string
+		err    error
+		ret    []string
+		nodes  types.Nodes
+		taken  []netip.Addr
+		fnDone bool
 	)
 
 	err = db.Write(func(tx *gorm.DB) error {
@@ -360,7 +370,9 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 
 		log.Trace().Caller().Msgf("starting to backfill IPs")
 
-		nodes, err := ListNodes(tx)
+		ret = nil
+
+		nodes, err = ListNodes(tx)
 		if err != nil {
 			return fmt.Errorf("listing nodes to backfill IPs: %w", err)
 		}
@@ -380,6 +392,7 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 				}
 
 				node.IPv4 = ret4
+				taken = append(taken, *ret4)
 				changed = true
 
 				ret = append(
@@ -401,6 +414,7 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 				}
 
 				node.IPv6 = ret6
+				taken = append(taken, *ret6)
 				changed = true
 
 				ret = append(
@@ -459,10 +473,20 @@ func (db *HSDatabase) BackfillNodeIPs(i *IPAllocator) ([]string, error) {
 			}
 		}
 
+		fnDone = true
+
 		return nil
 	})
 
-	return ret, err
+	if fnDone {
+		taken = nil
+	}
+
+	if err != nil {
+		return nil, nil, taken, err
+	}
+
+	return ret, nodes, nil, nil
 }
 
 // InUseForTesting reports whether ip is handed out.

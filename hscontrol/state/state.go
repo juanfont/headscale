@@ -2778,13 +2778,15 @@ func (s *State) BackfillNodeIPs() ([]string, []change.Change, error) {
 	genBefore := s.polMan.NodesGeneration()
 
 	changes, readdressed, err := s.backfillNodeIPsLocked()
-	if err != nil {
+	// A failed write may still have readdressed nodes: they are announced.
+	if err != nil && len(readdressed) == 0 {
 		return changes, nil, err
 	}
 
 	// IPs are policy inputs: without this, clients only learned the new
 	// addresses from whichever unrelated write next refreshed the policy.
-	c, err := s.updatePolicyManagerNodes(genBefore)
+	c, perr := s.updatePolicyManagerNodes(genBefore)
+	err = errors.Join(err, perr)
 
 	// A policy change carries no self node, so a readdressed node would
 	// not learn its own new addresses from it.
@@ -2809,41 +2811,68 @@ func (s *State) backfillNodeIPsLocked() ([]string, []types.NodeID, error) {
 	s.persistMu.Lock()
 	defer s.persistMu.Unlock()
 
-	changes, err := s.db.BackfillNodeIPs(s.ipAlloc)
+	changes, nodes, taken, err := s.db.BackfillNodeIPs(s.ipAlloc)
 	if err != nil {
-		return nil, nil, err
+		// Rolled back for certain: what it took goes back.
+		if len(taken) > 0 {
+			s.ipAlloc.FreeIPs(taken)
+
+			return nil, nil, err
+		}
+
+		readdressed, err := s.backfillFailed(err)
+
+		return nil, readdressed, err
 	}
 
+	// Every node is compared, not only the changed rows, so a call also
+	// repairs a NodeStore that an earlier one left behind.
+	return changes, s.copyStoredIPs(nodes), nil
+}
+
+// backfillFailed settles a backfill whose COMMIT got no answer: the stored
+// rows decide, and the NodeStore takes their addresses, those added and those
+// removed, or a later persist writes the old ones back. Nothing is freed: the
+// COMMIT may still land, and an address in use twice is worse than one lost
+// until a restart. It returns the nodes readdressed. The caller holds
+// persistMu.
+func (s *State) backfillFailed(err error) ([]types.NodeID, error) {
+	nodes, lerr := s.db.ListNodes()
+	if lerr != nil {
+		return nil, errors.Join(
+			err,
+			fmt.Errorf("reading nodes after IP backfill: %w", lerr),
+		)
+	}
+
+	return s.copyStoredIPs(nodes), err
+}
+
+// copyStoredIPs copies the addresses of the stored nodes into the NodeStore
+// and returns the nodes whose addresses changed.
+func (s *State) copyStoredIPs(nodes types.Nodes) []types.NodeID {
 	var readdressed []types.NodeID
 
-	// Copy only the IPs into [NodeStore]: the database rows lack
-	// runtime-only state such as sessions and online status.
-	if len(changes) > 0 {
-		nodes, err := s.db.ListNodes()
-		if err != nil {
-			return changes, nil, fmt.Errorf(
-				"refreshing NodeStore after IP backfill: %w",
-				err,
-			)
+	updates := make(map[types.NodeID]UpdateNodeFunc)
+
+	for _, node := range nodes {
+		existingNode, exists := s.nodeStore.GetNode(node.ID)
+		if !exists || slices.Equal(existingNode.IPs(), node.IPs()) {
+			continue
 		}
 
-		updates := make(map[types.NodeID]UpdateNodeFunc, len(nodes))
-		for _, node := range nodes {
-			existingNode, exists := s.nodeStore.GetNode(node.ID)
-			if exists && !slices.Equal(existingNode.IPs(), node.IPs()) {
-				readdressed = append(readdressed, node.ID)
-			}
-
-			updates[node.ID] = func(n *types.Node) {
-				n.IPv4 = node.IPv4
-				n.IPv6 = node.IPv6
-			}
+		readdressed = append(readdressed, node.ID)
+		updates[node.ID] = func(n *types.Node) {
+			n.IPv4 = node.IPv4
+			n.IPv6 = node.IPv6
 		}
+	}
 
+	if len(updates) > 0 {
 		s.nodeStore.UpdateNodes(updates)
 	}
 
-	return changes, readdressed, nil
+	return readdressed
 }
 
 // ExpireExpiredNodes finds and processes expired nodes since the last check.

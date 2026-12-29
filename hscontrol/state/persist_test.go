@@ -2164,15 +2164,19 @@ func TestBackfillNodeIPsSurvivesConcurrentPersist(t *testing.T) {
 	require.True(t, ok)
 	require.True(t, nv.IPv6().Valid(), "precondition: node has an IPv6 address")
 
-	// The backfill reads the nodes table twice: inside its write, then to
-	// reload NodeStore. Persist the node just before the reload.
-	var reads atomic.Int32
+	// Persist the node once the backfill has written the row, before
+	// NodeStore has the new addresses.
+	var once sync.Once
 
 	persisted := make(chan struct{})
 
-	require.NoError(t, s.db.DB.Callback().Query().Before("gorm:query").
+	require.NoError(t, s.db.DB.Callback().Update().After("gorm:update").
 		Register("persist_before_reload", func(tx *gorm.DB) {
-			if tx.Statement.Table != "nodes" || reads.Add(1) != 2 {
+			first := false
+
+			once.Do(func() { first = true })
+
+			if tx.Statement.Table != "nodes" || !first {
 				return
 			}
 
@@ -2188,7 +2192,7 @@ func TestBackfillNodeIPsSurvivesConcurrentPersist(t *testing.T) {
 			case <-time.After(200 * time.Millisecond):
 			}
 		}))
-	t.Cleanup(func() { _ = s.db.DB.Callback().Query().Remove("persist_before_reload") })
+	t.Cleanup(func() { _ = s.db.DB.Callback().Update().Remove("persist_before_reload") })
 
 	_, _, err = s.BackfillNodeIPs()
 	require.NoError(t, err)
@@ -2202,6 +2206,48 @@ func TestBackfillNodeIPsSurvivesConcurrentPersist(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, dbNode.IPv6, "database kept the removed IPv6 address")
 }
+
+// TestBackfillNodeIPsReachesNodeStoreWhenReadFails: the backfill commits the
+// addresses, and memory gets them although the database fails every read after
+// that COMMIT; a backfill that finds no row to change brings memory to the rows too.
+func TestBackfillNodeIPsReachesNodeStoreWhenReadFails(t *testing.T) {
+	dbPath, s, nodeID := persistTestSetup(t)
+	require.NoError(t, s.Close())
+
+	// Dropping the IPv6 prefix gives the backfill work to do.
+	cfg := persistTestConfig(dbPath)
+	cfg.Prefixes.V6 = nil
+
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	// The backfill's own read of the nodes comes first; every later one fails.
+	var reads atomic.Int32
+
+	require.NoError(t, s.db.DB.Callback().Query().Before("gorm:query").
+		Register("fail_after_backfill", func(tx *gorm.DB) {
+			if tx.Statement.Table == "nodes" && reads.Add(1) > 1 {
+				_ = tx.AddError(errReadFails)
+			}
+		}))
+
+	for range 2 {
+		_, _, _ = s.BackfillNodeIPs()
+	}
+
+	require.NoError(t, s.db.DB.Callback().Query().Remove("fail_after_backfill"))
+
+	dbNode, err := s.db.GetNodeByID(nodeID)
+	require.NoError(t, err)
+	require.Nil(t, dbNode.IPv6, "precondition: the backfill removed the IPv6 address")
+
+	nv, ok := s.GetNodeByID(nodeID)
+	require.True(t, ok)
+	assert.False(t, nv.IPv6().Valid(), "NodeStore kept the removed IPv6 address")
+}
+
+var errReadFails = errors.New("the database fails the read")
 
 // nameSkipReasons lists checks of [TestNodeNameReplayCompat] where headscale
 // differs from SaaS, keyed <test_id>/<step>/<node or action index>/<check>.
