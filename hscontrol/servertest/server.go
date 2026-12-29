@@ -7,14 +7,17 @@ package servertest
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,15 +27,21 @@ import (
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
+	"tailscale.com/derp/derpserver"
+	"tailscale.com/envknob"
 	"tailscale.com/net/memnet"
+	"tailscale.com/net/netns"
+	"tailscale.com/net/stun/stuntest"
 	"tailscale.com/tailcfg"
+	"tailscale.com/types/key"
+	"tailscale.com/types/logger"
 )
 
 // TestServer is an in-process Headscale control server suitable for
 // use with Tailscale's [controlclient.Direct].
 //
-// Networking uses tailscale.com/net/memnet so that all TCP
-// connections stay in-process — no real sockets are opened.
+// Control traffic uses tailscale.com/net/memnet and stays in-process. The
+// DERP and STUN servers that real clients need listen on loopback.
 type TestServer struct {
 	App *hscontrol.Headscale
 	URL string
@@ -311,20 +320,25 @@ func start(
 		}
 	})
 
-	// Set a minimal DERP map so MapResponse generation works.
+	// A DERP and a STUN server on loopback, so a real client finds its
+	// endpoints at once and reaches its peers on the first handshake instead
+	// of waiting out its retries. Its sockets must not be bound to the
+	// interface of the default route, or nothing reaches 127.0.0.1, and it
+	// must not wait for a port mapper on the gateway either.
+	clientNetOnce.Do(func() {
+		netns.SetEnabled(false)
+		envknob.Setenv("TS_DISABLE_PORTMAPPER", "true")
+	})
+
+	derpNode := startDERP(tb)
+
 	app.GetState().SetDERPMap(&tailcfg.DERPMap{
 		Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{
 			900: {
 				RegionID:   900,
 				RegionCode: "test",
 				RegionName: "Test Region",
-				Nodes: []*tailcfg.DERPNode{{
-					Name:     "test0",
-					RegionID: 900,
-					HostName: "127.0.0.1",
-					IPv4:     "127.0.0.1",
-					DERPPort: -1, // not a real DERP, just needed for MapResponse
-				}},
+				Nodes:      []*tailcfg.DERPNode{derpNode},
 			},
 		},
 	})
@@ -599,4 +613,52 @@ func (s *TestServer) createPreAuthKey(
 	}
 
 	return pak.Key
+}
+
+// clientNetOnce sets the process-wide switches of real clients once: the
+// clients of a test running in parallel read them.
+var clientNetOnce sync.Once
+
+// startDERP runs a DERP and a STUN server on loopback for the life of tb and
+// returns the node of the DERP map that points at them.
+func startDERP(tb testing.TB) *tailcfg.DERPNode {
+	tb.Helper()
+
+	var lc net.ListenConfig
+
+	ln, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		tb.Fatalf("servertest: DERP listen: %v", err)
+	}
+
+	d := derpserver.New(key.NewNode(), logger.Discard)
+	srv := httptest.NewUnstartedServer(derpserver.Handler(d))
+	srv.Listener.Close()
+	srv.Listener = ln
+	// DERP upgrades an HTTP/1.1 connection; HTTP/2 would refuse it.
+	srv.Config.TLSNextProto = map[string]func(*http.Server, *tls.Conn, http.Handler){}
+	srv.StartTLS()
+
+	stunAddr, stopSTUN := stuntest.Serve(tb)
+
+	tb.Cleanup(func() {
+		srv.CloseClientConnections()
+		srv.Close()
+		d.Close()
+		stopSTUN()
+	})
+
+	tcp, _ := ln.Addr().(*net.TCPAddr)
+
+	return &tailcfg.DERPNode{
+		Name:             "test0",
+		RegionID:         900,
+		HostName:         "127.0.0.1",
+		IPv4:             "127.0.0.1",
+		IPv6:             "none",
+		DERPPort:         tcp.Port,
+		STUNPort:         stunAddr.Port,
+		STUNTestIP:       "127.0.0.1",
+		InsecureForTests: true,
+	}
 }

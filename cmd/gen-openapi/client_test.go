@@ -50,7 +50,7 @@ func answeringAs(t *testing.T, kind, body string, status ...int) *clientv0.Clien
 	}))
 	t.Cleanup(s.Close)
 
-	c, err := clientv0.NewClientWithResponses(s.URL)
+	c, err := clientv0.NewClientWithResponses(s.URL, clientv0.WithHTTPClient(s.Client()))
 	require.NoError(t, err)
 
 	return c
@@ -108,7 +108,7 @@ func pages(t *testing.T, page func(call int, token string) (int, string)) (*clie
 	}))
 	t.Cleanup(s.Close)
 
-	c, err := clientv0.NewClientWithResponses(s.URL)
+	c, err := clientv0.NewClientWithResponses(s.URL, clientv0.WithHTTPClient(s.Client()))
 	require.NoError(t, err)
 
 	return c, &calls
