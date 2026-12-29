@@ -33,9 +33,9 @@ Headscale doesn't provide a built-in web interface but users may pick one from t
       ![GitHub last commit](https://img.shields.io/github/last-commit/ich777/unraid-headscale-admin)
     - A simple headscale admin UI for Unraid, it offers Local (`docker exec`) and
       API Mode
-- [headscale-console](https://github.com/rickli-cloud/headscale-console)
-    - ![GitHub stars](https://img.shields.io/github/stars/rickli-cloud/headscale-console?style=flat)
-      ![GitHub last commit](https://img.shields.io/github/last-commit/rickli-cloud/headscale-console)
+- [guacscale](https://github.com/LucaRickli/guacscale)
+    - ![GitHub stars](https://img.shields.io/github/stars/LucaRickli/guacscale?style=flat)
+      ![GitHub last commit](https://img.shields.io/github/last-commit/LucaRickli/guacscale)
     - WebAssembly-based client supporting SSH, VNC and RDP with optional
       self-service capabilities
 - [headscale-piying](https://github.com/wszgrcy/headscale-piying)
