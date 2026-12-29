@@ -2,6 +2,7 @@ package apiv2
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/util"
+	"gorm.io/gorm"
 )
 
 func init() {
@@ -218,6 +220,11 @@ func registerKeys(api huma.API, b Backend) {
 			if err == nil {
 				return &keyOutput{Body: oauthClientToKey(client, "")}, nil
 			}
+
+			// Not read is not unknown: a 404 would drop a live client.
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, mapError("reading oauth client", err)
+			}
 		}
 
 		err = requireKeyScope(ctx, scope.AuthKeysRead)
@@ -269,6 +276,10 @@ func registerKeys(api huma.API, b Backend) {
 				}
 
 				return &deleteKeyOutput{}, nil
+			}
+
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, mapError("reading oauth client", err)
 			}
 		}
 

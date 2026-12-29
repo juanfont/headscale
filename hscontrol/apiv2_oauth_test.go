@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	clientv2 "github.com/juanfont/headscale/gen/client/v2"
@@ -23,6 +25,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types/testcapture"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tailscale.com/tailcfg"
 	tskey "tailscale.com/types/key"
 )
@@ -1586,3 +1589,43 @@ func TestAPIv2SetDeviceTagsGuarded(t *testing.T) {
 		})
 	}
 }
+
+// TestAPIv2OAuthClientReadFault: an OAuth client the database could not read
+// is a server fault, not an unknown key, for GET and for DELETE; a DELETE
+// that could not read it removes nothing.
+func TestAPIv2OAuthClientReadFault(t *testing.T) {
+	app, baseURL, admin := newOAuthTestServer(t)
+	keys := baseURL + "/api/v2/tailnet/-/keys/"
+
+	id, _ := createClient(t, baseURL, admin, []string{"oauth_keys:read"}, nil)
+
+	var failing atomic.Bool
+
+	gdb := app.state.DB().DB
+	require.NoError(t, gdb.Callback().Query().After("gorm:query").
+		Register("fail_client_read", func(tx *gorm.DB) {
+			if failing.Load() && slices.Contains(tx.Statement.Vars, any(id)) {
+				_ = tx.AddError(errClientReadFails)
+			}
+		}))
+	t.Cleanup(func() { _ = gdb.Callback().Query().Remove("fail_client_read") })
+
+	for _, method := range []string{http.MethodGet, http.MethodDelete} {
+		failing.Store(true)
+
+		st, body := apiReq(t, method, keys+id, admin, nil)
+
+		failing.Store(false)
+
+		assert.Equalf(t, http.StatusInternalServerError, st, "%s: %s", method, body)
+	}
+
+	st, body := apiReq(t, http.MethodGet, keys+id, admin, nil)
+	require.Equalf(t, http.StatusOK, st, "%s", body)
+
+	var got apiv2.Key
+	require.NoError(t, json.Unmarshal(body, &got))
+	assert.False(t, got.Invalid, "a DELETE that failed revoked the client")
+}
+
+var errClientReadFails = errors.New("the database fails the read")
