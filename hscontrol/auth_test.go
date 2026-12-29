@@ -39,9 +39,8 @@ const (
 var errNodeNotFoundAfterSetup = errors.New("node not found after setup")
 
 // TestRegisterRequestLogHidesAuthKey: the trace lines of a registration
-// print the request, whose auth key joins a node to the tailnet. Both are
-// reached: the registration, and the logout of an expired node that sends
-// its key along.
+// print the request, whose auth key joins a node to the tailnet. Neither
+// they nor the logout of an expired node that sends its key along show it.
 func TestRegisterRequestLogHidesAuthKey(t *testing.T) {
 	logged := captureLog(t, zerolog.TraceLevel)
 
@@ -78,7 +77,7 @@ func TestRegisterRequestLogHidesAuthKey(t *testing.T) {
 
 	out := logged.String()
 	require.Contains(t, out, `"message":"RegisterResponse"`)
-	require.Contains(t, out, "Node key expired, forcing re-authentication")
+	require.Contains(t, out, "Processing logout request with past expiry")
 	require.Contains(t, out, "hskey-auth-***")
 	require.NotContains(t, out, pak.Key)
 

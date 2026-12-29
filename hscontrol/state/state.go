@@ -2063,6 +2063,11 @@ func (s *State) BringNodeExpiryForward(
 	}
 
 	return s.updateNodeExpiry(nodeID, "", false, func(node *types.Node) error {
+		// Expired since the request read it, by an admin: no extension.
+		if node.NodeKey == nodeKey && node.IsExpired() {
+			return ErrNodeKeyExpired
+		}
+
 		if !canBringExpiryForward(node, nodeKey, expiry) {
 			return ErrExpiryExtension
 		}
@@ -2112,6 +2117,12 @@ func (s *State) LogoutNode(
 			err := holdsKey(n)
 			if err != nil {
 				return err
+			}
+
+			// Already expired: the write stores what memory has, which the
+			// database may lack, and a restart would let the key in again.
+			if n.IsExpired() {
+				return nil
 			}
 
 			n.Expiry = &expiry

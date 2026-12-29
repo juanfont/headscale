@@ -220,23 +220,19 @@ func (h *Headscale) handleLogout(
 	// The expiry check below will handle the logout logic.
 
 	// If the node is expired and this is not a re-authentication attempt,
-	// force the client to re-authenticate. An ephemeral node logging out is
-	// deleted below instead, expired or not.
+	// force the client to re-authenticate. A logout goes on: it deletes an
+	// ephemeral node, expired or not, and stores the expiry of any other, as
+	// the database may lack what memory has.
 	// TODO(kradalby): I wonder if this is a path we ever hit?
 	logout := !req.Expiry.IsZero() && req.Expiry.Before(time.Now())
-	if node.IsExpired() && (!logout || !node.IsEphemeral()) {
+	if node.IsExpired() && !logout {
 		log.Trace().
 			EmbedObject(node).
 			Interface("reg.req", registerRequestForLog(req)).
 			Bool("unexpected", true).
 			Msg("Node key expired, forcing re-authentication")
 
-		// Expiry does not change the machine's approval.
-		return &tailcfg.RegisterResponse{
-			NodeKeyExpired:    true,
-			MachineAuthorized: node.Approved(),
-			AuthURL:           "", // Client will need to re-authenticate
-		}, nil
+		return expiredResponse(node), nil
 	}
 
 	// If we get here, the node is not currently expired (or is ephemeral
@@ -255,6 +251,15 @@ func (h *Headscale) handleLogout(
 			req.Expiry,
 		)
 		h.Change(c)
+
+		// An admin can have ended the node since it was read.
+		if errors.Is(err, state.ErrNodeKeyExpired) {
+			if now, ok := h.state.GetNodeByID(node.ID()); ok {
+				return expiredResponse(now), nil
+			}
+
+			return expiredResponse(node), nil
+		}
 
 		if errors.Is(err, state.ErrExpiryExtension) {
 			return nil, NewHTTPError(
@@ -323,13 +328,19 @@ func (h *Headscale) handleLogout(
 	// An ephemeral node is deleted. It was authorised to log out; Tailscale
 	// answers so too.
 	if !updatedNode.Valid() {
-		return &tailcfg.RegisterResponse{
-			NodeKeyExpired:    true,
-			MachineAuthorized: node.Approved(),
-		}, nil
+		return expiredResponse(node), nil
 	}
 
 	return nodeToRegisterResponse(updatedNode), nil
+}
+
+// expiredResponse tells the client of node, which is expired, to log in
+// again. Expiry does not change the machine's approval.
+func expiredResponse(node types.NodeView) *tailcfg.RegisterResponse {
+	return &tailcfg.RegisterResponse{
+		NodeKeyExpired:    true,
+		MachineAuthorized: node.Approved(),
+	}
 }
 
 // isAuthKey reports if the register request is a registration request
