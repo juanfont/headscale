@@ -212,6 +212,17 @@ type sshCheckPair struct {
 type sshCheckAuthRecord struct {
 	at  time.Time
 	src types.NodeView
+	// policy is the revision of the policy the check was asked under; the
+	// approval stands only while that policy is in force.
+	policy uint64
+}
+
+// SSHCheck is the check rule of an SSH login, as one policy has it.
+type SSHCheck struct {
+	// Period is how long an approval lets later logins in unasked.
+	Period time.Duration
+	// Policy is the revision of that policy.
+	Policy uint64
 }
 
 // State manages Headscale's core state, coordinating between database, policy management,
@@ -4055,9 +4066,33 @@ func (s *State) DeleteAuthCacheEntryForTest(id types.AuthID) {
 	s.authCache.Remove(id)
 }
 
-// SetLastSSHAuth records a successful SSH check authentication
-// for the given (src, dst) node pair.
+// SSHCheck resolves the check rule for src logging in to dst as localUser
+// from the policy in force; see [State.SSHCheckParams].
+func (s *State) SSHCheck(
+	srcNodeID, dstNodeID types.NodeID,
+	localUser string,
+) (SSHCheck, bool) {
+	period, policy, ok := s.polMan.SSHCheckRule(srcNodeID, dstNodeID, localUser)
+
+	return SSHCheck{Period: period, Policy: policy}, ok
+}
+
+// inForce is an SSH check under the policy in force, of no rule.
+func (s *State) inForce(src, dst types.NodeID) SSHCheck {
+	_, policy, _ := s.polMan.SSHCheckRule(src, dst, "")
+
+	return SSHCheck{Policy: policy}
+}
+
+// SetLastSSHAuth records an SSH check of src for dst as approved now, under
+// the policy in force.
 func (s *State) SetLastSSHAuth(src, dst types.NodeID) {
+	s.RecordSSHAuth(s.inForce(src, dst), src, dst)
+}
+
+// RecordSSHAuth records an SSH check of src for dst as approved now, under
+// the policy check is of.
+func (s *State) RecordSSHAuth(check SSHCheck, src, dst types.NodeID) {
 	s.sshCheckMu.Lock()
 	defer s.sshCheckMu.Unlock()
 
@@ -4066,19 +4101,31 @@ func (s *State) SetLastSSHAuth(src, dst types.NodeID) {
 		return
 	}
 
-	s.sshCheckAuth[sshCheckPair{Src: src, Dst: dst}] = sshCheckAuthRecord{
-		at: time.Now(), src: node,
+	// An approval of an older policy, recorded late, never replaces a newer one.
+	pair := sshCheckPair{Src: src, Dst: dst}
+	if old, ok := s.sshCheckAuth[pair]; ok && old.policy > check.Policy {
+		return
+	}
+
+	s.sshCheckAuth[pair] = sshCheckAuthRecord{
+		at: time.Now(), src: node, policy: check.Policy,
 	}
 }
 
-// GetLastSSHAuth returns when src last authenticated for SSH check
-// to dst, while the source still has the owner that authenticated.
+// GetLastSSHAuth is [State.LastSSHAuth] under the policy in force.
 func (s *State) GetLastSSHAuth(src, dst types.NodeID) (time.Time, bool) {
+	return s.LastSSHAuth(s.inForce(src, dst), src, dst)
+}
+
+// LastSSHAuth returns when src last authenticated for SSH check to dst,
+// while the source still has the owner that authenticated and the policy
+// it was approved under is the one check is of.
+func (s *State) LastSSHAuth(check SSHCheck, src, dst types.NodeID) (time.Time, bool) {
 	s.sshCheckMu.RLock()
 	defer s.sshCheckMu.RUnlock()
 
 	record, ok := s.sshCheckAuth[sshCheckPair{Src: src, Dst: dst}]
-	if !ok {
+	if !ok || record.policy != check.Policy {
 		return time.Time{}, false
 	}
 
@@ -4090,13 +4137,20 @@ func (s *State) GetLastSSHAuth(src, dst types.NodeID) (time.Time, bool) {
 	return record.at, true
 }
 
-// ClearSSHCheckAuth clears all recorded SSH check auth times.
-// Called when the policy changes to ensure stale auth times don't grant access.
-func (s *State) ClearSSHCheckAuth() {
+// dropStaleSSHCheckAuth drops the approvals given under a policy older than
+// the one in force. One given under the policy in force, or a newer one, stays:
+// a check can see a new policy before the install that put it there tidies up.
+func (s *State) dropStaleSSHCheckAuth() {
+	policy := s.inForce(0, 0).Policy
+
 	s.sshCheckMu.Lock()
 	defer s.sshCheckMu.Unlock()
 
-	s.sshCheckAuth = make(map[sshCheckPair]sshCheckAuthRecord)
+	for pair, record := range s.sshCheckAuth {
+		if record.policy < policy {
+			delete(s.sshCheckAuth, pair)
+		}
+	}
 }
 
 // preserveNetInfo preserves NetInfo from an existing node for faster DERP connectivity.

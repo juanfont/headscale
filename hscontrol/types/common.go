@@ -121,6 +121,9 @@ func (r AuthID) Validate() error {
 type SSHCheckBinding struct {
 	SrcNodeID NodeID
 	DstNodeID NodeID
+	// Policy is the revision of the policy in force when the check was
+	// asked; an approval counts only for the policy that asked for it.
+	Policy uint64
 }
 
 // PendingRegistrationConfirmation captures the server-side state needed

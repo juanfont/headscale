@@ -1243,6 +1243,7 @@ Every option below is under `services.headscale`.
 - `user:*@domain` matches the users of that email domain. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - Tagged nodes do not get `is-admin`. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A policy write that changes nothing sends no map and keeps SSH check approvals. [#3649](https://github.com/juanfont/headscale/pull/3649)
+- An SSH check approved while the policy changes counts only under the policy that asked for it. Before, the new policy could let later logins in without asking. [#3958](https://github.com/juanfont/headscale/pull/3958)
 - Approved routes that a node withdraws stay in wildcard sources. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - Policy `tests` reject `autogroup:member` as a source. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - `ssh-behavior-v1` is documented. Headscale does not set it. [#3649](https://github.com/juanfont/headscale/pull/3649)

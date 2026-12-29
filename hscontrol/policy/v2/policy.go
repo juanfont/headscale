@@ -173,6 +173,10 @@ type PolicyManager struct {
 	// NodeStore writer) applied the SetNodes.
 	nodesGen atomic.Uint64
 
+	// revision counts the policies put in force, so an SSH check approval
+	// can name the policy it was given under.
+	revision uint64
+
 	// nodeAttrsPending mirrors len(nodeAttrsChanged) > 0 so the drain,
 	// called on every dispatched change, skips pm.mu when idle.
 	nodeAttrsPending atomic.Bool
@@ -677,9 +681,29 @@ func (pm *PolicyManager) SSHCheckParams(
 	srcNodeID, dstNodeID types.NodeID,
 	localUser string,
 ) (time.Duration, bool) {
+	period, _, ok := pm.SSHCheckRule(srcNodeID, dstNodeID, localUser)
+
+	return period, ok
+}
+
+// SSHCheckRule is [PolicyManager.SSHCheckParams] with the revision of the
+// policy in force, read under one lock, found or not.
+func (pm *PolicyManager) SSHCheckRule(
+	srcNodeID, dstNodeID types.NodeID,
+	localUser string,
+) (time.Duration, uint64, bool) {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
 
+	period, ok := pm.sshCheckParamsLocked(srcNodeID, dstNodeID, localUser)
+
+	return period, pm.revision, ok
+}
+
+func (pm *PolicyManager) sshCheckParamsLocked(
+	srcNodeID, dstNodeID types.NodeID,
+	localUser string,
+) (time.Duration, bool) {
 	if pm.pol == nil || len(pm.pol.SSHs) == 0 {
 		return 0, false
 	}
@@ -895,6 +919,8 @@ func (pm *PolicyManager) SetPolicy(polB []byte) (bool, error) {
 
 	// Reloading the same bytes leaves changed false, so each policy warns once.
 	if changed {
+		pm.revision++
+
 		warnMalformedNextDNSAttrs(pol)
 	}
 
@@ -995,6 +1021,10 @@ func (pm *PolicyManager) swapLocked(pol *Policy) (bool, error) {
 		pm.pol = prev
 
 		return false, err
+	}
+
+	if changed {
+		pm.revision++
 	}
 
 	return changed, nil

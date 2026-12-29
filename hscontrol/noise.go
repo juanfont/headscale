@@ -573,11 +573,7 @@ func (ns *noiseServer) sshAction(
 	// trusting URL parameters, which the client could tamper with.
 	// local_user only narrows which rule applies, and it comes from dst,
 	// the node enforcing the login.
-	checkPeriod, checkFound := ns.headscale.state.SSHCheckParams(
-		srcNodeID,
-		dstNodeID,
-		localUser,
-	)
+	check, checkFound := ns.headscale.state.SSHCheck(srcNodeID, dstNodeID, localUser)
 
 	// Clients only call back for check rules they were sent. Without one in
 	// the current policy the client's copy is stale.
@@ -599,13 +595,14 @@ func (ns *noiseServer) sshAction(
 	}
 
 	// Initial request — check if auto-approval applies.
-	if checkPeriod > 0 {
-		if lastAuth, ok := ns.headscale.state.GetLastSSHAuth(
+	if check.Period > 0 {
+		if lastAuth, ok := ns.headscale.state.LastSSHAuth(
+			check,
 			srcNodeID,
 			dstNodeID,
-		); ok && time.Since(lastAuth) < checkPeriod {
+		); ok && time.Since(lastAuth) < check.Period {
 			reqLog.Trace().Caller().
-				Dur("check_period", checkPeriod).
+				Dur("check_period", check.Period).
 				Time("last_auth", lastAuth).
 				Msg("auto-approved within check period")
 
@@ -660,10 +657,11 @@ func (ns *noiseServer) sshActionHoldAndDelegate(
 		)
 	}
 
-	err = ns.headscale.state.SetAuthCacheEntry(
-		authID,
-		types.NewSSHCheckAuthRequest(srcNodeID, dstNodeID),
-	)
+	req := types.NewSSHCheckAuthRequest(srcNodeID, dstNodeID)
+	check, _ := ns.headscale.state.SSHCheck(srcNodeID, dstNodeID, localUser)
+	req.SSHCheckBinding().Policy = check.Policy
+
+	err = ns.headscale.state.SetAuthCacheEntry(authID, req)
 	if err != nil {
 		return nil, authAdmissionError(err)
 	}
@@ -809,14 +807,22 @@ func (ns *noiseServer) sshActionFollowUp(
 
 	// The policy may have changed while the user authenticated, and the
 	// client won't drop a connection still waiting on its check.
-	if _, ok := ns.headscale.state.SSHCheckParams(srcNodeID, dstNodeID, localUser); !ok {
+	check, ok := ns.headscale.state.SSHCheck(srcNodeID, dstNodeID, localUser)
+	if !ok {
 		return sshActionDeny(reqLog, action), nil
 	}
 
 	action.Accept = true
 
-	// Record the successful auth for future auto-approval.
-	ns.headscale.state.SetLastSSHAuth(srcNodeID, dstNodeID)
+	// An approval asked under another policy lets this login in, as the rule
+	// is still there, but later ones are asked again.
+	if check.Policy != binding.Policy {
+		reqLog.Trace().Caller().Msg("SSH check accepted, asked under another policy")
+
+		return action, nil
+	}
+
+	ns.headscale.state.RecordSSHAuth(check, srcNodeID, dstNodeID)
 
 	reqLog.Trace().Caller().
 		Msg("auth recorded for auto-approval")

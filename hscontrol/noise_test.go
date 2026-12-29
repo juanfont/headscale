@@ -1269,14 +1269,12 @@ func TestSSHActionFollowUp_RejectsVerdictAfterCheckRemoved(t *testing.T) {
 			_, err := app.state.SetPolicy([]byte(rootAndNonroot))
 			require.NoError(t, err)
 
+			// Asked as the handler asks: under the policy in force.
 			authID := types.MustAuthID()
-			require.NoError(
-				t,
-				app.state.SetAuthCacheEntry(
-					authID,
-					types.NewSSHCheckAuthRequest(src.ID, dst.ID),
-				),
-			)
+			req := types.NewSSHCheckAuthRequest(src.ID, dst.ID)
+			check, _ := app.state.SSHCheck(src.ID, dst.ID, tc.localUser)
+			req.SSHCheckBinding().Policy = check.Policy
+			require.NoError(t, app.state.SetAuthCacheEntry(authID, req))
 
 			auth, ok := app.state.GetAuthCacheEntry(authID)
 			require.True(t, ok)
@@ -1310,6 +1308,57 @@ func TestSSHActionFollowUp_RejectsVerdictAfterCheckRemoved(t *testing.T) {
 			assert.Equal(t, kept, recorded, "auth recorded for auto-approval")
 		})
 	}
+}
+
+// TestSSHActionFollowUp_ApprovalHeldToItsPolicy changes the policy between
+// the ask and the answer. The approval lets this login in, but it was asked
+// under the policy before: a later login under the new one is asked again.
+func TestSSHActionFollowUp_ApprovalHeldToItsPolicy(t *testing.T) {
+	t.Parallel()
+
+	const userName = "ssh-policy-user"
+
+	app := createTestApp(t)
+	nodes := putSSHCheckNodes(t, app, userName, "src-node", "dst-node")
+	src, dst := nodes[0], nodes[1]
+
+	ns := &noiseServer{headscale: app, machineKey: dst.MachineKey}
+
+	rec := httptest.NewRecorder()
+	ns.SSHActionHandler(rec, newSSHActionRequest(t, src.ID, dst.ID))
+	authID := requireSSHHold(t, sshActionFromRecorder(t, rec))
+
+	// Another check rule for the pair, which nobody approved.
+	after := strings.Replace(
+		sshCheckPolicy(userName),
+		`"action": "check",`,
+		`"action": "check", "checkPeriod": "1h",`,
+		1,
+	)
+	require.NotEqual(t, sshCheckPolicy(userName), after)
+
+	_, err := app.state.SetPolicy([]byte(after))
+	require.NoError(t, err)
+
+	auth, ok := app.state.GetAuthCacheEntry(authID)
+	require.True(t, ok)
+	auth.FinishAuth(types.AuthVerdict{})
+
+	action, err := ns.sshActionFollowUp(
+		t.Context(),
+		zerolog.Nop(),
+		&tailcfg.SSHAction{},
+		authID.Raw(),
+		src.ID,
+		dst.ID,
+		sshTestLocalUser,
+	)
+	require.NoError(t, err)
+	require.True(t, action.Accept, "the login asked under the policy before: %+v", action)
+
+	rec = httptest.NewRecorder()
+	ns.SSHActionHandler(rec, newSSHActionRequest(t, src.ID, dst.ID))
+	requireSSHHold(t, sshActionFromRecorder(t, rec))
 }
 
 // TestTS2021Route_AcceptsGETAndPOST reproduces a regression where the
