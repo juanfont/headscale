@@ -153,7 +153,17 @@ func routingError(b Backend, routing, status int, code int32) http.HandlerFunc {
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		local := r.Context().Value(localTrustKey{}) != nil
-		if !authorized(local, r.Header.Get("Authorization"), b) {
+
+		ok, err := authorized(local, r.Header.Get("Authorization"), b)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write(credentialFault)
+
+			return
+		}
+
+		if !ok {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte("Unauthorized"))

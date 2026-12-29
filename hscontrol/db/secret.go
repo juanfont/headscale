@@ -70,6 +70,13 @@ var (
 // read: the credential was not checked, neither refused nor accepted.
 var ErrCredentialStore = errors.New("credential store failed")
 
+// CredentialUnchecked reports whether err, from the check of a credential, left it
+// unchecked: [ErrCredentialStore] or [ErrLegacyHashBusy]. Such a credential is not
+// known to be bad, and its caller is not let in either.
+func CredentialUnchecked(err error) bool {
+	return errors.Is(err, ErrCredentialStore) || errors.Is(err, ErrLegacyHashBusy)
+}
+
 // generateSecret builds a new credential string prefix+identifier+"-"+secret,
 // returning the full string (shown ONCE to the user), the public identifier
 // used for lookup, and the hash of the secret to store.

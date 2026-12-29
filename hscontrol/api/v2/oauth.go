@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/scope"
 	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/rs/zerolog/log"
 )
 
 // accessTokenTTL is the fixed lifetime of a minted access token, matching
@@ -96,6 +98,18 @@ func oauthTokenHandler(b Backend) http.HandlerFunc {
 		}
 
 		client, err := b.State.AuthenticateOAuthClient(secret)
+		if db.CredentialUnchecked(err) {
+			log.Error().Err(err).Msg("api v2: an OAuth client could not be checked")
+			writeOAuthError(
+				w,
+				http.StatusInternalServerError,
+				"server_error",
+				"the client credentials could not be checked",
+			)
+
+			return
+		}
+
 		if err != nil {
 			writeOAuthError(
 				w,

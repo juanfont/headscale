@@ -34,6 +34,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
+	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
@@ -249,15 +250,25 @@ func WithLocalTrust(next http.Handler) http.Handler {
 // served, so it is never dereferenced there.
 func authMiddleware(b Backend) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
-		local := ctx.Context().Value(localTrustKey{}) != nil
-		if len(ctx.Operation().Security) == 0 ||
-			authorized(local, ctx.Header("Authorization"), b) {
+		if len(ctx.Operation().Security) == 0 {
 			next(ctx)
 
 			return
 		}
 
-		writeUnauthorized(ctx)
+		local := ctx.Context().Value(localTrustKey{}) != nil
+
+		ok, err := authorized(local, ctx.Header("Authorization"), b)
+		switch {
+		case err != nil:
+			ctx.SetHeader("Content-Type", "application/json")
+			ctx.SetStatus(http.StatusInternalServerError)
+			_, _ = ctx.BodyWriter().Write(credentialFault)
+		case ok:
+			next(ctx)
+		default:
+			writeUnauthorized(ctx)
+		}
 	}
 }
 
@@ -406,21 +417,37 @@ func takesQuery(op *huma.Operation) bool {
 }
 
 // authorized reports whether a request may reach the API: it arrived over a
-// locally-trusted transport, or carries a valid bearer API key.
-func authorized(local bool, authHeader string, b Backend) bool {
+// locally-trusted transport, or carries a valid bearer API key. The error is
+// for a key that could not be checked, which is not let in and is not known
+// to be bad either.
+func authorized(local bool, authHeader string, b Backend) (bool, error) {
 	if local {
-		return true
+		return true, nil
 	}
 
 	token, ok := strings.CutPrefix(authHeader, "Bearer ")
 	if !ok {
-		return false
+		return false, nil
 	}
 
 	valid, err := b.State.ValidateAPIKey(token)
+	if db.CredentialUnchecked(err) {
+		log.Error().Err(err).Msg("api v1: an API key could not be checked")
 
-	return err == nil && valid
+		return false, err
+	}
+
+	return err == nil && valid, nil
 }
+
+// credentialFault is the answer to a key that could not be checked: a server
+// fault, so a client does not take an outage for a wrong key, and gRPC's
+// Unknown, as the gateway sent for a 500.
+var credentialFault = fmt.Appendf(
+	nil,
+	`{"code":%d,"message":"the API key could not be checked","details":[]}`,
+	codeUnknown,
+)
 
 // bodyMiddleware reads a JSON request body as 0.29's grpc-gateway did
 // (protojson with DiscardUnknown, grpc-gateway v2.29.0): a member by its JSON
