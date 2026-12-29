@@ -1,0 +1,216 @@
+# IA. Interactive (browser) logins on one machine key: which node does SaaS take? (2026-12-22T19:46:22Z)
+# odin = tailnet owner (REDACTED-USER), thor = second user, role admin (REDACTED-USER2). A person logs in at the browser as the named user.
+# tagOwners: tag:server = odin; tag:slotm-thor = thor; tag:slotm-both = odin, thor. tailscaled 1.107.0-ERR-BuildInfo.
+# Setup nodes A1-G1 each sit alone on their own machine key (MK1-MK7); H has no node before H2 (MK8).
+# The person approved the B, C, F links as odin, then D, E, G, H and last A as thor; rows A2-H2 are written
+# in letter order after all logins ended, so a snapshot can be later than the login it follows.
+# Numeric "user" in a tagged node's local row is that node's id, not a user id (as in probe-AC).
+# Setup nodes join by auth key (up --auth-key). The probed login: tailscale login (new profile) or up --force-reauth, without auth key.
+mint a-o (by odin)                                        : {"id":"kvtY8k2SJk11CNTRL","userId":"odin","reusable":false,"ephemeral":false,"tags":null}
+mint b-o (by odin)                                        : {"id":"k9UNpYzDKP11CNTRL","userId":"odin","reusable":false,"ephemeral":false,"tags":null}
+mint f-o (by odin)                                        : {"id":"kMizpD5v1n11CNTRL","userId":"odin","reusable":false,"ephemeral":false,"tags":null}
+mint g-o (by odin)                                        : {"id":"kgyugiRup621CNTRL","userId":"odin","reusable":false,"ephemeral":false,"tags":null}
+mint c-t (by thor)                                        : {"id":"kVpeTczKMj11CNTRL","userId":"thor","reusable":false,"ephemeral":false,"tags":["tag:slotm-thor"]}
+mint d-t (by thor)                                        : {"id":"k7jcYyiCi921CNTRL","userId":"thor","reusable":false,"ephemeral":false,"tags":["tag:slotm-thor"]}
+mint e-t (by odin)                                        : {"id":"knaaHZGMV111CNTRL","userId":"odin","reusable":false,"ephemeral":false,"tags":["tag:slotm-both"]}
+A1 up as odin (untagged key)                              : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK1] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+A1 local                                                  : {"BackendState":"Running","id":"niFum3dzq411CNTRL","nodeKey":"nodekey:NK1","host":"slotm-ia2-a-odin","tags":null,"user":"REDACTED-USER-UID"}
+A1 profiles                                               : ID Tailnet Account|c249 REDACTED-USER REDACTED-USER*
+A1 devices slotm-ia2-a-*                                  : [{"nodeId":"niFum3dzq411CNTRL","hostname":"slotm-ia2-a-odin","name":"slotm-ia2-a-odin.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T19:46:39Z","expires":"2027-06-20T19:46:39Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK1","machineKey":"mkey:MK1","connectedToControl":true}]
+B1 up as odin (untagged key)                              : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK2] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+B1 local                                                  : {"BackendState":"Running","id":"nCshVJbRQD11CNTRL","nodeKey":"nodekey:NK2","host":"slotm-ia2-b-odin","tags":null,"user":"REDACTED-USER-UID"}
+B1 profiles                                               : ID Tailnet Account|d1f0 REDACTED-USER REDACTED-USER*
+B1 devices slotm-ia2-b-*                                  : [{"nodeId":"nCshVJbRQD11CNTRL","hostname":"slotm-ia2-b-odin","name":"slotm-ia2-b-odin.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T19:46:47Z","expires":"2027-06-20T19:46:47Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK2","machineKey":"mkey:MK2","connectedToControl":true}]
+C1 up tagged (thor's key, tag:slotm-thor)                 : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK3] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: slotm-ia2-c-t.tail78f774.ts.net
+C1 local                                                  : {"BackendState":"Running","id":"n51oqpX3m621CNTRL","nodeKey":"nodekey:NK3","host":"slotm-ia2-c-t","tags":["tag:slotm-thor"],"user":8165221821090860}
+C1 profiles                                               : ID Tailnet Account|ede2 REDACTED-USER slotm-ia2-c-t.tail78f774.ts.net*
+C1 devices slotm-ia2-c-*                                  : [{"nodeId":"n51oqpX3m621CNTRL","hostname":"slotm-ia2-c-t","name":"slotm-ia2-c-t.tail78f774.ts.net","tags":["tag:slotm-thor"],"user":"REDACTED-USER2","created":"2026-12-22T19:46:55Z","expires":"2027-06-20T19:46:55Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK3","machineKey":"mkey:MK3","connectedToControl":true}]
+D1 up tagged (thor's key, tag:slotm-thor)                 : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK4] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: slotm-ia2-d-t.tail78f774.ts.net
+D1 local                                                  : {"BackendState":"Running","id":"nTTZxrye6A11CNTRL","nodeKey":"nodekey:NK4","host":"slotm-ia2-d-t","tags":["tag:slotm-thor"],"user":1165053519251686}
+D1 profiles                                               : ID Tailnet Account|d965 REDACTED-USER slotm-ia2-d-t.tail78f774.ts.net*
+D1 devices slotm-ia2-d-*                                  : [{"nodeId":"nTTZxrye6A11CNTRL","hostname":"slotm-ia2-d-t","name":"slotm-ia2-d-t.tail78f774.ts.net","tags":["tag:slotm-thor"],"user":"REDACTED-USER2","created":"2026-12-22T19:47:03Z","expires":"2027-06-20T19:47:03Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK4","machineKey":"mkey:MK4","connectedToControl":true}]
+E1 up tagged (odin's key, tag:slotm-both)                 : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK5] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: slotm-ia2-e-t.tail78f774.ts.net
+E1 local                                                  : {"BackendState":"Running","id":"n6dS8hRFvr11CNTRL","nodeKey":"nodekey:NK5","host":"slotm-ia2-e-t","tags":["tag:slotm-both"],"user":6392663333432905}
+E1 profiles                                               : ID Tailnet Account|158b REDACTED-USER slotm-ia2-e-t.tail78f774.ts.net*
+E1 devices slotm-ia2-e-*                                  : [{"nodeId":"n6dS8hRFvr11CNTRL","hostname":"slotm-ia2-e-t","name":"slotm-ia2-e-t.tail78f774.ts.net","tags":["tag:slotm-both"],"user":"REDACTED-USER","created":"2026-12-22T19:47:11Z","expires":"2027-06-20T19:47:11Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK5","machineKey":"mkey:MK5","connectedToControl":true}]
+F1 up as odin (untagged key)                              : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK6] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+F1 local                                                  : {"BackendState":"Running","id":"n6iqH7N5up11CNTRL","nodeKey":"nodekey:NK6","host":"slotm-ia2-f-odin","tags":null,"user":"REDACTED-USER-UID"}
+F1 profiles                                               : ID Tailnet Account|43b7 REDACTED-USER REDACTED-USER*
+F1 devices slotm-ia2-f-*                                  : [{"nodeId":"n6iqH7N5up11CNTRL","hostname":"slotm-ia2-f-odin","name":"slotm-ia2-f-odin.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T19:47:19Z","expires":"2027-06-20T19:47:19Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK6","machineKey":"mkey:MK6","connectedToControl":true}]
+G1 up as odin (untagged key)                              : {"exit": 0, "says": "\n"}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK7] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+G1 local                                                  : {"BackendState":"Running","id":"nbZ764xgGF11CNTRL","nodeKey":"nodekey:NK7","host":"slotm-ia2-g-odin","tags":null,"user":"REDACTED-USER-UID"}
+G1 profiles                                               : ID Tailnet Account|ece6 REDACTED-USER REDACTED-USER*
+G1 devices slotm-ia2-g-*                                  : [{"nodeId":"nbZ764xgGF11CNTRL","hostname":"slotm-ia2-g-odin","name":"slotm-ia2-g-odin.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T19:47:27Z","expires":"2027-06-20T19:47:27Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK7","machineKey":"mkey:MK7","connectedToControl":true}]
+A2 new profile: tailscale login (browser) as thor         : {"exit": 0}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK8] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode= node=[NK8] fup=true nks=false
+   log: Received error: register request: http 410: auth path not found
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: http 410: auth path not found
+   log: control: RegisterReq: onode= node=[NK8] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER2
+A2 local                                                  : {"BackendState":"Running","id":"nAmzbM1dTf11CNTRL","nodeKey":"nodekey:NK8","host":"slotm-ia2-a-x","tags":null,"user":"REDACTED-USER2-UID"}
+A2 profiles                                               : ID Tailnet Account|c249 REDACTED-USER REDACTED-USER|e3d3 REDACTED-USER REDACTED-USER2*
+A2 devices slotm-ia2-a-*                                  : [{"nodeId":"niFum3dzq411CNTRL","hostname":"slotm-ia2-a-odin","name":"slotm-ia2-a-odin.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T19:46:39Z","expires":"2027-06-20T19:46:39Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK1","machineKey":"mkey:MK1","connectedToControl":false},{"nodeId":"nAmzbM1dTf11CNTRL","hostname":"slotm-ia2-a-x","name":"slotm-ia2-a-x.tail78f774.ts.net","tags":null,"user":"REDACTED-USER2","created":"2026-12-22T20:00:43Z","expires":"2027-06-20T20:00:43Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK8","machineKey":"mkey:MK1","connectedToControl":true}]
+B2 new profile: tailscale login (browser) as odin         : {"exit": 0}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK9] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode= node=[NK9] fup=true nks=false
+   log: Received error: register request: http 410: auth path not found
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: http 410: auth path not found
+   log: control: RegisterReq: onode= node=[NK9] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+B2 local                                                  : {"BackendState":"Running","id":"nCshVJbRQD11CNTRL","nodeKey":"nodekey:NK9","host":"slotm-ia2-b-x","tags":null,"user":"REDACTED-USER-UID"}
+B2 profiles                                               : ID Tailnet Account|d1f0 REDACTED-USER REDACTED-USER*
+B2 devices slotm-ia2-b-*                                  : [{"nodeId":"nCshVJbRQD11CNTRL","hostname":"slotm-ia2-b-x","name":"slotm-ia2-b-x.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T19:46:47Z","expires":"2027-06-20T19:58:05Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK9","machineKey":"mkey:MK2","connectedToControl":true}]
+C2 new profile: tailscale login (browser) as odin         : {"exit": 0}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK10] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode= node=[NK10] fup=true nks=false
+   log: Received error: register request: http 410: auth path not found
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: http 410: auth path not found
+   log: control: RegisterReq: onode= node=[NK10] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER
+C2 local                                                  : {"BackendState":"Running","id":"n51oqpX3m621CNTRL","nodeKey":"nodekey:NK10","host":"slotm-ia2-c-x","tags":null,"user":"REDACTED-USER-UID"}
+C2 profiles                                               : ID Tailnet Account|ede2 REDACTED-USER REDACTED-USER*
+C2 devices slotm-ia2-c-*                                  : [{"nodeId":"n51oqpX3m621CNTRL","hostname":"slotm-ia2-c-x","name":"slotm-ia2-c-x.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T19:46:55Z","expires":"0001-01-01T00:00:00Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK10","machineKey":"mkey:MK3","connectedToControl":true}]
+D2 new profile: tailscale login (browser) as thor         : {"exit": 0}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK11] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode= node=[NK11] fup=true nks=false
+   log: Received error: register request: http 410: auth path not found
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: http 410: auth path not found
+   log: control: RegisterReq: onode= node=[NK11] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER2
+D2 local                                                  : {"BackendState":"Running","id":"nTTZxrye6A11CNTRL","nodeKey":"nodekey:NK11","host":"slotm-ia2-d-x","tags":null,"user":"REDACTED-USER2-UID"}
+D2 profiles                                               : ID Tailnet Account|d965 REDACTED-USER REDACTED-USER2*
+D2 devices slotm-ia2-d-*                                  : [{"nodeId":"nTTZxrye6A11CNTRL","hostname":"slotm-ia2-d-x","name":"slotm-ia2-d-x.tail78f774.ts.net","tags":null,"user":"REDACTED-USER2","created":"2026-12-22T19:47:03Z","expires":"0001-01-01T00:00:00Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK11","machineKey":"mkey:MK4","connectedToControl":true}]
+E2 new profile: tailscale login (browser) as thor         : {"exit": 0}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK12] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode= node=[NK12] fup=true nks=false
+   log: Received error: register request: Post "https://controlplane.tailscale.com/machine/register": read tcp REDACTED-IP:54548->REDACTED-IP:443: read: connection reset by peer
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: Post "https://controlplane.tailscale.com/machine/register": read tcp REDACTED-IP:54548->REDACTED-IP:443: read: connection reset by peer
+   log: control: RegisterReq: onode= node=[NK12] fup=true nks=false
+   log: Received error: register request: http 410: auth path not found
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: http 410: auth path not found
+   log: control: RegisterReq: onode= node=[NK12] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER2
+E2 local                                                  : {"BackendState":"Running","id":"n6dS8hRFvr11CNTRL","nodeKey":"nodekey:NK12","host":"slotm-ia2-e-x","tags":null,"user":"REDACTED-USER2-UID"}
+E2 profiles                                               : ID Tailnet Account|158b REDACTED-USER REDACTED-USER2*
+E2 devices slotm-ia2-e-*                                  : [{"nodeId":"n6dS8hRFvr11CNTRL","hostname":"slotm-ia2-e-x","name":"slotm-ia2-e-x.tail78f774.ts.net","tags":null,"user":"REDACTED-USER2","created":"2026-12-22T19:47:11Z","expires":"0001-01-01T00:00:00Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK12","machineKey":"mkey:MK5","connectedToControl":true}]
+F2 new profile: tailscale login --advertise-tags=tag:server (browser) as odin: {"exit": 0}
+   log: active login:
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK13] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode= node=[NK13] fup=true nks=false
+   log: Received error: register request: http 410: auth path not found
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: http 410: auth path not found
+   log: control: RegisterReq: onode= node=[NK13] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: slotm-ia2-f-odin.tail78f774.ts.net
+   log: active login: slotm-ia2-f-x.tail78f774.ts.net
+F2 local                                                  : {"BackendState":"Running","id":"n6iqH7N5up11CNTRL","nodeKey":"nodekey:NK13","host":"slotm-ia2-f-x","tags":["tag:server"],"user":6133946146906383}
+F2 profiles                                               : ID Tailnet Account|43b7 REDACTED-USER slotm-ia2-f-x.tail78f774.ts.net*
+F2 devices slotm-ia2-f-*                                  : [{"nodeId":"n6iqH7N5up11CNTRL","hostname":"slotm-ia2-f-x","name":"slotm-ia2-f-x.tail78f774.ts.net","tags":["tag:server"],"user":"REDACTED-USER","created":"2026-12-22T19:47:19Z","expires":"2027-06-20T19:58:35Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK13","machineKey":"mkey:MK6","connectedToControl":true}]
+G2 same profile: tailscale up --force-reauth (browser; OldNodeKey = odin's node) as thor: {"exit": 0}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode=[NK7] node=[NK14] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode=[NK7] node=[NK14] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: REDACTED-USER2
+G2 local                                                  : {"BackendState":"Running","id":"nJorALZNdd11CNTRL","nodeKey":"nodekey:NK14","host":"slotm-ia2-g-odin","tags":null,"user":"REDACTED-USER2-UID"}
+G2 profiles                                               : ID Tailnet Account|ece6 REDACTED-USER REDACTED-USER2*
+G2 devices slotm-ia2-g-*                                  : [{"nodeId":"nbZ764xgGF11CNTRL","hostname":"slotm-ia2-g-odin","name":"slotm-ia2-g-odin.tail78f774.ts.net","tags":null,"user":"REDACTED-USER","created":"2026-12-22T19:47:27Z","expires":"2027-06-20T19:47:27Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK7","machineKey":"mkey:MK7","connectedToControl":false},{"nodeId":"nJorALZNdd11CNTRL","hostname":"slotm-ia2-g-odin","name":"slotm-ia2-g-odin-1.tail78f774.ts.net","tags":null,"user":"REDACTED-USER2","created":"2026-12-22T20:00:08Z","expires":"2027-06-20T20:00:08Z","keyExpiryDisabled":false,"nodeKey":"nodekey:NK14","machineKey":"mkey:MK7","connectedToControl":true}]
+H2 fresh machine: tailscale up --advertise-tags=tag:slotm-thor (browser) as thor: {"exit": 0}
+   log: control: Generating a new nodekey.
+   log: control: RegisterReq: onode= node=[NK15] fup=false nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=false; authURL=true
+   log: control: RegisterReq: onode= node=[NK15] fup=true nks=false
+   log: health(warnable=login-state): error: You are logged out. The last login error was: register request: http 410: auth path not found
+   log: Received error: register request: http 410: auth path not found
+   log: control: RegisterReq: onode= node=[NK15] fup=true nks=false
+   log: control: RegisterReq: got response; nodeKeyExpired=false, machineAuthorized=true; authURL=false
+   log: active login: slotm-ia2-h-x.tail78f774.ts.net
+H2 local                                                  : {"BackendState":"Running","id":"nWa9CNsM2r11CNTRL","nodeKey":"nodekey:NK15","host":"slotm-ia2-h-x","tags":["tag:slotm-thor"],"user":6278093419861119}
+H2 profiles                                               : ID Tailnet Account|d8b5 REDACTED-USER slotm-ia2-h-x.tail78f774.ts.net*
+H2 devices slotm-ia2-h-*                                  : [{"nodeId":"nWa9CNsM2r11CNTRL","hostname":"slotm-ia2-h-x","name":"slotm-ia2-h-x.tail78f774.ts.net","tags":["tag:slotm-thor"],"user":"REDACTED-USER2","created":"2026-12-22T20:00:16Z","expires":"2027-06-20T20:00:16Z","keyExpiryDisabled":true,"nodeKey":"nodekey:NK15","machineKey":"mkey:MK8","connectedToControl":true}]
+
+-- Expected from the auth-key rules (probe-Z, probe-AD, probe-AC): A new, B takeover, C new, D takeover, E takeover, F takeover, G new, H new. Recorded: all as expected except C.
+-- A2: thor's browser login on a machine holding only odin's untagged node made a new node for thor (nAmzbM1dTf, created 20:00:43). Odin's node stayed, offline, unchanged. The client now holds two profiles.
+-- B2: odin's browser login on odin's untagged node took it: same nodeId and created, new node key NK9, hostname set to the login's, expires renewed (19:58:05 + 180 d), keyExpiryDisabled stayed false. The client kept one profile (d1f0): the new login profile merged with the old one, which had the same node.
+-- C2: odin's browser login took thor's node tagged [tag:slotm-thor], a tag odin does not own: same nodeId and created, tags removed, user odin, expires "0001-01-01T00:00:00Z", keyExpiryDisabled true (kept from the tagged node). With an auth key this is a new node (probe-AD: a user not owning every tag gets a new node). Odin is the tailnet owner; this probe cannot tell (see probe-IB) whether the browser path ignores tag ownership or lets the owner/admin take any tagged node (thor is admin too; no member user was available).
+-- D2: thor's browser login took thor's node tagged [tag:slotm-thor] (thor owns the tag): same nodeId, tags removed, user thor, expires zero, keyExpiryDisabled true.
+-- E2: thor's browser login took the node odin's key tagged [tag:slotm-both] (thor co-owns the tag): same nodeId, tags removed, user thor, expires zero, keyExpiryDisabled true.
+-- C2, D2, E2: a browser login without --advertise-tags untags the node it takes; the API cannot untag (probe-AB). keyExpiryDisabled true and expires zero carry over from the tagged node.
+-- F2: odin's browser login with --advertise-tags=tag:server took odin's untagged node and tagged it: same nodeId and created, tags [tag:server], user odin (API "user" keeps the login user on a tagged node), keyExpiryDisabled true, but expires renewed to 2027-06-20T19:58:35Z, not zero.
+-- G2: thor's up --force-reauth from odin's profile (onode = NK7, odin's node) made a new node for thor (nJorALZNdd); odin's node stayed, offline. OldNodeKey did not select the node. The new node's MagicDNS name got "-1" (slotm-ia2-g-odin-1), the hostname stayed. The client kept one profile (ece6), its account switched to thor.
+-- H2: thor's browser login on a fresh machine with --advertise-tags=tag:slotm-thor made a tagged node: user thor, keyExpiryDisabled true, expires 2027-06-20T20:00:16Z (non-zero, as F2).
+-- Expiry: every freshly tagged node shows keyExpiryDisabled true with a non-zero expires, by key (C1, D1, E1) or by browser (F2, H2). A takeover of a tagged node gives expires "0001-01-01T00:00:00Z" (C2, D2, E2; probe-AC).
+-- Every browser login saw one "http 410: auth path not found" on a follow-up (fup=true) register request while it waited, then the next fup request returned machineAuthorized=true. E2 also had one connection reset. None changed the outcome.
+-- Not recorded: several candidates for one browser login (which one SaaS takes), a member user taking a tagged node it does not own, browser login onto an OAuth node.
+
+## cleanup: only what this probe made, by ID
+ device n51oqpX3m621CNTRL: DELETE -> 200
+ device n6dS8hRFvr11CNTRL: DELETE -> 200
+ device n6iqH7N5up11CNTRL: DELETE -> 200
+ device nAmzbM1dTf11CNTRL: DELETE -> 200
+ device nbZ764xgGF11CNTRL: DELETE -> 200
+ device nCshVJbRQD11CNTRL: DELETE -> 200
+ device niFum3dzq411CNTRL: DELETE -> 200
+ device nJorALZNdd11CNTRL: DELETE -> 200
+ device nTTZxrye6A11CNTRL: DELETE -> 200
+ device nWa9CNsM2r11CNTRL: DELETE -> 200
+ key k7jcYyiCi921CNTRL: DELETE -> 200
+ key k9UNpYzDKP11CNTRL: DELETE -> 200
+ key kgyugiRup621CNTRL: DELETE -> 200
+ key kMizpD5v1n11CNTRL: DELETE -> 200
+ key knaaHZGMV111CNTRL: DELETE -> 200
+ key kVpeTczKMj11CNTRL: DELETE -> 200
+ key kvtY8k2SJk11CNTRL: DELETE -> 200
+done 2026-12-22T20:01:03Z

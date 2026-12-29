@@ -60,6 +60,9 @@ const authCacheSSHReserve = 64
 // ErrUnsupportedPolicyMode is returned for invalid policy modes. Valid modes are "file" and "db".
 var ErrUnsupportedPolicyMode = errors.New("unsupported policy mode")
 
+// errNodeIDInUse is what [State.SetNextNodeIDForTesting] refuses with.
+var errNodeIDInUse = errors.New("node ID is in use")
+
 // ErrNodeNotFound is returned when a node cannot be found by its ID.
 var ErrNodeNotFound = errors.New("node not found")
 
@@ -356,6 +359,10 @@ type State struct {
 	// before the node enters the NodeStore; see
 	// [State.SetNodeInsertedHookForTesting].
 	nodeInserted func()
+
+	// nextNodeID, when not zero, is the ID of the next new node; see
+	// [State.SetNextNodeIDForTesting].
+	nextNodeID atomic.Uint64
 
 	// deviceApproval is node.device_approval, held apart from cfg so a test
 	// can change it under load; see [State.SetDeviceApprovalForTesting].
@@ -4537,6 +4544,8 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 			return nil, fmt.Errorf("deciding device approval: %w", err)
 		}
 
+		nodeToRegister.ID = types.NodeID(s.nextNodeID.Swap(0))
+
 		// Omit the AuthKey association: only auth_key_id is persisted here, the
 		// credential row is owned by the credential CRUD and must not be
 		// upserted from this node's (possibly stale) in-memory copy (#2862).
@@ -6056,6 +6065,18 @@ func (s *State) SetAuthRequestClaimedHookForTesting(fn func()) {
 // and before the node enters the NodeStore; nil removes it.
 func (s *State) SetNodeInsertedHookForTesting(fn func()) {
 	s.nodeInserted = fn
+}
+
+// SetNextNodeIDForTesting gives the next new node id, where the database only
+// counts up. Saving a node under an ID in use would replace that node.
+func (s *State) SetNextNodeIDForTesting(id types.NodeID) error {
+	if _, ok := s.GetNodeByID(id); ok {
+		return fmt.Errorf("%w: %d", errNodeIDInUse, id)
+	}
+
+	s.nextNodeID.Store(id.Uint64())
+
+	return nil
 }
 
 // UpdatePolicyManagerUsersForTest updates the policy manager's user cache.
