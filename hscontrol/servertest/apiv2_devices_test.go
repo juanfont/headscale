@@ -629,7 +629,7 @@ func TestNoChangePolicyWrite(t *testing.T) {
 	src := types.NodeID(desk.Netmap().SelfNode.ID())
 	//nolint:gosec // test node IDs are small
 	dst := types.NodeID(server.Netmap().SelfNode.ID())
-	srv.State().SetLastSSHAuth(src, dst)
+	srv.State().SetLastSSHAuthForTest(src, dst)
 
 	// Late frames from the joins settle first.
 	var frames, steady int
