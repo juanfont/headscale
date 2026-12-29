@@ -1,0 +1,24 @@
+name: Flake
+
+# Finds and builds every output of flake.nix that no cache holds, so a new check
+# needs no job here. Require `nix / result`. The integration suite covers arm,
+# and checks.cross compiles for macOS.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  nix:
+    uses: kradalby/kranix/.github/workflows/flake.yml@main
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    with:
+      systems: x86_64-linux

@@ -297,6 +297,7 @@ tool (
 	github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 	golang.org/x/tools/cmd/stress
 	golang.org/x/tools/cmd/stringer
+	tailscale.com/cmd/cloner
 	tailscale.com/cmd/tailscale
 	tailscale.com/cmd/viewer
 	tailscale.com/tstest/mts

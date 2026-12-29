@@ -3,7 +3,7 @@ name: Version Bump
 # Deliberately not a pull_request workflow. Running on the default branch is
 # what makes the gate cheap: a default-branch job's binary-cache writes are
 # readable by every later pull request job, so the nix checks run here are the
-# same derivations nix-checks.yml then gets as cache hits. See gc.yml for the
+# same derivations flake.yml then gets as cache hits. See gc.yml for the
 # scoping rule.
 #
 # The schedule only ever fires upstream: the job guard below falls through to

@@ -497,8 +497,8 @@ func main() {
 	versions, err := getCapabilityVersions(ctx)
 	if err != nil {
 		// Fatal, not a soft return: leaving the generated files untouched is
-		// indistinguishable from "no drift", so check-generated would pass on
-		// stale output and an automated bump could not tell the two apart.
+		// indistinguishable from "no drift", so an automated bump would keep
+		// stale output.
 		log.Fatalln("Error:", err)
 	}
 

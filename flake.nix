@@ -175,6 +175,34 @@
             ./CHANGELOG.md
           ];
         };
+        # One CI runner for what needs little beside the package, which each
+        # runner would otherwise build again.
+        together = pkgs.lib.mapAttrs (
+          _: d:
+          d
+          // {
+            meta = (d.meta or { }) // {
+              hestia.group = "package";
+            };
+          }
+        );
+        # The whole tree, for checks that read more than Go.
+        tree = pkgs.lib.cleanSource ./.;
+        # What each shell completes, in the dev shell and in the check.
+        completionShells = [
+          pkgs.bashInteractive
+          pkgs.bash-completion
+          # zsh -f still reads the global zshenv, which nixpkgs points at
+          # /etc/zshenv or, on NixOS, /etc/set-environment; this one has none.
+          (pkgs.zsh.overrideAttrs (o: {
+            configureFlags = map (
+              f: if pkgs.lib.hasPrefix "--enable-zshenv=" f then "--disable-zshenv" else f
+            ) o.configureFlags;
+          }))
+          pkgs.fish
+          pkgs.powershell
+        ];
+        BASH_COMPLETION_SH = "${pkgs.bash-completion}/share/bash-completion/bash_completion";
         # TestKitScripts checks the completion script of each shell it finds
         # and skips the others; go test hides a skip, so the log names them.
         kitShellsNote = ''
@@ -190,8 +218,7 @@
           # property tests — run by the servertest workflow instead) are dropped
           # from the test set but kept in source so cmd/hi and friends still
           # compile. Pure integration helper tests remain included.
-          # TestPostgres* needs a server (the SQLite equivalents still
-          # run). This check keeps CGO off; gorace below enables it for tests.
+          # This check keeps CGO off; gorace below enables it for tests.
           gotest = kn.goTest (
             common
             // {
@@ -199,10 +226,83 @@
                 "/integration$"
                 "/hscontrol/servertest"
               ];
-              goSkip = [ "TestPostgres" ];
-              testEnv = "export CGO_ENABLED=0\n" + kitShellsNote;
+              # The PostgreSQL tests skip without a server to start, and need
+              # its databases in UTF-8.
+              nativeCheckInputs = [ pkgs.postgresql ] ++ completionShells;
+              testEnv = "export CGO_ENABLED=0 LC_ALL=C.UTF-8\n";
             }
           );
+
+          # Every command line the docs, nix files and workflows name.
+          command-lines =
+            (kn.goTest (
+              common
+              // {
+                name = "headscale-command-lines";
+                testEnv = "export CGO_ENABLED=0\n";
+                testPackages = "./cmd/headscale/cli";
+                testFlags = [ "-run=^TestCommandLinesInTheTree$" ];
+              }
+            )).overrideAttrs
+              { src = tree; };
+
+          # `make generate` and the integration matrix leave no diff. Not
+          # capver: it asks GitHub for Tailscale's releases, so tools/bump
+          # keeps it.
+          generated =
+            (kn.goGenerate (
+              common
+              // {
+                name = "headscale-generated";
+                nativeCheckInputs = with pkgs; [
+                  gnumake
+                  mandoc
+                  python3Packages.mdformat
+                  python3Packages.mdformat-footnote
+                  python3Packages.mdformat-frontmatter
+                  python3Packages.mdformat-mkdocs
+                  ripgrep
+                  yq-go
+                ];
+                generateCommand = ''
+                  export CGO_ENABLED=0
+                  go run ./cmd/vendorhash check
+                  go generate $(go list ./... | grep -v /hscontrol/capver)
+                  (cd .github/workflows && go generate)
+                  make client
+                  mdformat --check docs/ref/configuration-options.md docs/ref/api/problems.md docs/ref/cli.md
+                  # No date: it would change on every run.
+                  lint=$(mandoc -T lint docs/ref/headscale.1 2>&1 | grep -v 'WARNING: missing date' || true)
+                  [ -z "$lint" ] || { echo "$lint"; exit 1; }
+                '';
+              }
+            )).overrideAttrs
+              { src = tree; };
+
+          # The release targets that no runner builds natively.
+          cross = headscale.overrideAttrs {
+            name = "headscale-cross";
+            doCheck = false;
+            buildPhase = ''
+              export CGO_ENABLED=0
+              for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 freebsd/amd64; do
+                echo "$target"
+                GOOS=''${target%/*} GOARCH=''${target#*/} go build -o "$TMPDIR/headscale" ./cmd/headscale
+              done
+            '';
+            installPhase = "touch $out";
+          };
+
+          # Tab in real shells against the built binary: the only test that
+          # sees cobra's scripts and the completion protocol together.
+          cli-shells = headscale.overrideAttrs (o: {
+            name = "headscale-cli-shells";
+            nativeBuildInputs = o.nativeBuildInputs ++ completionShells;
+            doCheck = false;
+            inherit BASH_COMPLETION_SH;
+            buildPhase = "bash cmd/headscale/cli/testdata/shells/run.sh";
+            installPhase = "touch $out";
+          });
 
           # -race needs cgo; release build and dev shell stay CGO-free.
           # Test hscontrol, cmdline (the parser, the command library, the table,
@@ -421,40 +521,29 @@
         # the real-shell Tab job, in a shell of its own so that the default
         # one does not carry PowerShell, fish and zsh.
         devShells.shells = pkgs.mkShell {
-          buildInputs = buildDeps ++ [
-            pkgs.bashInteractive
-            pkgs.bash-completion
-            # zsh -f still reads the global zshenv, which nixpkgs points at
-            # /etc/zshenv or, on NixOS, /etc/set-environment; this one has none.
-            (pkgs.zsh.overrideAttrs (o: {
-              configureFlags = map (
-                f: if pkgs.lib.hasPrefix "--enable-zshenv=" f then "--disable-zshenv" else f
-              ) o.configureFlags;
-            }))
-            pkgs.fish
-            pkgs.powershell
-          ];
+          buildInputs = buildDeps ++ completionShells;
 
           shellHook = ''
             export CGO_ENABLED=0
             # run.sh refuses to run without it.
-            export BASH_COMPLETION_SH=${pkgs.bash-completion}/share/bash-completion/bash_completion
+            export BASH_COMPLETION_SH=${BASH_COMPLETION_SH}
           '';
         };
 
         # `nix build`
-        packages = {
-          inherit headscale;
-          inherit headscale-docker;
-          default = headscale;
-        }
-        // pkgs.lib.optionalAttrs (system == "x86_64-linux") (
-          import ./nix/rewind {
-            inherit pkgs;
-            inherit (inputs) rewind;
-            inherit (devTools) go;
+        packages =
+          together {
+            inherit headscale;
+            inherit headscale-docker;
+            default = headscale;
           }
-        );
+          // pkgs.lib.optionalAttrs (system == "x86_64-linux") (
+            import ./nix/rewind {
+              inherit pkgs;
+              inherit (inputs) rewind;
+              inherit (devTools) go;
+            }
+          );
 
         # `nix run`
         apps.headscale = flake-utils.lib.mkApp {
@@ -479,7 +568,8 @@
         # tests need KVM.
         checks = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
           goChecks
-          // {
+          // together {
+            inherit (goChecks) build formatting;
             headscale = pkgs.testers.runNixOSTest (import ./nix/tests/headscale.nix self);
             headscale-checks = pkgs.testers.runNixOSTest (import ./nix/tests/checks.nix self);
             nixos-module = import ./nix/tests/module.nix self pkgs;
