@@ -93,6 +93,10 @@ zizmor, `golangci-lint --new-from-rev=HEAD~1`, vendor hash). Never skip them
 - `hscontrol/types/config_docs_generated.go`, `nix/options.generated.nix`,
   `docs/ref/configuration-options.md`, `docs/ref/config-example.yaml`:
   `go generate ./hscontrol/types/`.
+- `docs/ref/cli.md`, `docs/ref/headscale.1`,
+  `docs/ref/prometheus-rules.yaml` (edit `hscontrol/grafana/` instead):
+  `go generate ./cmd/headscale/cli/`. The Grafana dashboard is not
+  committed: users generate it.
 - `services.headscale.settings` options come only from
   `nix/options.generated.nix`. Never declare one in `nix/module.nix`; the
   module only sets values, below `lib.mkDefault`.

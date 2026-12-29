@@ -907,6 +907,8 @@ func TestImports(t *testing.T) {
 				!slices.Contains(
 					[]string{
 						`"github.com/juanfont/headscale/hscontrol/config"`,
+						// Builds a JSON model; imports nothing of the server.
+						`"github.com/juanfont/headscale/hscontrol/grafana"`,
 						`"github.com/juanfont/headscale/hscontrol/types"`,
 					},
 					imp.Path.Value,
@@ -1149,6 +1151,8 @@ Local commands:
   generate nixos-options   Print the NixOS options for services.headscale.settings
   generate cli-reference   Print the reference page of the command line
   generate man   Print the man page
+  generate grafana-dashboard   Print the Grafana dashboard for the metrics of this version
+  generate prometheus-rules   Print the Prometheus alert rules for the metrics of this version
   completion <shell>   Print the completion script of a shell
 
 Server commands:
@@ -1264,13 +1268,15 @@ func TestUntestedCredit(t *testing.T) {
 // dockerExempt are the commands that no test of the Docker integration
 // suite calls, each with why that is enough.
 var dockerExempt = map[string]string{
-	"serve":                  "every test starts it: the entrypoint hsic builds runs headscale serve",
-	"completion":             "local: prints a script; the real-shell and kit tests run it in each shell",
-	"check derp-map":         "local: the test config names no DERP map file; the real-shell and check tests run it",
-	"check extra-records":    "local: the test config names no extra records file; the real-shell and check tests run it",
-	"generate nixos-options": "local: prints the options of the config; the check of generated files runs it",
-	"generate cli-reference": "local: prints the reference page of the tree; the check of generated files runs it",
-	"generate man":           "local: prints the man page of the tree; the check of generated files runs it",
+	"serve":                      "every test starts it: the entrypoint hsic builds runs headscale serve",
+	"completion":                 "local: prints a script; the real-shell and kit tests run it in each shell",
+	"check derp-map":             "local: the test config names no DERP map file; the real-shell and check tests run it",
+	"check extra-records":        "local: the test config names no extra records file; the real-shell and check tests run it",
+	"generate nixos-options":     "local: prints the options of the config; the check of generated files runs it",
+	"generate cli-reference":     "local: prints the reference page of the tree; the check of generated files runs it",
+	"generate man":               "local: prints the man page of the tree; the check of generated files runs it",
+	"generate grafana-dashboard": "local: prints the dashboard of the metrics; generateCases runs it",
+	"generate prometheus-rules":  "local: prints the alert rules of the metrics; the check of generated files runs it",
 }
 
 // shellSplit cuts a shell line into its simple commands.

@@ -79,7 +79,7 @@ var (
 		Namespace: prometheusNamespace,
 		Name:      "nodestore_batch_size",
 		Help:      "Size of NodeStore write batches",
-		Buckets:   []float64{1, 2, 5, 10, 20, 50, 100},
+		Buckets:   []float64{1, 2, 5, 10, 20, 50, 100, 200, 500, 1000},
 	})
 	nodeStoreBatchDuration = promauto.NewHistogram(prometheus.HistogramOpts{
 		Namespace: prometheusNamespace,
@@ -384,9 +384,9 @@ func (s *NodeStore) UpdateNode(
 	timer := prometheus.NewTimer(nodeStoreOperationDuration.WithLabelValues("update"))
 	defer timer.ObserveDuration()
 
-	s.UpdateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn})
-
-	nodeStoreOperations.WithLabelValues("update").Inc()
+	if s.updateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn}, nil) {
+		nodeStoreOperations.WithLabelValues("update").Inc()
+	}
 
 	return s.GetNode(nodeID)
 }
@@ -403,9 +403,9 @@ func (s *NodeStore) UpdateNodeDiff(
 	defer timer.ObserveDuration()
 
 	pre := make(map[types.NodeID]types.NodeView, 1)
-	s.updateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn}, pre)
-
-	nodeStoreOperations.WithLabelValues("update").Inc()
+	if s.updateNodes(map[types.NodeID]UpdateNodeFunc{nodeID: updateFn}, pre) {
+		nodeStoreOperations.WithLabelValues("update").Inc()
+	}
 
 	after, ok := s.GetNode(nodeID)
 
@@ -420,24 +420,27 @@ func (s *NodeStore) UpdateNodeDiff(
 // would change the election outcome — e.g. the HA prober applying
 // concurrent probe-timeout results.
 func (s *NodeStore) UpdateNodes(updates map[types.NodeID]UpdateNodeFunc) {
-	s.updateNodes(updates, nil)
-}
+	if len(updates) == 0 {
+		return
+	}
 
-// updateNodes queues updates as one batch entry and waits for it, filling pre
-// when it is non-nil.
-func (s *NodeStore) updateNodes(
-	updates map[types.NodeID]UpdateNodeFunc,
-	pre map[types.NodeID]types.NodeView,
-) {
 	timer := prometheus.NewTimer(
 		nodeStoreOperationDuration.WithLabelValues("update_multi"),
 	)
 	defer timer.ObserveDuration()
 
-	if len(updates) == 0 {
-		return
+	if s.updateNodes(updates, nil) {
+		nodeStoreOperations.WithLabelValues("update_multi").Inc()
 	}
+}
 
+// updateNodes queues updates as one batch entry and waits for it, filling pre
+// when it is non-nil. It reports false when the store has stopped. Callers time
+// and count it, each write once.
+func (s *NodeStore) updateNodes(
+	updates map[types.NodeID]UpdateNodeFunc,
+	pre map[types.NodeID]types.NodeView,
+) bool {
 	w := work{
 		op:           updateMulti,
 		multiUpdates: updates,
@@ -452,13 +455,13 @@ func (s *NodeStore) updateNodes(
 	case <-s.stopped:
 		nodeStoreQueueDepth.Dec()
 
-		return
+		return false
 	}
 
 	<-w.result
 	nodeStoreQueueDepth.Dec()
 
-	nodeStoreOperations.WithLabelValues("update_multi").Inc()
+	return true
 }
 
 // DeleteNode removes a node from the store by its ID and returns its peers
@@ -1710,12 +1713,20 @@ func (s *NodeStore) PrimaryRoutesString() string {
 // filters to determine which nodes can see each other. Without rebuilding, the
 // peer map would use stale filter data until the next node add/delete.
 func (s *NodeStore) RebuildPeerMaps() {
+	timer := prometheus.NewTimer(
+		nodeStoreOperationDuration.WithLabelValues("rebuild_peer_maps"),
+	)
+	defer timer.ObserveDuration()
+
 	result := make(chan struct{})
 
 	w := work{
 		op:            rebuildPeerMaps,
 		rebuildResult: result,
 	}
+
+	nodeStoreQueueDepth.Inc()
+	defer nodeStoreQueueDepth.Dec()
 
 	select {
 	case s.writeQueue <- w:
@@ -1724,6 +1735,8 @@ func (s *NodeStore) RebuildPeerMaps() {
 	}
 
 	<-result
+
+	nodeStoreOperations.WithLabelValues("rebuild_peer_maps").Inc()
 }
 
 // ListNodesByUsers is [NodeStore.ListNodesByUser] for each of uids, from

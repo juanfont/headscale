@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/state"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/rs/zerolog/log"
@@ -65,6 +66,21 @@ func (h *Headscale) handleRegister(
 	req tailcfg.RegisterRequest,
 	machineKey key.MachinePublic,
 ) (*tailcfg.RegisterResponse, error) {
+	// A client without a key is a refresh only if its node exists, else
+	// a new login; register names the kind on the path it takes.
+	kind := "interactive"
+	resp, err := h.register(ctx, req, machineKey, &kind)
+	registerRequests.WithLabelValues(kind, registerResult(kind, resp, err)).Inc()
+
+	return resp, err
+}
+
+func (h *Headscale) register(
+	ctx context.Context,
+	req tailcfg.RegisterRequest,
+	machineKey key.MachinePublic,
+	kind *string,
+) (*tailcfg.RegisterResponse, error) {
 	// Every path below may store the client's expiry and send it to peers.
 	expiry, err := types.ValidateExpiry(req.Expiry)
 	if err != nil {
@@ -83,6 +99,8 @@ func (h *Headscale) handleRegister(
 	// Tailscale clients may send logout requests with BOTH a past expiry AND an auth key.
 	// A past expiry takes precedence - it's a logout regardless of other fields.
 	if !req.Expiry.IsZero() && req.Expiry.Before(time.Now()) {
+		*kind = "logout"
+
 		log.Debug().
 			Str("node.key", req.NodeKey.ShortString()).
 			Time("expiry", req.Expiry).
@@ -124,6 +142,8 @@ func (h *Headscale) handleRegister(
 		// We do not look up nodes by [key.MachinePublic] as it might belong to multiple
 		// nodes, separated by users and this path is handling expiring/logout paths.
 		if node, ok := h.state.GetNodeByNodeKey(req.NodeKey); ok {
+			*kind = "refresh"
+
 			// Refuse to act on a node looked up purely by NodeKey unless
 			// the Noise session's machine key matches the cached node.
 			// Without this check anyone holding a target's NodeKey could
@@ -167,6 +187,8 @@ func (h *Headscale) handleRegister(
 	// node has already started the registration process and we should wait for
 	// it to finish the original registration.
 	if req.Followup != "" {
+		*kind = "followup"
+
 		return h.waitForFollowup(
 			ctx,
 			req.Followup,
@@ -178,6 +200,8 @@ func (h *Headscale) handleRegister(
 	// logins as they can be done fully sync and we can respond to the node with
 	// the result as it is waiting.
 	if isAuthKey(req) {
+		*kind = "authkey"
+
 		resp, err := h.handleRegisterWithAuthKey(req, machineKey)
 		if err != nil {
 			// Preserve HTTPError types so they can be handled properly by the HTTP layer
@@ -197,6 +221,38 @@ func (h *Headscale) handleRegister(
 	}
 
 	return resp, nil
+}
+
+// registerKinds are the kinds of register request: a logout, a key
+// refresh of a known node, the wait for a login in the browser to finish,
+// an auth key, or the start of an interactive login (ok: a login URL was
+// handed out).
+var registerKinds = []string{"logout", "refresh", "followup", "authkey", "interactive"}
+
+// registerResults: "ok", "refused" for an answer the client caused (a 4xx
+// or a refusal in the response, such as a rejected or unfinished login), or
+// "error" for a failure of headscale.
+var registerResults = []string{"ok", "refused", "error"}
+
+func registerResult(kind string, resp *tailcfg.RegisterResponse, err error) string {
+	if err == nil {
+		// A follow-up answered with a login URL did not finish: it starts over.
+		restarted := kind == "followup" && resp != nil && resp.AuthURL != ""
+		// Expiry is what a logout asks for; else the node has to log in again.
+		expired := kind != "logout" && resp != nil && resp.NodeKeyExpired
+		if restarted || expired || resp != nil && resp.Error != "" {
+			return "refused"
+		}
+
+		return "ok"
+	}
+
+	httpErr, ok := errors.AsType[HTTPError](err)
+	if ok && httpErr.Code != 0 && httpErr.Code < http.StatusInternalServerError {
+		return "refused"
+	}
+
+	return "error"
 }
 
 // handleLogout checks if the [tailcfg.RegisterRequest] is a
@@ -579,8 +635,17 @@ func (h *Headscale) handleRegisterWithAuthKey(
 			}, nil
 		}
 
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, gorm.ErrRecordNotFound) ||
+			errors.Is(err, db.ErrPreAuthKeyFailedToParse) {
 			return nil, NewHTTPError(http.StatusUnauthorized, "invalid pre auth key", nil)
+		}
+
+		if errors.Is(err, state.ErrNodeKeyInUse) {
+			return nil, NewHTTPError(
+				http.StatusConflict,
+				state.ErrNodeKeyInUse.Error(),
+				nil,
+			)
 		}
 
 		if perr, ok := errors.AsType[types.PAKError](err); ok {

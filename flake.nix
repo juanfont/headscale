@@ -49,6 +49,18 @@
         testkit-peer = ./nix/testkit-peer.nix;
       };
 
+      # The alert rules file for one Prometheus scrape job, for
+      # services.prometheus.ruleFiles. Generated on the build platform.
+      lib.prometheusRules =
+        {
+          pkgs,
+          job ? "headscale",
+        }:
+        pkgs.runCommand "headscale.rules.yaml" { } ''
+          ${callApp pkgs.buildPackages}/bin/headscale generate prometheus-rules \
+            --job ${pkgs.lib.escapeShellArg job} > $out
+        '';
+
       # Builds with the consumer's nixpkgs; only Go comes from this flake.
       overlays.default = final: _: {
         headscale = callApp final;
@@ -171,6 +183,8 @@
             # The reference page and the man page, compared with the tree.
             ./docs/ref/cli.md
             ./docs/ref/headscale.1
+            # The alert rules, compared with the tree.
+            ./docs/ref/prometheus-rules.yaml
             # The heading MigrationGuide links to (TestMigrationGuideAnchor).
             ./CHANGELOG.md
           ];
@@ -447,6 +461,16 @@
           inherit headscale;
           inherit headscale-docker;
           default = headscale;
+
+          # The dashboard of this headscale's metrics, for Grafana's file
+          # provisioning: `${grafanaDashboards}/headscale.json`.
+          grafanaDashboards = pkgs.runCommand "headscale-grafana-dashboards" {
+            meta = {
+              description = "Grafana dashboard for headscale's Prometheus metrics";
+              homepage = "https://github.com/juanfont/headscale";
+              license = pkgs.lib.licenses.bsd3;
+            };
+          } "mkdir $out && ${headscale}/bin/headscale generate grafana-dashboard > $out/headscale.json";
         }
         // pkgs.lib.optionalAttrs (system == "x86_64-linux") (
           import ./nix/rewind {
@@ -485,6 +509,23 @@
             nixos-module = import ./nix/tests/module.nix self pkgs;
             inherit nixos-options;
             zizmor = zizmor-check;
+            # promtool runs the unit tests of the alert rules, one case at
+            # least per alert.
+            prometheus-rules =
+              pkgs.runCommand "headscale-prometheus-rules-test" { nativeBuildInputs = [ pkgs.prometheus.cli ]; }
+                ''
+                  cp ${self.lib.prometheusRules { inherit pkgs; }} rules.yaml
+                  cp ${./hscontrol/grafana/testdata/rules.test.yaml} rules.test.yaml
+                  promtool check rules rules.yaml
+                  promtool test rules rules.test.yaml
+                  for a in $(sed -n 's/^ *- alert: //p' rules.yaml); do
+                    grep -q "alertname: $a\$" rules.test.yaml || {
+                      echo "$a has no case in hscontrol/grafana/testdata/rules.test.yaml" >&2
+                      exit 1
+                    }
+                  done
+                  touch $out
+                '';
           }
         );
       }

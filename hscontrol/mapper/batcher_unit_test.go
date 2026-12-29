@@ -20,6 +20,7 @@ import (
 
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/puzpuzpuz/xsync/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -536,11 +537,11 @@ func TestPendingBacklogCollapsesToCurrentState(t *testing.T) {
 	nc.collapsePendingToFull(
 		[]change.Change{change.PingNode(id, &tailcfg.PingRequest{URL: "https://new"})},
 	)
-	nc.prependPending(pending...)
+	nc.finishBundle(time.Now(), pending...)
 	pending = nc.drainPending()
 	require.Len(t, pending, 5)
 	require.True(t, pending[0].IsFull())
-	nc.prependPending(pending...)
+	nc.finishBundle(time.Now(), pending...)
 	b.processBatchedChanges()
 	require.Eventually(
 		t,
@@ -609,6 +610,9 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 	}
 
 	b.AddWork(change.PingNode(otherID, &tailcfg.PingRequest{URL: "https://other"}))
+
+	queued := nc.waitingSince()
+	require.False(t, queued.IsZero())
 	b.processBatchedChanges()
 
 	// Requeuing at the first blocked change costs one send window; waiting on
@@ -634,6 +638,8 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 	)
 	<-slow
 
+	delays, waited := exported(t, updateDelayName)
+
 	for i := range 9 {
 		// Drain slower than the old send timeout, including between retries.
 		<-time.After(70 * time.Millisecond)
@@ -647,6 +653,31 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 		require.Equal(t, 2, nc.getActiveConnectionCount())
 
 		resp := expectReceive(t, slow, "every queued change must reach the slow session")
+		if i < 8 {
+			require.True(
+				t,
+				queued.Equal(nc.waitingSince()),
+				"a partly delivered bundle keeps its start",
+			)
+			require.GreaterOrEqual(
+				t,
+				oldestWaiting(b, queued.Add(time.Minute)),
+				time.Minute,
+			)
+
+			_, oldest := exported(t, "headscale_node_update_oldest_waiting_seconds")
+			require.InDelta(
+				t,
+				time.Since(queued).Seconds(),
+				oldest,
+				1,
+				"the gauge reads this batcher",
+			)
+
+			n, _ := exported(t, updateDelayName)
+			require.Equal(t, delays, n, "a partly delivered bundle is no update yet")
+		}
+
 		if i == 0 {
 			require.Equal(t, []tailcfg.NodeID{999}, resp.PeersRemoved)
 		} else {
@@ -655,8 +686,19 @@ func TestBatcherSlowConsumerRetriesInOrder(t *testing.T) {
 		}
 	}
 
+	n, sum := exported(t, updateDelayName)
+	require.Equal(t, delays+1, n, "the whole bundle is one update")
+	require.GreaterOrEqual(
+		t,
+		sum-waited,
+		(9 * 70 * time.Millisecond).Seconds(),
+		"its delay counts from the first change queued",
+	)
+
 	_, tracked = nc.lastSentPeers.Load(999)
 	require.False(t, tracked, "delivered removal must update peer tracking")
+	require.True(t, nc.waitingSince().IsZero(), "nothing waits once all is delivered")
+	require.Zero(t, oldestWaiting(b, time.Now()))
 	require.Empty(t, nc.drainPending())
 	require.Zero(t, b.workErrors.Load())
 }
@@ -844,7 +886,10 @@ func TestPendingFullAbsorbsRetriedPingPrefix(t *testing.T) {
 	nc.collapsePendingToFull(
 		[]change.Change{change.PingNode(1, &tailcfg.PingRequest{URL: "https://new"})},
 	)
-	nc.prependPending(change.PingNode(1, &tailcfg.PingRequest{URL: "https://old"}))
+	nc.finishBundle(
+		time.Now(),
+		change.PingNode(1, &tailcfg.PingRequest{URL: "https://old"}),
+	)
 	nc.appendPending(change.NodeOnline(2))
 
 	pending := nc.drainPending()
@@ -2168,4 +2213,160 @@ func TestEmptyMapResponse(t *testing.T) {
 			assert.Equal(t, tt.want, emptyMapResponse(&tt.resp))
 		})
 	}
+}
+
+// The update delay clock starts at the oldest change not yet delivered,
+// pending or in flight: it never restarts while that change waits.
+func TestWaitingSinceIsOldestUndelivered(t *testing.T) {
+	nc := newMultiChannelNodeConn(1, nil)
+	nc.addConnection(makeConnectionEntry("c", make(chan *tailcfg.MapResponse, 1)))
+
+	ping := change.PingNode(1, &tailcfg.PingRequest{URL: "https://x"})
+
+	require.True(t, nc.waitingSince().IsZero(), "nothing waits")
+
+	nc.appendPending(ping)
+
+	queued := nc.waitingSince()
+	require.False(t, queued.IsZero())
+
+	p, since := nc.takePending()
+	require.Len(t, p, 1)
+	require.Equal(t, queued, since)
+	require.Equal(t, queued, nc.waitingSince(), "in flight, it still waits")
+
+	nc.appendPending(ping)
+	require.Equal(t, queued, nc.waitingSince(), "a newer change does not hide it")
+
+	nc.finishBundle(since, p...)
+	require.Equal(t, queued, nc.waitingSince(), "a retry keeps its start")
+
+	_, since = nc.takePending()
+	require.Equal(t, queued, since)
+	nc.finishBundle(since)
+	require.True(t, nc.waitingSince().IsZero(), "delivered, nothing waits")
+}
+
+// A bundle is one update when any of it reached the node, whichever attempt
+// that was, and none when it rendered nothing for the node.
+func TestUpdateDelayCountsDeliveredBundles(t *testing.T) {
+	testData, cleanup := setupBatcherWithTestData(t, NewBatcherAndMapper, 1, 2, 10)
+	defer cleanup()
+
+	b := NewBatcher(time.Hour, 1, testData.Batcher.mapper)
+
+	b.Start()
+	defer b.Close()
+
+	id := testData.Nodes[0].n.ID
+	nc := newMultiChannelNodeConn(id, b.mapper)
+	ch := make(chan *tailcfg.MapResponse, 10)
+	nc.addConnection(makeConnectionEntry("c", ch))
+	b.nodes.Store(id, nc)
+
+	// A patch for a peer the node cannot see renders nothing.
+	nothing := change.NodeOnline(999)
+	ping := change.PingNode(id, &tailcfg.PingRequest{URL: "https://x"})
+
+	process := func(changes ...change.Change) {
+		t.Helper()
+
+		if len(changes) > 0 {
+			nc.appendPending(changes...)
+		}
+
+		b.processBatchedChanges()
+		require.Eventually(
+			t,
+			func() bool { return !nc.inFlight.Load() },
+			time.Second,
+			time.Millisecond,
+		)
+	}
+
+	n0, _ := exported(t, updateDelayName)
+
+	process(nothing)
+
+	n, _ := exported(t, updateDelayName)
+	require.Equal(t, n0, n, "nothing reached the node")
+
+	process(ping, nothing)
+
+	n, _ = exported(t, updateDelayName)
+	require.Equal(t, n0+1, n, "the ping did")
+
+	// An older stream uses up the send budget, so what follows the ping is
+	// retried; the retry renders nothing.
+	stuck := make(chan *tailcfg.MapResponse, 1)
+	stuck <- testMapResponse()
+
+	nc.mutex.Lock()
+	nc.connections = append(
+		[]*connectionEntry{makeConnectionEntry("stuck", stuck)},
+		nc.connections...,
+	)
+	nc.mutex.Unlock()
+
+	_, sum := exported(t, updateDelayName)
+	_, taken := exported(t, deliveredName)
+
+	process(ping, nothing)
+	require.False(t, nc.waitingSince().IsZero(), "the rest is retried")
+
+	_, progress := exported(t, deliveredName)
+	require.InDelta(t, taken+1, progress, 0, "a part that arrived is progress")
+
+	n, _ = exported(t, updateDelayName)
+	require.Equal(t, n0+1, n, "no update while a part waits")
+
+	const wait = 500 * time.Millisecond
+	<-time.After(wait)
+	process()
+
+	n, after := exported(t, updateDelayName)
+	require.Equal(t, n0+2, n, "the first attempt reached the node")
+	require.Less(t, after-sum, wait.Seconds(), "and stopped the clock")
+
+	_, progress = exported(t, deliveredName)
+	require.InDelta(t, taken+1, progress, 0, "the retry rendered nothing")
+
+	// A delivery of a bundle whose retry was dropped is not this bundle's.
+	nc.lastDelivery.Store(1)
+	process(nothing)
+
+	n, _ = exported(t, updateDelayName)
+	require.Equal(t, n0+2, n)
+	require.Zero(t, b.workErrors.Load())
+}
+
+const (
+	updateDelayName = "headscale_node_update_delay_seconds"
+	deliveredName   = "headscale_mapresponse_delivered_total"
+)
+
+// exported is the sample count and sum of a histogram as a scrape sees it,
+// or 0 and the value of a gauge or counter.
+func exported(t *testing.T, name string) (uint64, float64) {
+	t.Helper()
+
+	families, err := prometheus.DefaultGatherer.Gather()
+	require.NoError(t, err)
+
+	for _, f := range families {
+		if f.GetName() != name {
+			continue
+		}
+
+		m := f.GetMetric()[0]
+		if h := m.GetHistogram(); h != nil {
+			return h.GetSampleCount(), h.GetSampleSum()
+		}
+
+		return 0, m.GetGauge().GetValue() + m.GetCounter().GetValue()
+	}
+
+	t.Fatalf("%s is not exported", name)
+
+	return 0, 0
 }

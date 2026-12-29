@@ -122,3 +122,62 @@ paths, including statsviz. `/metrics` accepts any Host.
     ```
 
     Access the debug interface on your device by opening `http://<IP_OF_HEADSCALE>:9090/debug/` in your web browser.
+
+### Grafana dashboard
+
+Headscale makes a [Grafana](https://grafana.com) dashboard for its metrics. The top answers two questions: what do
+users feel (how fast changes reach nodes, whether logins and the API work), and how much headroom is left (CPU, memory,
+file descriptors, the time a write takes). Below it, the capacity row shows what each connected node costs, to size the server.
+The rows further down are for finding why: map updates, sessions, HTTP, the node store, the process, the Go runtime and
+the host, from [node_exporter](https://github.com/prometheus/node_exporter).
+
+Metrics change between versions, so the dashboard comes from the `headscale` you run. There is no file to download:
+
+```console
+headscale generate grafana-dashboard > headscale.json
+```
+
+Put this command in the script that upgrades Headscale, so the dashboard follows every upgrade. It needs no server and
+no configuration.
+
+Import the file in Grafana (Dashboards → New → Import), or put it in a directory that Grafana provisions dashboards
+from. It is in Grafana's classic JSON model.
+Select the Prometheus data source, the job and the Headscale server at the top; with several servers in one Prometheus,
+switch between them there. Each panel's info icon says what it shows and what to do when it looks wrong.
+
+With Nix, the flake has the file as `packages.<system>.grafanaDashboards`:
+
+```nix
+services.grafana.provision.dashboards.settings.providers = [
+  { options.path = inputs.headscale.packages.${pkgs.stdenv.hostPlatform.system}.grafanaDashboards; }
+];
+```
+
+### Prometheus alert rules
+
+Headscale also makes the alert rules that go with the dashboard. Most rules name the panel that charts what they watch.
+The dashboard's Alerts panel shows the rules that fire. Give the scrape job of your Headscale servers:
+
+```console
+headscale generate prometheus-rules --job headscale > headscale.rules.yaml
+```
+
+Scrape at least every two minutes: the rules need several samples to count errors.
+
+`HeadscaleMissing` fires when the job has no target, or a target is up without the metrics of this version. When only one of several servers leaves the job, as with
+service discovery, no rule can tell whether you removed it on purpose. `HeadscaleUnhealthy` needs something that probes
+`/health`, such as a load balancer, and waits at least two seconds for the answer.
+
+When no node gets changes, `HeadscaleUpdatesStalled` (critical) and `HeadscaleNodeWaiting` (warning) fire together. To
+get one message, let Alertmanager
+[inhibit](https://prometheus.io/docs/alerting/latest/configuration/#inhibition-related-settings) the warning while the
+critical alert fires for the same `job` and `instance`.
+
+Load the file with `rule_files` in the Prometheus configuration. The rules for the job `headscale` are also
+[here](prometheus-rules.yaml). With Nix, the flake makes the file for a job:
+
+```nix
+services.prometheus.ruleFiles = [
+  (inputs.headscale.lib.prometheusRules { inherit pkgs; job = "headscale"; })
+];
+```

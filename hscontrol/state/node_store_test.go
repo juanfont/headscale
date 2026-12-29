@@ -19,6 +19,7 @@ import (
 	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"pgregory.net/rapid"
@@ -3644,4 +3645,207 @@ func TestIndexDoesNotPinOldSnapshot(t *testing.T) {
 
 		return old.Value() == nil
 	}, 5*time.Second, 10*time.Millisecond)
+}
+
+// The mean write time counts every queued write once, whichever method
+// queued it.
+func TestNodeStoreTimesEachWriteOnce(t *testing.T) {
+	store := NewNodeStore(nil, allowAllPeersFunc, 1, TestBatchTimeout)
+
+	store.Start()
+	defer store.Stop()
+
+	writes := func() float64 {
+		return sumMetric(
+			t,
+			"headscale_nodestore_operation_duration_seconds",
+			func(op string) bool {
+				return !strings.HasPrefix(op, "get") && !strings.HasPrefix(op, "list")
+			},
+		)
+	}
+
+	rename := func(n *types.Node) { n.Hostname = "renamed" }
+
+	for _, tt := range []struct {
+		name  string
+		write func()
+		want  float64
+	}{
+		{
+			name:  "PutNode",
+			write: func() { store.PutNode(types.Node{ID: 1}) },
+			want:  1,
+		},
+		{
+			name:  "UpdateNode",
+			write: func() { store.UpdateNode(1, rename) },
+			want:  1,
+		},
+		{
+			name:  "UpdateNodeDiff",
+			write: func() { store.UpdateNodeDiff(1, rename) },
+			want:  1,
+		},
+		{
+			name:  "UpdateNodes",
+			write: func() { store.UpdateNodes(map[types.NodeID]UpdateNodeFunc{1: rename}) },
+			want:  1,
+		},
+		{
+			name:  "UpdateNodes of none",
+			write: func() { store.UpdateNodes(nil) },
+		},
+		{
+			name:  "RebuildPeerMaps",
+			write: store.RebuildPeerMaps,
+			want:  1,
+		},
+	} {
+		before := writes()
+
+		tt.write()
+		require.InDelta(t, tt.want, writes()-before, 0, tt.name)
+	}
+}
+
+// A policy change that hangs in the rebuild may be the only queued write, so
+// HeadscaleWritesStuck has only this to see it by.
+func TestNodeStoreRebuildCountsAsQueued(t *testing.T) {
+	building, release := make(chan struct{}), make(chan struct{})
+
+	var hold atomic.Bool
+
+	store := NewNodeStore(
+		nil,
+		func(nodes []types.NodeView) map[types.NodeID][]types.NodeID {
+			if hold.Load() {
+				building <- struct{}{}
+
+				<-release
+			}
+
+			return allowAllPeersFunc(nodes)
+		},
+		1,
+		TestBatchTimeout,
+	)
+
+	store.Start()
+	defer store.Stop()
+
+	depth := func() float64 {
+		return sumMetric(t, "headscale_nodestore_queue_depth", nil)
+	}
+	before := depth()
+	done := make(chan struct{})
+
+	hold.Store(true)
+
+	go func() {
+		store.RebuildPeerMaps()
+		close(done)
+	}()
+
+	<-building
+	require.InDelta(t, 1, depth()-before, 0)
+
+	hold.Store(false)
+	close(release)
+	<-done
+	require.InDelta(t, before, depth(), 0)
+}
+
+// A store that has stopped applies nothing, so it counts nothing as applied.
+func TestNodeStoreCountsAppliedUpdates(t *testing.T) {
+	store := NewNodeStore(
+		types.Nodes{{ID: 1}},
+		allowAllPeersFunc,
+		1,
+		TestBatchTimeout,
+	)
+
+	applied := func(label string) float64 {
+		return sumMetric(
+			t,
+			"headscale_nodestore_operations_total",
+			func(op string) bool { return op == label },
+		)
+	}
+
+	ran := 0
+	run := func(*types.Node) { ran++ }
+
+	check := func(want int) {
+		t.Helper()
+
+		multi := applied("update_multi")
+
+		for _, tt := range []struct {
+			label  string
+			update func()
+		}{
+			{
+				label:  "update",
+				update: func() { store.UpdateNode(1, run) },
+			},
+			{
+				label:  "update",
+				update: func() { store.UpdateNodeDiff(1, run) },
+			},
+			{
+				label: "update_multi",
+				update: func() {
+					store.UpdateNodes(map[types.NodeID]UpdateNodeFunc{1: run})
+				},
+			},
+		} {
+			before := applied(tt.label)
+			ran = 0
+
+			tt.update()
+			require.Equal(t, want, ran)
+			require.InDelta(t, want, applied(tt.label)-before, 0, tt.label)
+		}
+
+		require.InDelta(
+			t,
+			want,
+			applied("update_multi")-multi,
+			0,
+			"single updates are not multi",
+		)
+	}
+
+	store.Start()
+	check(1)
+
+	store.Stop()
+	check(0)
+}
+
+// sumMetric adds the series of a metric as a scrape sees them, a histogram by
+// its sample count, for the operations op accepts, or all when it is nil.
+func sumMetric(t *testing.T, name string, op func(string) bool) float64 {
+	t.Helper()
+
+	families, err := prometheus.DefaultGatherer.Gather()
+	require.NoError(t, err)
+
+	var sum float64
+
+	for _, f := range families {
+		if f.GetName() != name {
+			continue
+		}
+
+		for _, m := range f.GetMetric() {
+			if op == nil || op(m.GetLabel()[0].GetValue()) {
+				sum += m.GetCounter().GetValue() + m.GetGauge().GetValue() +
+					float64(m.GetHistogram().GetSampleCount())
+			}
+		}
+	}
+
+	return sum
 }

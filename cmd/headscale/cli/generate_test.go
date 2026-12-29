@@ -2,11 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/juanfont/headscale/hscontrol/config"
+	"github.com/juanfont/headscale/hscontrol/grafana"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/stretchr/testify/require"
 )
@@ -209,6 +211,46 @@ var generateCases = []cliCase{
 		name: "man is the committed page",
 		args: "generate man",
 		want: committed("../../../docs/ref/headscale.1"),
+	},
+	{
+		name: "grafana-dashboard is a dashboard",
+		args: "generate grafana-dashboard",
+		want: func(tb testing.TB, _ *fixture, r result) string {
+			tb.Helper()
+
+			var d struct {
+				UID    string            `json:"uid"`
+				Panels []json.RawMessage `json:"panels"`
+			}
+
+			require.NoError(tb, json.Unmarshal([]byte(r.stdout), &d))
+			require.Equal(tb, grafana.UID, d.UID)
+			require.NotEmpty(tb, d.Panels)
+
+			return r.stdout
+		},
+	},
+	{
+		name: "prometheus-rules is the committed rule file",
+		args: "generate prometheus-rules",
+		want: committed("../../../docs/ref/prometheus-rules.yaml"),
+	},
+	{
+		name: "prometheus-rules --job selects that job",
+		args: "generate prometheus-rules --job hs-prod",
+		want: func(tb testing.TB, _ *fixture, r result) string {
+			tb.Helper()
+			require.Contains(tb, r.stdout, `up{job="hs-prod"}`)
+			require.NotContains(tb, r.stdout, `job="headscale"`)
+
+			return r.stdout
+		},
+	},
+	{
+		name:   "prometheus-rules needs a job",
+		args:   "generate prometheus-rules --job=",
+		code:   1,
+		stderr: "Error: --job must not be empty: the rules would select no series and never fire.\n",
 	},
 
 	{

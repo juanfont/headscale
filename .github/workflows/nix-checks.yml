@@ -41,6 +41,17 @@ jobs:
       - name: gotest
         run: nix build -L .#checks.x86_64-linux.gotest
 
+  prometheus-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: NixOS/nix-installer-action@v1.1.1
+      - uses: Mic92/hestia@v3.1.0
+      - name: prometheus-rules
+        run: nix build -L .#checks.x86_64-linux.prometheus-rules
+
   gorace:
     runs-on: ubuntu-latest
     timeout-minutes: 30
