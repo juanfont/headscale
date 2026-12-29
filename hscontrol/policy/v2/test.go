@@ -394,7 +394,7 @@ func (pm *PolicyManager) RunTests() error {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
 
-	results := runPolicyTests(pm.resolvedPol, pm.filter, pm.users, pm.nodes)
+	results := runPolicyTests(pm.resolvedPol, pm.filter, pm.users, pm.members)
 
 	return wrapTestResult(errPolicyTestsFailed, results.AllPassed, results)
 }

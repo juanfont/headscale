@@ -659,6 +659,11 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 		return nil, fmt.Errorf("initializing policy manager: %w", err)
 	}
 
+	err = polMan.RequireApproval()
+	if err != nil {
+		return nil, fmt.Errorf("initializing policy manager: %w", err)
+	}
+
 	batchSize := cmp.Or(cfg.Tuning.NodeStoreBatchSize, defaults.NodeStoreBatchSize)
 
 	batchTimeout := cmp.Or(

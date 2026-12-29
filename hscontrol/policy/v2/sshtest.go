@@ -229,7 +229,7 @@ func (pm *PolicyManager) RunSSHTests() error {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
 
-	results := runSSHPolicyTests(pm.resolvedPol, pm.users, pm.nodes)
+	results := runSSHPolicyTests(pm.resolvedPol, pm.users, pm.members)
 
 	return wrapTestResult(errSSHPolicyTestsFailed, results.AllPassed, results)
 }
