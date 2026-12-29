@@ -5283,7 +5283,7 @@ func pakReregister(
 // and the tailscale client's OAuth authkey flow always does it. Other
 // requested tags replace the key's when a tagged key's tags own each one,
 // or a user's key's user owns it directly, as on Tailscale SaaS; otherwise
-// they are refused, ahead of the key's own error, so new nodes and
+// they are refused, after the key's own error, so new nodes and
 // re-registrations are held to the same rule.
 func (s *State) requestedTagsForPreAuthKey(
 	hostinfo *tailcfg.Hostinfo,
