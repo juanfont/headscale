@@ -579,7 +579,10 @@ func (h *Headscale) handleRegisterWithAuthKey(
 			}, nil
 		}
 
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		// A key deleted after it was read fails the node's foreign key: it is
+		// as gone as one never found.
+		if errors.Is(err, gorm.ErrRecordNotFound) ||
+			errors.Is(err, gorm.ErrForeignKeyViolated) {
 			return nil, NewHTTPError(http.StatusUnauthorized, "invalid pre auth key", nil)
 		}
 

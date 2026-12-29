@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -108,8 +109,21 @@ func authenticateCredential(
 
 	// Session lets the legacy reload below reuse the preloads.
 	query = query.Session(&gorm.Session{})
+	find := func(cred *types.Credential, where ...any) error {
+		err := query.First(cred, where...).Error
 
-	err := query.First(&cred, "kind = ? AND identifier = ?", kind, identifier).Error
+		// The user went between the read of the credential and its preload:
+		// read again, as the deletion may have taken the credential too.
+		if err == nil && cred.UserID != nil && cred.User == nil &&
+			slices.Contains(preloads, "User") {
+			*cred = types.Credential{}
+			err = query.First(cred, where...).Error
+		}
+
+		return err
+	}
+
+	err := find(&cred, "kind = ? AND identifier = ?", kind, identifier)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, notFound
 	}
@@ -146,7 +160,7 @@ func authenticateCredential(
 		// Validity may change while legacy verification waits for a slot.
 		var current types.Credential
 
-		err = query.First(&current, "id = ?", cred.ID).Error
+		err = find(&current, "id = ?", cred.ID)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, notFound
 		}
