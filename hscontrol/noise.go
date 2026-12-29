@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -845,6 +846,8 @@ func (ns *noiseServer) PollNetMapHandler(
 		return
 	}
 
+	dropNUL(mapRequest.Hostinfo)
+
 	// Reject unsupported versions
 	if rejectUnsupported(writer, mapRequest.Version, ns.machineKey, mapRequest.NodeKey) {
 		return
@@ -1100,6 +1103,8 @@ func (ns *noiseServer) RegistrationHandler(
 	var registerRequest tailcfg.RegisterRequest
 
 	decodeErr := json.NewDecoder(req.Body).Decode(&registerRequest)
+	dropNUL(registerRequest.Hostinfo)
+
 	if decodeErr == nil {
 		if registerRequest.Followup != "" {
 			// Keep only fields used by logout checks or a refreshed registration.
@@ -1351,4 +1356,11 @@ func (c *trackedConn) Close() error {
 	c.tunnels.mu.Unlock()
 
 	return c.Conn.Close()
+}
+
+// PostgreSQL refuses NUL in text, and a refused row stops every later write of the node.
+func dropNUL(hi *tailcfg.Hostinfo) {
+	if hi != nil {
+		hi.Hostname = strings.ReplaceAll(hi.Hostname, "\x00", "")
+	}
 }
