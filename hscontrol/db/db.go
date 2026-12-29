@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"database/sql"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -236,6 +237,11 @@ func newHeadscaleDatabase(
 		if err := squibble.Validate(ctx, conn, dbSchema, &opts); err != nil {
 			return nil, fmt.Errorf("validating schema: %w", err)
 		}
+	}
+
+	err = boundTransactions(dbConn)
+	if err != nil {
+		return nil, err
 	}
 
 	db := HSDatabase{
@@ -1144,10 +1150,19 @@ func openDB(cfg types.DatabaseConfig, sqlitePath string) (*gorm.DB, error) {
 
 		pg.Pass = types.Secret(pass)
 
-		db, err := gorm.Open(postgres.Open(pg.DSN()), &gorm.Config{
-			Logger:         dbLogger,
-			TranslateError: true,
-		})
+		conns, err := newPGConns(pg.DSN())
+		if err != nil {
+			return nil, err
+		}
+
+		db, err := gorm.Open(
+			postgres.New(postgres.Config{Conn: sql.OpenDB(conns)}),
+			&gorm.Config{
+				Logger:         dbLogger,
+				TranslateError: true,
+				Plugins:        map[string]gorm.Plugin{conns.Name(): conns},
+			},
+		)
 		if err != nil {
 			return nil, err
 		}

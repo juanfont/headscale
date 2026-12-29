@@ -1236,6 +1236,7 @@ Every option below is under `services.headscale`.
 #### Database
 
 - A PostgreSQL password, host, user or database name with spaces, quotes or other reserved characters no longer breaks the database connection. [#3477](https://github.com/juanfont/headscale/pull/3477)
+- When the network to PostgreSQL is cut, Headscale works again after some seconds. Before, one cut connection could stop all logins and policy writes for many minutes. Values of `idle_in_transaction_session_timeout` and `lock_timeout` that the database administrator set are kept. [#3954](https://github.com/juanfont/headscale/pull/3954)
 
 #### Policy
 
