@@ -459,8 +459,8 @@ type azureDNS struct {
 	azure.Provider
 }
 
-// validate rejects a partial service principal: any one of its settings
-// selects it over an identity, and it fails without the others.
+// validate rejects a partial service principal, that is only some of following
+// three fields are set: tenant id, client id, client secret.
 func (p *azureDNS) validate(map[string]bool) error {
 	set := p.TenantId != ""
 	if set != (p.ClientId != "") || set != (p.ClientSecret != "") {
