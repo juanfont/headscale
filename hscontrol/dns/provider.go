@@ -17,6 +17,7 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	gigahost "github.com/kradalby/libdns-gigahost"
 	"github.com/libdns/acmedns"
+	"github.com/libdns/azure"
 	"github.com/libdns/cloudflare"
 	"github.com/libdns/digitalocean"
 	"github.com/libdns/googleclouddns"
@@ -67,6 +68,12 @@ var providers = map[string]struct {
 	// validate checks the accounts.
 	"acmedns": {
 		build: func() Provider { return &acmeDNS{served: make(map[string][2]acmeDNSValue)} },
+	},
+	// validate checks the service principal, which is optional: without one
+	// the provider uses the workload or managed identity.
+	"azure": {
+		build:    func() Provider { return new(azureDNS) },
+		required: []string{"subscription_id", "resource_group_name"},
 	},
 	// api_token authenticates writes; zone_token only zone lookups.
 	"cloudflare": {
@@ -136,6 +143,10 @@ var (
 	errAcmeDNSOneAccount = errors.New(
 		"acme-dns with one account answers every name's challenge from one record; " +
 			"node certificates need a registration per name under config",
+	)
+	errAzurePrincipal = errors.New(
+		"a service principal needs tenant_id, client_id and client_secret; " +
+			"leave all three unset to use a workload or managed identity",
 	)
 	errAcmeDNSShared = errors.New("acme-dns registration mapped to more than one name")
 	errNotJSON       = errors.New("file is not JSON")
@@ -441,6 +452,22 @@ func jsonFields(provider Provider) map[string]reflect.Kind {
 	}
 
 	return fields
+}
+
+// azureDNS is the Azure DNS provider.
+type azureDNS struct {
+	azure.Provider
+}
+
+// validate rejects a partial service principal: any one of its settings
+// selects it over an identity, and it fails without the others.
+func (p *azureDNS) validate(map[string]bool) error {
+	set := p.TenantId != ""
+	if set != (p.ClientId != "") || set != (p.ClientSecret != "") {
+		return errAzurePrincipal
+	}
+
+	return nil
 }
 
 // acmeDNSSpacing separates updates to a registration. acme-dns stamps an

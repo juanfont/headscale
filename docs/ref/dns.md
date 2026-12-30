@@ -50,6 +50,42 @@ dns:
 Do not prefix the credential path with `file:`: Headscale resolves `file:` values to their contents, while this
 provider expects a filename. Keep credentials out of the configuration file and version control.
 
+### Azure DNS
+
+The `azure` provider uses a public DNS zone in the resource group `resource_group_name` of the subscription
+`subscription_id`:
+
+```yaml
+dns:
+  challenge:
+    provider:
+      name: azure
+      subscription_id: 00000000-0000-0000-0000-000000000000
+      resource_group_name: dns-rg
+```
+
+The zone must match `dns.certificates.zone`, which defaults to `dns.base_domain`.
+
+With only these settings, the provider signs in with the
+[workload identity](https://learn.microsoft.com/en-us/azure/aks/workload-identity-overview) that AKS sets up for a
+pod, or else with the system-assigned managed identity of the machine. Outside Azure, use a service principal and set
+all three of its settings:
+
+```yaml
+dns:
+  challenge:
+    provider:
+      name: azure
+      subscription_id: 00000000-0000-0000-0000-000000000000
+      resource_group_name: dns-rg
+      tenant_id: 00000000-0000-0000-0000-000000000000
+      client_id: 00000000-0000-0000-0000-000000000000
+      client_secret: "file:/run/secrets/azure-client-secret"
+```
+
+Give the identity or the service principal the _DNS Zone Contributor_ role on the certificate zone only, not on the
+resource group or the subscription.
+
 ### OVH
 
 The `ovh` provider writes challenge records through the OVH API, then refreshes the zone so that they are published.
