@@ -85,6 +85,17 @@ func TestSettingNames(t *testing.T) {
 		[]string{"api_key", "api_secret_key"},
 		SettingNames("porkbun"),
 	)
+	assert.Equal(
+		t,
+		[]string{
+			"client_id",
+			"client_secret",
+			"resource_group_name",
+			"subscription_id",
+			"tenant_id",
+		},
+		SettingNames("azure"),
+	)
 	assert.Nil(t, SettingNames("route53"))
 	assert.Nil(t, SettingNames(""))
 }
@@ -496,6 +507,57 @@ func TestNewProvider(t *testing.T) {
 				"server_url": "https://auth.acme-dns.io",
 			},
 			wantErr: ErrProviderConfig,
+		},
+		{
+			name:     "azure with a service principal",
+			provider: "azure",
+			settings: map[string]any{
+				"subscription_id":     "sub",
+				"resource_group_name": "rg",
+				"tenant_id":           "tenant",
+				"client_id":           "client",
+				"client_secret":       "file:" + secret,
+			},
+			want: &azureDNS{
+				SubscriptionId:    "sub",
+				ResourceGroupName: "rg",
+				TenantId:          "tenant",
+				ClientId:          "client",
+				ClientSecret:      "from-file",
+			},
+		},
+		{
+			name:     "azure with an identity",
+			provider: "azure",
+			settings: map[string]any{
+				"subscription_id":     "sub",
+				"resource_group_name": "rg",
+			},
+			want: &azureDNS{
+				SubscriptionId:    "sub",
+				ResourceGroupName: "rg",
+			},
+		},
+		{
+			name:     "azure without client_secret",
+			provider: "azure",
+			settings: map[string]any{
+				"subscription_id":     "sub",
+				"resource_group_name": "rg",
+				"tenant_id":           "tenant",
+				"client_id":           "client",
+			},
+			wantErr: errAzurePrincipal,
+		},
+		{
+			name:     "azure with only client_id",
+			provider: "azure",
+			settings: map[string]any{
+				"subscription_id":     "sub",
+				"resource_group_name": "rg",
+				"client_id":           "client",
+			},
+			wantErr: errAzurePrincipal,
 		},
 		{
 			name:     "only a name",

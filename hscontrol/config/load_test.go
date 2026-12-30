@@ -3830,6 +3830,15 @@ dns:
 			wantProvider: "*ovh.Provider",
 		},
 		{
+			name: "azure without resource_group_name",
+			yaml: base + `  challenge:
+    provider:
+      name: azure
+      subscription_id: sub
+`,
+			wantErr: "azure: missing resource_group_name",
+		},
+		{
 			name: "digitalocean without auth_token",
 			yaml: base + `  challenge:
     provider:
