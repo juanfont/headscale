@@ -582,16 +582,22 @@ func registerNodeActions(api huma.API, b Backend, tags []string) {
 				return "", p
 			}
 
-			p = tagsNotPermitted(pol, want)
-			if p != nil {
-				return "", p
+			nv, ok := b.State.GetNodeByID(id)
+
+			// The tags the node has pass, whether or not the policy still
+			// defines each, as on Tailscale. The write judges them again on
+			// the node it meets.
+			if idErr != nil || !ok || !state.SameTags(nv.Tags().AsSlice(), want) {
+				p = tagsNotPermitted(pol, want)
+				if p != nil {
+					return "", p
+				}
 			}
 
 			if idErr != nil || !isToken(ctx) {
 				return sent, idErr
 			}
 
-			nv, ok := b.State.GetNodeByID(id)
 			if !ok {
 				return "", about(
 					state.ErrNodeNotInNodeStore,

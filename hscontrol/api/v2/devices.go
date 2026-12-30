@@ -474,8 +474,20 @@ func registerDevices(api huma.API, b Backend) {
 					}
 
 					current := now.Tags().AsSlice()
+
+					// The tags the device has pass, whoever's they are, as on
+					// Tailscale; SetNodeTags judges them again in its write.
+					if state.SameTags(current, in.Body.Tags) {
+						return now.Revision(), nil
+					}
+
 					if len(unownedTags(pol, current, tokenTags)) > 0 {
-						refused = tagsRefused("cannot remove current tags: ", current)
+						// Tailscale names only the tags the policy defines.
+						defined := slices.DeleteFunc(
+							slices.Clone(current),
+							func(t string) bool { return !pol.TagExists(t) },
+						)
+						refused = tagsRefused("cannot remove current tags: ", defined)
 					} else if unowned := unownedTags(pol, in.Body.Tags, tokenTags); len(unowned) > 0 {
 						refused = tagsRefused("", unowned)
 					}
