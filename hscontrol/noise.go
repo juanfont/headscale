@@ -683,7 +683,8 @@ func (ns *noiseServer) sshActionHoldAndDelegate(
 	// "popping" the url and opening it for the user.
 	action.Message = fmt.Sprintf(
 		"# Headscale SSH requires an additional check.\n"+
-			"# To authenticate, visit: %s\n"+
+			"# To authenticate, visit:\n"+
+			"%s\n"+
 			"# Authentication checked with Headscale SSH.\n",
 		authURL,
 	)
