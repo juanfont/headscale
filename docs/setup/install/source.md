@@ -30,10 +30,7 @@ latestTag=$(git describe --tags `git rev-list --tags --max-count=1`)
 
 git checkout $latestTag
 
-go build -ldflags="-s -w -X github.com/juanfont/headscale/hscontrol/types.Version=$latestTag" -X github.com/juanfont/headscale/hscontrol/types.GitCommitHash=HASH" github.com/juanfont/headscale
-
-# make it executable
-chmod a+x headscale
+go build -ldflags="-s -w -X github.com/juanfont/headscale/hscontrol/types.Version=$latestTag -X github.com/juanfont/headscale/hscontrol/types.GitCommitHash=HASH" -o headscale ./cmd/headscale
 
 # copy it to /usr/local/sbin
 cp headscale /usr/local/sbin

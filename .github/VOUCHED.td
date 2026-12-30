@@ -52,6 +52,7 @@ eyjhb
 felixscheinost
 florinpeter
 fredrikekre
+gabriel-vasile
 ginden
 griffer
 grigoriymikhalkin
@@ -61,6 +62,7 @@ idefixcert
 igorbernstein
 igrikus
 impostorkeanu
+inlart
 isaac-mcfadyen
 ischluff
 iserganov
@@ -78,6 +80,7 @@ kradalby
 larrasket
 lingyicute
 linsomniac
+liska1312
 lukas-runge
 lyc8503
 madjam002
@@ -92,6 +95,7 @@ mineiwik mineiwik
 motiejus
 mpldr
 msfpablo
+mydigitallife
 nblock
 negbie
 nemo157
@@ -130,6 +134,7 @@ soymgomez soymgomez
 spymobilfon
 stavros-k
 stblassitude
+stvleung
 supersandro2000
 sysadminsmith
 sysvinit
