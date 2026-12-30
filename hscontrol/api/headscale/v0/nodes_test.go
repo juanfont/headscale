@@ -1473,3 +1473,47 @@ func BenchmarkWalkNodes(b *testing.B) {
 		}
 	})
 }
+
+// TestSetNodeTagsKeepsUndefinedTag: a node holds a tag the policy no longer
+// defines. Its own tags written back, in any order, as a client writes the
+// tags it read, pass and change nothing; any other set that keeps the tag is
+// refused.
+func TestSetNodeTagsKeepsUndefinedTag(t *testing.T) {
+	b, api, auth, nodes := nodesAPI(t)
+
+	_, _, err := b.State.SetNodeTags(nodes[0].ID(), []string{"tag:ci", "tag:unused"})
+	require.NoError(t, err)
+
+	// tag:unused leaves the policy.
+	_, _, err = b.State.UpdatePolicy([]byte(`{
+	"tagOwners": {"tag:ci": [], "tag:build": []},
+	"acls": [{"action": "accept", "src": ["*"], "dst": ["*:*"]}]
+}`))
+	require.NoError(t, err)
+
+	put := func(body string) *httptest.ResponseRecorder {
+		return api.Put(
+			nodePath(nodes[0], "/tags"),
+			auth,
+			"Content-Type: application/json",
+			strings.NewReader(body),
+		)
+	}
+
+	before, _ := b.State.GetNodeByID(nodes[0].ID())
+
+	got := decodeNode(t, put(`{"tags": ["tag:unused", "tag:ci"]}`))
+	require.Equal(t, []string{"tag:ci", "tag:unused"}, got.Owner.Tags)
+
+	after, _ := b.State.GetNodeByID(nodes[0].ID())
+	require.Equal(t, before.Revision(), after.Revision(), "nothing changes")
+
+	for _, body := range []string{
+		`{"tags": ["tag:ci", "tag:unused", "tag:unused"]}`,
+		`{"tags": ["tag:unused"]}`,
+		`{"tags": ["tag:build", "tag:ci", "tag:unused"]}`,
+	} {
+		p := decodeProblem(t, put(body), CodeTagsNotPermitted)
+		require.Equal(t, []any{"tag:unused"}, p.Details["tags"], body)
+	}
+}

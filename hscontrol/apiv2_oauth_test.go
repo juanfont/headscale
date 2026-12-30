@@ -1428,8 +1428,8 @@ func TestAPIv2SetDeviceTagsChangedBetween(t *testing.T) {
 		status  int
 		tags    []string
 	}{
-		"twice: the third attempt writes":    {changes: map[int]string{1: "tag:b", 3: "tag:a"}, status: http.StatusOK, tags: []string{"tag:b"}},
-		"three times: a conflict, unwritten": {changes: map[int]string{1: "tag:b", 3: "tag:a", 5: "tag:c"}, status: http.StatusConflict, tags: []string{"tag:c"}},
+		"twice: the third attempt writes":    {changes: map[int]string{1: "tag:c", 3: "tag:a"}, status: http.StatusOK, tags: []string{"tag:b"}},
+		"three times: a conflict, unwritten": {changes: map[int]string{1: "tag:c", 3: "tag:a", 5: "tag:c"}, status: http.StatusConflict, tags: []string{"tag:c"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			app, baseURL, admin := newOAuthTestServer(t)
@@ -1454,7 +1454,7 @@ func TestAPIv2SetDeviceTagsChangedBetween(t *testing.T) {
 				baseURL,
 				admin,
 				[]string{"devices:core"},
-				[]string{"tag:a", "tag:b"},
+				[]string{"tag:a", "tag:b", "tag:c"},
 			)
 			tok := tokenFor(t, baseURL, secret)
 
@@ -1472,6 +1472,7 @@ func TestAPIv2SetDeviceTagsChangedBetween(t *testing.T) {
 
 			// Each attempt asks about the device's one tag, then the wanted
 			// one; the admin retags the device on the first ask of an attempt.
+			// Never to tag:b: the device's own tags asked for pass unasked.
 			between := map[int]func(){}
 			for ask, tag := range tc.changes {
 				between[ask] = retag(tag)

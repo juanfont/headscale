@@ -2496,6 +2496,18 @@ func (s *State) SetNodeTagsIf(
 	return s.setNodeTags(nodeID, tags, revision)
 }
 
+// errSameTags is a tag write that asks for the tags the node has.
+var errSameTags = errors.New("the node has the tags asked for")
+
+// SameTags reports whether asked is the set have, in any order. A tag
+// asked twice is not the set.
+func SameTags(have, asked []string) bool {
+	return slices.Equal(
+		slices.Sorted(slices.Values(have)),
+		slices.Sorted(slices.Values(asked)),
+	)
+}
+
 func (s *State) setNodeTags(
 	nodeID types.NodeID,
 	tags []string,
@@ -2529,8 +2541,9 @@ func (s *State) setNodeTags(
 		validatedTags = append(validatedTags, tag)
 	}
 
+	var invalid error
 	if len(invalidTags) > 0 {
-		return types.NodeView{}, change.Change{}, fmt.Errorf(
+		invalid = fmt.Errorf(
 			"%w %v are invalid or not permitted",
 			ErrRequestedTagsInvalidOrNotPermitted,
 			invalidTags,
@@ -2553,6 +2566,16 @@ func (s *State) setNodeTags(
 		revision,
 		false,
 		func(node *types.Node) error {
+			if invalid != nil {
+				// The tags the node has, a tag the policy no longer defines
+				// among them, are kept as they are, as on Tailscale.
+				if SameTags(node.Tags, tags) {
+					return errSameTags
+				}
+
+				return invalid
+			}
+
 			node.Tags = validatedTags
 			// Tagged nodes are owned by their tags, not a user.
 			node.UserID = nil
@@ -2561,6 +2584,19 @@ func (s *State) setNodeTags(
 			return nil
 		},
 	)
+	if errors.Is(err, errSameTags) {
+		nv, ok := s.nodeStore.GetNode(nodeID)
+		if !ok {
+			// Deleted since the write met it.
+			return types.NodeView{}, change.Change{}, nodeWriteRefused(
+				nodeID,
+				ErrNodeNotFound,
+			)
+		}
+
+		return nv, change.Change{}, nil
+	}
+
 	if err != nil {
 		return types.NodeView{}, change.Change{}, nodeWriteRefused(nodeID, err)
 	}
