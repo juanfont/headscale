@@ -597,6 +597,33 @@ in
           ];
         };
       };
+      use_with_exit_node = {
+        global = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = ''
+            The entries of `dns.nameservers.global` to keep, written as they are there. It requires `dns.override_local_dns`.
+          '';
+          example = [
+            "9.9.9.9"
+          ];
+        };
+        split = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+          default = { };
+          description = ''
+            Maps a domain to the entries of its `dns.nameservers.split` list to keep, written as they are there. Domains are lowercased on load; two that differ only in case are an error.
+          '';
+          example = {
+            "corp.example.com" = [
+              "192.0.2.53"
+            ];
+            "lab.example.net" = [
+              "2001:db8::53"
+            ];
+          };
+        };
+      };
     };
     search_domains = lib.mkOption {
       type = lib.types.listOf lib.types.str;

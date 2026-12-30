@@ -70,6 +70,45 @@ Create the keys at [createToken](https://eu.api.ovh.com/createToken/) (or the pa
 key limited to the certificate zone: `GET`, `POST` and `DELETE` on `/domain/zone/example.com/*`. A setting left unset
 falls back to `OVH_ENDPOINT`, `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET` or `OVH_CONSUMER_KEY`.
 
+## Nameservers and exit nodes
+
+By default, a client that uses an exit node sends its DNS queries to the exit node and no longer uses the nameservers
+configured in Headscale. List a nameserver in `dns.nameservers.use_with_exit_node` to keep using it, for example a
+Pi-hole on the tailnet that should still see which client sent a query:
+
+```yaml title="config.yaml"
+dns:
+  override_local_dns: true
+  nameservers:
+    global:
+      - 100.64.0.53
+    split:
+      homelab.example.com:
+        - 100.64.0.54
+    use_with_exit_node:
+      global:
+        - 100.64.0.53
+      split:
+        homelab.example.com:
+          - 100.64.0.54
+```
+
+- Each entry must also be in `dns.nameservers.global`, or under the same domain in `dns.nameservers.split`.
+- Global nameservers require `dns.override_local_dns: true`, split nameservers do not.
+- Global and split nameservers are selected separately. To resolve only some domains without the exit node, list only
+  those domains.
+- If a global nameserver is selected, domains in `split` without a selected nameserver use it too. Select their
+  nameservers as well to keep resolving them there.
+
+This selects the nameserver, not the route to it. Clients reach a nameserver on the tailnet or behind a
+[subnet router](routes.md#subnet-router) without the exit node. Queries to a public nameserver still leave through the
+exit node.
+
+!!! warning "Limitations"
+
+    This requires Tailscale v1.88 or newer. Older clients ignore the setting and send their DNS queries to the exit
+    node.
+
 ## Setting extra DNS records
 
 Headscale allows to set extra DNS records which are made available via

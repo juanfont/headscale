@@ -90,6 +90,7 @@ var configFieldDocs = map[string]string{
 	"LogTailConfig.Enabled":                 "Lets nodes send their logs to Tailscale Inc.; headscale cannot point them at another log server. False tells nodes not to.",
 	"Nameservers.Global":                    "The nameservers for names `dns.nameservers.split` does not cover: IP addresses, or DNS-over-HTTPS URLs such as `https://dns.nextdns.io/<id>`. Empty by default, so clients keep their own DNS: headscale points them at no resolver you did not list.",
 	"Nameservers.Split":                     "Maps a domain to the nameservers that answer for it (split DNS). Domains are lowercased on load; two that differ only in case are an error.",
+	"Nameservers.UseWithExitNode":           "Selects the nameservers clients keep using while they use an exit node; without it, DNS queries go to the exit node. It requires Tailscale v1.88 or newer, older clients ignore it. See [Nameservers and exit nodes](https://headscale.net/stable/ref/dns/#nameservers-and-exit-nodes).",
 	"NodeConfig.DeviceApproval":             "Makes each new device wait for an administrator's approval before it joins the tailnet. Devices registered by hand or with a pre-approved auth key are approved at once.",
 	"NodeConfig.Ephemeral":                  "Covers ephemeral nodes, which register with an ephemeral auth key and are deleted once they have been offline for `node.ephemeral.inactivity_timeout`.",
 	"NodeConfig.Expiry":                     "The key expiry given to a node that registers without one, whatever the method (auth key, CLI, web, OIDC). An expiry the client asks for, `oidc.use_expiry_from_token` and an admin's `headscale nodes expire` still apply. A tagged node registers with key expiry turned off and keeps this time for when it is turned on. Zero or negative disables the default.",
@@ -140,6 +141,8 @@ var configFieldDocs = map[string]string{
 	"Tuning.NodeStoreBatchTimeout":          "The longest a partial batch of node changes waits before the rebuild; must be positive. Lower values answer single changes faster at the cost of more rebuilds.",
 	"Tuning.RegisterCacheExpiration":        "How long a pending registration waits to be completed. Zero uses the default.",
 	"Tuning.RegisterCacheMaxEntries":        "Bounds pending registrations. At capacity, new registrations are refused without evicting pending ones; SSH checks have a small reserve beyond it. Zero uses the default.",
+	"UseWithExitNodeConfig.Global":          "The entries of `dns.nameservers.global` to keep, written as they are there. It requires `dns.override_local_dns`.",
+	"UseWithExitNodeConfig.Split":           "Maps a domain to the entries of its `dns.nameservers.split` list to keep, written as they are there. Domains are lowercased on load; two that differ only in case are an error.",
 }
 
 var configValueDocs = map[string]string{

@@ -21,6 +21,7 @@ It also has many breaking changes: the command line is new, the configuration is
 - Tagged nodes reconnect on shared devices with single-use auth keys. [#3883](https://github.com/juanfont/headscale/pull/3883)
 - Headscale accepts OIDC ID tokens signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 when the provider advertises the algorithm. [#3699](https://github.com/juanfont/headscale/pull/3699)
 - Building Headscale from source requires Go 1.27.5 or newer. [#3699](https://github.com/juanfont/headscale/pull/3699)
+- `dns.nameservers.use_with_exit_node` selects the global and split nameservers that clients keep using while they use an exit node. It requires Tailscale v1.88 or newer. [#3376](https://github.com/juanfont/headscale/pull/3376)
 
 **Changed since 0.30.0-alpha.1**
 
@@ -1343,6 +1344,7 @@ Every option below is under `services.headscale`.
 - The configuration search path now also includes `$XDG_CONFIG_HOME/headscale` and `$XDG_CONFIG_DIRS`, and the files `config.json` and `config.hujson`. [#3674](https://github.com/juanfont/headscale/pull/3674)
 - `HEADSCALE_DEBUG_DUMP_CONFIG` prints the configuration as YAML, with secrets redacted. [#3677](https://github.com/juanfont/headscale/pull/3677)
 - `dns.override_local_dns: true` no longer requires `dns.nameservers.global`. Headscale used to refuse to start without one. Clients now keep their own DNS servers until a global nameserver is set. [#3683](https://github.com/juanfont/headscale/pull/3683)
+- `dns.nameservers.use_with_exit_node` selects the global and split nameservers that clients keep using while they use an exit node. It requires Tailscale v1.88 or newer. [#3376](https://github.com/juanfont/headscale/pull/3376)
 
 #### Server and packaging
 

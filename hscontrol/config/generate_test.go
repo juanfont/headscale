@@ -336,7 +336,11 @@ func TestGenerateExampleSubtree(t *testing.T) {
 		root string
 		want string
 	}{
-		{root: "dns.nameservers", want: "dns:\n  nameservers:\n    global: []\n    split: {}\n"},
+		{
+			root: "dns.nameservers",
+			want: "dns:\n  nameservers:\n    global: []\n    split: {}\n" +
+				"    use_with_exit_node:\n      global: []\n      split: {}\n",
+		},
 		{root: "server_url", want: "server_url: \"\"\n"},
 		{root: "log", want: "log:\n  level: info\n  format: text\n"},
 	} {

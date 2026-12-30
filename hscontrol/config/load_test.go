@@ -1955,6 +1955,10 @@ func TestReadConfig(t *testing.T) {
 						"darp.headscale.net": {"1.1.1.1", "8.8.8.8"},
 						"foo.bar.com":        {"1.1.1.1"},
 					},
+					UseWithExitNode: types.UseWithExitNodeConfig{
+						Global: []string{},
+						Split:  map[string][]string{},
+					},
 				},
 				ExtraRecords: []tailcfg.DNSRecord{
 					{
@@ -2030,6 +2034,10 @@ func TestReadConfig(t *testing.T) {
 					Split: map[string][]string{
 						"darp.headscale.net": {"1.1.1.1", "8.8.8.8"},
 						"foo.bar.com":        {"1.1.1.1"},
+					},
+					UseWithExitNode: types.UseWithExitNodeConfig{
+						Global: []string{},
+						Split:  map[string][]string{},
 					},
 				},
 				ExtraRecords: []tailcfg.DNSRecord{
@@ -4859,7 +4867,10 @@ func compatView(cfg *types.Config) compatConfig {
 			MagicDNS:         cfg.DNSConfig.MagicDNS,
 			BaseDomain:       cfg.DNSConfig.BaseDomain,
 			OverrideLocalDNS: cfg.DNSConfig.OverrideLocalDNS,
-			Nameservers:      compatNameservers(cfg.DNSConfig.Nameservers),
+			Nameservers: compatNameservers{
+				Global: cfg.DNSConfig.Nameservers.Global,
+				Split:  cfg.DNSConfig.Nameservers.Split,
+			},
 			SearchDomains:    cfg.DNSConfig.SearchDomains,
 			ExtraRecords:     cfg.DNSConfig.ExtraRecords,
 			ExtraRecordsPath: cfg.DNSConfig.ExtraRecordsPath,
@@ -5364,6 +5375,49 @@ tailsql:
 			file: valid + "  extra_records: [{name: a.example.com, type: A, value: 100.64.0.1}]\n  extra_records_path: /var/lib/headscale/records.json\n",
 			want: []string{
 				"dns.extra_records and dns.extra_records_path are mutually exclusive",
+			},
+		},
+		{
+			// Domains match in any case; override_local_dns is only for global.
+			name: "use with exit node on split nameservers",
+			file: valid + `  nameservers:
+    split:
+      corp.example.com: [192.0.2.53, 192.0.2.54]
+    use_with_exit_node:
+      split:
+        Corp.Example.com: [192.0.2.54]
+`,
+		},
+		{
+			name: "use with exit node on global nameservers",
+			file: strings.Replace(
+				valid,
+				"override_local_dns: false",
+				"override_local_dns: true",
+				1,
+			) + `  nameservers:
+    global: [192.0.2.53]
+    use_with_exit_node:
+      global: [192.0.2.53]
+`,
+		},
+		{
+			name: "use with exit node without effect",
+			file: valid + `  nameservers:
+    global: [192.0.2.53]
+    split:
+      corp.example.com: [192.0.2.53]
+    use_with_exit_node:
+      global: [192.0.2.53, 192.0.2.54]
+      split:
+        corp.example.com: [192.0.2.54]
+        lab.example.net: [192.0.2.53]
+`,
+			want: []string{
+				"dns.nameservers.use_with_exit_node.global requires dns.override_local_dns",
+				"dns.nameservers.use_with_exit_node.global[1] is not in dns.nameservers.global",
+				"dns.nameservers.use_with_exit_node.split.corp.example.com[0] is not in dns.nameservers.split.corp.example.com",
+				"dns.nameservers.use_with_exit_node.split.lab.example.net[0] is not in dns.nameservers.split.lab.example.net",
 			},
 		},
 		{

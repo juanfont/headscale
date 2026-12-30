@@ -55,6 +55,8 @@ func TestConfigJSONOmitsSecrets(t *testing.T) {
 		secretDNSPass = "dns-url-password-marker"
 		//nolint:gosec // test marker, not a real credential
 		secretSplitToken = "split-url-token-marker"
+		//nolint:gosec // test marker, not a real credential
+		secretExitToken = "exit-node-url-token-marker"
 	)
 
 	cfg := &Config{
@@ -80,6 +82,16 @@ func TestConfigJSONOmitsSecrets(t *testing.T) {
 				Split: map[string][]string{
 					"corp.example.com": {
 						"https://" + secretSplitToken + "@dns.example.com/q",
+					},
+				},
+				UseWithExitNode: UseWithExitNodeConfig{
+					Global: []string{
+						"https://" + secretExitToken + "@dns.example.com/exit",
+					},
+					Split: map[string][]string{
+						"corp.example.com": {
+							"https://" + secretExitToken + "@dns.example.com/exit",
+						},
 					},
 				},
 			},
@@ -118,6 +130,7 @@ func TestConfigJSONOmitsSecrets(t *testing.T) {
 		secretDNSUser,
 		secretDNSPass,
 		secretSplitToken,
+		secretExitToken,
 	}
 
 	out, err := json.Marshal(cfg)
@@ -321,6 +334,41 @@ func TestTailcfgDNSConfig(t *testing.T) {
 			},
 			want: &tailcfg.DNSConfig{
 				Routes: map[string][]*dnstype.Resolver{"corp.com": {{Addr: "10.0.0.1"}}},
+			},
+		},
+		{
+			// The same address is marked per list, not everywhere it appears.
+			name: "use with exit node",
+			cfg: Config{
+				DNSConfig: DNSConfig{
+					OverrideLocalDNS: true,
+					Nameservers: Nameservers{
+						Global: []string{"10.0.0.1", "10.0.0.2"},
+						Split: map[string][]string{
+							"corp.com": {"10.0.0.1", "10.0.0.2"},
+							"lab.com":  {"10.0.0.1"},
+						},
+						UseWithExitNode: UseWithExitNodeConfig{
+							Global: []string{"10.0.0.2"},
+							Split:  map[string][]string{"corp.com": {"10.0.0.1"}},
+						},
+					},
+				},
+			},
+			want: &tailcfg.DNSConfig{
+				Resolvers: []*dnstype.Resolver{
+					{Addr: "10.0.0.1"},
+					{Addr: "10.0.0.2", UseWithExitNode: true},
+				},
+				Routes: map[string][]*dnstype.Resolver{
+					"corp.com": {
+						{Addr: "10.0.0.1", UseWithExitNode: true},
+						{Addr: "10.0.0.2"},
+					},
+					"lab.com": {
+						{Addr: "10.0.0.1"},
+					},
+				},
 			},
 		},
 		{

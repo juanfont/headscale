@@ -334,6 +334,21 @@ dns:
     # are lowercased on load; two that differ only in case are an error.
     split: {}
 
+    # Selects the nameservers clients keep using while they use an exit node;
+    # without it, DNS queries go to the exit node. It requires Tailscale v1.88
+    # or newer, older clients ignore it. See [Nameservers and exit
+    # nodes](https://headscale.net/stable/ref/dns/#nameservers-and-exit-nodes).
+    use_with_exit_node:
+
+      # The entries of `dns.nameservers.global` to keep, written as they are
+      # there. It requires `dns.override_local_dns`.
+      global: []
+
+      # Maps a domain to the entries of its `dns.nameservers.split` list to
+      # keep, written as they are there. Domains are lowercased on load; two
+      # that differ only in case are an error.
+      split: {}
+
   # DNS search domains sent to clients. With MagicDNS, `dns.base_domain` comes
   # first.
   search_domains: []

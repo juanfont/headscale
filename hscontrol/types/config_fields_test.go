@@ -104,6 +104,8 @@ func TestConfigFields(t *testing.T) {
 		"dns.override_local_dns",
 		"dns.nameservers.global",
 		"dns.nameservers.split",
+		"dns.nameservers.use_with_exit_node.global",
+		"dns.nameservers.use_with_exit_node.split",
 		"dns.search_domains",
 		"dns.extra_records",
 		"dns.extra_records_path",
@@ -157,6 +159,7 @@ func TestConfigFields(t *testing.T) {
 	// dns.extra_records is a list, a leaf like any other.
 	wantOpen := []string{
 		"dns.nameservers.split",
+		"dns.nameservers.use_with_exit_node.split",
 		"dns.challenge.provider",
 		"oidc.extra_params",
 	}
@@ -235,6 +238,7 @@ func TestConfigTree(t *testing.T) {
 		"database.postgres",
 		"dns",
 		"dns.nameservers",
+		"dns.nameservers.use_with_exit_node",
 		"dns.certificates",
 		"dns.challenge",
 		"tls",
