@@ -70,6 +70,31 @@ Create the keys at [createToken](https://eu.api.ovh.com/createToken/) (or the pa
 key limited to the certificate zone: `GET`, `POST` and `DELETE` on `/domain/zone/example.com/*`. A setting left unset
 falls back to `OVH_ENDPOINT`, `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET` or `OVH_CONSUMER_KEY`.
 
+### Amazon Route 53
+
+The `route53` provider writes challenge records to the public hosted zone whose name matches the zone of the
+challenge:
+
+```yaml
+dns:
+  challenge:
+    provider:
+      name: route53
+      region: us-east-1
+      access_key_id: "file:/run/secrets/route53-access-key-id"
+      secret_access_key: "file:/run/secrets/route53-secret-access-key"
+```
+
+A setting left unset falls back to the AWS SDK's default chain: the `AWS_*` environment variables, the shared files
+under `~/.aws` (`profile` picks one of their profiles), or an instance or task role. Prefer a role where Headscale
+runs on AWS.
+
+The identity needs `route53:ListHostedZonesByName`, which takes no resource, and `route53:ListResourceRecordSets` and
+`route53:ChangeResourceRecordSets` on the certificate zone. Limit `ChangeResourceRecordSets` to `TXT` records named
+`_acme-challenge.*` with the `route53:ChangeResourceRecordSetsRecordTypes` and
+`route53:ChangeResourceRecordSetsNormalizedRecordNames` condition keys. See
+[Route 53 permissions](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/specifying-rrset-conditions.html).
+
 ## Setting extra DNS records
 
 Headscale allows to set extra DNS records which are made available via

@@ -3893,7 +3893,7 @@ dns:
 			name: "unknown provider",
 			yaml: base + `  challenge:
     provider:
-      name: route53
+      name: namecheap
 `,
 			wantErr: "dns.challenge.provider is invalid",
 		},

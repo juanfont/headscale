@@ -85,7 +85,13 @@ func TestSettingNames(t *testing.T) {
 		[]string{"api_key", "api_secret_key"},
 		SettingNames("porkbun"),
 	)
-	assert.Nil(t, SettingNames("route53"))
+	assert.Equal(
+		t,
+		[]string{"access_key_id", "profile", "region", "secret_access_key", "session_token"},
+		SettingNames("route53"),
+		"only the text settings, without hosted_zone_id",
+	)
+	assert.Nil(t, SettingNames("namecheap"))
 	assert.Nil(t, SettingNames(""))
 }
 
@@ -299,7 +305,7 @@ func TestNewProvider(t *testing.T) {
 		},
 		{
 			name:     "unknown provider",
-			provider: "route53",
+			provider: "namecheap",
 			wantErr:  ErrUnknownProvider,
 		},
 		{
@@ -325,6 +331,32 @@ func TestNewProvider(t *testing.T) {
 			provider: "hetzner",
 			settings: map[string]any{"api_token": "file:" + secret},
 			want:     &hetzner.Provider{APIToken: "from-file"},
+		},
+		{
+			name:     "route53",
+			provider: "route53",
+			settings: map[string]any{
+				"region":            "us-east-1",
+				"access_key_id":     "AKIA",
+				"secret_access_key": "file:" + secret,
+			},
+			want: &route53Provider{
+				Region:          "us-east-1",
+				AccessKeyID:     "AKIA",
+				SecretAccessKey: "from-file",
+			},
+		},
+		{
+			name:     "route53 from the default chain",
+			provider: "route53",
+			settings: map[string]any{"name": "route53"},
+			want:     &route53Provider{},
+		},
+		{
+			name:     "route53 hosted_zone_id is unknown",
+			provider: "route53",
+			settings: map[string]any{"hosted_zone_id": "Z123"},
+			wantErr:  ErrProviderConfig,
 		},
 		{
 			name:     "porkbun",
