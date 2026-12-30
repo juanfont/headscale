@@ -2051,7 +2051,8 @@ func (s *State) SetNodeKeyExpiryDisabled(
 // BringNodeExpiryForward stores the expiry a client asks for when the node
 // still holds nodeKey and has no expiry or a later one. The NodeStore writer
 // decides, so an expiry that lands meanwhile, such as an admin's, is never
-// pushed back.
+// pushed back. A node that holds nodeKey and is expired keeps its expiry and
+// gets [ErrNodeKeyExpired], once the row is stored.
 func (s *State) BringNodeExpiryForward(
 	nodeID types.NodeID,
 	nodeKey key.NodePublic,
@@ -2062,10 +2063,16 @@ func (s *State) BringNodeExpiryForward(
 		return types.NodeView{}, change.Change{}, err
 	}
 
-	return s.updateNodeExpiry(nodeID, "", false, func(node *types.Node) error {
-		// Expired since the request read it, by an admin: no extension.
+	var ended bool
+
+	node, c, err := s.updateNodeExpiry(nodeID, "", false, func(node *types.Node) error {
+		// Expired, by an admin, maybe since the request read it: no
+		// extension. The write goes on and stores the expiry, which the
+		// database may lack, before the client is told and asks no more.
 		if node.NodeKey == nodeKey && node.IsExpired() {
-			return ErrNodeKeyExpired
+			ended = true
+
+			return nil
 		}
 
 		if !canBringExpiryForward(node, nodeKey, expiry) {
@@ -2076,6 +2083,11 @@ func (s *State) BringNodeExpiryForward(
 
 		return nil
 	})
+	if err == nil && ended {
+		err = ErrNodeKeyExpired
+	}
+
+	return node, c, err
 }
 
 // LogoutNode logs out the node while it still holds the node key of the

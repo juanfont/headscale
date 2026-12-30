@@ -220,12 +220,11 @@ func (h *Headscale) handleLogout(
 	// The expiry check below will handle the logout logic.
 
 	// If the node is expired and this is not a re-authentication attempt,
-	// force the client to re-authenticate. A logout goes on: it deletes an
-	// ephemeral node, expired or not, and stores the expiry of any other, as
-	// the database may lack what memory has.
+	// force the client to re-authenticate. A logout or an asked expiry goes
+	// on: a logout deletes an ephemeral node, expired or not, and both store
+	// the expiry of any other, as the database may lack what memory has.
 	// TODO(kradalby): I wonder if this is a path we ever hit?
-	logout := !req.Expiry.IsZero() && req.Expiry.Before(time.Now())
-	if node.IsExpired() && !logout {
+	if node.IsExpired() && req.Expiry.IsZero() {
 		log.Trace().
 			EmbedObject(node).
 			Interface("reg.req", registerRequestForLog(req)).
@@ -582,6 +581,13 @@ func (h *Headscale) handleRegisterWithAuthKey(
 
 		if errors.Is(err, state.ErrNodeKeyExpired) {
 			existing, ok := h.state.GetNodeByNodeKey(req.NodeKey)
+
+			// An asked expiry is answered as one without the key, which
+			// stores the expiry before the client is told.
+			if ok && !req.Expiry.IsZero() {
+				return h.handleLogout(existing, req, machineKey)
+			}
+
 			approved := ok && existing.MachineKey() == machineKey && existing.Approved()
 
 			return &tailcfg.RegisterResponse{
