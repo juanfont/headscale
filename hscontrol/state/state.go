@@ -2585,7 +2585,14 @@ func (s *State) setNodeTags(
 		},
 	)
 	if errors.Is(err, errSameTags) {
-		nv, _ := s.nodeStore.GetNode(nodeID)
+		nv, ok := s.nodeStore.GetNode(nodeID)
+		if !ok {
+			// Deleted since the write met it.
+			return types.NodeView{}, change.Change{}, nodeWriteRefused(
+				nodeID,
+				ErrNodeNotFound,
+			)
+		}
 
 		return nv, change.Change{}, nil
 	}

@@ -482,11 +482,16 @@ func registerDevices(api huma.API, b Backend) {
 					}
 
 					if len(unownedTags(pol, current, tokenTags)) > 0 {
-						// Tailscale names only the tags the policy defines.
+						// Tailscale names only the tags the policy defines; with
+						// none, all of them, so the refusal names some.
 						defined := slices.DeleteFunc(
 							slices.Clone(current),
 							func(t string) bool { return !pol.TagExists(t) },
 						)
+						if len(defined) == 0 {
+							defined = current
+						}
+
 						refused = tagsRefused("cannot remove current tags: ", defined)
 					} else if unowned := unownedTags(pol, in.Body.Tags, tokenTags); len(unowned) > 0 {
 						refused = tagsRefused("", unowned)

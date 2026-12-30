@@ -98,3 +98,42 @@ func TestAPIv2SetDeviceTagsKeepsUndefinedTag(t *testing.T) {
 	assert.Equal(t, before.NodeKey(), got.NodeKey())
 	assert.False(t, got.UserID().Valid())
 }
+
+// TestAPIv2SetDeviceTagsNoneDefined: when the policy defines none of the
+// device's tags, the refusal to a token names them all, not an empty list.
+func TestAPIv2SetDeviceTagsNoneDefined(t *testing.T) {
+	app, baseURL, admin := newOAuthTestServer(t)
+
+	node := app.state.CreateRegisteredNodeForTest(
+		app.state.CreateUserForTest("dut"),
+		"dut",
+	)
+	view := app.state.PutNodeInStoreForTest(*node)
+	devURL := baseURL + "/api/v2/device/" + view.StringID() + "/tags"
+
+	_, secret := createClient(
+		t,
+		baseURL,
+		admin,
+		[]string{"devices:core"},
+		[]string{"tag:ci"},
+	)
+	tok := tokenFor(t, baseURL, secret)
+
+	st, body := apiPost(t, devURL, admin, map[string]any{"tags": []string{"tag:other"}})
+	require.Equalf(t, http.StatusOK, st, "%s", body)
+
+	// tag:other leaves the policy.
+	const policy = `{"tagOwners":{"tag:ci":[]},"acls":[{"action":"accept","src":["*"],"dst":["*:*"]}]}`
+
+	_, err := app.state.SetPolicy([]byte(policy))
+	require.NoError(t, err)
+
+	st, body = apiPost(t, devURL, tok, map[string]any{"tags": []string{"tag:ci"}})
+	assert.Equal(t, http.StatusBadRequest, st)
+	assert.Contains(
+		t,
+		string(body),
+		"cannot remove current tags: requested tags [tag:other] are invalid or not permitted",
+	)
+}
