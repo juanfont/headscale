@@ -22,6 +22,7 @@ import (
 	"github.com/juanfont/headscale/cmd/headscale/cli/command"
 	"github.com/juanfont/headscale/hscontrol/config"
 	hsdb "github.com/juanfont/headscale/hscontrol/db"
+	"github.com/juanfont/headscale/hscontrol/db/pgtest"
 	"github.com/juanfont/headscale/hscontrol/offline"
 	"github.com/juanfont/headscale/hscontrol/servertest"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -30,7 +31,6 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"zombiezen.com/go/postgrestest"
 )
 
 const v0Policy = "/api/headscale/v0/policy"
@@ -1957,7 +1957,7 @@ func TestPolicyBypassAsAProcess(t *testing.T) {
 func TestPolicyBypassPostgres(t *testing.T) {
 	t.Parallel()
 
-	srv, err := postgrestest.Start(t.Context())
+	srv, err := pgtest.Start(t.Context())
 	if err != nil {
 		t.Skipf("start postgres: %s", err)
 	}

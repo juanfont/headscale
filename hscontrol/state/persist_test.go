@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/juanfont/headscale/hscontrol/db"
+	"github.com/juanfont/headscale/hscontrol/db/pgtest"
 	"github.com/juanfont/headscale/hscontrol/policy"
 	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -34,7 +35,6 @@ import (
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 	"tailscale.com/types/views"
-	"zombiezen.com/go/postgrestest"
 )
 
 // persistTestSetup pre-creates a sqlite database on disk with a single
@@ -1820,7 +1820,7 @@ func newPostgresStateForTest(t *testing.T) *State {
 func postgresTestConfig(t *testing.T) *types.Config {
 	t.Helper()
 
-	srv, err := postgrestest.Start(t.Context())
+	srv, err := pgtest.Start(t.Context())
 	if err != nil {
 		t.Skipf("start postgres: %s", err)
 	}
