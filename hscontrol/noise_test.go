@@ -1067,65 +1067,145 @@ func TestSSHActionHandler_RejectsUnknownDst(t *testing.T) {
 	)
 }
 
-// TestSSHActionFollowUp_RejectsBindingMismatch verifies that the
-// follow-up handler refuses to honour an auth_id whose cached binding
-// does not match the (src, dst) pair on the request URL. Without this
-// check an attacker holding any auth_id could route its verdict to a
-// different node pair.
+// TestSSHActionFollowUp_RejectsBindingMismatch: an approval is for the pair it was
+// asked for. A follow-up for another source, or from another destination, gets no
+// answer, and the approval stays for who asked.
 func TestSSHActionFollowUp_RejectsBindingMismatch(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		// src and dst are the nodes the follow-up is for: 0 and 1 asked.
+		src, dst int
+	}{
+		"other source":      {2, 1},
+		"other destination": {0, 3},
+		"both other":        {2, 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			app := createTestApp(t)
+			nodes := putSSHCheckNodes(
+				t,
+				app,
+				"ssh-binding-user",
+				"src-cached",
+				"dst-cached",
+				"src-other",
+				"dst-other",
+			)
+
+			authID := types.MustAuthID()
+			auth := types.NewSSHCheckAuthRequest(nodes[0].ID, nodes[1].ID)
+			require.NoError(t, app.state.SetAuthCacheEntry(authID, auth))
+			auth.FinishAuth(types.AuthVerdict{})
+
+			// The session is of the destination the follow-up names, so only the
+			// binding can refuse it.
+			followUp := func(src, dst *types.Node) *httptest.ResponseRecorder {
+				ns := &noiseServer{headscale: app, machineKey: dst.MachineKey}
+				rec := httptest.NewRecorder()
+				ns.SSHActionHandler(
+					rec,
+					newSSHActionFollowUpRequest(t, src.ID, dst.ID, authID),
+				)
+
+				return rec
+			}
+
+			rec := followUp(nodes[tc.src], nodes[tc.dst])
+			assert.Equal(t, http.StatusUnauthorized, rec.Code, "body=%s", rec.Body)
+
+			action := sshActionFromRecorder(t, followUp(nodes[0], nodes[1]))
+			assert.True(t, action.Accept, "who asked gets the answer, got %+v", action)
+		})
+	}
+}
+
+// TestSSHActionFollowUp_RejectsForeignMachine: only the destination gets the answer to
+// its check. Another machine that learns the auth_id and names the right pair gets
+// none, and the approval stays for who asked.
+func TestSSHActionFollowUp_RejectsForeignMachine(t *testing.T) {
 	t.Parallel()
 
 	app := createTestApp(t)
 	nodes := putSSHCheckNodes(
 		t,
 		app,
-		"ssh-binding-user",
-		"src-cached",
-		"dst-cached",
-		"src-other",
-		"dst-other",
+		"ssh-foreign-user",
+		"src-node",
+		"dst-node",
+		"other-node",
 	)
-	srcCached, dstCached, srcOther, dstOther := nodes[0], nodes[1], nodes[2], nodes[3]
 
-	// Mint an SSH-check auth request bound to (srcCached, dstCached).
 	authID := types.MustAuthID()
-	require.NoError(t, app.state.SetAuthCacheEntry(
-		authID,
-		types.NewSSHCheckAuthRequest(srcCached.ID, dstCached.ID),
-	))
+	auth := types.NewSSHCheckAuthRequest(nodes[0].ID, nodes[1].ID)
+	require.NoError(t, app.state.SetAuthCacheEntry(authID, auth))
+	auth.FinishAuth(types.AuthVerdict{})
 
-	// Build a follow-up that claims to be for (srcOther, dstOther) but
-	// reuses the bound auth_id. The Noise machineKey matches dstOther so
-	// the outer machine-key check passes — only the binding check
-	// should reject it.
-	ns := &noiseServer{
-		headscale:  app,
-		machineKey: dstOther.MachineKey,
+	followUp := func(machine key.MachinePublic) *httptest.ResponseRecorder {
+		ns := &noiseServer{headscale: app, machineKey: machine}
+		rec := httptest.NewRecorder()
+		ns.SSHActionHandler(
+			rec,
+			newSSHActionFollowUpRequest(t, nodes[0].ID, nodes[1].ID, authID),
+		)
+
+		return rec
 	}
 
-	url := fmt.Sprintf(
-		"/machine/ssh/action/%d/to/%d?local_user=%s&auth_id=%s",
-		srcOther.ID.Uint64(),
-		dstOther.ID.Uint64(),
-		sshTestLocalUser,
-		authID.Raw(),
-	)
-	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	for name, machine := range map[string]key.MachinePublic{
+		"the source":   nodes[0].MachineKey,
+		"another node": nodes[2].MachineKey,
+		"no node":      key.NewMachine().Public(),
+	} {
+		rec := followUp(machine)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code, "%s: %s", name, rec.Body)
+	}
 
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("src_node_id", strconv.FormatUint(srcOther.ID.Uint64(), 10))
-	rctx.URLParams.Add("dst_node_id", strconv.FormatUint(dstOther.ID.Uint64(), 10))
-	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	action := sshActionFromRecorder(t, followUp(nodes[1].MachineKey))
+	assert.True(t, action.Accept, "who asked gets the answer, got %+v", action)
+}
 
-	rec := httptest.NewRecorder()
-	ns.SSHActionHandler(rec, req)
+// TestSSHActionHandler_ApprovalLastsItsPeriod: an approval lets a later login in
+// unasked for the period of its rule, and not after it.
+func TestSSHActionHandler_ApprovalLastsItsPeriod(t *testing.T) {
+	t.Parallel()
 
-	assert.Equal(
-		t,
-		http.StatusUnauthorized,
-		rec.Code,
-		"binding mismatch must be rejected with 401",
-	)
+	const userName = "ssh-period-user"
+
+	for period, accepted := range map[string]bool{
+		"1h":     true,
+		"1ms":    false,
+		"always": false,
+	} {
+		t.Run(period, func(t *testing.T) {
+			t.Parallel()
+
+			app := createTestApp(t)
+			nodes := putSSHCheckNodes(t, app, userName, "src-node", "dst-node")
+			src, dst := nodes[0], nodes[1]
+
+			_, err := app.state.SetPolicy([]byte(strings.Replace(
+				sshCheckPolicy(userName),
+				`"action": "check",`,
+				fmt.Sprintf(`"action": "check", "checkPeriod": %q,`, period),
+				1,
+			)))
+			require.NoError(t, err)
+
+			app.state.SetLastSSHAuth(src.ID, dst.ID)
+			<-time.After(2 * time.Millisecond)
+
+			ns := &noiseServer{headscale: app, machineKey: dst.MachineKey}
+			rec := httptest.NewRecorder()
+			ns.SSHActionHandler(rec, newSSHActionRequest(t, src.ID, dst.ID))
+
+			action := sshActionFromRecorder(t, rec)
+			assert.Equal(t, accepted, action.Accept, "got %+v", action)
+			assert.Equal(t, !accepted, action.HoldAndDelegate != "", "got %+v", action)
+		})
+	}
 }
 
 // TestOverrideRemoteAddr asserts the middleware used inside the Noise
