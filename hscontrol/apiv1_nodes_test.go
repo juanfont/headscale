@@ -766,6 +766,26 @@ func TestAPIV1NodeRename(t *testing.T) {
 		assert.Equal(t, "renamed-node", got.Node["givenName"])
 	})
 
+	for name, want := range map[string]string{
+		"node-b":  "already taken",
+		"no_name": "given name is not a valid DNS label",
+	} {
+		t.Run(name+" refused", func(t *testing.T) {
+			h := newAPIV1Harness(t)
+			seedNodes(
+				newNodeSeed("alice", "node-a"),
+				newNodeSeed("bob", "node-b"),
+			)(
+				t,
+				h.app,
+			)
+
+			res := h.callHuma(http.MethodPost, "/api/v1/node/1/rename/"+name, nil)
+			assertStatus(t, res, http.StatusBadRequest)
+			assert.Contains(t, string(res.body), want)
+		})
+	}
+
 	t.Run("not found parity", func(t *testing.T) {
 		h := newAPIV1Harness(t)
 		res := h.assertParity(

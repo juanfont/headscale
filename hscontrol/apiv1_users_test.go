@@ -202,6 +202,15 @@ func TestAPIV1DeleteUser(t *testing.T) {
 		res := h.assertParity(t, http.MethodDelete, "/api/v1/user/999", nil)
 		assertStatus(t, res, http.StatusNotFound)
 	})
+
+	t.Run("user with a node refused", func(t *testing.T) {
+		h := newAPIV1Harness(t)
+		seedNodes(newNodeSeed("alice", "node-a"))(t, h.app)
+
+		res := h.callHuma(http.MethodDelete, "/api/v1/user/1", nil)
+		assertStatus(t, res, http.StatusBadRequest)
+		assert.Contains(t, string(res.body), "node-a")
+	})
 }
 
 func TestAPIV1ListUsers(t *testing.T) {
