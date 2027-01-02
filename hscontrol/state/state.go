@@ -3661,11 +3661,39 @@ func (s *State) ListPreAuthKeys() ([]types.PreAuthKey, error) {
 	return s.db.ListPreAuthKeys()
 }
 
-// ExpirePreAuthKey marks a pre-authentication key as expired.
+// ExpirePreAuthKey marks a pre-authentication key as expired. The nodes that
+// joined with it hold a copy of it from the join, which gets the stored end.
 //
 // TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) ExpirePreAuthKey(id uint64) error {
-	return s.db.ExpirePreAuthKey(id)
+	err := s.db.ExpirePreAuthKey(id)
+	if err != nil {
+		return err
+	}
+
+	pak, err := s.db.GetPreAuthKeyByID(id)
+	if err != nil {
+		return err
+	}
+
+	updates := make(map[types.NodeID]UpdateNodeFunc)
+
+	for _, n := range s.nodeStore.ListNodes().All() {
+		if n.AuthKeyID().Get() == id {
+			updates[n.ID()] = func(n *types.Node) {
+				if n.AuthKey != nil && n.AuthKey.ID == id {
+					// A copy: earlier views share the old one.
+					k := *n.AuthKey
+					k.Expiration = pak.Expiration
+					n.AuthKey = &k
+				}
+			}
+		}
+	}
+
+	s.nodeStore.UpdateNodes(updates)
+
+	return nil
 }
 
 // DeletePreAuthKey permanently deletes a pre-authentication key. The nodes
