@@ -27,18 +27,18 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "kranix",
-    "rev": "a62475618035170a78fe26ef8f2d4de5955583f4",
-    "narHash": "sha256-e/043u5cALx9FhbjV3R9jeaoh/WSHWGBmZDnVXSwVzQ=",
-    "lastModified": 1796723390,
+    "rev": "95b17635e7c26e9fa7c4409b20864393cf47e5c4",
+    "narHash": "sha256-h6/cs+SypTBOd3Dmos4piLOvIDUorFnD/WOb6ArnJA4=",
+    "lastModified": 1798603228,
     "public": true
   },
   "nixpkgs": {
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "1e69be93f90631933f1b6cb823bc985c152d2575",
-    "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A=",
-    "lastModified": 1797493581,
+    "rev": "2996381a2e5e795cb45c4fa0d24255d4684a71f1",
+    "narHash": "sha256-xQAWkXG5n1Reh5VymMyQsbUHhemRqeKTVYo7jw7jr1o=",
+    "lastModified": 1798699736,
     "public": true
   },
   "rewind": {

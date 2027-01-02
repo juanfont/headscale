@@ -41,7 +41,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: NixOS/nix-installer-action@v1.1.1
-      - uses: Mic92/hestia@v3.1.0
+      - uses: Mic92/hestia@v3.2.0
 
       - name: Run goreleaser
         run: goreleaser release --clean
