@@ -3,6 +3,7 @@
 package hscontrol
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -114,6 +115,22 @@ func TestAPIV1AuthRegister(t *testing.T) {
 		body := fmt.Appendf(nil, `{"user":"ghost","authId":%q}`, types.MustAuthID().Raw())
 		res := h.assertParity(t, http.MethodPost, "/api/v1/auth/register", body)
 		assertStatus(t, res, http.StatusNotFound)
+	})
+
+	// Two people of one identity provider may have the same name.
+	t.Run("name of two users", func(t *testing.T) {
+		h := newAPIV1Harness(t)
+		for _, id := range []string{"one", "two"} {
+			_, _, err := h.app.state.CreateUser(types.User{
+				Name:               "alice",
+				ProviderIdentifier: sql.NullString{String: id, Valid: true},
+			})
+			require.NoError(t, err)
+		}
+
+		body := fmt.Appendf(nil, `{"user":"alice","authId":%q}`, types.MustAuthID().Raw())
+		res := h.callHuma(http.MethodPost, "/api/v1/auth/register", body)
+		assertStatus(t, res, http.StatusBadRequest)
 	})
 
 	// Valid auth_id but no cached session: HandleNodeFromAuthPath returns

@@ -253,6 +253,7 @@ func mapError(msg string, err error) error {
 		errors.Is(err, state.ErrRequestedTagsInvalidOrNotPermitted),
 		errors.Is(err, types.ErrExpiryOutOfRange),
 		errors.Is(err, types.ErrHostinfoTooLarge),
+		errors.Is(err, db.ErrUserNotUnique),
 		errors.Is(err, db.ErrUserStillHasNodes),
 		errors.Is(err, db.ErrCannotChangeOIDCUser),
 		errors.Is(err, types.ErrUsernameTooShort),
