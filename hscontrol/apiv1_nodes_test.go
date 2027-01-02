@@ -182,6 +182,63 @@ func TestAPIV1NodeGet(t *testing.T) {
 	})
 }
 
+// TestAPIV1NodeShowsItsKeyExpired: a node shows the auth key it joined with as
+// it is now, not as it was at the join.
+func TestAPIV1NodeShowsItsKeyExpired(t *testing.T) {
+	h := newAPIV1Harness(t)
+	user := h.app.state.CreateUserForTest("dave")
+
+	pak, err := h.app.state.CreatePreAuthKey(user.TypedID(), true, false, nil, nil)
+	require.NoError(t, err)
+
+	_, err = h.app.handleRegisterWithAuthKey(
+		tailcfg.RegisterRequest{
+			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: pak.Key},
+			NodeKey:  key.NewNode().Public(),
+			Hostinfo: &tailcfg.Hostinfo{Hostname: "node-d"},
+		},
+		key.NewMachine().Public(),
+	)
+	require.NoError(t, err)
+
+	type node struct {
+		PreAuthKey struct {
+			ID         string     `json:"id"`
+			Expiration *time.Time `json:"expiration"`
+		} `json:"preAuthKey"`
+	}
+
+	shown := func() []node {
+		var (
+			one struct{ Node node }
+			all struct{ Nodes []node }
+		)
+
+		res := h.callHuma(http.MethodGet, "/api/v1/node/1", nil)
+		require.Equal(t, http.StatusOK, res.status)
+		require.NoError(t, json.Unmarshal(res.body, &one))
+
+		res = h.callHuma(http.MethodGet, "/api/v1/node", nil)
+		require.Equal(t, http.StatusOK, res.status)
+		require.NoError(t, json.Unmarshal(res.body, &all))
+		require.Len(t, all.Nodes, 1)
+
+		return []node{one.Node, all.Nodes[0]}
+	}
+
+	for _, n := range shown() {
+		assert.Equal(t, pak.StringID(), n.PreAuthKey.ID)
+		assert.Nil(t, n.PreAuthKey.Expiration)
+	}
+
+	require.NoError(t, h.app.state.ExpirePreAuthKey(pak.ID))
+
+	for _, n := range shown() {
+		assert.Equal(t, pak.StringID(), n.PreAuthKey.ID)
+		assert.NotNil(t, n.PreAuthKey.Expiration)
+	}
+}
+
 func TestAPIV1NodeList(t *testing.T) {
 	t.Run("empty returns empty array", func(t *testing.T) {
 		h := newAPIV1Harness(t)
