@@ -108,6 +108,22 @@ func TestAPIV1ErrorBody(t *testing.T) {
 			wantBody:   `{"code":3,"message":"validation failed: expected string (body.name)","details":[]}`,
 		},
 		{
+			// A web UI shows message alone: each wrong member is in it.
+			name:       "validation of more than one member",
+			method:     http.MethodPost,
+			path:       "/api/v1/user",
+			body:       `{"name":1,"displayName":2,"email":3}`,
+			wantStatus: http.StatusBadRequest,
+			wantBody:   `{"code":3,"message":"validation failed: expected string (body.displayName): expected string (body.email): expected string (body.name)","details":[]}`,
+		},
+		{
+			name:       "more than one refusal of an expire query",
+			method:     http.MethodPost,
+			path:       "/api/v1/node/1/expire?disableExpiry=maybe&expiry.nanos=x&until=now",
+			wantStatus: http.StatusBadRequest,
+			wantBody:   `{"code":3,"message":"validation failed: parsing field \"disableExpiry\": strconv.ParseBool: parsing \"maybe\": invalid syntax: parsing field \"expiry.nanos\": strconv.ParseInt: parsing \"x\": invalid syntax: unknown query parameter \"until\"","details":[]}`,
+		},
+		{
 			// The gateway's own words after "validation failed": parsing
 			// field "expiry": parsing time ... (runtime/query.go).
 			name:       "expire query",
@@ -115,6 +131,14 @@ func TestAPIV1ErrorBody(t *testing.T) {
 			path:       "/api/v1/node/1/expire?expiry=tomorrow",
 			wantStatus: http.StatusBadRequest,
 			wantBody:   `{"code":3,"message":"validation failed: parsing field \"expiry\": parsing time \"tomorrow\" as \"2006-01-02T15:04:05.999999999Z07:00\": cannot parse \"tomorrow\" as \"2006\"","details":[]}`,
+		},
+		{
+			name:       "body over the limit",
+			method:     http.MethodPost,
+			path:       "/api/v1/user",
+			body:       `{"name":"` + strings.Repeat("a", 1<<20) + `"}`,
+			wantStatus: http.StatusRequestEntityTooLarge,
+			wantBody:   `{"code":8,"message":"request body is too large limit=1048576 bytes","details":[]}`,
 		},
 		{
 			name:       "malformed json",
@@ -154,6 +178,20 @@ func TestAPIV1ErrorBodyFilePolicy(t *testing.T) {
 	assert.JSONEq(
 		t,
 		`{"code":3,"message":"`+types.ErrPolicyUpdateIsDisabled.Error()+`","details":[]}`,
+		string(res.body),
+	)
+}
+
+// TestAPIV1ErrorBodyWithoutReason: a handler can have nothing to add to what it says.
+func TestAPIV1ErrorBodyWithoutReason(t *testing.T) {
+	app := createFilePolicyApp(t)
+	app.cfg.Policy.Mode = "elsewhere"
+
+	res := callHandler(newHumaTestHandler(app), http.MethodGet, "/api/v1/policy", nil)
+	assert.Equal(t, http.StatusInternalServerError, res.status)
+	assert.JSONEq(
+		t,
+		`{"code":2,"message":"no supported policy mode found in configuration, policy.mode: \"elsewhere\"","details":[]}`,
 		string(res.body),
 	)
 }

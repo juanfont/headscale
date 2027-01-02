@@ -260,7 +260,6 @@ func mapError(msg string, err error) error {
 		errors.Is(err, types.ErrUsernameTooManyAt),
 		errors.Is(err, types.ErrUsernameInvalidChar),
 		errors.Is(err, db.ErrPreAuthKeyNotTaggedOrOwned),
-		errors.Is(err, db.ErrSingleUseAuthKeyHasBeenUsed),
 		errors.Is(err, state.ErrInvalidPolicy),
 		errors.Is(err, state.ErrAuthRequestKind):
 		return huma.Error400BadRequest(msg, err)

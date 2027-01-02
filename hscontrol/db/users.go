@@ -18,7 +18,6 @@ import (
 )
 
 var (
-	ErrUserExists        = errors.New("user already exists")
 	ErrUserNotFound      = errors.New("user not found")
 	ErrUserStillHasNodes = errors.New("user not empty: node(s) found")
 	ErrUserNotUnique     = errors.New("expected exactly one user")

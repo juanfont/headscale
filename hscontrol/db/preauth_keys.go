@@ -24,10 +24,9 @@ var (
 		"auth-key not found: %w",
 		gorm.ErrRecordNotFound,
 	)
-	ErrPreAuthKeyExpired           = errors.New("auth-key expired")
-	ErrSingleUseAuthKeyHasBeenUsed = errors.New("auth-key has already been used")
-	ErrUserMismatch                = errors.New("user mismatch")
-	ErrPreAuthKeyACLTagInvalid     = errors.New("auth-key tag is invalid")
+	ErrPreAuthKeyExpired       = errors.New("auth-key expired")
+	ErrUserMismatch            = errors.New("user mismatch")
+	ErrPreAuthKeyACLTagInvalid = errors.New("auth-key tag is invalid")
 )
 
 // validateACLTags deduplicates, sorts, and checks that every tag carries the
