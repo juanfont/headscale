@@ -851,3 +851,61 @@ func TestRevokedRemovalOfAnyOffset(t *testing.T) {
 		require.Equal(t, int64(1), n, "the old row behind a piece of kept ones")
 	})
 }
+
+// TestExpiringAgainKeepsTheEnd: a key that has ended keeps its end, in whichever zone
+// it was stored, when it is expired again; a later end is brought forward.
+func TestExpiringAgainKeepsTheEnd(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *HSDatabase) {
+		t.Helper()
+
+		_, api, err := db.CreateAPIKey(nil)
+		require.NoError(t, err)
+		auth, err := db.CreatePreAuthKey(nil, true, false, nil, []string{"tag:end"})
+		require.NoError(t, err)
+
+		for name, tt := range map[string]struct {
+			id     uint64
+			expire func() error
+		}{
+			"api key":  {api.ID, func() error { return db.ExpireAPIKey(api) }},
+			"auth key": {auth.ID, func() error { return db.ExpirePreAuthKey(auth.ID) }},
+		} {
+			row := func() *gorm.DB {
+				return db.DB.Model(&types.Credential{}).Where("id = ?", tt.id)
+			}
+
+			for _, zone := range []int{-5, 0, 9} {
+				loc := time.FixedZone("zone", zone*60*60)
+				end := time.Now().Add(-time.Hour).Truncate(time.Microsecond).In(loc)
+
+				require.NoError(t, row().Update("expiration", end).Error)
+				require.NoError(t, tt.expire(), name)
+
+				var got types.Credential
+
+				require.NoError(t, row().First(&got).Error)
+				require.True(
+					t,
+					end.Equal(*got.Expiration),
+					"%s: %s",
+					name,
+					got.Expiration,
+				)
+
+				require.NoError(t, row().Update("expiration", end.Add(2*time.Hour)).Error)
+				require.NoError(t, tt.expire(), name)
+
+				got = types.Credential{}
+
+				require.NoError(t, row().First(&got).Error)
+				require.False(
+					t,
+					got.Expiration.After(time.Now()),
+					"%s: %s",
+					name,
+					got.Expiration,
+				)
+			}
+		}
+	})
+}

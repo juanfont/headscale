@@ -44,6 +44,42 @@ func revokeCredential(
 	return nil
 }
 
+// expireCredential ends the credential of kind with id now. One that has ended
+// already keeps its end: a later one would let it work again until then. The end is
+// compared here and not in SQL, as in [HSDatabase.DestroyRevokedCredentialsBefore],
+// with the row locked. No such credential is notFound.
+func expireCredential(
+	tx *gorm.DB,
+	kind types.CredentialKind,
+	id uint64,
+	notFound error,
+) error {
+	var rows []types.Credential
+
+	err := tx.Select("expiration").
+		Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Where("kind = ? AND id = ?", kind, id).
+		Find(&rows).
+		Error
+	if err != nil {
+		return err
+	}
+
+	if len(rows) == 0 {
+		return notFound
+	}
+
+	now := time.Now().UTC()
+	if end := rows[0].Expiration; end != nil && !end.After(now) {
+		return nil
+	}
+
+	return tx.Model(&types.Credential{}).
+		Where("kind = ? AND id = ?", kind, id).
+		Update("expiration", now).
+		Error
+}
+
 // DestroyRevokedCredentialsBefore removes every credential revoked before
 // cutoff, of every kind, and returns how many. An auth key that a node refers
 // to is kept until that node is deleted, so the node's auth key stays valid.

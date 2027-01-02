@@ -753,23 +753,10 @@ func ClaimPreAuthKey(tx *gorm.DB, k *types.PreAuthKey, consume bool) error {
 	return nil
 }
 
-// ExpirePreAuthKey marks a [types.PreAuthKey] as expired, returning
+// ExpirePreAuthKey marks a [types.PreAuthKey] as expired ([expireCredential]), returning
 // [ErrPreAuthKeyNotFound] rather than succeeding silently when no such key exists.
 //
 // TODO(0.33): remove with /api/v1, the only caller of State.ExpirePreAuthKey.
 func ExpirePreAuthKey(tx *gorm.DB, id uint64) error {
-	now := time.Now()
-
-	res := tx.Model(&types.Credential{}).
-		Where("kind = ? AND id = ?", types.CredentialPreAuthKey, id).
-		Update("expiration", now)
-	if res.Error != nil {
-		return res.Error
-	}
-
-	if res.RowsAffected == 0 {
-		return ErrPreAuthKeyNotFound
-	}
-
-	return nil
+	return expireCredential(tx, types.CredentialPreAuthKey, id, ErrPreAuthKeyNotFound)
 }

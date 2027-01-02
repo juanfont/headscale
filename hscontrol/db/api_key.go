@@ -217,15 +217,13 @@ func (hsdb *HSDatabase) DestroyAPIKey(key types.APIKey) error {
 	return apiKeyAffected(res)
 }
 
-// ExpireAPIKey marks a [types.APIKey] as expired.
+// ExpireAPIKey marks a [types.APIKey] as expired; see [expireCredential].
 //
 // TODO(0.33): remove with /api/v1, the only caller of State.ExpireAPIKey.
 func (hsdb *HSDatabase) ExpireAPIKey(key *types.APIKey) error {
-	res := hsdb.DB.Model(&types.Credential{}).
-		Where("kind = ? AND id = ?", types.CredentialAPIKey, key.ID).
-		Update("expiration", time.Now())
-
-	return apiKeyAffected(res)
+	return hsdb.Write(func(tx *gorm.DB) error {
+		return expireCredential(tx, types.CredentialAPIKey, key.ID, ErrAPIKeyNotFound)
+	})
 }
 
 // RevokeAPIKey ends an API key: it is refused from the next request on, and
